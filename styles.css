@@ -1,14 +1,14 @@
-/* Clubhouse, like ctt.salwood.co.za: cream paper, and every panel a bottle-green honours board in gold
-   serif lettering. The header is a court in the same green. Page tokens are on :root;
-   boards redefine them. */
+/* Clubhouse: one green court from edge to edge (the header's court runs on down the page), with every
+   panel a bottle-green honours board in gold serif lettering hung on it, and the reading pages on cream
+   paper. Page tokens are on :root; boards redefine them. */
 :root {
-  --bg: #efe6d6;
-  --surface: #fbf6ec;
-  --ink: #2b231d;
-  --muted: #6f6256;
-  --line: #d8cbb6;
-  --accent: #1f4f6e;
-  --accent-ink: #fff8ee;
+  --bg: #10251a;
+  --surface: #10251a;
+  --ink: #f1e3c2;
+  --muted: #a9b89a;
+  --line: #2a4635;
+  --accent: #d9e64a;
+  --accent-ink: #17301f;
   --gold: #d4b469;
   --chalk: #fff8ee;
   --ball: #d9e64a;
@@ -16,7 +16,7 @@
   --court: #1c4430;
   --court-line: rgb(255 248 238 / .9);
   --radius: 6px;
-  --card-shadow: 0 2px 0 #3e2a1a, 0 14px 28px rgb(60 35 15 / .25);
+  --card-shadow: 0 2px 0 #2a1c10, 0 16px 30px rgb(0 0 0 / .35);
   --font: "Work Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --serif: "Libre Caslon Text", Georgia, "Times New Roman", serif;
   color-scheme: light;
@@ -58,7 +58,8 @@ a { color: inherit; }
 .court .surface { fill: var(--court); }
 .court .lines { fill: none; stroke: var(--court-line); stroke-width: 5; opacity: .35; }
 .court .net { stroke: var(--court-line); stroke-width: 7; opacity: .35; }
-.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(12 30 20 / .85), rgb(12 30 20 / .35) 70%, transparent); }
+/* Darker behind the logo, and fading into the page at the bottom so the court runs on without a seam. */
+.hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, var(--bg)), linear-gradient(90deg, rgb(12 30 20 / .85), rgb(12 30 20 / .35) 70%, transparent); }
 .hero-inner { position: relative; z-index: 1; padding-top: 14px; padding-bottom: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 20px; }
 .brand-h { margin: 0; line-height: 0; }
 .brand { display: inline-block; }
@@ -97,7 +98,7 @@ a { color: inherit; }
 .nav-inner::-webkit-scrollbar { display: none; }
 .nav a { padding: 12px 12px 10px; text-decoration: none; font-weight: 600; font-size: 14px; color: var(--muted); border-bottom: 3px solid transparent; white-space: nowrap; }
 .nav a:hover { color: var(--ink); }
-.nav a.on { color: var(--ink); border-color: var(--accent); }
+.nav a.on { color: var(--ink); border-color: var(--accent); } /* lime, like the ball */
 
 main { padding-top: 22px; padding-bottom: 8px; }
 .example-note { margin: 0 0 16px; padding: 10px 14px; border-radius: 8px; background: #fff6c8; color: #3a3208; border: 2px dashed #c9a400; font-size: 14px; line-height: 1.45; }
