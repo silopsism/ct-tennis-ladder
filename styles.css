@@ -53,7 +53,9 @@ a { color: inherit; }
 
 /* ---------- header ---------- */
 .hero { position: relative; overflow: hidden; color: var(--chalk); background: var(--runoff); }
-.hero .court { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* The court sits behind the logo and tagline only, the same width as the page, rather than stretching
+   (and growing) across a wide screen. The run-off colour carries on either side. */
+.hero .court { position: absolute; top: 0; left: 50%; width: min(100%, 980px); height: 100%; transform: translateX(-50%); }
 .court .runoff { fill: var(--runoff); }
 .court .surface { fill: var(--court); }
 .court .lines { fill: none; stroke: var(--court-line); stroke-width: 5; opacity: .35; }
