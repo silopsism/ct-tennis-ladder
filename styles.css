@@ -254,6 +254,37 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .feature-h2h { margin: 14px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
 .feature-when { justify-content: center; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .feature-when .due { margin-left: 0; }
+.bill-claim { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--ball); }
+
+/* The Title Match: a challenge for #1, billed in gold with a trophy, a slow light sweep and the stakes. */
+.title-match {
+  --muted: #d8c99a; --faint: #b8a874; --line: rgb(233 197 94 / .28);
+  padding: 20px 24px 18px; border: 3px solid #c9a24a; border-radius: 12px;
+  background: radial-gradient(ellipse 60% 55% at 50% 0%, rgb(233 197 94 / .32), transparent 70%), radial-gradient(ellipse 80% 60% at 50% 110%, rgb(217 230 74 / .12), transparent 70%), linear-gradient(160deg, #0b1d13, #173a26 50%, #0b1d13);
+  box-shadow: 0 0 0 4px #0b1d13, 0 0 0 6px #8a6418, 0 18px 36px rgb(0 0 0 / .45), inset 0 0 40px rgb(233 197 94 / .12);
+}
+.title-match::before { background: linear-gradient(90deg, transparent, rgb(233 197 94 / .16) 30%, rgb(233 197 94 / .16) 70%, transparent); }
+.tm-glow { position: absolute; z-index: -1; inset: -40%; background: conic-gradient(from 0deg at 50% 30%, transparent 0 8%, rgb(255 230 150 / .07) 10% 12%, transparent 14% 33%, rgb(255 230 150 / .07) 35% 37%, transparent 39% 58%, rgb(255 230 150 / .07) 60% 62%, transparent 64% 83%, rgb(255 230 150 / .07) 85% 87%, transparent 89%); animation: tm-spin 40s linear infinite; }
+@keyframes tm-spin { to { transform: rotate(1turn); } }
+.tm-head { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-bottom: 14px; text-align: center; }
+.tm-cup { width: 54px; height: 54px; filter: drop-shadow(0 4px 0 #0b1d13) drop-shadow(0 0 14px rgb(233 197 94 / .55)); }
+.tm-kicker { margin: 4px 0 0; font: italic 800 clamp(24px, 4.4vw, 38px)/1 var(--font); letter-spacing: .14em; text-transform: uppercase;
+  background: linear-gradient(180deg, #fff3c4, #e9c55e 55%, #b4862a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 #0b1d13); }
+.tm-kicker span { font-size: .55em; vertical-align: .3em; letter-spacing: 0; }
+.tm-sub { margin: 2px 0 0; font-size: 11px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
+.title-match .bill:last-child .bill-rank { color: #f0cd68; text-shadow: 0 3px 0 #0b1d13, 0 0 18px rgb(233 197 94 / .5); }
+.title-match .bill:last-child .bill-claim { color: #f0cd68; }
+.title-match .bill-rank, .title-match .bill-name { text-shadow: 0 3px 0 #0b1d13; }
+.tm-vs { box-shadow: 0 5px 0 #0b1d13, 0 0 0 4px #c9a24a, 0 0 0 7px rgb(233 197 94 / .25), 0 0 26px rgb(233 197 94 / .45); }
+.tm-stakes { margin: 16px 0 0; text-align: center; font: italic 700 15px/1.3 var(--font); letter-spacing: .06em; text-transform: uppercase; color: #f3e6c0; }
+.tm-stakes b { color: #f0cd68; }
+.tm-ribbon { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 14px; margin: 0 0 16px; padding: 10px 16px; border-radius: 10px; text-decoration: none; color: #f3e6c0;
+  background: linear-gradient(90deg, #0b1d13, #173a26 50%, #0b1d13); border: 2px solid #c9a24a; box-shadow: 0 0 0 3px #0b1d13, 0 8px 18px rgb(0 0 0 / .35); font-weight: 600; }
+.tm-ribbon small { color: #d8c99a; font-weight: 700; }
+.tm-ribbon-k { font: italic 800 14px/1 var(--font); letter-spacing: .18em; text-transform: uppercase; color: #f0cd68; }
+.tm-ribbon-when { color: var(--ball); font-size: 13px; }
+.tm-ribbon:hover { border-color: #f0cd68; }
+@media (prefers-reduced-motion: reduce) { .tm-glow { animation: none; } }
 @media (max-width: 640px) {
   .feature { padding: 14px 16px; }
   .feature-card { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; }
@@ -262,6 +293,10 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
   .bill-facts span, .bill-form, .bill:last-child .bill-facts span, .bill:last-child .bill-form { align-items: center; }
   .feature-vs { width: 56px; height: 56px; }
   .feature-vs span { font-size: 17px; }
+  .title-match { padding: 16px 14px; }
+  .tm-cup { width: 44px; height: 44px; }
+  .tm-sub { letter-spacing: .14em; }
+  .tm-stakes { font-size: 13px; }
 }
 
 .results { list-style: none; margin: 4px 0 0; padding: 0; }

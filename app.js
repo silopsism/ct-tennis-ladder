@@ -186,7 +186,12 @@
     const moves = D.movements.slice(0, 10).map(m => `<li><span class="when">${shortDate(m.date)}</span> <span>${link(m.p)} ${esc(m.text).replace(esc(m.other ? P(m.other).name : '\u0000'), m.other ? link(m.other) : '')}</span></li>`).join('');
     const notice = !D.ladder.length ? '<p class="empty">Nobody is on the ladder yet: the Ladder Director is setting it up.</p>'
       : D.startsOn ? `<div class="banner new">The ladder starts on <b>${fmtDate(D.startsOn)}</b>. This is the starting order; challenges open on the day.</div>` : '';
-    main.innerHTML = panel({
+    // A Title Match lined up gets a gold ribbon above the ladder, pointing to its poster on Fixtures.
+    const tm = D.fixtures.find(f => ['open', 'confirmed', 'rain'].includes(f.status) && (f.dRank || P(f.defender).rank) === 1);
+    const ribbon = tm ? `<a class="tm-ribbon" href="#/fixtures"><span class="tm-ribbon-k">★ Title Match</span>
+      <span>${esc(P(tm.challenger).name)} <small>#${tm.cRank || P(tm.challenger).rank}</small> v ${esc(P(tm.defender).name)} <small>#1</small></span>
+      <span class="tm-ribbon-when">${tm.status === 'confirmed' && tm.matchDate ? fmtDate(tm.matchDate) : 'Date to be set'} →</span></a>` : '';
+    main.innerHTML = ribbon + panel({
       kicker: `${D.ladder.length} players · challenge up to ${D.settings.challengeRange} places up`,
       title: 'The Ladder',
       cls: 'board-ladder',
@@ -245,7 +250,7 @@
     const top = f => [P(f.challenger).rank || 999, P(f.defender).rank || 999].sort((a, b) => a - b);
     return lined().sort((a, b) => { const x = top(a), y = top(b); return x[0] - y[0] || x[1] - y[1]; })[0] || null;
   }
-  function billing(k, role) {
+  function billing(k, role, claim = '') {
     const p = P(k), s = p.stats;
     const decided = s.wins + s.losses + s.fw + s.fl;
     const facts = [
@@ -259,26 +264,69 @@
       <span class="bill-rank">#${p.rank || '–'}</span>
       <span class="bill-name">${esc(p.name)}</span>
       <span class="bill-club">${badge(p.club)}<span>${esc(p.club || 'No club')}</span></span>
+      ${claim ? `<span class="bill-claim">${claim}</span>` : ''}
       <span class="bill-facts">${facts.map(([l, v]) => `<span><small>${l}</small><b>${v}</b></span>`).join('')}</span>
       <span class="bill-form">${s.form && s.form.length ? `<small>Form</small>${formDots(s.form)}` : '<small>No ladder matches yet</small>'}</span>
     </a>`;
   }
-  function poster(f) {
+  const BALL = `<svg viewBox="0 0 64 64"><defs><radialGradient id="felt" cx="36%" cy="30%" r="75%"><stop offset="0" stop-color="#f4fb9c"/><stop offset=".5" stop-color="#d9e64a"/><stop offset="1" stop-color="#9fae1c"/></radialGradient></defs>
+            <circle cx="32" cy="32" r="30" fill="url(#felt)"/>
+            <path class="seam" d="M9 13c12 8 12 30 0 38M55 13c-12 8-12 30 0 38"/>
+          </svg>`;
+  const CUP = `<svg class="tm-cup" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#e9c55e"/><stop offset="1" stop-color="#a87b1e"/></linearGradient></defs>
+      <path d="M19 13H10c0 10 4 15 10 16M45 13h9c0 10-4 15-10 16" fill="none" stroke="url(#gold)" stroke-width="4" stroke-linecap="round"/>
+      <path d="M17 7h30v15c0 10-7 17-15 17S17 32 17 22z" fill="url(#gold)"/>
+      <path d="M32 13l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4-3.9-3.8 5.4-.8z" fill="#fff8e0" opacity=".9"/>
+      <path d="M29 39h6v8h-6z" fill="url(#gold)"/><rect x="21" y="47" width="22" height="5" rx="1.5" fill="url(#gold)"/><rect x="17" y="52" width="30" height="7" rx="2" fill="#8a6418"/>
+    </svg>`;
+  function headToHead(f) {
     const met = D.matches.filter(m => m.counts && [m.w, m.l].includes(f.challenger) && [m.w, m.l].includes(f.defender));
     const cw = met.filter(m => m.w === f.challenger).length;
-    const h2h = met.length
+    return met.length
       ? `Head to head: ${esc(P(f.challenger).name)} ${cw}–${met.length - cw} ${esc(P(f.defender).name)}`
       : 'Their first meeting on the ladder';
+  }
+  // How long the champion has held #1 (from their rank history), and how many times they've defended it.
+  function reign(k) {
+    const h = P(k).history || [];
+    let from = '';
+    h.forEach(([date, rank], i) => { if (rank === 1 && (i === 0 || h[i - 1][1] !== 1)) from = date; });
+    const defences = from ? D.matches.filter(m => m.counts && m.w === k && m.wRank === 1 && m.date >= from).length : 0;
+    return { from, days: from ? days(from, D.today) : 0, defences };
+  }
+  // A challenge for #1 (only #2 can make it, after 3 ladder wins in a row) gets the full Title Match billing.
+  function titlePoster(f) {
+    const c = P(f.challenger), r = reign(f.defender);
+    const run = c.titleRun || 0;
+    const claimC = run >= 3 ? `Title Shot earned: ${plural(run, 'win')} in a row` : 'Title challenger';
+    const claimD = r.from
+      ? `Reigning #1 for ${plural(r.days, 'day')}${r.defences ? ` · ${plural(r.defences, 'defence')}` : ''}`
+      : 'Reigning #1';
+    return `<section class="feature title-match" aria-label="Title match">
+      <div class="tm-glow" aria-hidden="true"></div>
+      <div class="tm-head">
+        ${CUP}
+        <p class="tm-kicker"><span>★</span> Title Match <span>★</span></p>
+        <p class="tm-sub">For #1 on the ${esc(D.settings.ladderName)}</p>
+      </div>
+      <div class="feature-card">
+        ${billing(f.challenger, 'Challenger', claimC)}
+        <div class="feature-vs tm-vs" aria-hidden="true">${BALL}<span>VS</span></div>
+        ${billing(f.defender, 'Champion', claimD)}
+      </div>
+      <p class="tm-stakes">Winner takes <b>#1</b> · loser drops to <b>#2</b></p>
+      <p class="feature-h2h">${headToHead(f)}</p>
+      <div class="fx-when feature-when">${fxWhen(f)}</div>
+    </section>`;
+  }
+  function poster(f) {
+    if ((f.dRank || P(f.defender).rank) === 1) return titlePoster(f);
+    const h2h = headToHead(f);
     return `<section class="feature" aria-label="Feature match">
       <p class="feature-kicker"><span>★</span> Feature match <span>★</span></p>
       <div class="feature-card">
         ${billing(f.challenger, 'Challenger')}
-        <div class="feature-vs" aria-hidden="true">
-          <svg viewBox="0 0 64 64"><defs><radialGradient id="felt" cx="36%" cy="30%" r="75%"><stop offset="0" stop-color="#f4fb9c"/><stop offset=".5" stop-color="#d9e64a"/><stop offset="1" stop-color="#9fae1c"/></radialGradient></defs>
-            <circle cx="32" cy="32" r="30" fill="url(#felt)"/>
-            <path class="seam" d="M9 13c12 8 12 30 0 38M55 13c-12 8-12 30 0 38"/>
-          </svg><span>VS</span>
-        </div>
+        <div class="feature-vs" aria-hidden="true">${BALL}<span>VS</span></div>
         ${billing(f.defender, 'Defender')}
       </div>
       <p class="feature-h2h">${h2h}</p>
