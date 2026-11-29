@@ -230,6 +230,7 @@ function build(tabs, today) {
       birthYear: r.birthyear || '',
       joined: parseDate(r.joined) || settings.launchDate || '',
       entry: parseInt(r.entryposition, 10) || 0,
+      range: parseInt(r.challengerange, 10) || 0, // set by the Director for a few players (e.g. 1): blank is the usual range
       passUntil: parseDate(r.visitorpassuntil || r.passuntil),
       row: r._row,
     };
@@ -261,14 +262,16 @@ function build(tabs, today) {
       id, reason: freezeReason(r.reason), from: parseDate(r.from), to: parseDate(r.to),
       approved: truthy(r.approved), row: r._row,
     };
+    // The festive break is optional: a player who takes it gets a Festive row, and blank dates mean the
+    // whole break (Settings: Festive From / Festive To). Everyone else keeps playing.
+    if (f.reason === 'festive') {
+      f.from = f.from || settings.festiveFrom;
+      f.to = f.to || settings.festiveTo;
+      if (f.from < settings.festiveFrom || f.to > settings.festiveTo) warn(f.from, `${players.get(id).name}'s festive freeze runs outside the festive break (${settings.festiveFrom} to ${settings.festiveTo})`, `Freezes row ${r._row}`);
+    }
     if (!f.from) { warn('', `Freeze for ${players.get(id).name} has no From date`, `Freezes row ${r._row}`); continue; }
     if (f.to && f.to < f.from) warn(f.from, `Freeze for ${players.get(id).name} ends before it starts`, `Freezes row ${r._row}`);
     freezes.push(f);
-  }
-  // The festive break (Settings: Festive From / Festive To) freezes everyone, with no row needed.
-  // Added last, so a player's own freeze (e.g. an injury) still wins where they overlap.
-  if (settings.festiveFrom && settings.festiveTo) {
-    for (const id of players.keys()) freezes.push({ id, reason: 'festive', from: settings.festiveFrom, to: settings.festiveTo, approved: true, row: 'Settings', auto: true });
   }
   const frozenOn = (id, date) => freezes.find(f => f.approved && f.id === id && f.from <= date && (!f.to || f.to >= date));
 
@@ -365,12 +368,14 @@ function build(tabs, today) {
     moveDays.get(a.date).list.push(a);
   }
   for (const f of freezes.filter(f => f.approved && FREEZES[f.reason].decays)) {
-    // Injury decay: hold for 2 weeks, then 1, 2, 3, 4, 5, 6… more spots every 2 weeks until fit.
+    // Injury decay (rules, section 6): nothing for the first 2 weeks, then 2 places a fortnight at 4, 6, 8 and
+    // 10 weeks (8 in all), then 1 more a fortnight until fit.
     const end = f.to && f.to < today ? f.to : today;
     for (let k = 1; ; k++) {
       const d = addDays(f.from, settings.injuryGraceDays * k);
       if (d > end) break;
-      events.push({ date: d, order: 2, sub: f.row, kind: 'decay', f, spots: k });
+      const spots = k <= 1 ? 0 : k <= 5 ? 2 : 1;
+      if (spots) events.push({ date: d, order: 2, sub: f.row, kind: 'decay', f, spots, weeks: settings.injuryGraceDays * k / 7 });
     }
   }
   for (const c of challenges) events.push({ date: c.issued, order: 4, sub: c.row, kind: 'issue', c }); // after that day's results
@@ -390,6 +395,9 @@ function build(tabs, today) {
   const pair = (a, b) => [a, b].sort().join('|');
   const placementUsed = new Set();
   const nm = id => players.get(id).name;
+  // Title Shot (rules): consecutive ladder wins, reset by a loss or by dropping from #2 to below it.
+  const titleRun = new Map();
+  let second = null;
   // Who owes a placement match: newcomers joining from Placements From (blank: after the Launch Date).
   // Before that (e.g. a December head start) the Director slots late entries in with Entry Position instead.
   const needsPlacement = id => {
@@ -415,6 +423,8 @@ function build(tabs, today) {
   };
   // How far up a player may challenge: the next N players above who aren't frozen (frozen ones are skipped).
   const inRange = (from, to, date) => {
+    const own = players.get(ladder[from - 1]).range, theirs = players.get(ladder[to - 1]).range;
+    if (own || theirs) return from - to <= Math.min(own || Infinity, theirs || Infinity);
     let count = 0;
     for (let i = from - 2; i >= to - 1; i--) {
       if (frozenOn(ladder[i], date)) continue;
@@ -466,7 +476,7 @@ function build(tabs, today) {
     } else if (e.kind === 'decay') {
       const moved = moveDown(e.f.id, e.spots);
       if (moved) {
-        record.get(e.f.id).push({ date: d, kind: 'decay', text: `Injury break over ${settings.injuryGraceDays * e.spots / 7} weeks: down ${moved}` });
+        record.get(e.f.id).push({ date: d, kind: 'decay', text: `Injury break over ${e.weeks} weeks: down ${moved}` });
         movements.push({ date: d, kind: 'decay', id: e.f.id, text: `down ${moved} (injury break)` });
       }
     } else if (e.kind === 'issue') {
@@ -477,6 +487,8 @@ function build(tabs, today) {
       const isPlacement = !placementUsed.has(c.challenger) && needsPlacement(c.challenger);
       if (dr >= cr) warn(d, `${nm(c.challenger)} (#${cr}) challenged ${nm(c.defender)} (#${dr}), who isn't above them`, where);
       else if (isPlacement) { if (dr < 2) warn(d, `${nm(c.challenger)}'s placement match is against #1 (capped at #2)`, where); }
+      else if (dr === 1 && cr !== 2) warn(d, `${nm(c.challenger)} (#${cr}) challenged #1: only #2 can, in a Title Match`, where);
+      else if (dr === 1 && (titleRun.get(c.challenger) || 0) < 3) warn(d, `${nm(c.challenger)} challenged #1 with ${titleRun.get(c.challenger) || 0} wins in a row (a Title Shot needs 3)`, where);
       else if (!inRange(cr, dr, d)) warn(d, `${nm(c.challenger)} (#${cr}) challenged ${nm(c.defender)} (#${dr}): more than ${settings.challengeRange} spots up`, where);
       const fz = frozenOn(c.defender, d);
       if (fz) warn(d, `${nm(c.defender)} was frozen (${FREEZES[fz.reason].label}) when challenged`, where);
@@ -510,6 +522,7 @@ function build(tabs, today) {
       }
       if (['challenge', 'placement', 'forfeit'].includes(m.type)) placementUsed.add(lower); // a newcomer's first challenge is their placement
       lastMet.set(pair(m.w, m.l), d);
+      titleRun.set(m.w, (titleRun.get(m.w) || 0) + 1); titleRun.set(m.l, 0);
       // Leapfrog: a lower-ranked winner takes the loser's spot; everyone in between slides down one.
       if (wr > lr) {
         ladder.splice(wr - 1, 1); ladder.splice(lr - 1, 0, m.w);
@@ -531,6 +544,8 @@ function build(tabs, today) {
       }
       if (m.challenge && !['played', 'forfeit'].includes(m.challenge.status)) m.challenge.status = m.type === 'forfeit' ? 'forfeit' : 'played';
     }
+    if (second && second !== ladder[1] && rankOf(second) > 2) titleRun.set(second, 0);
+    second = ladder[1] || null;
     snapshot(d);
   }
 
@@ -562,7 +577,7 @@ function build(tabs, today) {
   }
 
   warnings.sort((a, b) => b.date.localeCompare(a.date));
-  return { settings, players, ladder, matches, challenges, freezes, frozenNow, pending, lastIssued, lastMet, history, record, movements, stats, placementDue, warnings, today };
+  return { settings, players, ladder, matches, challenges, freezes, frozenNow, pending, lastIssued, lastMet, history, record, movements, stats, placementDue, titleRun, warnings, today };
 }
 
 // ---------- stats ----------
@@ -630,6 +645,16 @@ function canChallenge(state, me, them) {
     if (b.rank < 2) return { ok: false, why: 'Placement matches are capped at #2' };
     return { ok: true, placement: true, why: `Your placement match: ${s.director.split(' ')[0]} approves the opponent` };
   }
+  if (b.rank === 1) {
+    if (a.rank !== 2) return { ok: false, why: '#1 can only be challenged by #2, in a Title Match' };
+    if ((a.titleRun || 0) < 3) return { ok: false, why: `A Title Shot needs 3 ladder wins in a row: you have ${a.titleRun || 0}` };
+    return { ok: true, title: true, why: `You've earned a Title Shot: ${a.titleRun} ladder wins in a row` };
+  }
+  if (a.range || b.range) {
+    const lim = Math.min(a.range || Infinity, b.range || Infinity);
+    if (a.rank - b.rank > lim) return { ok: false, why: `Out of range: this match must be within ${lim} place${lim === 1 ? '' : 's'}` };
+    return { ok: true, why: `${b.name} is within range` };
+  }
   let count = 0;
   for (let rank = a.rank - 1; rank >= b.rank; rank--) {
     const p = r[state.ladder[rank - 1]];
@@ -665,6 +690,8 @@ function publicView(model, extra = {}) {
       joined: p.joined, rank: s.rank, bestRank: s.bestRank, startRank: s.startRank, rank7: s.rank7, rank30: s.rank30,
       frozen: frozenNow.get(p.id) || null,
       placementDue: model.placementDue.has(p.id) || undefined,
+      titleRun: model.titleRun.get(p.id) || 0,
+      range: p.range || undefined,
       stats: { played: s.played, wins: s.wins, losses: s.losses, fw: s.fw, fl: s.fl, setsW: s.setsW, setsL: s.setsL, gamesW: s.gamesW, gamesL: s.gamesL, form: s.form, streak: s.streak, bestStreak: s.bestStreak, upsets: s.upsets, spotsGained: s.spotsGained, recent: s.recent, lastPlayed: s.lastPlayed, winRate: s.winRate },
       history: model.history.get(p.id),
       record: model.record.get(p.id),

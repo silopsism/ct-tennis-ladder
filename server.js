@@ -15,6 +15,13 @@ const ADMIN_KEY = process.env.ADMIN_KEY || (process.env.NODE_ENV === 'production
 const CACHE_SECONDS = +process.env.CACHE_SECONDS || 60;
 const TIME_ZONE = 'Africa/Johannesburg';
 const TABS = ['Players', 'Matches', 'Challenges', 'Freezes', 'Adjustments', 'Settings'];
+// The Director's own pages, written in the sheet as one paragraph per row (column A). Public text, so it's
+// sent to the site as is; pages.js turns it into headings, lists and links.
+const PAGE_TABS = { about: 'About', join: 'Join', how: 'How it Works' };
+// For trying the site out locally: DATA_DIR reads the tabs from CSV files in another folder instead of
+// sample/ (e.g. an export of the real sheet), and TODAY pretends it's another day (e.g. 2026-12-03).
+const DATA_DIR = process.env.DATA_DIR || '';
+const TODAY = /^\d{4}-\d{2}-\d{2}$/.test(process.env.TODAY || '') ? process.env.TODAY : '';
 
 // ---------- reading the sheet ----------
 
@@ -38,13 +45,23 @@ function parseCSV(text) {
   return rows;
 }
 
-async function fromSample() {
+function fromFolder(dir) {
   const tabs = {};
-  for (const t of TABS) {
-    const f = path.join(ROOT, 'sample', `${t}.csv`);
+  for (const t of [...TABS, ...Object.values(PAGE_TABS)]) {
+    const f = path.join(dir, `${t}.csv`);
     tabs[t] = fs.existsSync(f) ? parseCSV(fs.readFileSync(f, 'utf8')) : [];
   }
   return tabs;
+}
+async function fromSample() { return fromFolder(DATA_DIR || path.join(ROOT, 'sample')); }
+
+// Until the first real fixture or result is in the sheet, Fixtures, Results and Stats show the made-up
+// sample matches (clearly labelled) so people can see how the site will work. The ladder itself is real.
+const hasRows = rows => (rows || []).slice(1).some(r => (r || []).some(c => String(c ?? '').trim() && !/^(true|false)$/i.test(String(c).trim())));
+const started = tabs => hasRows(tabs.Matches) || hasRows(tabs.Challenges);
+function exampleView(day) {
+  const model = Ladder.build(fromFolder(path.join(ROOT, 'sample')), day);
+  return Ladder.publicView(model, { source: 'sample', updated: new Date().toISOString() });
 }
 
 // Sheet shared as "anyone with the link can view". The ID is only known to the server.
@@ -57,6 +74,15 @@ async function fromLinkShared() {
     const text = await res.text();
     if (/^\s*</.test(text)) throw new Error('The sheet isn\'t shared as "anyone with the link can view"');
     tabs[t] = parseCSV(text);
+  }));
+  // The page tabs are optional: a missing one leaves the site's own wording in place.
+  await Promise.all(Object.values(PAGE_TABS).map(async t => {
+    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&headers=0&sheet=${encodeURIComponent(t)}`;
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+      const text = res.ok ? await res.text() : '';
+      tabs[t] = /^\s*</.test(text) ? [] : parseCSV(text);
+    } catch { tabs[t] = []; }
   }));
   return tabs;
 }
@@ -90,9 +116,10 @@ async function fromServiceAccount() {
   const base = `https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}`;
   const meta = await fetch(`${base}?fields=sheets.properties.title`, { headers: auth, signal: AbortSignal.timeout(15000) }).then(r => r.json());
   if (meta.error) throw new Error(`Sheet: ${meta.error.message}`);
-  const have = new Set(meta.sheets.map(s => s.properties.title));
-  const want = TABS.filter(t => have.has(t));
-  const q = want.map(t => `ranges=${encodeURIComponent(t)}`).join('&');
+  // Tab names are matched ignoring case, so "How It Works" still counts as the How it Works page.
+  const titles = new Map(meta.sheets.map(s => [s.properties.title.toLowerCase(), s.properties.title]));
+  const want = [...TABS, ...Object.values(PAGE_TABS)].filter(t => titles.has(t.toLowerCase()));
+  const q = want.map(t => `ranges=${encodeURIComponent(`'${titles.get(t.toLowerCase()).replace(/'/g, "''")}'`)}`).join('&');
   const data = await fetch(`${base}/values:batchGet?${q}&valueRenderOption=FORMATTED_VALUE`, { headers: auth, signal: AbortSignal.timeout(15000) }).then(r => r.json());
   if (data.error) throw new Error(`Sheet: ${data.error.message}`);
   const tabs = Object.fromEntries(TABS.map(t => [t, []]));
@@ -100,10 +127,21 @@ async function fromServiceAccount() {
   return tabs;
 }
 
-const source = !SHEET_ID ? 'sample' : SERVICE_ACCOUNT ? 'service-account' : 'link';
-const load = { sample: fromSample, link: fromLinkShared, 'service-account': fromServiceAccount }[source];
+const source = !SHEET_ID ? (DATA_DIR ? 'local' : 'sample') : SERVICE_ACCOUNT ? 'service-account' : 'link';
+const load = { sample: fromSample, local: fromSample, link: fromLinkShared, 'service-account': fromServiceAccount }[source];
 
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+// Each page tab as a list of paragraphs, with '' for a blank row (blank rows separate paragraphs).
+function pagesOf(tabs) {
+  const pages = {};
+  for (const [key, t] of Object.entries(PAGE_TABS)) {
+    const lines = (tabs[t] || []).map(r => (r || []).map(c => String(c ?? '').trim()).filter(Boolean).join(' '));
+    while (lines.length && !lines[lines.length - 1]) lines.pop();
+    if (lines.some(Boolean)) pages[key] = lines;
+  }
+  return pages;
+}
+
+const today = () => TODAY || new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 
 let cache = null;   // { at, model, view }
 let loading = null;
@@ -116,8 +154,13 @@ async function data(fresh) {
       try {
         const tabs = await load();
         const day = today();
-        const model = Ladder.build(tabs, day);
-        cache = { at: Date.now(), day, model, view: Ladder.publicView(model, { source, updated: new Date().toISOString() }) };
+        let model = Ladder.build(tabs, day);
+        // Before the Launch Date, show the ladder as it will stand on launch day: the starting order.
+        const startsOn = model.settings.launchDate > day ? model.settings.launchDate : undefined;
+        if (startsOn) model = Ladder.build(tabs, startsOn);
+        const view = Ladder.publicView(model, { source, updated: new Date().toISOString(), startsOn });
+        const example = source !== 'sample' && !started(tabs) ? exampleView(day) : undefined;
+        cache = { at: Date.now(), day, model, view: { ...view, pages: pagesOf(tabs), example } };
         lastError = '';
       } catch (e) {
         lastError = e.message;

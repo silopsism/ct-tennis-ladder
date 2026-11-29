@@ -25,7 +25,7 @@
   const fmtDate = (iso, year) => iso ? dt(iso).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' }) : '';
   const shortDate = iso => iso ? dt(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '';
   const days = (a, b) => Math.round((dt(b) - dt(a)) / 86400000);
-  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : /(ch|sh|s|x)$/.test(w) ? 'es' : 's'}`; // 2 matches, 2 wins
   const pct = x => `${Math.round(x * 100)}%`;
   const first = () => window.Pages.first(D.settings);
 
@@ -42,7 +42,7 @@
     return `hsl(${h} 45% 34%)`;
   }
   function clubShort(club) {
-    const w = String(club).split(/\s+/).filter(Boolean);
+    const w = String(club).replace(/\(.*?\)/g, ' ').split(/\s+/).filter(x => /[a-z]/i.test(x)); // "Redhill Lawn (UK)" → RL
     return (w.length > 1 ? w.map(x => x[0]).join('') : String(club).slice(0, 3)).toUpperCase().slice(0, 3);
   }
   const badge = club => club ? `<span class="badge" style="--c:${clubColor(club)}" title="${esc(club)}">${esc(clubShort(club))}</span>` : '';
@@ -55,6 +55,9 @@
       ? `<span class="mv up" title="Up ${before - now} ${label}">▲${before - now}</span>`
       : `<span class="mv down" title="Down ${now - before} ${label}">▼${now - before}</span>`;
   };
+  const canChallenge = (a, b) => D.startsOn
+    ? { ok: false, why: `Challenges open when the ladder starts on ${fmtDate(D.startsOn)}` }
+    : Ladder.canChallenge(D, a, b);
   const frozenText = f => f ? `${f.label}${f.until ? ` until ${shortDate(f.until)}` : ''}` : '';
   const wa = text => window.Pages.wa(D.settings, text);
 
@@ -83,10 +86,11 @@
       if (!D) main.innerHTML = panel({ title: 'Ladder unavailable', body: '<p class="empty">The ladder sheet couldn\'t be read just now. Try again in a minute.</p>' });
     }
   }
+  // The line under the logo only shows when something's off: the sheet couldn't be read just now.
   function status() {
+    if (!D.stale) { $('#status').innerHTML = ''; return; }
     const t = new Date(D.updated).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
-    const src = D.source === 'sample' ? '<b class="sample">Sample data</b> (made-up players)' : 'Live from the ladder sheet';
-    $('#status').innerHTML = `<span class="dot${D.stale ? ' err' : ''}"></span> ${src} · updated ${fmtDate(D.today)}, ${t} · <button type="button" class="linkish" id="refresh">Refresh</button>`;
+    $('#status').innerHTML = `<span class="dot err"></span> Couldn't reach the ladder sheet just now: showing the ladder as of ${fmtDate(new Date(D.updated).toLocaleDateString('en-CA', { timeZone: 'Africa/Johannesburg' }))}, ${t} · <button type="button" class="linkish" id="refresh">Try again</button>`;
   }
   document.addEventListener('click', e => {
     if (e.target.id === 'refresh') { $('#status').textContent = 'Refreshing…'; load(true); }
@@ -106,7 +110,13 @@
     const nav = r.page === 'rules' && r.arg === 'how-it-works' ? 'how' : { p: 'ladder', checks: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
     const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, checks };
-    (pages[r.page] || ladder)(r);
+    // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
+    // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
+    const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
+    const real = D;
+    if (ex) D = D.example;
+    try { (pages[r.page] || ladder)(r); } finally { D = real; }
+    if (ex) main.insertAdjacentHTML('afterbegin', `<p class="example-note"><b>Example results, not real ones.</b> Until the first ladder match is lined up, these fixtures, results and stats are made up, to show how the site will work. They'll be cleared when the ladder starts. The <a href="#/">ladder</a> itself is the real one.</p>`);
     const key = `${r.page}/${r.arg}`;
     if (navigated && key !== lastRoute) {
       if (r.page === 'rules' && r.arg) document.getElementById(r.arg)?.scrollIntoView({ behavior: 'smooth' });
@@ -136,7 +146,7 @@
       const p = P(k);
       const pend = D.pending[k] ? D.fixtures.find(f => f.id === D.pending[k]) : null;
       const opp = pend ? (pend.challenger === k ? pend.defender : pend.challenger) : '';
-      const can = me && me !== k ? Ladder.canChallenge(D, me, k) : null;
+      const can = me && me !== k ? canChallenge(me, k) : null;
       const marks = [
         p.frozen ? `<span class="ic frozen" title="${esc(frozenText(p.frozen))}">❄</span>` : '',
         pend ? `<span class="ic match" title="Challenge lined up v ${esc(P(opp).name)}">⚔</span>` : '',
@@ -150,7 +160,7 @@
       const p = P(k), s = p.stats;
       const pend = D.pending[k] ? D.fixtures.find(f => f.id === D.pending[k]) : null;
       const opp = pend ? (pend.challenger === k ? pend.defender : pend.challenger) : '';
-      const can = me && me !== k ? Ladder.canChallenge(D, me, k) : null;
+      const can = me && me !== k ? canChallenge(me, k) : null;
       const tags = [
         p.frozen ? `<span class="chip frozen" title="${esc(frozenText(p.frozen))}">❄ ${esc(frozenText(p.frozen))}</span>` : '',
         pend ? `<span class="chip match" title="Challenge lined up">⚔ v ${esc(P(opp).name)}${pend.matchDate ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
@@ -165,8 +175,8 @@
         <td class="cc">${can?.ok ? `<a href="#/p/${k}" class="can-tag" title="${esc(can.why)}">Challenge</a>` : ''}</td>
       </tr>`;
     }).join('');
-    const myBit = me ? (() => {
-      const targets = D.ladder.filter(k => k !== me && Ladder.canChallenge(D, me, k).ok);
+    const myBit = D.startsOn ? `The ladder starts on ${fmtDate(D.startsOn)}. Challenges open then.` : me ? (() => {
+      const targets = D.ladder.filter(k => k !== me && canChallenge(me, k).ok);
       const mine = P(me);
       if (D.pending[me]) return `You have a challenge lined up. <a href="#/fixtures">See fixtures</a>.`;
       if (mine.frozen && !mine.frozen.canIssue) return `You're frozen (${esc(frozenText(mine.frozen))}).`;
@@ -174,21 +184,23 @@
     })() : 'Pick yourself to see who you can challenge.';
     const lined = D.fixtures.filter(f => ['open', 'confirmed', 'rain'].includes(f.status)).length;
     const moves = D.movements.slice(0, 10).map(m => `<li><span class="when">${shortDate(m.date)}</span> <span>${link(m.p)} ${esc(m.text).replace(esc(m.other ? P(m.other).name : '\u0000'), m.other ? link(m.other) : '')}</span></li>`).join('');
+    const notice = !D.ladder.length ? '<p class="empty">Nobody is on the ladder yet: the Ladder Director is setting it up.</p>'
+      : D.startsOn ? `<div class="banner new">The ladder starts on <b>${fmtDate(D.startsOn)}</b>. This is the starting order; challenges open on the day.</div>` : '';
     main.innerHTML = panel({
       kicker: `${D.ladder.length} players · challenge up to ${D.settings.challengeRange} places up`,
       title: 'The Ladder',
       cls: 'board-ladder',
       tools: `<div class="me-row">${mePicker()}<p class="me-note">${myBit}</p></div>
         <div class="seg" role="group" aria-label="Ladder view"><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">Full list</button><button type="button" data-view="detail" class="${view === 'detail' ? 'on' : ''}">Detailed</button></div>`,
-      body: (view === 'list'
+      body: notice + (!D.ladder.length ? '' : view === 'list'
         ? `<ol class="ladder-list">${items}</ol>`
         : `<table class="ladder">
         <thead><tr><th>#</th><th class="mvc"><span class="sr">Move</span></th><th>Player</th><th class="hide-sm">Form</th><th class="num">W–L</th><th class="cc"></th></tr></thead>
         <tbody>${rows}</tbody></table>`) +
-        `<p class="foot-note">▲▼ is movement over the last 7 days. ❄ frozen players can't be challenged, and they don't count towards your ${D.settings.challengeRange}-place range. ⚔ has a challenge lined up. Tap a player for their profile.</p>`,
+        (!D.ladder.length ? '' : `<p class="foot-note">▲▼ is movement over the last 7 days. ❄ frozen players can't be challenged, and they don't count towards your ${D.settings.challengeRange}-place range. ⚔ has a challenge lined up. Tap a player for their profile.</p>`),
     }) + `<div class="duo">
       ${panel({ kicker: 'Latest', title: 'Movements', body: moves ? `<ul class="moves">${moves}</ul>` : '<p class="empty">No movement yet.</p>' })}
-      ${panel({ kicker: 'Coming up', title: `${plural(lined, 'challenge')} lined up`, body: upcoming(4) + '<p class="more"><a href="#/fixtures">All fixtures →</a> · <a href="#/results">Results →</a></p>' })}
+      ${panel({ kicker: 'Coming up', title: lined ? `${plural(lined, 'challenge')} lined up` : 'Challenges', body: upcoming(4) + '<p class="more"><a href="#/fixtures">All fixtures →</a> · <a href="#/results">Results →</a></p>' })}
     </div>`;
   }
   main.addEventListener('click', e => {
@@ -322,6 +334,8 @@
   function rankChart(p) {
     const h = (p.history || []).slice();
     if (!h.length) return '';
+    // On their first day there's only one point to plot.
+    if (h.length === 1 && h[0][0] >= D.today) return `<p class="empty">Started at #${h[0][1]} on ${shortDate(h[0][0])}. The chart draws itself as the ladder moves.</p>`;
     if (h[h.length - 1][0] < D.today) h.push([D.today, p.rank || h[h.length - 1][1]]);
     const W = 640, H = 170, pad = { l: 34, r: 12, t: 12, b: 24 };
     const t0 = dt(h[0][0]).getTime(), t1 = Math.max(dt(D.today).getTime(), t0 + 86400000);
@@ -350,7 +364,7 @@
         <p class="btns"><a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, ladder result:\n${p.name} v \nWinner: \nScore: \nDate: \nType (challenge / league / TSA / club champs): `)}">Report a result</a>
         <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'd like to freeze my ladder spot (${p.name}).\nReason (holiday / injury / tournament): \nFrom: \nTo: `)}">Ask for a freeze</a></p></div>`;
     }
-    const c = Ladder.canChallenge(D, me, k);
+    const c = canChallenge(me, k);
     const mine = P(me);
     if (!c.ok) return `<div class="cbox no"><p><b>You can't challenge ${esc(p.name)} right now</b><br>${esc(c.why)}.</p><p class="small">Viewing as ${esc(mine.name)} · <a href="#/" >change</a></p></div>`;
     const msg = `Hi ${first()}, ladder challenge${c.placement ? ' (my placement match)' : ''}:\n${mine.name} (#${mine.rank}) challenges ${p.name} (#${p.rank}).\nMy proposed times (within ${D.settings.matchWindowDays} days):\n1. \n2. \n3. `;
@@ -391,7 +405,7 @@
       title: esc(p.name),
       cls: 'profile',
       tools: `<div class="big-rank${p.rank ? '' : ' off'}"><span>${p.rank ? `#${p.rank}` : 'Off'}</span><small>${p.rank ? moveTag(p.rank, p.rank30, 'in 30 days') + ' 30 days' : 'the ladder'}</small></div>`,
-      body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${p.member ? 'Claremont member' : 'Visitor'}</span>${p.joined ? `<span class="muted">on the ladder since ${shortDate(p.joined)}</span>` : ''}</div>
+      body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${p.member ? 'Claremont member' : 'Visitor'}</span>${p.joined ? `<span class="muted">${p.joined > D.today ? 'joins' : D.startsOn ? 'starts' : 'on the ladder since'} ${shortDate(p.joined)}</span>` : ''}</div>
         ${p.frozen ? `<div class="banner frozen">❄ <b>${esc(p.frozen.label)}</b>${p.frozen.until ? ` until ${fmtDate(p.frozen.until)}` : ' (open-ended)'}. ${p.frozen.canIssue ? "Can't be challenged, but can still challenge." : "Can't be challenged or challenge."}${['injury', 'illness'].includes(p.frozen.reason) ? ' Injury breaks over 2 weeks cost places.' : ''}</div>` : ''}
         ${p.placementDue ? '<div class="banner new">New to the ladder: placement match due (one challenge, capped at #2, approved by the Director).</div>' : ''}
         ${pend ? `<ul class="fixtures inline">${fixtureCard(pend)}</ul>` : ''}
@@ -440,7 +454,8 @@
       title: t.label,
       tools: `<nav class="tabs">${TABLES.map(x => `<a href="#/stats/${x.key}" class="${x === t ? 'on' : ''}">${x.label}</a>`).join('')}</nav>
         <div class="filters">${sel('f-club', 'Club', clubs.map(c => [c, c]), filters.club)}${sel('f-member', 'Players', [['member', 'Claremont members'], ['visitor', 'Visitors']], filters.member)}</div>`,
-      body: rows.length ? `<table class="ladder stats"><thead><tr><th>#</th><th>Player</th><th class="num">${t.label}</th><th class="num hide-sm"></th><th class="num">Ladder</th></tr></thead><tbody>${body}</tbody></table><p class="foot-note">${t.note}</p>`
+      body: !D.matches.some(m => m.counts) ? '<p class="empty">The tables fill up once the first ladder results are in.</p>'
+        : rows.length ? `<table class="ladder stats"><thead><tr><th>#</th><th>Player</th><th class="num">${t.label}</th><th class="num hide-sm"></th><th class="num">Ladder</th></tr></thead><tbody>${body}</tbody></table><p class="foot-note">${t.note}</p>`
         : '<p class="empty">Nobody qualifies for this table yet with these filters.</p>',
     });
     for (const [id, f] of [['f-club', 'club'], ['f-member', 'member']]) {
@@ -453,8 +468,17 @@
   function staticPage(r) {
     const short = r.page === 'rules' && r.arg === 'how-it-works';
     const titles = { rules: short ? ['The rules, short version', 'How it works'] : ['Official rules', 'Rules'], about: ['Cape Town Challengers Ladder', 'About'], join: ['Men\'s singles, all clubs', 'Join the ladder'], credits: ['With thanks', 'Credits'] };
-    const [kicker, title] = titles[r.page];
-    const tools = r.page === 'rules' ? `<nav class="tabs"><a href="#/rules"${short ? '' : ' class="on"'}>Full rules</a><a href="#/rules/how-it-works"${short ? ' class="on"' : ''}>How it works</a></nav>` : '';
+    let [kicker, title] = titles[r.page];
+    const tools = ''; // How it works and Rules each have their own menu item now
+    // About, Join and How it works come from the Director's tabs in the sheet when they're there.
+    const key = short ? 'how' : r.page;
+    const own = D.pages && D.pages[key];
+    if (own) {
+      const pg = window.Pages.fromSheet(key, own, D.settings);
+      kicker = { about: 'About', join: 'Join the ladder', how: 'How it works' }[key];
+      main.innerHTML = panel({ kicker, title: esc(pg.title || title), tools, cls: 'paper', body: pg.body });
+      return;
+    }
     main.innerHTML = panel({ kicker, title, tools, cls: 'paper', body: window.Pages[short ? 'howItWorks' : r.page](D.settings) });
   }
 

@@ -50,12 +50,47 @@ test('three forfeits in a row add a 5-spot drop', () => {
   assert.deepStrictEqual(order(m), [1, 2, 4, 6, 7, 5, 8, 9, 10, 3]);
 });
 
-test('injury decay: hold 2 weeks, then 1, 2, 3 spots', () => {
+test('injury decay: 0 at 2 weeks, 2 a fortnight to 8 at 10 weeks, then 1 a fortnight', () => {
   const t = tabs({ players: 20, freezes: [[P(2), 'Injury', '2026-10-01', '', 'TRUE']] });
-  assert.strictEqual(L.build(t, '2026-10-14').ladder.indexOf(P(2)) + 1, 2);
-  assert.strictEqual(L.build(t, '2026-10-15').ladder.indexOf(P(2)) + 1, 3);
-  assert.strictEqual(L.build(t, '2026-10-29').ladder.indexOf(P(2)) + 1, 5);
-  assert.strictEqual(L.build(t, '2026-11-12').ladder.indexOf(P(2)) + 1, 8);
+  const rank = day => L.build(t, day).ladder.indexOf(P(2)) + 1;
+  assert.strictEqual(rank('2026-10-15'), 2);  // 2 weeks
+  assert.strictEqual(rank('2026-10-28'), 2);
+  assert.strictEqual(rank('2026-10-29'), 4);  // 4 weeks
+  assert.strictEqual(rank('2026-11-12'), 6);  // 6 weeks
+  assert.strictEqual(rank('2026-11-26'), 8);  // 8 weeks
+  assert.strictEqual(rank('2026-12-10'), 10); // 10 weeks: 8 in all
+  assert.strictEqual(rank('2026-12-24'), 11); // then 1 a fortnight
+  assert.strictEqual(rank('2027-01-07'), 12);
+});
+
+test('Title Shot: only #2 can challenge #1, after 3 ladder wins in a row', () => {
+  const key = n => `first${n}-l`;
+  const win = (d, lo, hi) => [d, P(lo), P(hi), P(hi), '6-2 6-2', 'Challenge']; // the higher player defends
+  const two = (matches, day) => L.publicView(L.build(tabs({ matches }), day));
+  let v = two([], '2026-10-10');
+  assert.strictEqual(L.canChallenge(v, key(3), key(1)).ok, false);
+  assert.match(L.canChallenge(v, key(2), key(1)).why, /3 ladder wins/);
+  v = two([win('2026-10-02', 3, 2), win('2026-10-09', 4, 2)], '2026-10-10');
+  assert.strictEqual(L.canChallenge(v, key(2), key(1)).ok, false);
+  v = two([win('2026-10-02', 3, 2), win('2026-10-09', 4, 2), win('2026-10-16', 5, 2)], '2026-10-20');
+  assert.strictEqual(L.canChallenge(v, key(2), key(1)).ok, true);
+  // Dropping from #2 resets the run: #3 beats #2.
+  v = two([win('2026-10-02', 3, 2), win('2026-10-09', 4, 2), win('2026-10-16', 5, 2), ['2026-10-18', P(3), P(2), P(3), '6-4 6-4', 'Challenge']], '2026-10-20');
+  assert.strictEqual(v.players[key(2)].titleRun, 0);
+  assert.strictEqual(v.players[key(3)].rank, 2);
+});
+
+test('a personal Challenge Range of 1 limits matches to the next place, both ways', () => {
+  const t = tabs();
+  t.Players[0].push('Challenge Range');
+  t.Players[8].push(1); // P8 plays only within 1 place
+  const v = L.publicView(L.build(t, '2026-10-10'));
+  const can = (a, b) => L.canChallenge(v, `first${a}-l`, `first${b}-l`).ok;
+  assert.strictEqual(can(8, 7), true);
+  assert.strictEqual(can(8, 6), false);
+  assert.strictEqual(can(9, 8), true);
+  assert.strictEqual(can(10, 8), false);
+  assert.strictEqual(can(10, 7), true); // others keep the usual 4
 });
 
 test('external results count whatever the gap', () => {
@@ -99,12 +134,15 @@ test('scores read from either side', () => {
   assert.strictEqual(L.parseScore('7-6(5) 6-2').gamesW, 13);
 });
 
-test('the festive break in Settings freezes everyone, and a player injury still shows', () => {
-  const t = tabs({ freezes: [[P(3), 'Injury', '2026-12-10', '', 'TRUE']] });
+test('the festive break is optional: only players with a Festive row freeze, for the whole break by default', () => {
+  const t = tabs({ freezes: [[P(1), 'Festive', '', '', 'TRUE'], [P(3), 'Injury', '2026-12-10', '', 'TRUE']] });
   const during = L.build(t, '2026-12-25');
-  assert.strictEqual(during.frozenNow.size, 10);
+  assert.strictEqual(during.frozenNow.size, 2);
   assert.strictEqual(during.frozenNow.get(P(1)).reason, 'festive');
+  assert.strictEqual(during.frozenNow.get(P(1)).until, '2027-01-03');
   assert.strictEqual(during.frozenNow.get(P(3)).reason, 'injury');
+  assert.strictEqual(during.frozenNow.has(P(2)), false);
+  assert.strictEqual(during.warnings.length, 0);
   const after = L.build(t, '2027-01-04');
   assert.strictEqual(after.frozenNow.has(P(1)), false);
 });
@@ -113,7 +151,7 @@ test('empty sheet rows holding only an unticked checkbox are ignored', () => {
   const t = tabs({ freezes: [['', '', '', '', 'FALSE'], ['', '', '', '', 'FALSE']] });
   const m = L.build(t, '2026-11-25');
   assert.strictEqual(m.warnings.length, 0);
-  assert.strictEqual(m.freezes.filter(f => !f.auto).length, 0);
+  assert.strictEqual(m.freezes.length, 0);
 });
 
 test('Placements From: late entries before it are slotted in by the Director, with no placement match owed', () => {

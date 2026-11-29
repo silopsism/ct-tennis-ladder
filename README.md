@@ -54,6 +54,7 @@ One Google Sheet (the Director's copy has a Guide tab explaining each tab to Fin
 | Entry Position | Where Fin places them. Blank means the bottom. |
 | Visitor Pass Until | Non-members: when their R250 pass runs out. |
 | Phone, Email, Notes | Private, never sent to the site. |
+| Challenge Range | Optional. 1 puts a player in the 1-place tier (they only play the player directly above or below). Blank is the usual range. |
 
 **Matches**: every result, ladder or not.
 | Column | Notes |
@@ -76,7 +77,7 @@ One Google Sheet (the Director's copy has a Guide tab explaining each tab to Fin
 **Freezes**
 | Column | Notes |
 |---|---|
-| Player, Reason | Holiday, Injury, Illness, Singles League, TSA tournament, Club Champs, Other. The festive break needs no rows (see Settings). |
+| Player, Reason | Holiday, Injury, Illness, Singles League, TSA tournament, Club Champs, Festive break, Other. The festive break is optional: only players who take it get a row, and blank dates mean the whole break (Festive From / To in Settings). It doesn't use up the holiday allowance. |
 | From, To | Blank To means open-ended (e.g. injured until fit). |
 | Approved | A checkbox. Only ticked rows count, since only the Director signs off. |
 
@@ -87,7 +88,22 @@ One Google Sheet (the Director's copy has a Guide tab explaining each tab to Fin
 | Action | `Move to` (Spots = new position), `Drop` (Spots = places down), `Leave`, `Warning` (shown on the profile's ladder record, no movement). All the `Move to` rows on one date are applied together, so a big reshuffle comes out exactly as written, whatever order the rows are in. |
 | Spots, Reason | |
 
-**Settings**: `Setting` / `Value` rows, all optional: Ladder Name, Director, Director WhatsApp (e.g. 27794782718), Launch Date, Placements From, Challenge Range, Match Window Days, Rain Window Days, Rematch Cooldown Days, Challenge Every Days, Forfeits In A Row, Forfeit Penalty Spots, Injury Grace Days, Holiday Max Days, Holiday Every Months, Festive From, Festive To, Home Club. Festive From / To freeze everyone for the festive break without any Freezes rows. Placements From is the first day a newcomer owes a placement match (blank: anyone joining after the Launch Date); before it, the Director slots late entries in with Entry Position.
+**Settings**: `Setting` / `Value` rows, all optional: Ladder Name, Director, Director WhatsApp (e.g. 27794782718), Launch Date, Placements From, Challenge Range, Match Window Days, Rain Window Days, Rematch Cooldown Days, Challenge Every Days, Forfeits In A Row, Forfeit Penalty Spots, Injury Grace Days, Holiday Max Days, Holiday Every Months, Festive From, Festive To, Home Club. Festive From / To are the optional festive break: matches carry on, and players who take it get a Festive break row on Freezes. Placements From is the first day a newcomer owes a placement match (blank: anyone joining after the Launch Date); before it, the Director slots late entries in with Entry Position.
+
+## The rules page
+
+The full rules come word for word from the Director's Google Doc, "Rules: Challengers Ladder". When he changes it, export it as Markdown (File → Download → Markdown) and run `node tools/rules-from-doc.js <file.md>`, then check the diff. The site enforces the rules it can: range, Title Shot, cooldowns, freezes, injury decay.
+
+## About, Join and How it works
+
+These three pages are the Director's own words, from the sheet's **About**, **Join** and **How it Works** tabs, and they update with the rest of the sheet (no redeploy). Each tab is plain text in column A, one paragraph per row with a blank row between, so nothing needs formatting; pages.js (`sheetPage`) lays it out from the words:
+
+- The first row is the page title. A short line in Title Case with no full stop is a heading (a sub-heading if it ends in ":"), and "1. Something" is a numbered step.
+- "Label In Title Case: the rest" shows the label in bold. After a line ending in ":", the label lines and short lines that follow become a list.
+- Rows with no blank row between them (a name over a title) stay together as a sign-off.
+- `[Rules]`, `[How it works]`, `[Join]` and `[About]` become links, `[text](https://…)` links out, and a line that's only `[… WhatsApp …]` becomes the button to message the Director.
+
+The site adds its own parts around them: the bank box after the visitor-pass paragraph and a privacy note on Join, the contact card on How it works, and links on from About. If a tab is missing or empty, the site's built-in wording (`about`, `join`, `howItWorks` in pages.js) is shown instead. `sample/` holds a copy of the tabs for when the site runs without the sheet: refresh it from the sheet when they change.
 
 ## Connecting the real sheet
 
@@ -95,6 +111,14 @@ Set `SHEET_ID` (the long ID in the sheet's URL). Then either:
 
 - **Private (recommended):** create a Google Cloud service account, share the sheet with its email as Viewer, and put its JSON key in `GOOGLE_SERVICE_ACCOUNT` (the JSON itself, or a file path).
 - **Quick:** share the sheet as "anyone with the link can view". The ID is only on the server, but anyone who learns it can read the full names.
+
+Before the Launch Date the site shows the starting order (the ladder as it will stand on launch day) with challenges closed, so players can see their seeding early.
+
+Until the sheet has its first row in **Challenges** or **Matches**, Fixtures, Results and Stats show the made-up matches from `sample/` (with the made-up players' profiles), under a notice that they're examples and not real. The ladder and the real players' profiles are always the real ones. The first fixture Fin enters switches the examples off by itself.
+
+Nobody is blocked for an unpaid visitor pass: the checks page only notes a non-member playing without one, for the Director to follow up.
+
+To try a copy of the sheet locally, export each tab as CSV into a folder and run `DATA_DIR=<folder> TODAY=2026-12-03 node server.js`: `TODAY` pretends it's another day.
 
 The sheet is read at most once a minute (`CACHE_SECONDS`). The page checks every 5 minutes and has a Refresh link.
 
