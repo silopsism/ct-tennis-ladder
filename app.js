@@ -618,12 +618,14 @@
   const askLink = p => wa(`Hi ${first()}, it's ${p.name}. Please could you send me my link to ${p.profile ? 'update' : 'fill in'} my ladder profile?`);
   const profileFoot = (k, p) =>
     (!me ? `<p class="profile-ask"><a class="linkish" target="_blank" rel="noopener" href="${askLink(p)}">Is this you? Get your profile link</a></p>` : '') +
-    (adminKey() ? `<p class="director-bar"><span>Ladder Director</span> <button type="button" class="btn ghost small-btn" data-send-link="${k}">Send ${esc(p.name)} a profile link</button></p>` : '');
+    (adminKey() ? `<p class="director-bar"><span>Ladder Director</span> <button type="button" class="btn ghost small-btn" data-send-link="${k}" data-name="${esc(p.name)}">Send ${esc(p.name)} a profile link</button></p>` : '');
 
   // The Director's "Send profile link": makes a new link (cancelling the player's old one) and opens WhatsApp.
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-send-link]');
     if (!b) return;
+    // A player who already has a link loses it when a new one is made: check first.
+    if (b.dataset.hasLink && !confirm(`${b.dataset.name || 'This player'} already has a link. Sending a new one cancels it. Send a new one?`)) return;
     // Open the WhatsApp tab now, inside the click, so the browser doesn't block it as a pop-up.
     const win = window.open('', '_blank');
     b.disabled = true; const label = b.textContent; b.textContent = 'Making the link…';
@@ -632,7 +634,10 @@
       const body = await res.json();
       if (!res.ok) throw new Error(body.error);
       if (win) win.location.href = body.whatsapp; else location.href = body.whatsapp;
-      b.textContent = 'Link sent? A new one cancels the old';
+      b.textContent = 'Send a new link';
+      b.dataset.hasLink = '1';
+      const status = b.closest('li') && b.closest('li').querySelector('.pf-status');
+      if (status) status.textContent = 'link sent just now';
     } catch (err) {
       if (win) win.close();
       alert(err.message || 'That didn\'t work');
@@ -761,8 +766,11 @@
         <p><button class="btn small-btn" type="button" data-approve="${esc(w.key)}">Approve</button> <button class="btn ghost small-btn" type="button" data-reject="${esc(w.key)}">Reject</button></p>
       </li>`).join('')}</ul>` : '<p class="empty">Nothing waiting.</p>'}
       <h3 class="sub">Profile links</h3>
-      <p class="small muted">Send a player their personal link on WhatsApp. Sending a new one cancels their old one, so it's also how to reset a lost link.</p>
-      <ul class="pf-links">${d.players.map(p => `<li><a href="#/p/${esc(p.key)}">${esc(p.name)}</a> <span class="muted">${p.hasProfile ? 'profile up' : p.hasLink ? 'link sent' : ''}${p.phone ? '' : `${p.hasProfile || p.hasLink ? ' · ' : ''}no number: you pick the chat`}</span><button type="button" class="btn ghost small-btn" data-send-link="${esc(p.key)}">${p.hasLink ? 'Send a new link' : 'Send link'}</button></li>`).join('')}</ul>`;
+      <p class="small muted">Send a player their personal link on WhatsApp. Sending a new one cancels their old one, so it's also how to reset a lost link.${d.players.some(p => p.phone) ? '' : ' There are no numbers in the Phone column of the Players tab yet, so WhatsApp will ask which chat to send each link to.'}</p>
+      <ul class="pf-links">${d.players.map(p => {
+        const status = [p.hasProfile ? 'profile up' : p.hasLink ? 'link sent' : '', !p.phone && d.players.some(x => x.phone) ? 'no number: you pick the chat' : ''].filter(Boolean).join(' · ');
+        return `<li><a href="#/p/${esc(p.key)}">${esc(p.name)}</a> <span class="muted pf-status">${status}</span><button type="button" class="btn ghost small-btn" data-send-link="${esc(p.key)}" data-name="${esc(p.name)}"${p.hasLink ? ' data-has-link="1"' : ''}>${p.hasLink ? 'Send a new link' : 'Send link'}</button></li>`;
+      }).join('')}</ul>`;
     // Photos waiting for approval aren't public: fetch them with the key.
     for (const img of box.querySelectorAll('[data-photo]')) {
       fetch(`/photos/${img.dataset.photo}`, { headers: { 'x-admin-key': k } }).then(r => r.ok ? r.blob() : null).then(b => { if (b) img.src = URL.createObjectURL(b); });
