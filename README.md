@@ -105,6 +105,17 @@ These three pages are the Director's own words, from the sheet's **About**, **Jo
 
 The site adds its own parts around them: the bank box after the visitor-pass paragraph and a privacy note on Join, the contact card on How it works, and links on from About. If a tab is missing or empty, the site's built-in wording (`about`, `join`, `howItWorks` in pages.js) is shown instead. `sample/` holds a copy of the tabs for when the site runs without the sheet: refresh it from the sheet when they change.
 
+## Player profiles
+
+Players fill in their own profile (playing since, plays, favourite shot and surface, racquet, strings, shoes, favourite player, best memory, goal, a fun fact and a photo) on the site, through a personal link. **Everything waits for the Director's approval**, text and photo alike: the site only ever shows approved profiles.
+
+- **Links:** on the checks page (or on a player's profile, once the checks page has been opened with the key), **Send link** makes a new personal link (`/#/me/<code>`) and opens WhatsApp to the player's number from the Players tab's **Phone** column (with no number there, WhatsApp opens with the message ready and the Director picks the chat). A new link cancels the old one, so it's also the reset. Only a hash of each code is stored. On public profiles, "Is this you? Get your profile link" WhatsApps the Director to ask for one.
+- **Approving:** the checks page lists what's waiting, with the new photo and the changed answers; **Approve** puts it live, **Reject** throws it away (the approved version stays up).
+- **Photos:** cropped to a circle and shrunk to 600×600 in the player's browser (which also drops the photo's hidden location data). The server keeps only real JPEGs under 450KB, under random names. Photos still waiting are only visible with the admin key.
+- **Limits:** answers have length limits and fixed choices, the consent box must be ticked, request bodies are capped at 700KB, and one address can save 10 times an hour.
+- **Storage:** `profiles.json` and `photos/` in `PROFILE_DIR` (default `./profiles`, git-ignored). **On the server this must be a persistent folder:** in Coolify, add Persistent Storage mounted at `/app/profiles`, or a redeploy loses every profile. Back that folder up with the server. `PROFILE_DIR=off` switches profiles off.
+- **Testing locally:** set `TEST_WHATSAPP` to your own number (e.g. `27821234567`) and every Send link goes there instead of to the player.
+
 ## Connecting the real sheet
 
 Set `SHEET_ID` (the long ID in the sheet's URL). Then either:

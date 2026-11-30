@@ -6,6 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const Ladder = require('./ladder.js');
+const Profiles = require('./profiles.js');
 
 const PORT = +process.env.PORT || 8419;
 const ROOT = __dirname;
@@ -21,6 +22,12 @@ const PAGE_TABS = { about: 'About', join: 'Join', how: 'How it Works' };
 // For trying the site out locally: DATA_DIR reads the tabs from CSV files in another folder instead of
 // sample/ (e.g. an export of the real sheet), and TODAY pretends it's another day (e.g. 2026-12-03).
 const DATA_DIR = process.env.DATA_DIR || '';
+// Player profiles (answers and photos) live here, outside the sheet. On the server this must be a
+// persistent folder (Coolify: Persistent Storage mounted at /app/profiles), or a redeploy loses them.
+// Locally it defaults to ./profiles. PROFILE_DIR=off switches profiles off.
+const PROFILE_DIR = process.env.PROFILE_DIR === 'off' ? '' : process.env.PROFILE_DIR || path.join(__dirname, 'profiles');
+// Local testing only: every "Send profile link" WhatsApp goes to this number instead of the player's.
+const TEST_WHATSAPP = process.env.TEST_WHATSAPP || '';
 const TODAY = /^\d{4}-\d{2}-\d{2}$/.test(process.env.TODAY || '') ? process.env.TODAY : '';
 
 // ---------- reading the sheet ----------
@@ -206,17 +213,108 @@ function send(res, status, body, type = 'application/json; charset=utf-8', heade
   res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body));
 }
 
+// ---------- player profiles ----------
+
+const profiles = PROFILE_DIR ? Profiles.makeStore(PROFILE_DIR) : null;
+const isAdmin = req => {
+  const k = String(req.headers['x-admin-key'] || '');
+  return !!ADMIN_KEY && k.length === ADMIN_KEY.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(ADMIN_KEY));
+};
+// The request body as JSON, refusing anything over the size limit (a photo plus the answers fits easily).
+const readJSON = (req, limit = 700 * 1024) => new Promise((resolve, reject) => {
+  let size = 0; const chunks = [];
+  req.on('data', c => { size += c.length; if (size > limit) { reject(Object.assign(new Error('Too big'), { status: 413 })); req.destroy(); } else chunks.push(c); });
+  req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')); } catch { reject(Object.assign(new Error('Not JSON'), { status: 400 })); } });
+  req.on('error', reject);
+});
+// Submissions from one address are capped (a handful an hour is plenty for real use).
+const hits = new Map();
+const tooMany = (ip, max = 10, perMs = 3600e3) => {
+  const now = Date.now(), list = (hits.get(ip) || []).filter(t => now - t < perMs);
+  list.push(now); hits.set(ip, list);
+  if (hits.size > 5000) hits.clear();
+  return list.length > max;
+};
+const clientIP = req => String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+// A player by their public key ("kyler-h"), in the current model.
+const byKey = (model, key) => [...model.players.values()].find(p => p.key === key) || null;
+// A South African number as WhatsApp wants it (27…), from 079 123 4567, +27 79 123 4567 and so on.
+const waNumber = phone => {
+  const d = String(phone || '').replace(/\D/g, '');
+  return d.startsWith('27') ? d : d.startsWith('0') ? `27${d.slice(1)}` : d;
+};
+// The site's own address, for the links Fin sends (behind Cloudflare and Coolify the original is forwarded).
+const siteURL = req => `${String(req.headers['x-forwarded-proto'] || '').split(',')[0] || (/^localhost|^127\.|^192\.168\./.test(req.headers.host || '') ? 'http' : 'https')}://${req.headers.host}`;
+
+async function profileRoutes(req, res, url) {
+  if (!profiles) return send(res, 404, { error: 'Profiles are switched off on this site' });
+  const parts = url.pathname.split('/').filter(Boolean); // api, me|admin, …
+  const d = await data();
+  // A player's own form: read what's there, or send a new version for Fin to approve.
+  if (parts[1] === 'me') {
+    const id = profiles.whoseLink(parts[2]);
+    const p = id && [...d.model.players.values()].find(x => x.id.toLowerCase() === id);
+    if (!p) return send(res, 404, { error: 'This profile link isn\'t valid any more. Ask the Ladder Director for a new one.' });
+    if (req.method === 'GET') {
+      const pend = profiles.pending(id), live = profiles.live(id);
+      const shown = pend || live || {};
+      return send(res, 200, { name: p.name, fields: Profiles.FIELDS, answers: Object.fromEntries(Profiles.FIELDS.map(f => [f.key, shown[f.key] || ''])), hasPhoto: !!shown.photo, photo: (live && live.photo && !pend) ? `/photos/${live.photo}` : '', waiting: !!pend });
+    }
+    if (req.method === 'POST') {
+      if (tooMany(clientIP(req))) return send(res, 429, { error: 'Too many saves from here just now. Try again in an hour.' });
+      const r = profiles.submit(id, await readJSON(req));
+      return r.ok ? send(res, 200, { ok: true }) : send(res, 400, { error: r.errors.join('. ') });
+    }
+  }
+  // The Ladder Director's side: what's waiting, approve or reject it, and make a player's link.
+  if (parts[1] === 'admin') {
+    if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+    if (req.method === 'GET' && parts[2] === 'profiles') {
+      const byId = new Map([...d.model.players.values()].map(p => [p.id.toLowerCase(), p]));
+      const waiting = profiles.waiting().map(w => ({ key: byId.get(w.id) ? byId.get(w.id).key : '', name: byId.get(w.id) ? byId.get(w.id).name : w.id, live: w.live, pending: w.pending })).filter(w => w.key);
+      const players = [...d.model.players.values()].filter(p => d.model.ladder.includes(p.id) || profiles.live(p.id))
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(p => ({ key: p.key, name: p.name, hasLink: profiles.hasLink(p.id), hasProfile: !!profiles.live(p.id), phone: !!(TEST_WHATSAPP || p.phone) }));
+      return send(res, 200, { fields: Profiles.FIELDS, waiting, players });
+    }
+    if (req.method === 'POST' && parts[2] === 'profiles' && ['approve', 'reject'].includes(parts[4])) {
+      const p = byKey(d.model, parts[3]);
+      if (!p) return send(res, 404, { error: 'No such player' });
+      const done = parts[4] === 'approve' ? profiles.approve(p.id) : profiles.reject(p.id);
+      return done ? send(res, 200, { ok: true }) : send(res, 404, { error: 'Nothing waiting for that player' });
+    }
+    if (req.method === 'POST' && parts[2] === 'link') {
+      // Making a link cancels the player's old one, so this is also how a lost or shared link is reset.
+      const p = byKey(d.model, parts[3]);
+      if (!p) return send(res, 404, { error: 'No such player' });
+      // With a number on the Players tab, WhatsApp opens on that player's chat; without one, it opens with the
+      // message ready and the Director picks the chat himself.
+      const number = waNumber(TEST_WHATSAPP || p.phone);
+      const link = `${siteURL(req)}/#/me/${profiles.newLink(p.id)}`;
+      const text = `Hi ${p.first.trim()}, here's your private link to set up your ${d.model.settings.ladderName} profile:\n${link}\nPlease don't share it: it's yours. You can use it any time to update your profile.`;
+      return send(res, 200, { link, whatsapp: `https://wa.me/${number}?text=${encodeURIComponent(text)}` });
+    }
+  }
+  return send(res, 404, { error: 'Not found' });
+}
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
+    if (url.pathname.startsWith('/api/me/') || url.pathname.startsWith('/api/admin/')) return await profileRoutes(req, res, url);
+    // Photos: approved ones for everyone; one still waiting only for the Director (to check before approving).
+    if (url.pathname.startsWith('/photos/') && profiles) {
+      const name = url.pathname.slice(8), file = profiles.photoFile(name);
+      if (!file || !(profiles.isLivePhoto(name) || isAdmin(req))) return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
+      return send(res, 200, fs.readFileSync(file), 'image/jpeg', { 'Cache-Control': profiles.isLivePhoto(name) ? 'public, max-age=31536000, immutable' : 'no-store' });
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Read only' });
     if (url.pathname === '/api/ladder') {
       const d = await data(url.searchParams.has('fresh'));
-      return send(res, 200, { ...d.view, stale: lastError ? true : undefined });
+      return send(res, 200, { ...d.view, players: withProfiles(d), stale: lastError ? true : undefined });
     }
     if (url.pathname === '/api/checks') {
-      const k = req.headers['x-admin-key'] || url.searchParams.get('k');
-      if (!ADMIN_KEY || k !== ADMIN_KEY) return send(res, 403, { error: 'Wrong key' });
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
       const d = await data(url.searchParams.has('fresh'));
       const off = (d.model.offNow || []).map(o => ({ name: o.name, from: o.from, until: o.until, at: o.at }));
       return send(res, 200, { source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined, warnings: d.model.warnings, off });
@@ -228,10 +326,23 @@ const server = http.createServer(async (req, res) => {
     const cacheControl = url.searchParams.has('v') ? 'public, max-age=31536000, immutable' : 'no-cache';
     return send(res, 200, fs.readFileSync(path.join(ROOT, url.pathname.slice(1))), type, { 'Cache-Control': cacheControl });
   } catch (e) {
+    if (e.status) return send(res, e.status, { error: e.status === 413 ? 'That was too big to save' : 'That couldn\'t be read' });
     console.error(e);
     return send(res, 503, { error: `Couldn't read the ladder sheet: ${e.message}` });
   }
 });
+
+// The public ladder with each player's approved profile added (looked up per request, so an approval
+// shows straight away).
+function withProfiles(d) {
+  if (!profiles) return d.view.players;
+  const out = { ...d.view.players };
+  for (const p of d.model.players.values()) {
+    const pub = Profiles.publicProfile(profiles.live(p.id));
+    if (pub && out[p.key]) out[p.key] = { ...out[p.key], profile: pub };
+  }
+  return out;
+}
 
 server.listen(PORT, () => {
   console.log(`Ladder on http://localhost:${PORT} (data: ${source}${source === 'sample' ? ', set SHEET_ID for the real sheet' : ''})${ADMIN_KEY ? '' : ' (checks page disabled: set ADMIN_KEY)'}`);

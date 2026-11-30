@@ -1,7 +1,9 @@
 FROM node:24-alpine
 WORKDIR /app
-COPY server.js ladder.js app.js pages.js index.html styles.css favicon.svg logo.webp ./
+COPY server.js ladder.js profiles.js app.js pages.js index.html styles.css favicon.svg logo.webp ./
 COPY sample ./sample
+# Player profiles are kept in /app/profiles: mount a persistent volume there (Coolify: Persistent Storage)
+RUN mkdir -p /app/profiles
 # Without SHEET_ID the site shows the made-up sample ladder. Set in Coolify:
 #   SHEET_ID                the ladder sheet's ID (from its URL)
 #   GOOGLE_SERVICE_ACCOUNT  optional: a service account key (JSON) the sheet is shared with, so the sheet can stay private

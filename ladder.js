@@ -237,6 +237,7 @@ function build(tabs, today) {
       entry: parseInt(r.entryposition, 10) || 0,
       range: parseInt(r.challengerange, 10) || 0, // set by the Director for a few players (e.g. 1): blank is the usual range
       passUntil: parseDate(r.visitorpassuntil || r.passuntil),
+      phone: r.phone || r.mobile || r.cell || '', // private: only for the Director's WhatsApp buttons, never sent to the site
       row: r._row,
     };
     if (!p.joined) warn('', `${first} ${last} has no Joined date`, `Players row ${r._row}`);

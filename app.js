@@ -106,10 +106,12 @@
   function render(navigated = true) {
     if (!D) return;
     const r = route();
+    // The 5-minute refresh mustn't wipe a profile form someone is filling in.
+    if (!navigated && r.page === 'me' && lastRoute === `me/${r.arg}`) return;
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
     const nav = r.page === 'rules' && r.arg === 'how-it-works' ? 'how' : { p: 'ladder', checks: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
-    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, checks };
+    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, checks, me: mePage };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
@@ -269,6 +271,7 @@
       ['Streak', s.streak > 0 ? `W${s.streak}` : s.streak < 0 ? `L${-s.streak}` : '–'],
     ];
     return `<a class="bill" href="#/p/${k}">
+      ${avatar(p, 'bill-photo')}
       <span class="bill-role">${role}</span>
       <span class="bill-rank">#${p.rank || '–'}</span>
       <span class="bill-name">${esc(p.name)}</span>
@@ -471,6 +474,7 @@
       body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${p.member ? 'Claremont member' : 'Visitor'}</span>${p.joined && p.joined > D.today ? `<span class="muted">joins ${shortDate(p.joined)}</span>` : D.startsOn ? `<span class="muted">starts ${shortDate(D.startsOn)}</span>` : !p.rank ? '<span class="muted">not on the ladder at the moment</span>' : p.joined ? `<span class="muted">on the ladder since ${shortDate(p.joined)}</span>` : ''}</div>
         ${p.frozen ? `<div class="banner frozen">❄ <b>${esc(p.frozen.label)}</b>${p.frozen.until ? ` until ${fmtDate(p.frozen.until)}` : ' (open-ended)'}. ${p.frozen.canIssue ? "Can't be challenged, but can still challenge." : "Can't be challenged or challenge."}${['injury', 'illness'].includes(p.frozen.reason) ? ' Injury breaks over 2 weeks cost places.' : ''}</div>` : ''}
         ${p.placementDue ? '<div class="banner new">New to the ladder: placement match due (one challenge, capped at #2, approved by the Director).</div>' : ''}
+        ${profileCard(k, p)}
         ${pend ? `<ul class="fixtures inline">${fixtureCard(pend)}</ul>` : ''}
         ${p.rank ? challengeBox(k) : ''}
         <div class="tiles">${tiles}</div>
@@ -564,10 +568,192 @@
       const off = (body.off || []).length ? `<h3 class="sub">Off the ladder</h3><ul class="record checks">${body.off.map(o => `<li><span class="when">${shortDate(o.from)}</span> ${esc(o.name)} <span class="muted">left #${o.at} · ${o.until ? `back on ${fmtDate(o.until)}, at #${o.at}` : 'until further notice'}</span></li>`).join('')}</ul><h3 class="sub">Checks</h3>` : '';
       out.innerHTML = `<p class="foot-note">Read from ${body.source === 'sample' ? 'the sample data' : 'the sheet'} at ${new Date(body.loadedAt).toLocaleTimeString('en-ZA')}. ${body.error ? `Last read failed: ${esc(body.error)}` : ''}</p>` + off +
         (body.warnings.length ? `<ul class="record checks">${body.warnings.map(w => `<li><span class="when">${shortDate(w.date)}</span> ${esc(w.text)} <span class="muted">${esc(w.where)}</span></li>`).join('')}</ul>`
-          : '<p class="empty">All clear: nothing in the sheet breaks the rules.</p>');
+          : '<p class="empty">All clear: nothing in the sheet breaks the rules.</p>') + '<div id="pf-admin"></div>';
+      profileAdmin($('#pf-admin'), k);
     };
     $('#keyform').addEventListener('submit', e => { e.preventDefault(); show($('#key').value); });
     if (key) show(key);
+  }
+
+  // ---------- player profiles ----------
+  // Players fill in their own profile through a personal link from the Ladder Director (#/me/<code>).
+  // Everything they send waits for his approval; the site only ever shows approved profiles.
+
+  const adminKey = () => { try { return sessionStorage.getItem('ladder-key') || ''; } catch { return ''; } };
+  const PROFILE_ROWS = [['since', 'Playing since'], ['plays', 'Plays'], ['shot', 'Favourite shot'], ['surface', 'Favourite surface'], ['racquet', 'Racquet'], ['strings', 'Strings'], ['shoes', 'Shoes'], ['idol', 'Favourite player']];
+  const playsText = pr => [pr.hand, pr.backhand && `${pr.backhand.toLowerCase()} backhand`].filter(Boolean).join(', ');
+  const avatar = (p, cls = '') => p.profile && p.profile.photo ? `<img class="avatar ${cls}" src="${esc(p.profile.photo)}" alt="" loading="lazy">` : '';
+
+  function profileCard(k, p) {
+    const pr = p.profile || {};
+    const rows = PROFILE_ROWS.map(([key, label]) => [label, key === 'plays' ? playsText(pr) : pr[key]]).filter(([, v]) => v);
+    const words = [['memory', 'Best tennis memory'], ['goal', 'Goal for this season'], ['fact', "Something people don't know"]].filter(([key]) => pr[key]);
+    const askMine = `Hi ${first()}, it's ${p.name}. Please could you send me my link to fill in my ladder profile?`;
+    const btns = `<p class="profile-links">${adminKey() ? `<button type="button" class="btn small-btn" data-send-link="${k}">Send ${esc(p.name)} a profile link</button> ` : ''}<a class="linkish" target="_blank" rel="noopener" href="${wa(askMine)}">${p.profile ? 'Is this you? Ask for your link to update your profile' : 'Is this you? Get your profile link'}</a></p>`;
+    if (!rows.length && !words.length && !pr.photo) return btns;
+    return `<div class="pcard">
+      ${pr.photo ? `<img class="pcard-photo" src="${esc(pr.photo)}" alt="${esc(p.name)}">` : ''}
+      <div class="pcard-body">
+        ${rows.length ? `<dl class="pcard-facts">${rows.map(([l, v]) => `<div><dt>${l}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+        ${words.map(([key, label]) => `<p class="pcard-words"><b>${label}</b> ${esc(pr[key])}</p>`).join('')}
+      </div>
+    </div>${btns}`;
+  }
+
+  // The Director's "Send profile link": makes a new link (cancelling the player's old one) and opens WhatsApp.
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-send-link]');
+    if (!b) return;
+    // Open the WhatsApp tab now, inside the click, so the browser doesn't block it as a pop-up.
+    const win = window.open('', '_blank');
+    b.disabled = true; const label = b.textContent; b.textContent = 'Making the link…';
+    try {
+      const res = await fetch(`/api/admin/link/${encodeURIComponent(b.dataset.sendLink)}`, { method: 'POST', headers: { 'x-admin-key': adminKey() } });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error);
+      if (win) win.location.href = body.whatsapp; else location.href = body.whatsapp;
+      b.textContent = 'Link sent? A new one cancels the old';
+    } catch (err) {
+      if (win) win.close();
+      alert(err.message || 'That didn\'t work');
+      b.textContent = label;
+    } finally { b.disabled = false; }
+  });
+
+  // A photo picker that crops to a circle: drag to move, slide to zoom. Gives back a 600×600 JPEG, made in
+  // the browser, so the original (and its hidden location data) never leaves the phone.
+  function cropper(box) {
+    const S = 260;
+    box.innerHTML = `<div class="crop"><canvas width="${S * 2}" height="${S * 2}" style="width:${S}px;height:${S}px"></canvas>
+      <label class="crop-zoom">Zoom <input type="range" min="1" max="3" step="0.01" value="1"></label></div>`;
+    const cv = box.querySelector('canvas'), ctx = cv.getContext('2d'), zoom = box.querySelector('input');
+    let img = null, z = 1, x = 0, y = 0, base = 1, drag = null;
+    const clamp = () => { const w = img.width * base * z, h = img.height * base * z; x = Math.min(0, Math.max(S - w, x)); y = Math.min(0, Math.max(S - h, y)); };
+    const draw = () => {
+      ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, S, S);
+      ctx.drawImage(img, x, y, img.width * base * z, img.height * base * z);
+      ctx.fillStyle = 'rgba(16,37,26,.55)'; ctx.beginPath(); ctx.rect(0, 0, S, S); ctx.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2, true); ctx.fill();
+    };
+    zoom.addEventListener('input', () => {
+      const old = z; z = +zoom.value;
+      x = S / 2 - (S / 2 - x) * (z / old); y = S / 2 - (S / 2 - y) * (z / old); clamp(); draw();
+    });
+    cv.addEventListener('pointerdown', ev => { if (!img) return; drag = { px: ev.clientX, py: ev.clientY, x, y }; cv.setPointerCapture(ev.pointerId); });
+    cv.addEventListener('pointermove', ev => { if (!drag) return; x = drag.x + ev.clientX - drag.px; y = drag.y + ev.clientY - drag.py; clamp(); draw(); });
+    cv.addEventListener('pointerup', () => { drag = null; });
+    return {
+      load(file) {
+        return new Promise((ok, fail) => {
+          const u = URL.createObjectURL(file), im = new Image();
+          im.onload = () => { img = im; base = Math.max(S / im.width, S / im.height); z = 1; zoom.value = 1; x = (S - im.width * base) / 2; y = (S - im.height * base) / 2; draw(); box.hidden = false; ok(); };
+          im.onerror = () => fail(new Error("That photo couldn't be opened: try a JPEG or PNG"));
+          im.src = u;
+        });
+      },
+      has: () => !!img,
+      result() {
+        const out = document.createElement('canvas'); out.width = out.height = 600;
+        const o = out.getContext('2d'), k = 600 / S;
+        o.fillStyle = '#fff'; o.fillRect(0, 0, 600, 600);
+        o.drawImage(img, x * k, y * k, img.width * base * z * k, img.height * base * z * k);
+        for (const q of [0.86, 0.75, 0.62]) { const d = out.toDataURL('image/jpeg', q); if (d.length < 560000) return d; }
+        return out.toDataURL('image/jpeg', 0.5);
+      },
+    };
+  }
+
+  // The player's own form, opened from their personal link.
+  async function mePage(r) {
+    main.innerHTML = panel({ kicker: 'Your profile', title: 'Loading…', body: '<p class="empty">Loading your profile…</p>' });
+    const res = await fetch(`/api/me/${encodeURIComponent(r.arg)}`);
+    const d = await res.json();
+    if (!res.ok) { main.innerHTML = panel({ kicker: 'Your profile', title: 'Link not working', body: `<p class="empty">${esc(d.error)}</p>` }); return; }
+    const field = f => {
+      const v = d.answers[f.key] || '';
+      const input = f.choices ? `<select name="${f.key}"><option value="">–</option>${f.choices.map(c => `<option${c === v ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>`
+        : f.long ? `<textarea name="${f.key}" maxlength="${f.max}" rows="3">${esc(v)}</textarea>`
+        : `<input name="${f.key}" value="${esc(v)}" maxlength="${f.max}" ${f.year ? 'inputmode="numeric" pattern="[0-9]{4}"' : ''} placeholder="${esc(f.hint || '')}">`;
+      return `<label class="pf-field${f.long ? ' wide' : ''}"><span>${esc(f.label)}</span>${input}</label>`;
+    };
+    main.innerHTML = panel({
+      kicker: 'Your profile', title: esc(d.name), cls: 'paper',
+      body: `<form class="pform" id="pform">
+        ${d.waiting ? `<div class="banner new">Your last changes are waiting for ${esc(first())} to approve. Saving again replaces them.</div>` : ''}
+        <p class="muted">Fill in as much or as little as you like. Everything you save is checked by ${esc(first())}, the Ladder Director, before it appears on your profile.</p>
+        <div class="pf-photo">
+          ${d.photo ? `<img class="pf-current" src="${esc(d.photo)}" alt="Your photo">` : d.hasPhoto ? '<p class="muted">Your photo is waiting for approval.</p>' : ''}
+          <label class="btn ghost small-btn">${d.hasPhoto ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" id="pf-file" hidden></label>
+          ${d.hasPhoto ? '<label class="pf-remove"><input type="checkbox" id="pf-remove"> Remove my photo</label>' : ''}
+          <p class="small muted">A clear head-and-shoulders photo works best. Drag it into the circle and zoom to fit.</p>
+          <div id="pf-crop" hidden></div>
+        </div>
+        <div class="pf-grid">${d.fields.map(field).join('')}</div>
+        <label class="pf-consent"><input type="checkbox" id="pf-consent"> I'm happy for this to appear on the public ladder website. If I'm under 18, a parent or guardian has agreed.</label>
+        <p class="pf-error" id="pf-error" hidden></p>
+        <p><button class="btn" type="submit">Save for approval</button></p>
+      </form>`,
+    });
+    const crop = cropper($('#pf-crop'));
+    $('#pf-file').addEventListener('change', async e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try { await crop.load(f); if ($('#pf-remove')) $('#pf-remove').checked = false; } catch (err) { showErr(err.message); }
+    });
+    const showErr = t => { const el = $('#pf-error'); el.textContent = t; el.hidden = !t; };
+    $('#pform').addEventListener('submit', async e => {
+      e.preventDefault();
+      showErr('');
+      const form = new FormData(e.target);
+      const body = Object.fromEntries(d.fields.map(f => [f.key, String(form.get(f.key) || '')]));
+      body.consent = $('#pf-consent').checked;
+      if (!body.consent) { showErr("Tick the box to say you're happy for this to appear on the website."); return; }
+      if (crop.has()) body.photo = crop.result();
+      if ($('#pf-remove') && $('#pf-remove').checked) body.removePhoto = true;
+      const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Saving…';
+      try {
+        const res2 = await fetch(`/api/me/${encodeURIComponent(r.arg)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const out = await res2.json();
+        if (!res2.ok) throw new Error(out.error);
+        main.innerHTML = panel({ kicker: 'Your profile', title: 'Saved, thank you', cls: 'paper', body: `<p>${esc(first())} will check it and it will appear on your profile once he approves it.</p><p>You can use your link again any time to make changes. <a href="#/">Back to the ladder</a></p>` });
+      } catch (err) {
+        showErr(err instanceof TypeError ? "That didn't save: check your connection and try again." : err.message || "That didn't save. Try again.");
+        btn.disabled = false; btn.textContent = 'Save for approval';
+      }
+    });
+  }
+
+  // On the Director's checks page: profiles waiting for approval, and the players' link buttons.
+  async function profileAdmin(box, k) {
+    const res = await fetch('/api/admin/profiles', { headers: { 'x-admin-key': k } });
+    if (!res.ok) { box.innerHTML = ''; return; }
+    const d = await res.json();
+    const label = Object.fromEntries(d.fields.map(f => [f.key, f.label]));
+    const diff = w => {
+      const keys = d.fields.map(f => f.key).filter(key => (w.pending[key] || '') !== ((w.live || {})[key] || ''));
+      return keys.length ? `<dl class="pf-diff">${keys.map(key => `<div><dt>${esc(label[key])}</dt><dd>${w.pending[key] ? esc(w.pending[key]) : '<i>(removed)</i>'}${w.live && w.live[key] ? `<s>${esc(w.live[key])}</s>` : ''}</dd></div>`).join('')}</dl>` : '<p class="muted">No changes to the answers.</p>';
+    };
+    box.innerHTML = `<h3 class="sub">Profiles waiting for approval</h3>
+      ${d.waiting.length ? `<ul class="pf-waiting">${d.waiting.map(w => `<li data-key="${esc(w.key)}">
+        <div class="pf-who"><b>${esc(w.name)}</b> <span class="muted">sent ${new Date(w.pending.submitted).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></div>
+        ${w.pending.photo !== ((w.live || {}).photo || '') ? (w.pending.photo ? `<img class="pf-check-photo" data-photo="${esc(w.pending.photo)}" alt="New photo">` : '<p class="muted">Photo removed.</p>') : ''}
+        ${diff(w)}
+        <p><button class="btn small-btn" type="button" data-approve="${esc(w.key)}">Approve</button> <button class="btn ghost small-btn" type="button" data-reject="${esc(w.key)}">Reject</button></p>
+      </li>`).join('')}</ul>` : '<p class="empty">Nothing waiting.</p>'}
+      <h3 class="sub">Profile links</h3>
+      <p class="small muted">Send a player their personal link on WhatsApp. Sending a new one cancels their old one, so it's also how to reset a lost link.</p>
+      <ul class="pf-links">${d.players.map(p => `<li><a href="#/p/${esc(p.key)}">${esc(p.name)}</a> <span class="muted">${p.hasProfile ? 'profile up' : p.hasLink ? 'link sent' : ''}${p.phone ? '' : `${p.hasProfile || p.hasLink ? ' · ' : ''}no number: you pick the chat`}</span><button type="button" class="btn ghost small-btn" data-send-link="${esc(p.key)}">${p.hasLink ? 'Send a new link' : 'Send link'}</button></li>`).join('')}</ul>`;
+    // Photos waiting for approval aren't public: fetch them with the key.
+    for (const img of box.querySelectorAll('[data-photo]')) {
+      fetch(`/photos/${img.dataset.photo}`, { headers: { 'x-admin-key': k } }).then(r => r.ok ? r.blob() : null).then(b => { if (b) img.src = URL.createObjectURL(b); });
+    }
+    box.onclick = async e => {
+      const b = e.target.closest('[data-approve],[data-reject]');
+      if (!b) return;
+      const key = b.dataset.approve || b.dataset.reject, act = b.dataset.approve ? 'approve' : 'reject';
+      b.disabled = true;
+      const r2 = await fetch(`/api/admin/profiles/${encodeURIComponent(key)}/${act}`, { method: 'POST', headers: { 'x-admin-key': k } });
+      if (r2.ok) { await profileAdmin(box, k); load(); } else { b.disabled = false; alert('That didn\'t work'); }
+    };
   }
 
   load();

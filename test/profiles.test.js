@@ -1,0 +1,87 @@
+// node --test test/profiles.test.js
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { makeStore, publicProfile } = require('../profiles.js');
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'profiles-'));
+// A tiny but real JPEG header, padded past the minimum size.
+const jpeg = n => `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(n, 1)]).toString('base64')}`;
+const files = dir => fs.readdirSync(path.join(dir, 'photos'));
+
+test('a link opens only its own player, and a new link cancels the old one', () => {
+  const s = makeStore(tmp());
+  const a = s.newLink('Kyler Hugo'), b = s.newLink('Usman Kushimo');
+  assert.strictEqual(s.whoseLink(a), 'kyler hugo');
+  assert.strictEqual(s.whoseLink(b), 'usman kushimo');
+  assert.strictEqual(s.whoseLink('x'.repeat(32)), null);
+  assert.strictEqual(s.whoseLink('../../etc/passwd'), null);
+  const a2 = s.newLink('Kyler Hugo');
+  assert.strictEqual(s.whoseLink(a), null);
+  assert.strictEqual(s.whoseLink(a2), 'kyler hugo');
+});
+
+test('links are stored as hashes, not the codes themselves', () => {
+  const dir = tmp(); const s = makeStore(dir);
+  const code = s.newLink('Kyler Hugo');
+  assert.ok(!fs.readFileSync(path.join(dir, 'profiles.json'), 'utf8').includes(code));
+});
+
+test('everything waits for approval, and only approved profiles are public', () => {
+  const dir = tmp(); const s = makeStore(dir);
+  assert.deepStrictEqual(s.submit('Kyler Hugo', { racquet: 'Babolat Pure Aero', hand: 'Left-handed', consent: true, photo: jpeg(5000) }), { ok: true });
+  assert.strictEqual(s.live('Kyler Hugo'), null);
+  assert.strictEqual(s.waiting().length, 1);
+  const photo = s.pending('Kyler Hugo').photo;
+  assert.match(photo, /^[a-f0-9]{24}\.jpg$/);
+  assert.strictEqual(s.isLivePhoto(photo), false);
+  assert.ok(s.approve('Kyler Hugo'));
+  assert.strictEqual(s.live('Kyler Hugo').racquet, 'Babolat Pure Aero');
+  assert.strictEqual(s.isLivePhoto(photo), true);
+  assert.deepStrictEqual(publicProfile(s.live('Kyler Hugo')), { hand: 'Left-handed', racquet: 'Babolat Pure Aero', photo: `/photos/${photo}` });
+  // A change waits too, while the approved version stays up.
+  s.submit('Kyler Hugo', { racquet: 'Something rude', consent: true });
+  assert.strictEqual(s.live('Kyler Hugo').racquet, 'Babolat Pure Aero');
+  assert.ok(s.reject('Kyler Hugo'));
+  assert.strictEqual(s.live('Kyler Hugo').racquet, 'Babolat Pure Aero');
+  assert.strictEqual(s.pending('Kyler Hugo'), null);
+  assert.deepStrictEqual(files(dir), [photo]); // the approved photo is kept
+});
+
+test('a replaced or rejected photo is deleted from disk', async () => {
+  const dir = tmp(); const s = makeStore(dir);
+  s.submit('Kyler Hugo', { consent: true, photo: jpeg(5000) }); s.approve('Kyler Hugo');
+  const first = s.live('Kyler Hugo').photo;
+  s.submit('Kyler Hugo', { consent: true, photo: jpeg(6000) });
+  const second = s.pending('Kyler Hugo').photo;
+  s.submit('Kyler Hugo', { consent: true, photo: jpeg(7000) }); // replaces the waiting one
+  await new Promise(r => setTimeout(r, 50));
+  assert.ok(!files(dir).includes(second));
+  s.approve('Kyler Hugo');
+  await new Promise(r => setTimeout(r, 50));
+  assert.ok(!files(dir).includes(first));
+  assert.deepStrictEqual(files(dir), [s.live('Kyler Hugo').photo]);
+});
+
+test('submissions are checked: consent, choices, years, lengths, and real JPEGs only', () => {
+  const s = makeStore(tmp());
+  const err = body => { const r = s.submit('X Y', body); return r.ok ? '' : r.errors.join(' | '); };
+  assert.match(err({ racquet: 'Head' }), /Tick the box/);
+  assert.match(err({ consent: true, hand: 'Both' }), /pick one/);
+  assert.match(err({ consent: true, since: '1890' }), /a year/);
+  assert.match(err({ consent: true, racquet: 'x'.repeat(61) }), /60 characters/);
+  assert.match(err({ consent: true, photo: 'data:image/png;base64,iVBORw0KGgo=' }), /couldn't be read/);
+  assert.match(err({ consent: true, photo: `data:image/jpeg;base64,${Buffer.from('<script>alert(1)</script>'.repeat(60)).toString('base64')}` }), /couldn't be read/);
+  assert.match(err({ consent: true, photo: jpeg(500 * 1024) }), /too big/);
+  assert.strictEqual(err({ consent: true, unknown: 'ignored', racquet: '  Wilson   Blade ' }), '');
+  assert.strictEqual(s.pending('X Y').racquet, 'Wilson Blade');
+  assert.strictEqual(s.pending('X Y').unknown, undefined);
+});
+
+test('photo names are checked before any file is touched', () => {
+  const s = makeStore(tmp());
+  assert.strictEqual(s.photoFile('../profiles.json'), null);
+  assert.strictEqual(s.photoFile('abc.jpg'), null);
+});
