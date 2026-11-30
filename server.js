@@ -218,7 +218,8 @@ const server = http.createServer(async (req, res) => {
       const k = req.headers['x-admin-key'] || url.searchParams.get('k');
       if (!ADMIN_KEY || k !== ADMIN_KEY) return send(res, 403, { error: 'Wrong key' });
       const d = await data(url.searchParams.has('fresh'));
-      return send(res, 200, { source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined, warnings: d.model.warnings });
+      const off = (d.model.offNow || []).map(o => ({ name: o.name, from: o.from, until: o.until, at: o.at }));
+      return send(res, 200, { source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined, warnings: d.model.warnings, off });
     }
     if (url.pathname === '/health') return send(res, 200, { ok: true });
     if (url.pathname === '/' || url.pathname === '/index.html') return send(res, 200, indexHTML(), 'text/html; charset=utf-8');

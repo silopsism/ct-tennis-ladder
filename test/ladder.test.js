@@ -172,6 +172,39 @@ test('Placements From: late entries before it are slotted in by the Director, wi
   assert.strictEqual(m.placementDue.has('P12'), true);
 });
 
+test('Off ladder: quietly off from the From date, back at the same place on the To date', () => {
+  const off = (to) => [[P(8), 'Off ladder', '2026-12-05', to, 'TRUE']];
+  const matches = [['2026-10-20', P(8), P(6), P(8), '6-4 6-4', 'Challenge'], ['2026-12-12', P(10), P(9), P(10), '6-3 6-3', 'Challenge']];
+  // Before: P8 leapfrogged P6 in October, so P8 is #6.
+  let m = L.build(tabs({ matches, freezes: off('2026-12-21') }), '2026-12-04');
+  assert.strictEqual(m.ladder.indexOf(P(8)) + 1, 6);
+  // While off: everyone below moves up, nothing is said in public, and the match history stays.
+  m = L.build(tabs({ matches, freezes: off('2026-12-21') }), '2026-12-15');
+  assert.strictEqual(m.ladder.includes(P(8)), false);
+  assert.deepStrictEqual(order(m), [1, 2, 3, 4, 5, 6, 7, 10, 9]);
+  assert.strictEqual(m.movements.some(x => x.id === P(8)), true); // only the October climb, nothing about leaving
+  assert.strictEqual(m.movements.some(x => /left|off/i.test(x.text)), false);
+  assert.strictEqual(m.record.get(P(8)).length, 0);
+  assert.strictEqual(m.stats.get(P(8)).wins, 1);
+  assert.deepStrictEqual(m.offNow.map(o => [o.id, o.at, o.until]), [[P(8), 6, '2026-12-21']]);
+  const v = L.publicView(m);
+  assert.ok(!v.players['first8-l'].rank);
+  assert.strictEqual(v.ladder.includes('first8-l'), false);
+  // Back on the To date at #6, everyone from there down one.
+  m = L.build(tabs({ matches, freezes: off('2026-12-21') }), '2026-12-21');
+  assert.deepStrictEqual(order(m), [1, 2, 3, 4, 5, 8, 6, 7, 10, 9]);
+  assert.strictEqual(m.offNow.length, 0);
+  // A blank To keeps them off; a Move to on the return day still decides where they go.
+  m = L.build(tabs({ matches, freezes: off('') }), '2027-02-01');
+  assert.strictEqual(m.ladder.includes(P(8)), false);
+  m = L.build(tabs({ matches, freezes: off('2026-12-21'), adjustments: [['2026-12-21', P(8), 'Move to', 9, 'Back']] }), '2026-12-22');
+  assert.strictEqual(m.ladder.indexOf(P(8)) + 1, 9);
+  // Unticked, it does nothing (but the Director is told).
+  m = L.build(tabs({ matches, freezes: [[P(8), 'Off ladder', '2026-12-05', '', 'FALSE']] }), '2026-12-15');
+  assert.strictEqual(m.ladder.includes(P(8)), true);
+  assert.ok(m.warnings.some(w => /isn't ticked Approved/.test(w.text)));
+});
+
 test('Move rows on the same date land exactly where written, in any row order', () => {
   const adjustments = [
     ['2026-10-05', P(1), 'Move to', 3, 'Reseed'],

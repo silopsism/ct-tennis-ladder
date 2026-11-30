@@ -53,6 +53,10 @@ const FREEZES = {
   tsa: { label: 'TSA tournament', canIssue: true },
   clubchamps: { label: 'Club Champs', canIssue: true },
   other: { label: 'Unavailable', canIssue: false },
+  // Off ladder: the Director takes a player off, quietly, for any reason. From the From date they're not on
+  // the ladder (everyone below moves up one); on the To date they're back at the place they left. Their
+  // history stays, and nothing is said in public.
+  off: { label: 'Off the ladder', canIssue: false, off: true },
 };
 
 const OPEN_STATUSES = new Set(['open', 'confirmed', 'rain']);
@@ -115,6 +119,7 @@ function matchType(v) {
 
 function freezeReason(v) {
   const s = clean(v).toLowerCase();
+  if (/off ?(the )?ladder|suspend|inactive|hidden|hide|remove|withdraw/.test(s)) return 'off';
   if (/festive|christmas|xmas/.test(s)) return 'festive';
   if (/holiday|leave|travel|away/.test(s)) return 'holiday';
   if (/injur/.test(s)) return 'injury';
@@ -273,7 +278,9 @@ function build(tabs, today) {
     if (f.to && f.to < f.from) warn(f.from, `Freeze for ${players.get(id).name} ends before it starts`, `Freezes row ${r._row}`);
     freezes.push(f);
   }
-  const frozenOn = (id, date) => freezes.find(f => f.approved && f.id === id && f.from <= date && (!f.to || f.to >= date));
+  // Off-ladder rows aren't freezes on the ladder: the player is taken off it instead (see 'off' below).
+  const frozenOn = (id, date) => freezes.find(f => f.approved && !FREEZES[f.reason].off && f.id === id && f.from <= date && (!f.to || f.to >= date));
+  const offs = freezes.filter(f => f.approved && FREEZES[f.reason].off);
 
   // Holiday allowance: 14 days, once every 6 months (the festive break doesn't count).
   const holidays = freezes.filter(f => f.approved && f.reason === 'holiday').sort((a, b) => a.from.localeCompare(b.from));
@@ -378,6 +385,12 @@ function build(tabs, today) {
       if (spots) events.push({ date: d, order: 2, sub: f.row, kind: 'decay', f, spots, weeks: settings.injuryGraceDays * k / 7 });
     }
   }
+  // Off ladder: off at the start of the From day; back at the start of the To day, before that day's Move
+  // rows, so a Move to on the return day still decides where they go.
+  for (const f of offs) {
+    events.push({ date: f.from, order: 0.5, sub: f.row, kind: 'off', f });
+    if (f.to) events.push({ date: f.to, order: 0.6, sub: f.row, kind: 'back', f });
+  }
   for (const c of challenges) events.push({ date: c.issued, order: 4, sub: c.row, kind: 'issue', c }); // after that day's results
   for (const m of matches) events.push({ date: m.date, order: 3, sub: m.row, kind: 'match', m });
   for (const e of events) if (e.kind === 'match' && e.date > today) warn(e.date, 'Match is dated in the future, so it is left out for now', `Matches row ${e.m.row}`);
@@ -394,6 +407,7 @@ function build(tabs, today) {
   const lastMet = new Map(); // "a|b" → date of last counted match or challenge between them
   const pair = (a, b) => [a, b].sort().join('|');
   const placementUsed = new Set();
+  const offAt = new Map(); // player taken off the ladder → the place they left, for their return
   const nm = id => players.get(id).name;
   // Title Shot (rules): consecutive ladder wins, reset by a loss or by dropping from #2 to below it.
   const titleRun = new Map();
@@ -443,6 +457,14 @@ function build(tabs, today) {
       if (settings.launchDate && p.joined > settings.launchDate) {
         movements.push({ date: d, kind: 'join', id: p.id, text: `joined at #${at + 1}` });
       }
+    } else if (e.kind === 'off') {
+      // Quietly: no movement line and nothing on the player's public record.
+      const r = rankOf(e.f.id);
+      if (r) { ladder.splice(r - 1, 1); offAt.set(e.f.id, r); }
+    } else if (e.kind === 'back') {
+      const at = offAt.get(e.f.id);
+      if (at && !rankOf(e.f.id)) ladder.splice(Math.min(at - 1, ladder.length), 0, e.f.id);
+      offAt.delete(e.f.id);
     } else if (e.kind === 'leave') {
       const r = rankOf(e.a.id);
       if (r) { ladder.splice(r - 1, 1); movements.push({ date: d, kind: 'leave', id: e.a.id, text: `left the ladder (was #${r})` }); }
@@ -482,7 +504,11 @@ function build(tabs, today) {
     } else if (e.kind === 'issue') {
       const c = e.c, where = `Challenges row ${c.row}`;
       const cr = rankOf(c.challenger), dr = rankOf(c.defender);
-      if (!cr || !dr) { warn(d, `${nm(c.challenger)} v ${nm(c.defender)}: one of them isn't on the ladder yet`, where); continue; }
+      if (!cr || !dr) {
+        const off = [c.challenger, c.defender].find(id => offAt.has(id));
+        warn(d, off ? `${nm(c.challenger)} v ${nm(c.defender)}: ${nm(off)} is off the ladder` : `${nm(c.challenger)} v ${nm(c.defender)}: one of them isn't on the ladder yet`, where);
+        continue;
+      }
       if (c.status === 'cancelled') continue;
       const isPlacement = !placementUsed.has(c.challenger) && needsPlacement(c.challenger);
       if (dr >= cr) warn(d, `${nm(c.challenger)} (#${cr}) challenged ${nm(c.defender)} (#${dr}), who isn't above them`, where);
@@ -561,8 +587,16 @@ function build(tabs, today) {
     if (c.deadline < today) warn(c.deadline, `${nm(c.challenger)} v ${nm(c.defender)} is past its ${c.status === 'rain' ? 'rain' : settings.matchWindowDays + '-day'} window (${c.deadline})`, `Challenges row ${c.row}`);
   }
   for (const f of freezes.filter(f => !f.approved && (!f.to || f.to >= today))) {
-    warn(f.from, `${nm(f.id)} asked for a ${FREEZES[f.reason].label.toLowerCase()} freeze from ${f.from}${f.to ? ` to ${f.to}` : ''}: not approved yet`, `Freezes row ${f.row}`);
+    warn(f.from, FREEZES[f.reason].off
+      ? `${nm(f.id)} is down to come off the ladder from ${f.from}, but the row isn't ticked Approved`
+      : `${nm(f.id)} asked for a ${FREEZES[f.reason].label.toLowerCase()} freeze from ${f.from}${f.to ? ` to ${f.to}` : ''}: not approved yet`, `Freezes row ${f.row}`);
   }
+  // Who is off the ladder today, for the Director's checks page (never shown in public).
+  const offNow = [...offAt].map(([id, at]) => {
+    const f = offs.filter(x => x.id === id && x.from <= today).sort((a, b) => b.from.localeCompare(a.from))[0];
+    if (pending[id]) warn(today, `${nm(id)} is off the ladder but has a challenge open: cancel it, or record the result`, f ? `Freezes row ${f.row}` : '');
+    return { id, name: nm(id), from: f ? f.from : '', until: f ? f.to : '', at };
+  });
 
   const frozenNow = new Map();
   for (const id of ladder) {
@@ -577,7 +611,7 @@ function build(tabs, today) {
   }
 
   warnings.sort((a, b) => b.date.localeCompare(a.date));
-  return { settings, players, ladder, matches, challenges, freezes, frozenNow, pending, lastIssued, lastMet, history, record, movements, stats, placementDue, titleRun, warnings, today };
+  return { settings, players, ladder, matches, challenges, freezes, frozenNow, pending, lastIssued, lastMet, history, record, movements, stats, placementDue, titleRun, offNow, warnings, today };
 }
 
 // ---------- stats ----------

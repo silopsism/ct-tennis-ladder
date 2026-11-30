@@ -468,7 +468,7 @@
       title: esc(p.name),
       cls: 'profile',
       tools: `<div class="big-rank${p.rank ? '' : ' off'}"><span>${p.rank ? `#${p.rank}` : 'Off'}</span><small>${p.rank ? moveTag(p.rank, p.rank30, 'in 30 days') + ' 30 days' : 'the ladder'}</small></div>`,
-      body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${p.member ? 'Claremont member' : 'Visitor'}</span>${p.joined ? `<span class="muted">${p.joined > D.today ? 'joins' : D.startsOn ? 'starts' : 'on the ladder since'} ${shortDate(p.joined)}</span>` : ''}</div>
+      body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${p.member ? 'Claremont member' : 'Visitor'}</span>${p.joined && p.joined > D.today ? `<span class="muted">joins ${shortDate(p.joined)}</span>` : D.startsOn ? `<span class="muted">starts ${shortDate(D.startsOn)}</span>` : !p.rank ? '<span class="muted">not on the ladder at the moment</span>' : p.joined ? `<span class="muted">on the ladder since ${shortDate(p.joined)}</span>` : ''}</div>
         ${p.frozen ? `<div class="banner frozen">❄ <b>${esc(p.frozen.label)}</b>${p.frozen.until ? ` until ${fmtDate(p.frozen.until)}` : ' (open-ended)'}. ${p.frozen.canIssue ? "Can't be challenged, but can still challenge." : "Can't be challenged or challenge."}${['injury', 'illness'].includes(p.frozen.reason) ? ' Injury breaks over 2 weeks cost places.' : ''}</div>` : ''}
         ${p.placementDue ? '<div class="banner new">New to the ladder: placement match due (one challenge, capped at #2, approved by the Director).</div>' : ''}
         ${pend ? `<ul class="fixtures inline">${fixtureCard(pend)}</ul>` : ''}
@@ -560,7 +560,9 @@
       const body = await res.json();
       if (!res.ok) { out.innerHTML = `<p class="empty">${esc(body.error)}</p>`; return; }
       try { sessionStorage.setItem('ladder-key', k); } catch { /* fine */ }
-      out.innerHTML = `<p class="foot-note">Read from ${body.source === 'sample' ? 'the sample data' : 'the sheet'} at ${new Date(body.loadedAt).toLocaleTimeString('en-ZA')}. ${body.error ? `Last read failed: ${esc(body.error)}` : ''}</p>` +
+      // Who is off the ladder (Freezes rows with reason Off ladder): private to this page.
+      const off = (body.off || []).length ? `<h3 class="sub">Off the ladder</h3><ul class="record checks">${body.off.map(o => `<li><span class="when">${shortDate(o.from)}</span> ${esc(o.name)} <span class="muted">left #${o.at} · ${o.until ? `back on ${fmtDate(o.until)}, at #${o.at}` : 'until further notice'}</span></li>`).join('')}</ul><h3 class="sub">Checks</h3>` : '';
+      out.innerHTML = `<p class="foot-note">Read from ${body.source === 'sample' ? 'the sample data' : 'the sheet'} at ${new Date(body.loadedAt).toLocaleTimeString('en-ZA')}. ${body.error ? `Last read failed: ${esc(body.error)}` : ''}</p>` + off +
         (body.warnings.length ? `<ul class="record checks">${body.warnings.map(w => `<li><span class="when">${shortDate(w.date)}</span> ${esc(w.text)} <span class="muted">${esc(w.where)}</span></li>`).join('')}</ul>`
           : '<p class="empty">All clear: nothing in the sheet breaks the rules.</p>');
     };
