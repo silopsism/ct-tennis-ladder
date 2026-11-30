@@ -553,25 +553,39 @@
 
   // ---------- the Director's checks ----------
 
-  async function checks() {
+  // Two tabs: Checks (who's off the ladder, and anything in the sheet that breaks a rule) and Profiles
+  // (what's waiting for approval, and the players' profile links).
+  async function checks(r) {
     const key = (() => { try { return sessionStorage.getItem('ladder-key') || ''; } catch { return ''; } })();
+    const onProfiles = r.arg === 'profiles';
+    const tabs = `<nav class="tabs"><a href="#/checks"${onProfiles ? '' : ' class="on"'}>Checks</a><a href="#/checks/profiles"${onProfiles ? ' class="on"' : ''} id="tab-profiles">Profiles</a></nav>`;
     main.innerHTML = panel({
-      kicker: 'For the Ladder Director', title: 'Checks',
+      kicker: 'For the Ladder Director', title: onProfiles ? 'Profiles' : 'Checks', tools: tabs,
       body: `<form class="keyform" id="keyform"><label>Key <input type="password" id="key" value="${esc(key)}" autocomplete="current-password"></label> <button class="btn" type="submit">Show</button></form><div id="checks"></div>`,
     });
+    // The Profiles tab shows how many are waiting, from either tab.
+    const count = n => { const t = $('#tab-profiles'); if (t) t.textContent = n ? `Profiles · ${n} waiting` : 'Profiles'; };
     const show = async k => {
       const out = $('#checks');
       out.innerHTML = '<p class="empty">Checking…</p>';
+      if (onProfiles) {
+        const test = await fetch('/api/checks', { headers: { 'x-admin-key': k } });
+        if (!test.ok) { out.innerHTML = `<p class="empty">${esc((await test.json()).error)}</p>`; return; }
+        try { sessionStorage.setItem('ladder-key', k); } catch { /* fine */ }
+        out.innerHTML = '<div id="pf-admin"></div>';
+        profileAdmin($('#pf-admin'), k, count);
+        return;
+      }
       const res = await fetch('/api/checks?fresh', { headers: { 'x-admin-key': k } });
       const body = await res.json();
       if (!res.ok) { out.innerHTML = `<p class="empty">${esc(body.error)}</p>`; return; }
       try { sessionStorage.setItem('ladder-key', k); } catch { /* fine */ }
+      fetch('/api/admin/profiles', { headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).then(p => p && count(p.waiting.length)).catch(() => {});
       // Who is off the ladder (Freezes rows with reason Off ladder): private to this page.
       const off = (body.off || []).length ? `<h3 class="sub">Off the ladder</h3><ul class="record checks">${body.off.map(o => `<li><span class="when">${shortDate(o.from)}</span> ${esc(o.name)} <span class="muted">left #${o.at} · ${o.until ? `back on ${fmtDate(o.until)}, at #${o.at}` : 'until further notice'}</span></li>`).join('')}</ul><h3 class="sub">Checks</h3>` : '';
       out.innerHTML = `<p class="foot-note">Read from ${body.source === 'sample' ? 'the sample data' : 'the sheet'} at ${new Date(body.loadedAt).toLocaleTimeString('en-ZA')}. ${body.error ? `Last read failed: ${esc(body.error)}` : ''}</p>` + off +
         (body.warnings.length ? `<ul class="record checks">${body.warnings.map(w => `<li><span class="when">${shortDate(w.date)}</span> ${esc(w.text)} <span class="muted">${esc(w.where)}</span></li>`).join('')}</ul>`
-          : '<p class="empty">All clear: nothing in the sheet breaks the rules.</p>') + '<div id="pf-admin"></div>';
-      profileAdmin($('#pf-admin'), k);
+          : '<p class="empty">All clear: nothing in the sheet breaks the rules.</p>');
     };
     $('#keyform').addEventListener('submit', e => { e.preventDefault(); show($('#key').value); });
     if (key) show(key);
@@ -729,10 +743,11 @@
   }
 
   // On the Director's checks page: profiles waiting for approval, and the players' link buttons.
-  async function profileAdmin(box, k) {
+  async function profileAdmin(box, k, count = () => {}) {
     const res = await fetch('/api/admin/profiles', { headers: { 'x-admin-key': k } });
-    if (!res.ok) { box.innerHTML = ''; return; }
+    if (!res.ok) { box.innerHTML = '<p class="empty">Profiles aren\'t switched on for this site.</p>'; return; }
     const d = await res.json();
+    count(d.waiting.length);
     const label = Object.fromEntries(d.fields.map(f => [f.key, f.label]));
     const diff = w => {
       const keys = d.fields.map(f => f.key).filter(key => (w.pending[key] || '') !== ((w.live || {})[key] || ''));
@@ -758,7 +773,7 @@
       const key = b.dataset.approve || b.dataset.reject, act = b.dataset.approve ? 'approve' : 'reject';
       b.disabled = true;
       const r2 = await fetch(`/api/admin/profiles/${encodeURIComponent(key)}/${act}`, { method: 'POST', headers: { 'x-admin-key': k } });
-      if (r2.ok) { await profileAdmin(box, k); load(); } else { b.disabled = false; alert('That didn\'t work'); }
+      if (r2.ok) { await profileAdmin(box, k, count); load(); } else { b.disabled = false; alert('That didn\'t work'); }
     };
   }
 
