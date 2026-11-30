@@ -580,14 +580,14 @@
   // Everything they send waits for his approval; the site only ever shows approved profiles.
 
   const adminKey = () => { try { return sessionStorage.getItem('ladder-key') || ''; } catch { return ''; } };
-  const PROFILE_ROWS = [['since', 'Playing since'], ['plays', 'Plays'], ['shot', 'Favourite shot'], ['surface', 'Favourite surface'], ['racquet', 'Racquet'], ['strings', 'Strings'], ['shoes', 'Shoes'], ['idol', 'Favourite player']];
+  const PROFILE_ROWS = [['since', 'Playing since'], ['nationality', 'Nationality'], ['plays', 'Plays'], ['racquet', 'Racquet']];
   const playsText = pr => [pr.hand, pr.backhand && `${pr.backhand.toLowerCase()} backhand`].filter(Boolean).join(', ');
   const avatar = (p, cls = '') => p.profile && p.profile.photo ? `<img class="avatar ${cls}" src="${esc(p.profile.photo)}" alt="" loading="lazy">` : '';
 
   function profileCard(k, p) {
     const pr = p.profile || {};
     const rows = PROFILE_ROWS.map(([key, label]) => [label, key === 'plays' ? playsText(pr) : pr[key]]).filter(([, v]) => v);
-    const words = [['memory', 'Best tennis memory'], ['goal', 'Goal for this season'], ['fact', "Something people don't know"]].filter(([key]) => pr[key]);
+    const words = [['times', 'Likes to play'], ['achievements', 'Tennis achievements']].filter(([key]) => pr[key]);
     const askMine = `Hi ${first()}, it's ${p.name}. Please could you send me my link to fill in my ladder profile?`;
     const btns = `<p class="profile-links">${adminKey() ? `<button type="button" class="btn small-btn" data-send-link="${k}">Send ${esc(p.name)} a profile link</button> ` : ''}<a class="linkish" target="_blank" rel="noopener" href="${wa(askMine)}">${p.profile ? 'Is this you? Ask for your link to update your profile' : 'Is this you? Get your profile link'}</a></p>`;
     if (!rows.length && !words.length && !pr.photo) return btns;
@@ -671,7 +671,7 @@
     const field = f => {
       const v = d.answers[f.key] || '';
       const input = f.choices ? `<select name="${f.key}"><option value="">–</option>${f.choices.map(c => `<option${c === v ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>`
-        : f.long ? `<textarea name="${f.key}" maxlength="${f.max}" rows="3">${esc(v)}</textarea>`
+        : f.long ? `<textarea name="${f.key}" maxlength="${f.max}" rows="3" placeholder="${esc(f.hint || '')}">${esc(v)}</textarea>`
         : `<input name="${f.key}" value="${esc(v)}" maxlength="${f.max}" ${f.year ? 'inputmode="numeric" pattern="[0-9]{4}"' : ''} placeholder="${esc(f.hint || '')}">`;
       return `<label class="pf-field${f.long ? ' wide' : ''}"><span>${esc(f.label)}</span>${input}</label>`;
     };

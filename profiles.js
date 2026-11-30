@@ -1,4 +1,4 @@
-// Player profiles: what players tell us about themselves (playing since, racquet, best memory, a photo…).
+// Player profiles: what players tell us about themselves (playing since, racquet, achievements, a photo…).
 // Kept on the server in a folder of its own, not in the sheet, and shown only once the Ladder Director has
 // approved them. Every submission waits for him, text and photo alike.
 //
@@ -17,17 +17,12 @@ const THIS_YEAR = new Date().getFullYear();
 // The questions, in order. Choices are fixed lists; anything else is free text up to the length given.
 const FIELDS = [
   { key: 'since', label: 'Playing tennis since', hint: 'The year, e.g. 2008', max: 4, year: true },
+  { key: 'nationality', label: 'Nationality', hint: 'e.g. South African', max: 40 },
   { key: 'hand', label: 'Plays', choices: ['Right-handed', 'Left-handed'] },
   { key: 'backhand', label: 'Backhand', choices: ['One-handed', 'Two-handed'] },
-  { key: 'shot', label: 'Favourite shot', max: 60 },
-  { key: 'surface', label: 'Favourite surface', choices: ['Hard court', 'Clay', 'Grass', 'Artificial grass', 'No preference'] },
   { key: 'racquet', label: 'Racquet', hint: 'e.g. Babolat Pure Aero', max: 60 },
-  { key: 'strings', label: 'Strings', max: 60 },
-  { key: 'shoes', label: 'Shoes', max: 60 },
-  { key: 'idol', label: 'Favourite player', max: 60 },
-  { key: 'memory', label: 'Best tennis memory', max: 500, long: true },
-  { key: 'goal', label: 'Goal for this season', max: 200, long: true },
-  { key: 'fact', label: "Something people don't know about you", max: 200, long: true },
+  { key: 'times', label: 'When you like to play ladder matches', hint: 'e.g. Weekday evenings after 6, Saturday mornings', max: 200, long: true },
+  { key: 'achievements', label: 'Tennis achievements', hint: 'e.g. league titles, club champs, TSA results', max: 400, long: true },
 ];
 const PHOTO_MAX_BYTES = 450 * 1024;
 

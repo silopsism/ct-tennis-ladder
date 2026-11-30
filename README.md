@@ -107,7 +107,7 @@ The site adds its own parts around them: the bank box after the visitor-pass par
 
 ## Player profiles
 
-Players fill in their own profile (playing since, plays, favourite shot and surface, racquet, strings, shoes, favourite player, best memory, goal, a fun fact and a photo) on the site, through a personal link. **Everything waits for the Director's approval**, text and photo alike: the site only ever shows approved profiles.
+Players fill in their own profile (playing since, nationality, plays and backhand, racquet, when they like to play, tennis achievements and a photo; the questions are the `FIELDS` list in profiles.js) on the site, through a personal link. **Everything waits for the Director's approval**, text and photo alike: the site only ever shows approved profiles.
 
 - **Links:** on the checks page (or on a player's profile, once the checks page has been opened with the key), **Send link** makes a new personal link (`/#/me/<code>`) and opens WhatsApp to the player's number from the Players tab's **Phone** column (with no number there, WhatsApp opens with the message ready and the Director picks the chat). A new link cancels the old one, so it's also the reset. Only a hash of each code is stored. On public profiles, "Is this you? Get your profile link" WhatsApps the Director to ask for one.
 - **Approving:** the checks page lists what's waiting, with the new photo and the changed answers; **Approve** puts it live, **Reject** throws it away (the approved version stays up).
