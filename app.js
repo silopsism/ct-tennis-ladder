@@ -422,7 +422,8 @@
     if (me === k) {
       return `<div class="cbox mine"><p><b>This is you.</b> Send results and freeze requests to ${esc(first())}:</p>
         <p class="btns"><a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, ladder result:\n${p.name} v \nWinner: \nScore: \nDate: \nType (challenge / league / TSA / club champs): `)}">Report a result</a>
-        <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'd like to freeze my ladder spot (${p.name}).\nReason (holiday / injury / tournament): \nFrom: \nTo: `)}">Ask for a freeze</a></p></div>`;
+        <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'd like to freeze my ladder spot (${p.name}).\nReason (holiday / injury / tournament): \nFrom: \nTo: `)}">Ask for a freeze</a>
+        <a class="btn ghost" target="_blank" rel="noopener" href="${askLink(p)}">${p.profile ? 'Update my profile' : 'Set up my profile'}</a></p></div>`;
     }
     const c = canChallenge(me, k);
     const mine = P(me);
@@ -484,7 +485,8 @@
         ${mine.length ? `<ul class="results">${mine.slice((page - 1) * per, page * per).map(m => resultRow(m, k)).join('')}</ul>${pager(`#/p/${k}`, page, pages)}` : '<p class="empty">No matches yet.</p>'}
         ${h2h.size ? `<h3 class="sub">Head to head</h3><table class="h2h"><thead><tr><th>Opponent</th><th class="num">W–L</th><th class="num">Last</th></tr></thead><tbody>${[...h2h].sort((a, b) => b[1].last.localeCompare(a[1].last)).map(([o, e]) => `<tr><td>${badge(P(o).club)} ${link(o)}</td><td class="num">${e.w}–${e.l}</td><td class="num">${shortDate(e.last)}</td></tr>`).join('')}</tbody></table>` : ''}
         <h3 class="sub">Ladder record</h3>
-        ${record.length ? `<ul class="record">${record.map(e => `<li class="${e.kind}"><span class="when">${shortDate(e.date)}</span><span class="chip">${kinds[e.kind] || 'Note'}</span> ${esc(e.text)}</li>`).join('')}</ul>` : '<p class="empty">Clean record: no forfeits or penalties.</p>'}`,
+        ${record.length ? `<ul class="record">${record.map(e => `<li class="${e.kind}"><span class="when">${shortDate(e.date)}</span><span class="chip">${kinds[e.kind] || 'Note'}</span> ${esc(e.text)}</li>`).join('')}</ul>` : '<p class="empty">Clean record: no forfeits or penalties.</p>'}
+        ${profileFoot(k, p)}`,
     });
   }
 
@@ -588,17 +590,21 @@
     const pr = p.profile || {};
     const rows = PROFILE_ROWS.map(([key, label]) => [label, key === 'plays' ? playsText(pr) : pr[key]]).filter(([, v]) => v);
     const words = [['times', 'Likes to play'], ['achievements', 'Tennis achievements']].filter(([key]) => pr[key]);
-    const askMine = `Hi ${first()}, it's ${p.name}. Please could you send me my link to fill in my ladder profile?`;
-    const btns = `<p class="profile-links">${adminKey() ? `<button type="button" class="btn small-btn" data-send-link="${k}">Send ${esc(p.name)} a profile link</button> ` : ''}<a class="linkish" target="_blank" rel="noopener" href="${wa(askMine)}">${p.profile ? 'Is this you? Ask for your link to update your profile' : 'Is this you? Get your profile link'}</a></p>`;
-    if (!rows.length && !words.length && !pr.photo) return btns;
+    if (!rows.length && !words.length && !pr.photo) return '';
     return `<div class="pcard">
       ${pr.photo ? `<img class="pcard-photo" src="${esc(pr.photo)}" alt="${esc(p.name)}">` : ''}
       <div class="pcard-body">
         ${rows.length ? `<dl class="pcard-facts">${rows.map(([l, v]) => `<div><dt>${l}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
         ${words.map(([key, label]) => `<p class="pcard-words"><b>${label}</b> ${esc(pr[key])}</p>`).join('')}
       </div>
-    </div>${btns}`;
+    </div>`;
   }
+  // Asking Fin for your profile link: a button in your own "This is you" box, or, for a visitor who hasn't
+  // picked themselves yet, a quiet link at the foot of the profile.
+  const askLink = p => wa(`Hi ${first()}, it's ${p.name}. Please could you send me my link to ${p.profile ? 'update' : 'fill in'} my ladder profile?`);
+  const profileFoot = (k, p) =>
+    (!me ? `<p class="profile-ask"><a class="linkish" target="_blank" rel="noopener" href="${askLink(p)}">Is this you? Get your profile link</a></p>` : '') +
+    (adminKey() ? `<p class="director-bar"><span>Ladder Director</span> <button type="button" class="btn ghost small-btn" data-send-link="${k}">Send ${esc(p.name)} a profile link</button></p>` : '');
 
   // The Director's "Send profile link": makes a new link (cancelling the player's old one) and opens WhatsApp.
   document.addEventListener('click', async e => {
