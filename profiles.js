@@ -21,8 +21,9 @@ const FIELDS = [
   { key: 'hand', label: 'Plays', choices: ['Right-handed', 'Left-handed'] },
   { key: 'backhand', label: 'Backhand', choices: ['One-handed', 'Two-handed'] },
   { key: 'racquet', label: 'Racquet', hint: 'e.g. Babolat Pure Aero', max: 60 },
-  { key: 'times', label: 'When you like to play ladder matches', hint: 'e.g. Weekday evenings after 6, Saturday mornings', max: 200, long: true },
+  { key: 'times', label: 'Ladder availability', hint: 'e.g. Weekday evenings after 6, Saturday mornings', max: 200, long: true },
   { key: 'achievements', label: 'Tennis achievements', hint: 'e.g. league titles, club champs, TSA results', max: 400, long: true },
+  { key: 'summary', label: 'Personal summary', hint: 'Anything else you\'d like people to know about you', max: 800, long: true, rows: 6 },
 ];
 const PHOTO_MAX_BYTES = 450 * 1024;
 

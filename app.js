@@ -603,7 +603,7 @@
   function profileCard(k, p) {
     const pr = p.profile || {};
     const rows = PROFILE_ROWS.map(([key, label]) => [label, key === 'plays' ? playsText(pr) : pr[key]]).filter(([, v]) => v);
-    const words = [['times', 'Likes to play'], ['achievements', 'Tennis achievements']].filter(([key]) => pr[key]);
+    const words = [['times', 'Ladder availability'], ['achievements', 'Tennis achievements'], ['summary', 'Personal summary']].filter(([key]) => pr[key]);
     if (!rows.length && !words.length && !pr.photo) return '';
     return `<div class="pcard">
       ${pr.photo ? `<img class="pcard-photo" src="${esc(pr.photo)}" alt="${esc(p.name)}">` : ''}
@@ -696,7 +696,7 @@
     const field = f => {
       const v = d.answers[f.key] || '';
       const input = f.choices ? `<select name="${f.key}"><option value="">–</option>${f.choices.map(c => `<option${c === v ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>`
-        : f.long ? `<textarea name="${f.key}" maxlength="${f.max}" rows="3" placeholder="${esc(f.hint || '')}">${esc(v)}</textarea>`
+        : f.long ? `<textarea name="${f.key}" maxlength="${f.max}" rows="${f.rows || 3}" placeholder="${esc(f.hint || '')}">${esc(v)}</textarea>`
         : `<input name="${f.key}" value="${esc(v)}" maxlength="${f.max}" ${f.year ? 'inputmode="numeric" pattern="[0-9]{4}"' : ''} placeholder="${esc(f.hint || '')}">`;
       return `<label class="pf-field${f.long ? ' wide' : ''}"><span>${esc(f.label)}</span>${input}</label>`;
     };
