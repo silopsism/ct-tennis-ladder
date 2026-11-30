@@ -69,10 +69,10 @@ One Google Sheet (the Director's copy has a Guide tab explaining each tab to Fin
 | Column | Notes |
 |---|---|
 | ID, Issued, Challenger, Defender | |
-| Status | Open (finding a date), Confirmed, Rain, Played, Cancelled, Forfeit. It flips to Played by itself once the result is in Matches. |
+| Status | Open (finding a date), Confirmed, Rain, Played, Cancelled, Forfeit. It flips to Played by itself once the result is in Matches. Only Confirmed challenges appear on the site (Fixtures, the posters and the ⚔ marks); Open and Rain still count for the rules, e.g. one challenge at a time, but stay off the site until set to Confirmed. |
 | Match Date, Time, Venue | Shown once confirmed. |
 | Rain Date | Rained out: the deadline becomes this + 7 days. |
-| Format | E.g. "Match tiebreak", if agreed. |
+| Format | The agreed 3rd set: Full 3rd set, 4-game short set or 10-point tiebreak (dropdown). Shown on the fixture. |
 
 **Freezes**
 | Column | Notes |
@@ -125,7 +125,8 @@ The sheet is read at most once a minute (`CACHE_SECONDS`). The page checks every
 ## What players can do (v1)
 
 - **Viewing as:** pick yourself on the ladder (remembered on the phone). It isn't a login, just a convenience. Challengeable players get a Challenge tag, and every profile says whether you can challenge them and why not.
-- **Challenge, report a result, ask for a freeze:** WhatsApp buttons that open a ready-written message to Fin. Fin adds the row to the sheet.
+- **Challenge:** a profile lists the four steps: arrange it with the other player (Fin can give their number), both send Fin the agreed day, time, balls and 3rd-set format (a button writes the message), Fin checks it against the rules, and it goes live on Fixtures.
+- **Report a result, ask for a freeze:** WhatsApp buttons that open a ready-written message to Fin. Fin adds the row to the sheet.
 
 ## Hosting
 

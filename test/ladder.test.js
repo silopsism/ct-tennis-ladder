@@ -134,6 +134,13 @@ test('scores read from either side', () => {
   assert.strictEqual(L.parseScore('7-6(5) 6-2').gamesW, 13);
 });
 
+test('a 4-game short third set counts as a set, games and all, with its tiebreak at 4-4', () => {
+  const s = L.parseScore('6-4 3-6 4-2');
+  assert.deepStrictEqual([s.setsW, s.setsL, s.gamesW, s.gamesL, s.text], [2, 1, 13, 12, '6-4 3-6 4-2']);
+  const tb = L.parseScore('4-6 6-3 4-5(3)');
+  assert.deepStrictEqual([tb.setsW, tb.text], [2, '6-4 3-6 5-4']);
+});
+
 test('the festive break is optional: only players with a Festive row freeze, for the whole break by default', () => {
   const t = tabs({ freezes: [[P(1), 'Festive', '', '', 'TRUE'], [P(3), 'Injury', '2026-12-10', '', 'TRUE']] });
   const during = L.build(t, '2026-12-25');

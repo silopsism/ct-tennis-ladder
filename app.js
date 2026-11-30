@@ -144,7 +144,7 @@
     // Compact: the whole ladder at a glance, in columns on a wide screen.
     const items = D.ladder.map(k => {
       const p = P(k);
-      const pend = D.pending[k] ? D.fixtures.find(f => f.id === D.pending[k]) : null;
+      const pend = shownFixture(k);
       const opp = pend ? (pend.challenger === k ? pend.defender : pend.challenger) : '';
       const can = me && me !== k ? canChallenge(me, k) : null;
       const marks = [
@@ -158,7 +158,7 @@
     }).join('');
     const rows = D.ladder.map(k => {
       const p = P(k), s = p.stats;
-      const pend = D.pending[k] ? D.fixtures.find(f => f.id === D.pending[k]) : null;
+      const pend = shownFixture(k);
       const opp = pend ? (pend.challenger === k ? pend.defender : pend.challenger) : '';
       const can = me && me !== k ? canChallenge(me, k) : null;
       const tags = [
@@ -178,19 +178,20 @@
     const myBit = D.startsOn ? `The ladder starts on ${fmtDate(D.startsOn)}. Challenges open then.` : me ? (() => {
       const targets = D.ladder.filter(k => k !== me && canChallenge(me, k).ok);
       const mine = P(me);
-      if (D.pending[me]) return `You have a challenge lined up. <a href="#/fixtures">See fixtures</a>.`;
+      if (shownFixture(me)) return `You have a fixture lined up. <a href="#/fixtures">See fixtures</a>.`;
+      if (D.pending[me]) return `Your challenge is with ${esc(first())} to confirm.`;
       if (mine.frozen && !mine.frozen.canIssue) return `You're frozen (${esc(frozenText(mine.frozen))}).`;
       return targets.length ? `You can challenge ${plural(targets.length, 'player')}, marked <span class="can-tag static">Challenge</span>.` : 'Nobody above you can be challenged right now. Tap a player to see why.';
     })() : 'Pick yourself to see who you can challenge.';
-    const lined = D.fixtures.filter(f => ['open', 'confirmed', 'rain'].includes(f.status)).length;
+    const lined = D.fixtures.filter(live).length;
     const moves = D.movements.slice(0, 10).map(m => `<li><span class="when">${shortDate(m.date)}</span> <span>${link(m.p)} ${esc(m.text).replace(esc(m.other ? P(m.other).name : '\u0000'), m.other ? link(m.other) : '')}</span></li>`).join('');
     const notice = !D.ladder.length ? '<p class="empty">Nobody is on the ladder yet: the Ladder Director is setting it up.</p>'
       : D.startsOn ? `<div class="banner new">The ladder starts on <b>${fmtDate(D.startsOn)}</b>. This is the starting order; challenges open on the day.</div>` : '';
     // A Title Match lined up gets a gold ribbon above the ladder, pointing to its poster on Fixtures.
-    const tm = D.fixtures.find(f => ['open', 'confirmed', 'rain'].includes(f.status) && (f.dRank || P(f.defender).rank) === 1);
+    const tm = D.fixtures.find(f => live(f) && (f.dRank || P(f.defender).rank) === 1);
     const ribbon = tm ? `<a class="tm-ribbon" href="#/fixtures"><span class="tm-ribbon-k">★ Title Match</span>
       <span>${esc(P(tm.challenger).name)} <small>#${tm.cRank || P(tm.challenger).rank}</small> v ${esc(P(tm.defender).name)} <small>#1</small></span>
-      <span class="tm-ribbon-when">${tm.status === 'confirmed' && tm.matchDate ? fmtDate(tm.matchDate) : 'Date to be set'} →</span></a>` : '';
+      <span class="tm-ribbon-when">${tm.matchDate ? fmtDate(tm.matchDate) : 'Date to be confirmed'} →</span></a>` : '';
     main.innerHTML = ribbon + panel({
       kicker: `${D.ladder.length} players · challenge up to ${D.settings.challengeRange} places up`,
       title: 'The Ladder',
@@ -217,14 +218,17 @@
 
   // ---------- fixtures ----------
 
-  // When a fixture is (or must be) played, with its status: shared by the cards and the feature match.
+  // When a fixture is played: shared by the cards and the posters. Only confirmed fixtures are shown, so
+  // there's no status tag, just the day, time and venue and how soon it is.
   function fxWhen(f) {
-    const left = days(D.today, f.deadline);
-    const when = f.status === 'confirmed' && f.matchDate
+    const when = f.matchDate
       ? `<b>${fmtDate(f.matchDate)}</b>${f.time ? `, ${esc(f.time)}` : ''}${f.venue ? ` · ${esc(f.venue)}` : ''}`
-      : f.status === 'rain' ? `Rained out · replay by <b>${fmtDate(f.deadline)}</b>` : `Finding a date · play by <b>${fmtDate(f.deadline)}</b>`;
-    const due = left < 0 ? `<span class="due over">${plural(-left, 'day')} overdue</span>` : left === 0 ? '<span class="due soon">Last day</span>' : `<span class="due${left <= 2 ? ' soon' : ''}">${plural(left, 'day')} left</span>`;
-    return `<span class="st st-${f.status}">${{ open: 'Open', confirmed: 'Confirmed', rain: 'Rain' }[f.status]}</span>${f.placement ? '<span class="chip new">Placement</span>' : ''}<span>${when}</span>${due}`;
+      : 'Date to be confirmed';
+    const n = f.matchDate ? days(D.today, f.matchDate) : null;
+    const soon = n === null ? '' : n < 0 ? '<span class="due over">Awaiting the result</span>' : n === 0 ? '<span class="due soon">Today</span>'
+      : n === 1 ? '<span class="due soon">Tomorrow</span>' : `<span class="due">In ${plural(n, 'day')}</span>`;
+    const third = f.format ? `<span class="fx-format">3rd set: ${esc(f.format.replace(/^3rd set:?\s*/i, ''))}</span>` : '';
+    return `${f.placement ? '<span class="chip new">Placement</span>' : ''}<span>${when}</span>${third}${soon}`;
   }
   function fixtureCard(f) {
     const c = P(f.challenger), d = P(f.defender);
@@ -237,8 +241,13 @@
       <div class="fx-when">${fxWhen(f)}</div>
     </li>`;
   }
-  const lined = () => D.fixtures.filter(f => ['open', 'confirmed', 'rain'].includes(f.status))
+  // The fixtures the site shows: confirmed ones only. The Director can enter a challenge as Open (or mark a
+  // confirmed one Rain) while details are sorted; it still counts for the rules, but stays off the site
+  // until he sets it to Confirmed.
+  const live = f => f && f.status === 'confirmed';
+  const lined = () => D.fixtures.filter(live)
     .sort((a, b) => (a.matchDate || a.deadline).localeCompare(b.matchDate || b.deadline));
+  const shownFixture = k => { const f = D.pending[k] ? D.fixtures.find(x => x.id === D.pending[k]) : null; return live(f) ? f : null; };
   function upcoming(limit, skip) {
     const list = lined().filter(f => f !== skip);
     return list.length ? `<ul class="fixtures">${list.slice(0, limit || 99).map(fixtureCard).join('')}</ul>` : `<p class="empty">No ${skip ? 'other ' : ''}challenges lined up.</p>`;
@@ -357,9 +366,9 @@
   function fixtures() {
     const top = featureMatch();
     main.innerHTML = (top ? poster(top) : '') + panel({
-      kicker: `Play within ${D.settings.matchWindowDays} days of the challenge`,
+      kicker: 'Confirmed by the Ladder Director',
       title: top ? 'Also lined up' : 'Fixtures',
-      body: upcoming(0, top) + `<p class="foot-note">Challenges and agreed dates go to ${esc(D.settings.director)}, who adds them here. To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
+      body: upcoming(0, top) + `<p class="foot-note">A fixture appears here once both players have sent ${esc(first())} the details and he has confirmed it. To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
     });
   }
   function results(r) {
@@ -415,10 +424,16 @@
     const c = canChallenge(me, k);
     const mine = P(me);
     if (!c.ok) return `<div class="cbox no"><p><b>You can't challenge ${esc(p.name)} right now</b><br>${esc(c.why)}.</p><p class="small">Viewing as ${esc(mine.name)} · <a href="#/" >change</a></p></div>`;
-    const msg = `Hi ${first()}, ladder challenge${c.placement ? ' (my placement match)' : ''}:\n${mine.name} (#${mine.rank}) challenges ${p.name} (#${p.rank}).\nMy proposed times (within ${D.settings.matchWindowDays} days):\n1. \n2. \n3. `;
+    // How a challenge happens: the players arrange it between themselves, then the Director checks and lists it.
+    const number = `Hi ${first()}, could I have ${p.name}'s number? I'd like to challenge them on the ladder.`;
+    const details = `Hi ${first()}, ladder challenge agreed${c.placement ? ' (my placement match)' : ''}:\n${mine.name} (#${mine.rank}) v ${p.name} (#${p.rank})\nDay: \nTime: \nVenue: \nBalls (who brings them): \n3rd set (full set / 4-game short set / 10-point tiebreak): `;
     return `<div class="cbox yes"><p><b>You can challenge ${esc(p.name)}</b><br>${esc(c.why)}.</p>
-      <p class="btns"><a class="btn" target="_blank" rel="noopener" href="${wa(msg)}">Challenge via ${esc(first())} on WhatsApp</a></p>
-      <p class="small">Offer 2 or 3 times within ${D.settings.matchWindowDays} days. ${esc(first())} confirms the challenge and adds it to the fixtures.</p></div>`;
+      <ol class="steps">
+        <li>Contact ${esc(p.name)} and arrange the details of your game <span class="small">(contact details available from ${esc(first())}: <a target="_blank" rel="noopener" href="${wa(number)}">ask for them</a>)</span>.</li>
+        <li>Both of you confirm the day, time, balls and 3rd-set format to ${esc(first())} once agreed. <a class="btn small-btn" target="_blank" rel="noopener" href="${wa(details)}">Send the details to ${esc(first())}</a></li>
+        <li>${esc(first())} confirms that the challenge observes all the rules.</li>
+        <li>Your fixture goes live on the site.</li>
+      </ol></div>`;
   }
   function profile(r) {
     const k = r.arg;
@@ -427,7 +442,7 @@
     const s = p.stats;
     const mine = D.matches.filter(m => m.w === k || m.l === k);
     const per = 10, pages = Math.max(1, Math.ceil(mine.length / per)), page = Math.min(Math.max(+r.arg2 || 1, 1), pages);
-    const pend = D.pending[k] ? D.fixtures.find(f => f.id === D.pending[k]) : null;
+    const pend = shownFixture(k);
     const h2h = new Map();
     for (const m of mine.filter(m => m.counts)) {
       const o = m.w === k ? m.l : m.w;
