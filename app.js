@@ -741,7 +741,7 @@
   // fills the middle with placeholder art (to judge the look); elsewhere it shows the badge's initials.
   const TIER = Object.fromEntries(Object.entries(window.Medal.TIERS).map(([k, v]) => [k, { label: v.label }]));
   const PREVIEW_ART = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const medal = (b, size = 56) => window.Medal.draw(!b.art && PREVIEW_ART ? { ...b, artSvg: window.Medal.placeholder(b.id) } : b, size);
+  const medal = (b, size = 56) => window.Medal.draw(!b.art && !b.artSvg && PREVIEW_ART ? { ...b, artSvg: window.Medal.placeholder(b.id) } : b, size);
   const badgeMeta = b => [TIER[b.tier] ? TIER[b.tier].label : '', b.fin ? `awarded by ${D.settings.director || 'the Ladder Director'}` : '', b.top === 'crown' ? 'held until someone beats it' : ''].filter(Boolean).join(' · ');
   function badgeShelf(k, p) {
     const list = p.badges || [];
@@ -788,13 +788,30 @@
         <p class="small">${esc(b.how || '')}</p>
         <p class="small muted">${b.holders.length ? b.holders.map(h => `<a href="#/p/${esc(h.p)}">${esc(h.name)}</a> ${esc(shortDate(h.date))}`).join(', ') : 'Nobody yet'}</p></div></li>`;
       const total = body.badges.length, earned = body.badges.filter(b => b.holders.length).length;
-      out.innerHTML = (body.secret ? `<p class="small muted">${earned} of ${total} badges earned by someone so far.</p>` : '<p class="empty">The secret badge rules aren\'t loaded on this server (BADGE_SECRET isn\'t set).</p>') +
+      // The switch: whether players see badges on their profiles. Off, they're still worked out for this page.
+      const sw = `<div class="update-box badge-switch">
+        <p><b>Badges on players' profiles: ${body.public ? '<span class="sw-on">on</span>' : '<span class="sw-off">off</span>'}</b>${body.changed ? ` <span class="small muted">(changed ${esc(shortDate(body.changed.slice(0, 10)))})</span>` : ''}</p>
+        <p class="small muted">${body.public ? 'Players can see the badges they have earned on their profiles. Turning this off hides them again; nothing earned is lost.' : 'Only you can see badges for now, on this page. Turning this on shows every player the badges they have earned, straight away.'}</p>
+        <p><button type="button" class="btn${body.public ? ' ghost' : ''}" id="badge-switch">${body.public ? 'Hide badges from players' : 'Show badges to players'}</button></p>
+      </div>`;
+      out.innerHTML = sw + (body.secret ? `<p class="small muted">${earned} of ${total} badges earned by someone so far.</p>` : '<p class="empty">The secret badge rules aren\'t loaded on this server (BADGE_SECRET isn\'t set).</p>') +
         Object.entries(TIER).map(([t, info]) => {
           const list = body.badges.filter(b => b.tier === t);
           return list.length ? `<h3 class="sub">${info.label}</h3><ul class="all-badges">${list.map(row).join('')}</ul>` : '';
         }).join('') +
         (body.fin.length ? `<h3 class="sub">Awarded by the Ladder Director</h3><ul class="all-badges">${body.fin.map(row).join('')}</ul>` : '');
     };
+    document.addEventListener('click', async e => {
+      if (e.target.id !== 'badge-switch') return;
+      const k = (() => { try { return sessionStorage.getItem('badges-key') || ''; } catch { return ''; } })();
+      const turnOn = /Show/.test(e.target.textContent);
+      if (turnOn && !confirm('Show badges to every player now? They will see the badges they have earned on their profiles straight away.')) return;
+      e.target.disabled = true;
+      const res = await fetch('/api/badges/public', { method: 'POST', headers: { 'x-badges-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify({ on: turnOn }) });
+      if (!res.ok) { e.target.disabled = false; alert("That didn't work. Try again."); return; }
+      await load(true);
+      show(k);
+    });
     $('#badge-keyform').addEventListener('submit', e => { e.preventDefault(); show($('#badge-key').value); });
     if (key) show(key);
   }

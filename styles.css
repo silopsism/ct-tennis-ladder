@@ -562,3 +562,4 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .medal-sheen { animation: medal-sheen 4.5s ease-in-out infinite; }
 @keyframes medal-sheen { 0% { transform: translateX(-10px); } 55%, 100% { transform: translateX(190px); } }
 @media (prefers-reduced-motion: reduce) { .medal-sheen { animation: none; display: none; } }
+.badge-switch .sw-on { color: var(--win); } .badge-switch .sw-off { color: var(--loss); } .badge-switch p { margin: 4px 0; }

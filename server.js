@@ -35,9 +35,17 @@ const TEST_WHATSAPP = process.env.TEST_WHATSAPP || '';
 // Achievement badges (awards.js). The rules are secret: BADGE_SECRET unlocks secret.enc (see tools/secret.js),
 // and BADGE_PAGE_KEY is the password for the owner's own page of every badge (#/badges). Without the first,
 // only the Director's own badges (the sheet's Badges tab) are given.
-// BADGES=on shows them on players' profiles. Until then (the default on the live site) they're worked out but
-// only the owner's page shows them; locally they're on unless BADGES=off.
-const BADGES_PUBLIC = process.env.BADGES ? /^(on|yes|true|1)$/i.test(process.env.BADGES) : process.env.NODE_ENV !== 'production';
+// Whether players see badges on profiles is a switch on the owner's page, kept in badge-settings.json next to
+// the profiles (persistent storage, so it survives a redeploy). Until it's first used: off on the live site, on
+// locally. While off, badges are still worked out, for the owner's page.
+const BADGE_SETTINGS = PROFILE_DIR ? path.join(PROFILE_DIR, 'badge-settings.json') : '';
+let badgeSettings = {};
+try { if (BADGE_SETTINGS) badgeSettings = JSON.parse(fs.readFileSync(BADGE_SETTINGS, 'utf8')); } catch { /* not set yet */ }
+const badgesPublic = () => typeof badgeSettings.public === 'boolean' ? badgeSettings.public : process.env.NODE_ENV !== 'production';
+function setBadgesPublic(on) {
+  badgeSettings = { ...badgeSettings, public: !!on, changed: new Date().toISOString() };
+  if (BADGE_SETTINGS) { const tmp = `${BADGE_SETTINGS}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(badgeSettings)); fs.renameSync(tmp, BADGE_SETTINGS); }
+}
 const BADGE_PAGE_KEY = process.env.BADGE_PAGE_KEY || (process.env.NODE_ENV === 'production' ? '' : 'dev');
 const TODAY = /^\d{4}-\d{2}-\d{2}$/.test(process.env.TODAY || '') ? process.env.TODAY : '';
 
@@ -418,10 +426,18 @@ const server = http.createServer(async (req, res) => {
       if (!file || !(profiles.isLivePhoto(name) || isAdmin(req))) return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
       return send(res, 200, fs.readFileSync(file), 'image/jpeg', { 'Cache-Control': profiles.isLivePhoto(name) ? 'public, max-age=31536000, immutable' : 'no-store' });
     }
+    // The owner's switch: show badges on players' profiles, or hide them.
+    if (url.pathname === '/api/badges/public' && req.method === 'POST') {
+      if (!isBadgeOwner(req)) return send(res, 403, { error: 'Wrong key' });
+      const { on } = await readJSON(req, 1024);
+      setBadgesPublic(on);
+      console.log(`Badges: ${on ? 'now shown on profiles' : 'now hidden from players'} (owner's switch)`);
+      return send(res, 200, { public: badgesPublic() });
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Read only' });
     if (url.pathname === '/api/ladder') {
       const d = await data(url.searchParams.has('fresh'));
-      return send(res, 200, { ...d.view, players: withProfiles(d), badges: BADGES_PUBLIC || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined });
+      return send(res, 200, { ...d.view, players: withProfiles(d), badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined });
     }
     // The full rules from the Director's doc (fetched by the Rules page only, as they're long).
     if (url.pathname === '/api/rules') return rulesDoc ? send(res, 200, { html: rulesDoc.html, at: rulesDoc.at }) : send(res, 404, { error: 'No rules doc read yet' });
@@ -435,14 +451,14 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/badges') {
       if (!isBadgeOwner(req)) return send(res, 403, { error: 'Wrong key' });
       const d = await data(url.searchParams.has('fresh'));
-      return send(res, 200, { ...Awards.catalogue(d.model, secret, d.badges), today: d.day });
+      return send(res, 200, { ...Awards.catalogue(d.model, secret, d.badges), today: d.day, public: badgesPublic(), changed: badgeSettings.changed || null });
     }
     // Badge artwork: only for a badge somebody has (or for the owner), so the art gives nothing away.
     if (url.pathname.startsWith('/badge-art/')) {
       const id = url.pathname.slice(11).replace(/\.svg$/, '');
       const file = secret && /^[a-z0-9-]+$/.test(id) && secret.files[`art/${id}.svg`];
       const d = file && await data();
-      const earned = BADGES_PUBLIC && d && [...d.badges.values()].some(list => list.some(b => b.id === id));
+      const earned = badgesPublic() && d && [...d.badges.values()].some(list => list.some(b => b.id === id));
       if (!file || !(earned || isBadgeOwner(req))) return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
       return send(res, 200, file, 'image/svg+xml', { 'Cache-Control': 'public, max-age=3600', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" });
     }
@@ -469,7 +485,7 @@ function withProfiles(d) {
   for (const p of d.model.players.values()) {
     if (!out[p.key]) continue;
     const pub = profiles && Profiles.publicProfile(profiles.live(p.id));
-    const badges = BADGES_PUBLIC && d.badges && d.badges.get(p.id);
+    const badges = badgesPublic() && d.badges && d.badges.get(p.id);
     if (pub || badges) out[p.key] = { ...out[p.key], ...(pub ? { profile: pub } : {}), ...(badges ? { badges } : {}) };
   }
   return out;
@@ -478,6 +494,6 @@ function withProfiles(d) {
 server.listen(PORT, () => {
   // Read the rules doc once at start (a deploy picks up the latest), then only on the Director's Update.
   if (source === 'service-account' || DATA_DIR) readRules().catch(e => { rulesError = e.message; console.error('Reading the rules doc failed:', e.message); });
-  console.log(`Badges: ${BADGES_PUBLIC ? 'shown on profiles' : 'hidden (BADGES=on shows them)'}; ${secret ? `${secret.rules.BADGES.length} secret badges loaded` : 'secret rules not loaded (no secret/ folder, or no BADGE_SECRET)'}`);
+  console.log(`Badges: ${badgesPublic() ? 'shown on profiles' : 'hidden from players (switch on the #/badges page)'}; ${secret ? `${secret.rules.BADGES.length} secret badges loaded` : 'secret rules not loaded (no secret/ folder, or no BADGE_SECRET)'}`);
   console.log(`Ladder on http://localhost:${PORT} (data: ${source}${source === 'sample' ? ', set SHEET_ID for the real sheet' : ''})${ADMIN_KEY ? '' : ' (checks page disabled: set ADMIN_KEY)'}`);
 });

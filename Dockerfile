@@ -11,7 +11,6 @@ RUN mkdir -p /app/profiles
 #   ADMIN_KEY               the password for the Director's #/checks page
 #   BADGE_SECRET            the key that unlocks secret.enc (the badge rules)
 #   BADGE_PAGE_KEY          the password for the owner's #/badges page
-#   BADGES                  on: show badges on profiles (off until then)
 ENV NODE_ENV=production PORT=80
 EXPOSE 80
 HEALTHCHECK --interval=60s --timeout=5s CMD wget -qO- http://127.0.0.1/health || exit 1
