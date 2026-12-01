@@ -111,20 +111,27 @@ function catalogue(model, secret, byPlayer) {
   return { secret: !!secret, badges: list, fin };
 }
 
-// Small notes the rules need that the sheet forgets: e.g. that a challenge was once rained off (its Status
-// later changes to Played). Kept next to the profiles, on persistent storage.
+// Small notes the rules need that the sheet doesn't keep, in badge-notes.json next to the profiles (persistent
+// storage): that a challenge was once rained off (its Status later changes to Played), and anything the secret
+// rules look up from outside and want remembered (value / set, by key).
 function notesStore(file) {
-  let notes = { rain: [] };
+  let notes = { rain: [], data: {} };
   try { if (file) notes = { ...notes, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { /* none yet */ }
+  const save = () => {
+    if (!file) return;
+    const tmp = `${file}.${process.pid}.tmp`;
+    try { fs.writeFileSync(tmp, JSON.stringify(notes)); fs.renameSync(tmp, file); } catch (e) { console.error('Badge notes:', e.message); }
+  };
   return {
     get: () => notes,
     seeRain(ids) {
       const add = ids.filter(id => !notes.rain.includes(id));
-      if (!add.length || !file) return;
+      if (!add.length) return;
       notes.rain.push(...add);
-      const tmp = `${file}.${process.pid}.tmp`;
-      try { fs.writeFileSync(tmp, JSON.stringify(notes)); fs.renameSync(tmp, file); } catch (e) { console.error('Badge notes:', e.message); }
+      save();
     },
+    value: k => notes.data[k],
+    set(k, v) { notes.data[k] = v; save(); },
   };
 }
 

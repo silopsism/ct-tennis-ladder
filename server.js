@@ -178,7 +178,19 @@ function badgesFor(model, tabs, day) {
   if (source !== 'sample') badgeNotes.seeRain(model.challenges.filter(c => c.status === 'rain').map(c => c.id));
   const photos = new Map();
   if (profiles) for (const p of model.players.values()) { const live = profiles.live(p.id); if (live && live.photo) photos.set(p.id, String(live.approved || day).slice(0, 10)); }
-  return Awards.compute(model, secret, tabs.Badges, { today: day, photos, rain: new Set(badgeNotes.get().rain) });
+  return Awards.compute(model, secret, tabs.Badges, { today: day, photos, rain: new Set(badgeNotes.get().rain), store: badgeNotes });
+}
+// Some secret rules need data from outside the sheet: they say so with an async prepare(model, ctx), which looks it
+// up and remembers it in the badge notes. It runs in the background, one at a time, so pages never wait for it;
+// when it learns something new, the badges are worked out again on the next read.
+let preparing = false;
+function prepareBadges(model, day) {
+  if (!secret || typeof secret.rules.prepare !== 'function' || preparing) return;
+  preparing = true;
+  Promise.resolve(secret.rules.prepare(model, { today: day, store: badgeNotes }))
+    .then(changed => { if (changed && cache) cache.at = 0; })
+    .catch(e => console.error('Badges (prepare):', e.message))
+    .finally(() => { preparing = false; });
 }
 
 let cache = null;   // { at, model, view, badges }
@@ -199,6 +211,7 @@ async function data(fresh) {
         const view = Ladder.publicView(model, { source, updated: new Date().toISOString(), startsOn });
         const example = source !== 'sample' && !started(tabs) ? exampleView(day) : undefined;
         const badges = badgesFor(model, tabs, startsOn || day);
+        prepareBadges(model, startsOn || day);
         cache = { at: Date.now(), day, model, badges, view: { ...view, pages: pagesOf(tabs), example }, rulesDoc: settingOf(tabs, 'Rules Doc') };
         lastError = '';
       } catch (e) {

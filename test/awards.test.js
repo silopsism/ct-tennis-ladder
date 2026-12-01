@@ -59,9 +59,9 @@ test('each player gets only their own badges, with how many hold each', () => {
 
 test('the Director\'s Badges tab: tier defaults to Masters, unknown players are flagged', () => {
   const model = L.build(tabs(), '2026-11-01');
-  const rows = [['Date', 'Player', 'Badge', 'Tier', 'Reason'], ['2026-10-20', 'Ann One', 'Cape Doctor', '', 'Played through a gale'], ['2026-10-21', 'P2', 'Sportsman of the Year', 'Grand Slam', ''], ['2026-10-22', 'Nobody', 'X', '', '']];
+  const rows = [['Date', 'Player', 'Badge', 'Tier', 'Reason'], ['2026-10-20', 'Ann One', 'Club Spirit', '', 'Ran the end-of-year social'], ['2026-10-21', 'P2', 'Sportsman of the Year', 'Grand Slam', ''], ['2026-10-22', 'Nobody', 'X', '', '']];
   const by = Awards.compute(model, null, rows, { today: '2026-11-01' });
-  assert.deepStrictEqual(by.get('P1')[0], { id: 'fin-cape-doctor', name: 'Cape Doctor', tier: 'masters', how: 'Played through a gale', date: '2026-10-20', top: undefined, fin: true, holders: 1 });
+  assert.deepStrictEqual(by.get('P1')[0], { id: 'fin-club-spirit', name: 'Club Spirit', tier: 'masters', how: 'Ran the end-of-year social', date: '2026-10-20', top: undefined, fin: true, holders: 1 });
   assert.strictEqual(by.get('P2')[0].tier, 'slam');
   assert.ok(model.warnings.some(w => /unknown player "Nobody"/.test(w.text)));
 });
