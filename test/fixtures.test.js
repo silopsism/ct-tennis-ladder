@@ -98,7 +98,26 @@ test('only a confirmed challenge holds its players; an open one alongside it sta
   assert.ok(!m.warnings.some(w => /double-booked/.test(w.text)));
   // Once P5 v P3 is confirmed, P3 is held. The open P4 v P3 stands (the sheet decides), flagged for the Director.
   ({ m, v } = build([['1', '2026-11-18', 'P4', 'P3', 'Open', '', '', ''], ['2', '2026-11-19', 'P5', 'P3', 'Confirmed', '2026-11-22', '', '']]));
-  assert.strictEqual(m.challenges.find(c => c.id === '1').status, 'open');
+  assert.strictEqual(m.challenges.find(c => c.id === '1').status, 'requested', 'an old Open reads as Requested');
   assert.ok(m.warnings.some(w => /^Cnn.* is double-booked/.test(w.text) && w.where === 'Fixtures row 2'), JSON.stringify(m.warnings));
   assert.strictEqual(L.canChallenge(v, key(v, 'Enn'), key(v, 'Cnn')).ok, false);
+});
+
+test('Requested and Finalising (or Finalizing) are still being arranged: they hold nobody; Confirmed does', () => {
+  const Players = [['ID', 'First Name', 'Last Name', 'Club', 'Joined', 'Entry Position'],
+    ...['A', 'B', 'C', 'D', 'E', 'F'].map((x, i) => [`P${i + 1}`, x + 'nn', x, 'Claremont', '2026-11-01', i + 1])];
+  const Settings = [['Setting', 'Value'], ['Launch Date', '2026-11-01']];
+  const H = ['ID', 'OpenedDate', 'Player 1 (Challenger)', 'Player 2 (Defender)', 'Status', 'Match Date', 'Winner', 'Score'];
+  const m = L.build({ Players, Settings, Fixtures: [H,
+    ['1', '2026-11-18', 'P3', 'P2', 'Requested', '', '', ''],
+    ['2', '2026-11-18', 'P5', 'P4', 'Finalizing', '2026-11-22', '', ''],
+    ['3', '2026-11-18', 'P6', 'P5', 'Finalising', '', '', ''],
+    ['4', '2026-11-18', 'P2', 'P1', 'Confirmed', '2026-11-23', '', '']] }, '2026-11-20');
+  const st = id => m.challenges.find(c => c.id === id).status;
+  assert.deepStrictEqual(['1', '2', '3', '4'].map(st), ['requested', 'finalising', 'finalising', 'confirmed']);
+  assert.deepStrictEqual(m.awaiting.P5.sort(), ['2', '3']);
+  assert.ok(!m.pending.P3 && !m.pending.P5, 'being arranged holds nobody');
+  assert.strictEqual(m.pending.P1, '4');
+  const v = L.publicView(m);
+  assert.deepStrictEqual(v.fixtures.map(f => f.status).sort(), ['confirmed', 'finalising', 'finalising', 'requested']);
 });

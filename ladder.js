@@ -59,7 +59,12 @@ const FREEZES = {
   off: { label: 'Off the ladder', canIssue: false, off: true },
 };
 
-const OPEN_STATUSES = new Set(['open', 'confirmed', 'rain']);
+// A challenge's stages (the Fixtures tab's Status): Requested (a player has challenged; the other hasn't replied),
+// Finalising (both agreed, sorting out the details), Confirmed, Rain (rained out, to be replayed), then Played,
+// Cancelled or Forfeit. The first two are still being arranged: they don't stop anyone being challenged.
+// An old "Open" reads as Requested.
+const OPEN_STATUSES = new Set(['requested', 'finalising', 'confirmed', 'rain']);
+const ARRANGING = new Set(['requested', 'finalising']);
 
 // ---------- cell helpers ----------
 
@@ -340,7 +345,7 @@ function build(tabs, today) {
     const c = {
       id: r.id || `C${r._row}`, issued,
       challenger: resolve(r.challenger, where, issued), defender: resolve(r.defender, where, issued),
-      status: (clean(r.status).toLowerCase() || 'open').replace(/[^a-z]/g, ''),
+      status: (clean(r.status).toLowerCase() || 'requested').replace(/[^a-z]/g, ''),
       matchDate: parseDate(r.matchdate), time: r.time || '', venue: r.venue || '',
       rainDate: parseDate(r.raindate), format: r.format || '', row: r._row,
     };
@@ -351,7 +356,8 @@ function build(tabs, today) {
     if (/forfeit|walk/.test(c.status)) c.status = 'forfeit';
     if (/confirm|accept|booked|agreed/.test(c.status)) c.status = 'confirmed';
     if (/rain/.test(c.status)) c.status = 'rain';
-    if (!['open', 'confirmed', 'rain', 'played', 'cancelled', 'forfeit'].includes(c.status)) c.status = 'open';
+    if (/final/.test(c.status)) c.status = 'finalising'; // Finalising or Finalizing
+    if (!['requested', 'finalising', 'confirmed', 'rain', 'played', 'cancelled', 'forfeit'].includes(c.status)) c.status = 'requested'; // Requested, Open, anything else
     // Rained out: the replay window runs from the day it was rained out, which is its Match Date (an old
     // Challenges tab could give a separate Rain Date).
     const rainedOn = c.rainDate || c.matchDate;
@@ -618,14 +624,14 @@ function build(tabs, today) {
   // ---------- today ----------
 
   // pending: each player's Confirmed (or rained-out) challenge: nobody else can challenge them until it's
-  // played. awaiting: each player's Open challenges, waiting for the Director: they don't stop anyone.
+  // played. awaiting: each player's challenges still being arranged (Requested, Finalising): they don't stop anyone.
   // The sheet decides what stands: a player with a confirmed match and another challenge as well is only
   // flagged on the checks page, for the Director to sort out.
   const open = challenges.filter(c => OPEN_STATUSES.has(c.status));
   const pending = {}, awaiting = {};
   for (const c of open) {
     for (const id of [c.challenger, c.defender]) {
-      if (c.status === 'open') { (awaiting[id] = awaiting[id] || []).push(c.id); continue; }
+      if (ARRANGING.has(c.status)) { (awaiting[id] = awaiting[id] || []).push(c.id); continue; }
       if (pending[id]) warn(c.issued, `${nm(id)} has more than one confirmed challenge`, `${CT} row ${c.row}`);
       else pending[id] = c.id;
     }

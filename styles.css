@@ -228,7 +228,11 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .fx-when b { color: var(--ink); font-weight: 600; }
 .fx-format::before { content: "· "; }
 .st { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; padding: 1px 6px; border-radius: 3px; }
-.st-open { background: color-mix(in srgb, var(--gold) 22%, transparent); color: var(--gold); }
+/* The stages of a challenge, filling in as it firms up: Requested (an outline), Finalising (half filled), Confirmed (solid) */
+.st-requested { background: transparent; color: var(--muted); border: 1px dashed color-mix(in srgb, var(--gold) 60%, transparent); padding: 0 5px; }
+.st-finalising { background: color-mix(in srgb, #e8a33a 22%, transparent); color: #f0b85a; border: 1px solid color-mix(in srgb, #e8a33a 70%, transparent); padding: 0 5px; }
+.fx-wait { display: inline-flex; margin-left: 2px; filter: drop-shadow(0 0 3px rgb(217 230 74 / .45)); }
+.fx-wait svg { width: 18px; height: 18px; }
 .st-confirmed { background: var(--win); color: #17301f; }
 .st-rain { background: color-mix(in srgb, var(--frost) 25%, transparent); color: var(--frost); }
 .due { margin-left: auto; font-size: 12px; }

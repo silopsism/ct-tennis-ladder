@@ -163,7 +163,7 @@
       const marks = [
         p.frozen ? `<span class="ic frozen" title="${esc(frozenText(p.frozen))}">❄</span>` : '',
         // Gold: a confirmed match. Grey in a dashed ring: a challenge waiting for the Director to confirm it.
-        pend ? `<span class="ic match${pend.status === 'open' ? ' pending' : ''}" title="${pend.status === 'open' ? 'Unconfirmed Challenge' : 'Match lined up'} v ${esc(P(opp).name)}">⚔</span>` : '',
+        pend ? `<span class="ic match${arranging(pend) ? ' pending' : ''}" title="${arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : 'Match lined up'} v ${esc(P(opp).name)}">⚔</span>` : '',
         p.placementDue ? '<span class="ic new" title="New: placement match due">New</span>' : '',
         can?.ok ? challengeBall(k, can.why) : '',
       ].join('');
@@ -178,7 +178,7 @@
       const tags = [
         p.frozen ? `<span class="chip frozen" title="${esc(frozenText(p.frozen))}">❄ ${esc(frozenText(p.frozen))}</span>` : '',
         // The date only once the Director has confirmed it.
-        pend ? `<span class="chip match${pend.status === 'open' ? ' pending' : ''}" title="${pend.status === 'open' ? 'Unconfirmed Challenge' : 'Match lined up'}">⚔ v ${esc(P(opp).name)}${pend.matchDate && pend.status !== 'open' ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
+        pend ? `<span class="chip match${arranging(pend) ? ' pending' : ''}" title="${arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : 'Match lined up'}">⚔ v ${esc(P(opp).name)}${pend.matchDate && !arranging(pend) ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
         p.placementDue ? '<span class="chip new">New: placement match due</span>' : '',
       ].join('');
       return `<tr class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}" data-href="#/p/${k}">
@@ -194,7 +194,12 @@
       const targets = D.ladder.filter(k => k !== me && canChallenge(me, k).ok);
       const mine = P(me);
       const mf = shownFixture(me);
-      if (mf && mf.status === 'open') return `Your challenge is with ${esc(first())} to confirm. <a href="#/fixtures">See fixtures</a>.`;
+      if (mf && arranging(mf)) {
+        const opp = mf.challenger === me ? mf.defender : mf.challenger;
+        const said = mf.status === 'finalising' ? `You and ${esc(P(opp).name)} are finalising the details of your match.`
+          : mf.challenger === me ? `You've challenged ${esc(P(opp).name)}: waiting for them to reply.` : `${esc(P(opp).name)} has challenged you.`;
+        return `${said} <a href="#/fixtures">See fixtures</a>.`;
+      }
       if (mf) return `You have a fixture lined up. <a href="#/fixtures">See fixtures</a>.`;
       if (D.pending[me]) return `Your challenge is with ${esc(first())} to confirm.`;
       if (mine.frozen && !mine.frozen.canIssue) return `You're frozen (${esc(frozenText(mine.frozen))}).`;
@@ -220,7 +225,7 @@
         : `<table class="ladder">
         <thead><tr><th>#</th><th class="mvc"><span class="sr">Move</span></th><th>Player</th><th class="hide-sm">Form</th><th class="num">W–L</th><th class="cc"></th></tr></thead>
         <tbody>${rows}</tbody></table>`) +
-        (!D.ladder.length ? '' : `<p class="foot-note">▲▼ is movement over the last 7 days. ❄ frozen players can't be challenged, and they don't count towards your ${D.settings.challengeRange}-place range. <span class="ic match">⚔</span> has a match lined up; <span class="ic match pending">⚔</span> an Unconfirmed Challenge. Tap a player for their profile.</p>`),
+        (!D.ladder.length ? '' : `<p class="foot-note">▲▼ is movement over the last 7 days. ❄ frozen players can't be challenged, and they don't count towards your ${D.settings.challengeRange}-place range. <span class="ic match">⚔</span> has a match lined up; <span class="ic match pending">⚔</span> a challenge still being arranged. Tap a player for their profile.</p>`),
     }) + `<div class="duo">
       ${panel({ kicker: 'Latest', title: 'Movements', body: moves ? `<ul class="moves">${moves}</ul>` : '<p class="empty">No movement yet.</p>' })}
       ${panel({ kicker: 'Coming up', title: lined ? `${plural(lined, 'challenge')} lined up` : 'Challenges', body: upcoming(4) + '<p class="more"><a href="#/fixtures">All fixtures →</a> · <a href="#/results">Results →</a></p>' })}
@@ -246,18 +251,19 @@
     if (ap === 'am' && h === 12) h = 0;
     return h > 23 || (!m[2] && !ap) ? String(t).trim() : `${String(h).padStart(2, '0')}:${m[2] || '00'}`;
   }
-  const STATUS = { open: 'Unconfirmed Challenge', confirmed: 'Confirmed', rain: 'Rained out' };
+  const STATUS = { requested: 'Requested', finalising: 'Finalising', confirmed: 'Confirmed', rain: 'Rained out' };
+  const arranging = f => !!f && ['requested', 'finalising'].includes(f.status); // not confirmed yet
   const thirdSet = f => f.format ? esc(f.format.replace(/^3rd set:?\s*/i, '')) : '';
   const soonText = f => {
     const n = f.matchDate ? days(D.today, f.matchDate) : null;
     return n === null ? null : n < 0 ? ['over', 'Awaiting the result'] : n === 0 ? ['soon', 'Today'] : n === 1 ? ['soon', 'Tomorrow'] : ['', `In ${plural(n, 'day')}`];
   };
-  // When a fixture is played, with its status: Unconfirmed Challenge (Open: the Director is still checking
-  // it), Confirmed, or Rained out.
+  // When a fixture is played, with its status: Requested or Finalising (still being arranged), Confirmed, or
+  // Rained out.
   function fxWhen(f) {
     const when = f.status === 'rain' ? `Replay by <b>${fmtDate(f.deadline)}</b>`
-      : f.matchDate ? `${f.status === 'open' ? 'Proposed: ' : ''}<b>${fmtDate(f.matchDate)}</b>${f.time ? `, ${esc(niceTime(f.time))}` : ''}${f.venue ? ` · ${esc(f.venue)}` : ''}`
-      : `Date to be arranged${f.venue ? ` · ${esc(f.venue)}` : ''}`;
+      : f.matchDate ? `${arranging(f) ? 'Proposed: ' : ''}<b>${fmtDate(f.matchDate)}</b>${f.time ? `, ${esc(niceTime(f.time))}` : ''}${f.venue ? ` · ${esc(f.venue)}` : ''}`
+      : `${f.status === 'requested' ? 'Waiting on other player' : 'Date to be arranged'}${f.venue ? ` · ${esc(f.venue)}` : ''}`;
     const s = f.status === 'confirmed' ? soonText(f) : null; // no countdown to a date that isn't fixed
     const soon = s ? `<span class="due ${s[0]}">${s[1]}</span>` : '';
     const third = f.format ? `<span class="fx-format">3rd set: ${thirdSet(f)}</span>` : '';
@@ -273,24 +279,26 @@
       ${f.venue ? `<span class="pw-venue">${esc(f.venue)}</span>` : ''}
     </p>`;
   }
+  // A Requested challenge waits on the player challenged: a small clock after their name.
+  const waiting = name => `<span class="fx-wait" title="Waiting for ${esc(name)} to reply" aria-label="waiting for ${esc(name)} to reply"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#d9e64a" stroke="#17301f" stroke-width="1.2"/><path d="M8 3.8V8l2.9 1.9" fill="none" stroke="#17301f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
   function fixtureCard(f) {
     const c = P(f.challenger), d = P(f.defender);
     return `<li class="fx ${f.status}">
       <div class="fx-players">
         <span class="fx-p">${badge(c.club)}<span class="fx-rank">#${f.cRank || c.rank}</span> ${link(f.challenger)}</span>
         <span class="v">v</span>
-        <span class="fx-p">${badge(d.club)}<span class="fx-rank">#${f.dRank || d.rank}</span> ${link(f.defender)}</span>
+        <span class="fx-p">${badge(d.club)}<span class="fx-rank">#${f.dRank || d.rank}</span> ${link(f.defender)}${f.status === 'requested' ? waiting(d.name) : ''}</span>
       </div>
       <div class="fx-when">${fxWhen(f)}</div>
     </li>`;
   }
-  // The fixtures the site shows: Open (awaiting the Director's confirmation), Confirmed and Rained out.
+  // The fixtures the site shows: Requested, Finalising, Confirmed and Rained out.
   // Only Confirmed ones are billed on the posters and the Title Match ribbon.
-  const live = f => f && ['open', 'confirmed', 'rain'].includes(f.status);
+  const live = f => f && ['requested', 'finalising', 'confirmed', 'rain'].includes(f.status);
   const confirmed = f => f && f.status === 'confirmed';
   const lined = () => D.fixtures.filter(live)
     .sort((a, b) => (a.matchDate || a.deadline).localeCompare(b.matchDate || b.deadline));
-  // A player's fixture to show: their confirmed match, else an open challenge still waiting for the Director.
+  // A player's fixture to show: their confirmed match, else a challenge still being arranged.
   const shownFixture = k => {
     const id = D.pending[k] || ((D.awaiting || {})[k] || [])[0];
     const f = id ? D.fixtures.find(x => x.id === id) : null;

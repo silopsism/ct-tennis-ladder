@@ -134,7 +134,7 @@ for (const d of days) {
     if (!targets.length) continue;
     const them = pick(targets);
     const ch = keyToId.get(me), df = keyToId.get(them);
-    const row = [`C${String(++cid).padStart(3, '0')}`, d, ch, df, 'Open', '', '', 'Claremont', '', '', ''];
+    const row = [`C${String(++cid).padStart(3, '0')}`, d, ch, df, 'Requested', '', '', 'Claremont', '', '', ''];
     challenges.push(row);
     view.pending[me] = view.pending[them] = row[0];
     view.lastIssued[me] = d;
@@ -152,9 +152,9 @@ for (const d of days) {
 // Anything still waiting stays open (rain-delayed matches keep their Rain status and date).
 for (const t of toPlay) if (t.row[4] !== 'Rain') { t.row[4] = 'Confirmed'; t.row[5] = t.date; }
 
-// Vary what's lined up: some still finding a date, one rained out.
+// Vary what's lined up: some still being arranged (Requested, or Finalising with a proposed date), one rained out.
 challenges.filter(r => r[4] === 'Confirmed' && r[5] >= TODAY).forEach((r, i) => {
-  if (i % 3 === 1) { r[4] = 'Open'; r[5] = ''; r[6] = ''; }
+  if (i % 3 === 1) { r[4] = i % 2 ? 'Requested' : 'Finalising'; r[6] = ''; if (r[4] === 'Requested') r[5] = ''; }
   if (i === 2) { r[4] = 'Rain'; r[8] = L.addDays(TODAY, -2); r[5] = ''; r[6] = ''; }
 });
 
