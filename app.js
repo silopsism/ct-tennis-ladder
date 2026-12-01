@@ -163,7 +163,7 @@
       const marks = [
         p.frozen ? `<span class="ic frozen" title="${esc(frozenText(p.frozen))}">❄</span>` : '',
         // Gold: a confirmed match. Grey in a dashed ring: a challenge waiting for the Director to confirm it.
-        pend ? `<span class="ic match${pend.status === 'open' ? ' pending' : ''}" title="${pend.status === 'open' ? 'Challenge waiting for confirmation' : 'Match lined up'} v ${esc(P(opp).name)}">⚔</span>` : '',
+        pend ? `<span class="ic match${pend.status === 'open' ? ' pending' : ''}" title="${pend.status === 'open' ? 'Unconfirmed Challenge' : 'Match lined up'} v ${esc(P(opp).name)}">⚔</span>` : '',
         p.placementDue ? '<span class="ic new" title="New: placement match due">New</span>' : '',
         can?.ok ? challengeBall(k, can.why) : '',
       ].join('');
@@ -178,7 +178,7 @@
       const tags = [
         p.frozen ? `<span class="chip frozen" title="${esc(frozenText(p.frozen))}">❄ ${esc(frozenText(p.frozen))}</span>` : '',
         // The date only once the Director has confirmed it.
-        pend ? `<span class="chip match${pend.status === 'open' ? ' pending' : ''}" title="${pend.status === 'open' ? 'Challenge waiting for confirmation' : 'Match lined up'}">⚔ v ${esc(P(opp).name)}${pend.matchDate && pend.status !== 'open' ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
+        pend ? `<span class="chip match${pend.status === 'open' ? ' pending' : ''}" title="${pend.status === 'open' ? 'Unconfirmed Challenge' : 'Match lined up'}">⚔ v ${esc(P(opp).name)}${pend.matchDate && pend.status !== 'open' ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
         p.placementDue ? '<span class="chip new">New: placement match due</span>' : '',
       ].join('');
       return `<tr class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}" data-href="#/p/${k}">
@@ -220,7 +220,7 @@
         : `<table class="ladder">
         <thead><tr><th>#</th><th class="mvc"><span class="sr">Move</span></th><th>Player</th><th class="hide-sm">Form</th><th class="num">W–L</th><th class="cc"></th></tr></thead>
         <tbody>${rows}</tbody></table>`) +
-        (!D.ladder.length ? '' : `<p class="foot-note">▲▼ is movement over the last 7 days. ❄ frozen players can't be challenged, and they don't count towards your ${D.settings.challengeRange}-place range. <span class="ic match">⚔</span> has a match lined up; <span class="ic match pending">⚔</span> a challenge waiting for ${esc(first())} to confirm. Tap a player for their profile.</p>`),
+        (!D.ladder.length ? '' : `<p class="foot-note">▲▼ is movement over the last 7 days. ❄ frozen players can't be challenged, and they don't count towards your ${D.settings.challengeRange}-place range. <span class="ic match">⚔</span> has a match lined up; <span class="ic match pending">⚔</span> an Unconfirmed Challenge. Tap a player for their profile.</p>`),
     }) + `<div class="duo">
       ${panel({ kicker: 'Latest', title: 'Movements', body: moves ? `<ul class="moves">${moves}</ul>` : '<p class="empty">No movement yet.</p>' })}
       ${panel({ kicker: 'Coming up', title: lined ? `${plural(lined, 'challenge')} lined up` : 'Challenges', body: upcoming(4) + '<p class="more"><a href="#/fixtures">All fixtures →</a> · <a href="#/results">Results →</a></p>' })}
