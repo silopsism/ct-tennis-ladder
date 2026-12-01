@@ -426,7 +426,7 @@
     main.innerHTML = (top ? poster(top) : '') + panel({
       kicker: 'Challenges lined up',
       title: top ? 'Also lined up' : 'Fixtures',
-      body: upcoming(0, top) + `<p class="foot-note"><b>Unconfirmed Challenge</b>: ${esc(first())} hasn't confirmed it yet. <b>Confirmed</b>: both players have sent him the details and he has confirmed it. To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
+      body: upcoming(0, top) + `<p class="foot-note"><b>Confirmed</b>: both players have sent ${esc(first())} the details and he has confirmed it. To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
     });
   }
   function results(r) {
