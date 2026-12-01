@@ -29,6 +29,15 @@ test('the rules go to the model as plain text with their section tags', () => {
   assert.deepStrictEqual(sectionsOf(HTML).map(s => s.id), ['seeding', 'scheduling']);
 });
 
+test('the answer and its "but if" come back as one short answer', async () => {
+  stub({ answer: 'No, only the approved brands.', butIf: 'If you both agree, you can still play with other balls.', covered: true, sections: ['scheduling'] });
+  const r = await makeAsker({ key: 'k' }).ask({ question: 'Can I use other balls?', rulesHTML: HTML, settings, today: '2026-12-01' });
+  assert.strictEqual(r.answer, 'No, only the approved brands. If you both agree, you can still play with other balls.');
+  stub({ answer: 'Within 10 days.', butIf: '', covered: true, sections: [] });
+  const r2 = await makeAsker({ key: 'k' }).ask({ question: 'How long?', rulesHTML: HTML, settings, today: '2026-12-01' });
+  assert.strictEqual(r2.answer, 'Within 10 days.', 'no "but if": just the answer');
+});
+
 test('an answer: newest Flash-Lite model, only real sections linked, repeats answered from memory, a daily cap', async () => {
   const calls = stub({ answer: 'Within 10 days.', covered: true, sections: ['#scheduling', 'made-up'] });
   const a = makeAsker({ key: 'k', dailyLimit: 2 });
@@ -36,7 +45,8 @@ test('an answer: newest Flash-Lite model, only real sections linked, repeats ans
   assert.strictEqual(a.model(), 'gemini-3.1-flash-lite');
   assert.deepStrictEqual(r, { answer: 'Within 10 days.', covered: true, sections: [{ id: 'scheduling', title: '5. Scheduling' }] });
   assert.match(calls[1].body.systemInstruction.parts[0].text, /ONLY from the official rules/);
-  assert.match(calls[1].body.systemInstruction.parts[0].text, /what happens if the player does it anyway/, 'it is told to go past the headline rule');
+  assert.match(calls[1].body.systemInstruction.parts[0].text, /happens if the player does it anyway/, 'it is told to go past the headline rule');
+  assert.ok(calls[1].body.generationConfig.responseSchema.required.includes('butIf'), 'and has to fill in the "but if"');
   await a.ask({ question: 'how long do I have?', rulesHTML: HTML, settings, today: '2026-12-01' }); // same question
   assert.strictEqual(calls.length, 2);
   await a.ask({ question: 'Another question', rulesHTML: HTML, settings, today: '2026-12-01' });
