@@ -198,7 +198,8 @@
       if (mf) return `You have a fixture lined up. <a href="#/fixtures">See fixtures</a>.`;
       if (D.pending[me]) return `Your challenge is with ${esc(first())} to confirm.`;
       if (mine.frozen && !mine.frozen.canIssue) return `You're frozen (${esc(frozenText(mine.frozen))}).`;
-      return targets.length ? `You can challenge ${plural(targets.length, 'player')}, marked <span class="can-tag ball static" aria-label="with a tennis ball">${BALL_ICON}</span>.` : 'Nobody above you can be challenged right now. Tap a player to see why.';
+      // Who you can challenge is shown by the tennis balls on the ladder itself, so nothing is said here.
+      return targets.length ? '' : 'Nobody above you can be challenged right now. Tap a player to see why.';
     })() : 'Pick yourself to see who you can challenge.';
     const lined = D.fixtures.filter(live).length;
     const moves = D.movements.slice(0, 10).map(m => `<li><span class="when">${shortDate(m.date)}</span> <span>${link(m.p)} ${esc(m.text).replace(esc(m.other ? P(m.other).name : '\u0000'), m.other ? link(m.other) : '')}</span></li>`).join('');
@@ -210,10 +211,9 @@
       <span>${esc(P(tm.challenger).name)} <small>#${tm.cRank || P(tm.challenger).rank}</small> v ${esc(P(tm.defender).name)} <small>#1</small></span>
       <span class="tm-ribbon-when">${tm.matchDate ? fmtDate(tm.matchDate) : 'Date to be confirmed'} →</span></a>` : '';
     main.innerHTML = ribbon + panel({
-      kicker: `${D.ladder.length} players · challenge up to ${D.settings.challengeRange} places up`,
       title: 'The Ladder',
       cls: 'board-ladder',
-      tools: `<div class="me-row">${mePicker()}<p class="me-note">${myBit}</p></div>
+      tools: `<div class="me-row">${mePicker()}${myBit ? `<p class="me-note">${myBit}</p>` : ''}</div>
         <div class="seg" role="group" aria-label="Ladder view"><button type="button" data-view="detail" class="${view === 'detail' ? 'on' : ''}">Detailed</button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">Full list</button></div>`,
       body: notice + (!D.ladder.length ? '' : view === 'list'
         ? `<ol class="ladder-list">${items}</ol>`
