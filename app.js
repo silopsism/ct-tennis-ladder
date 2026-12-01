@@ -16,7 +16,7 @@
   let lastRoute = '';
   const filters = JSON.parse(store.get('ladder-filters') || '{}');
   const showAll = { results: store.get('ladder-results-all') !== 'no' };
-  let view = store.get('ladder-view') || 'list'; // the ladder as a compact full list, or the detailed table
+  let view = store.get('ladder-view') || 'detail'; // the ladder as the detailed table (default), or a compact full list
 
   // ---------- formatting ----------
 
@@ -213,7 +213,7 @@
       title: 'The Ladder',
       cls: 'board-ladder',
       tools: `<div class="me-row">${mePicker()}<p class="me-note">${myBit}</p></div>
-        <div class="seg" role="group" aria-label="Ladder view"><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">Full list</button><button type="button" data-view="detail" class="${view === 'detail' ? 'on' : ''}">Detailed</button></div>`,
+        <div class="seg" role="group" aria-label="Ladder view"><button type="button" data-view="detail" class="${view === 'detail' ? 'on' : ''}">Detailed</button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">Full list</button></div>`,
       body: notice + (!D.ladder.length ? '' : view === 'list'
         ? `<ol class="ladder-list">${items}</ol>`
         : `<table class="ladder">
@@ -227,7 +227,7 @@
   }
   main.addEventListener('click', e => {
     const v = e.target.closest('[data-view]');
-    if (v) { view = v.dataset.view; store.set('ladder-view', view === 'list' ? '' : view); render(false); return; }
+    if (v) { view = v.dataset.view; store.set('ladder-view', view === 'detail' ? '' : view); render(false); return; }
     const tr = e.target.closest('tr[data-href]');
     if (tr && !e.target.closest('a,button,select')) location.hash = tr.dataset.href;
   });
@@ -245,13 +245,13 @@
     if (ap === 'am' && h === 12) h = 0;
     return h > 23 || (!m[2] && !ap) ? String(t).trim() : `${String(h).padStart(2, '0')}:${m[2] || '00'}`;
   }
-  const STATUS = { open: 'Awaiting confirmation', confirmed: 'Confirmed', rain: 'Rained out' };
+  const STATUS = { open: 'Unconfirmed Challenge', confirmed: 'Confirmed', rain: 'Rained out' };
   const thirdSet = f => f.format ? esc(f.format.replace(/^3rd set:?\s*/i, '')) : '';
   const soonText = f => {
     const n = f.matchDate ? days(D.today, f.matchDate) : null;
     return n === null ? null : n < 0 ? ['over', 'Awaiting the result'] : n === 0 ? ['soon', 'Today'] : n === 1 ? ['soon', 'Tomorrow'] : ['', `In ${plural(n, 'day')}`];
   };
-  // When a fixture is played, with its status: Awaiting confirmation (Open: the Director is still checking
+  // When a fixture is played, with its status: Unconfirmed Challenge (Open: the Director is still checking
   // it), Confirmed, or Rained out.
   function fxWhen(f) {
     const when = f.status === 'rain' ? `Replay by <b>${fmtDate(f.deadline)}</b>`
@@ -425,7 +425,7 @@
     main.innerHTML = (top ? poster(top) : '') + panel({
       kicker: 'Challenges lined up',
       title: top ? 'Also lined up' : 'Fixtures',
-      body: upcoming(0, top) + `<p class="foot-note"><b>Awaiting confirmation</b>: ${esc(first())} is checking the challenge against the rules. <b>Confirmed</b>: both players have sent him the details and he has confirmed it. To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
+      body: upcoming(0, top) + `<p class="foot-note"><b>Unconfirmed Challenge</b>: ${esc(first())} hasn't confirmed it yet. <b>Confirmed</b>: both players have sent him the details and he has confirmed it. To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
     });
   }
   function results(r) {
