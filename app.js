@@ -600,13 +600,54 @@
       const pg = window.Pages.fromSheet(key, own, D.settings);
       kicker = { about: 'About', join: 'Join the ladder', how: 'How it works' }[key];
       main.innerHTML = panel({ kicker, title: esc(pg.title || title), tools, cls: 'paper', body: pg.body });
+      if (r.page === 'rules') addAskBox();
       return;
     }
     // The full rules: from the Director's doc when the server has read it, else the built-in copy.
     const doc = r.page === 'rules' && !short ? docRules() : null;
     if (doc === undefined) { main.innerHTML = panel({ kicker, title, tools, cls: 'paper', body: '<p class="empty">Loading the rules…</p>' }); return; }
     main.innerHTML = panel({ kicker, title, tools, cls: 'paper', body: window.Pages[short ? 'howItWorks' : r.page](D.settings, doc) });
+    if (r.page === 'rules') addAskBox();
   }
+
+  // ---------- ask about the rules ----------
+  // A question box at the top of the Rules and How it works pages, answered on the server from the official
+  // rules (by Google's Gemini, when the site has a key for it). The answer says which sections it comes from;
+  // when the rules don't cover the question, the player is offered the Director on WhatsApp instead.
+  let lastAsk = null; // { q, html }: the last answer, kept while moving between the two pages
+  function addAskBox() {
+    if (!D.ask) return;
+    const art = main.querySelector('article');
+    if (!art) return;
+    const at = art.querySelector('.lede');
+    (at || art).insertAdjacentHTML(at ? 'afterend' : 'afterbegin', `<form class="ask" id="ask-form">
+      <label class="ask-label" for="ask-q">Ask about the rules</label>
+      <div class="ask-row"><input id="ask-q" maxlength="300" autocomplete="off" placeholder="e.g. How long do I have to play a challenge?" value="${esc(lastAsk ? lastAsk.q : '')}"><button class="btn" type="submit">Ask</button></div>
+      <div class="ask-out" id="ask-out" aria-live="polite">${lastAsk ? lastAsk.html : ''}</div>
+      <p class="ask-note">Answered from the official rules by an AI assistant (Google Gemini). It can get things wrong: the rules and ${esc(first())} have the final say. Please don't include personal details.</p>
+    </form>`);
+  }
+  document.addEventListener('submit', async e => {
+    if (e.target.id !== 'ask-form') return;
+    e.preventDefault();
+    const input = $('#ask-q'), out = $('#ask-out'), btn = e.target.querySelector('button');
+    const q = input.value.trim();
+    if (q.length < 4) { out.innerHTML = '<p class="ask-err">Type a question first.</p>'; input.focus(); return; }
+    btn.disabled = true; btn.textContent = 'Thinking…'; out.innerHTML = '';
+    const toFin = `<a class="btn ghost small-btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, a question about the ladder rules: ${q}`)}">Ask ${esc(first())} on WhatsApp</a>`;
+    try {
+      const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q }) });
+      const a = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(a.error || "The rules assistant couldn't answer just now.");
+      const from = a.sections && a.sections.length ? `<p class="ask-from">From the rules: ${a.sections.map(s => `<a href="#/rules/${esc(s.id)}">${esc(s.title)}</a>`).join(' · ')}</p>` : '';
+      const html = `<div class="ask-a"><p>${esc(a.answer)}</p>${from}${a.covered ? `<p class="ask-from">Not what you meant? ${toFin.replace('btn ghost small-btn', 'linkish')}</p>` : `<p>${toFin}</p>`}</div>`;
+      out.innerHTML = html;
+      lastAsk = { q, html };
+    } catch (err) {
+      out.innerHTML = `<div class="ask-a"><p class="ask-err">${esc(err.message === 'Failed to fetch' ? 'No connection just now. Try again in a moment.' : err.message)}</p><p>${toFin}</p></div>`;
+    }
+    btn.disabled = false; btn.textContent = 'Ask';
+  });
   // The rules as the server last read them from the Director's doc: the HTML, null when there's none (so the
   // built-in copy shows), or undefined while they're being fetched (fetched again whenever he updates them).
   let rulesDoc = { at: null, html: null, loading: false };

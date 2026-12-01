@@ -518,3 +518,19 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .update-box p { margin: 0 0 6px; }
 .update-box p:last-child { margin: 0; }
 .pf-error-inline { color: var(--loss); font-weight: 600; }
+
+/* Ask about the rules: the question box at the top of the Rules and How it works pages. */
+.ask { margin: 4px 0 20px; padding: 14px 16px; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; background: var(--raised); }
+.ask-label { display: block; margin: 0 0 8px; font: 700 15px/1.2 var(--font); color: var(--ink); }
+.ask-row { display: flex; gap: 8px; }
+.ask-row input { flex: 1; min-width: 0; font: 400 15px/1.4 var(--font); padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+.ask-row .btn[disabled] { opacity: .7; cursor: default; }
+.ask-out:empty { display: none; }
+.ask-a { margin-top: 12px; padding: 12px 14px; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); }
+.ask-a p { margin: 0 0 8px; }
+.ask-a p:last-child { margin: 0; }
+.ask-a .small-btn { display: inline-block; padding: 6px 12px; font-size: 13px; }
+.ask-from { font-size: 13px; color: var(--muted); }
+.ask-from a { color: var(--accent); }
+.ask-err { color: #a1301b; font-weight: 600; }
+.ask-note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }

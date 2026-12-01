@@ -95,6 +95,16 @@ The full rules come word for word from the Director's Google Doc, "Rules: Challe
 
 With no copy of the doc at all, the site shows its built-in copy in pages.js. To refresh that: export the doc as Markdown (File → Download → Markdown), run `node tools/rules-from-doc.js <file.md>` and check the diff. Locally, a `Rules.md` in the `DATA_DIR` folder stands in for the doc. The site enforces the rules it can: range, Title Shot, cooldowns, freezes, injury decay.
 
+## Ask about the rules
+
+The Rules and How it works pages have an **Ask about the rules** box. The server (ask.js) sends the question with the full rules, as plain text with each section tagged, to Google's Gemini API and asks for a short answer from those rules only, plus the sections it used (shown as links). When the rules don't cover a question, the answer says so and offers the Director on WhatsApp. Nothing is stored.
+
+- `GEMINI_API_KEY` (Coolify, runtime only) switches it on; without it the box doesn't appear. Make the key in Google AI Studio on a project **without billing**, so it stays on the free tier.
+- The model is the newest Flash-Lite the key can use (it has by far the most free requests a day); `GEMINI_MODEL` picks another.
+- Limits: 300 characters a question, 8 questions an hour from one address, `ASK_DAILY_LIMIT` a day for the whole site (default 300). The same question the same day is answered from memory.
+- On the free tier Google may use the questions to improve its models, so the box asks people not to include personal details.
+- `GEMINI_API_BASE` points it at a stand-in for testing.
+
 ## About, Join and How it works
 
 These three pages are the Director's own words, from the sheet's **About**, **Join** and **How it Works** tabs, and they update with the rest of the sheet (no redeploy). Each tab is plain text in column A, one paragraph per row with a blank row between, so nothing needs formatting; pages.js (`sheetPage`) lays it out from the words:

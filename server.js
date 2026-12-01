@@ -8,6 +8,8 @@ const crypto = require('crypto');
 const Ladder = require('./ladder.js');
 const Profiles = require('./profiles.js');
 const Rules = require('./rules.js');
+const Ask = require('./ask.js');
+const vm = require('vm');
 
 const PORT = +process.env.PORT || 8419;
 const ROOT = __dirname;
@@ -226,6 +228,22 @@ async function readRules() {
   if (RULES_FILE) { const tmp = `${RULES_FILE}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(rulesDoc)); fs.renameSync(tmp, RULES_FILE); }
   return rulesDoc;
 }
+// The rules as the Rules page shows them: from the Director's doc, else the built-in copy in pages.js (run
+// in a sandbox of its own, as it's written for the browser).
+let pagesJs = null;
+function rulesHTML(settings) {
+  if (rulesDoc) return rulesDoc.html;
+  if (!pagesJs) { const ctx = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'pages.js'), 'utf8'), ctx); pagesJs = ctx.window.Pages; }
+  return pagesJs.rules(settings);
+}
+
+// ---------- ask about the rules ----------
+// Players' questions, answered from the rules by Google's Gemini (free tier). Off without GEMINI_API_KEY.
+// GEMINI_MODEL picks the model (default: the newest Flash-Lite); ASK_DAILY_LIMIT caps questions a day.
+const asker = process.env.GEMINI_API_KEY
+  ? Ask.makeAsker({ key: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || '', dailyLimit: +process.env.ASK_DAILY_LIMIT || 300 })
+  : null;
+
 const rulesStatus = () => ({ at: rulesDoc ? rulesDoc.at : null, sections: rulesDoc ? rulesDoc.sections : 0, error: rulesError || undefined });
 
 // ---------- serving ----------
@@ -349,6 +367,19 @@ async function profileRoutes(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
+    if (url.pathname === '/api/ask' && req.method === 'POST') {
+      if (!asker) return send(res, 404, { error: 'The rules assistant is not switched on.' });
+      if (tooMany(`ask:${clientIP(req)}`, 8)) return send(res, 429, { error: "That's a lot of questions for one hour. Try again later, or ask the Ladder Director." });
+      const { question } = await readJSON(req, 4096);
+      const d = await data();
+      try {
+        return send(res, 200, await asker.ask({ question, rulesHTML: rulesHTML(d.model.settings), settings: d.model.settings, today: today() }));
+      } catch (e) {
+        if (e.status) return send(res, e.status, { error: e.message });
+        console.error('Rules assistant:', e.message);
+        return send(res, 502, { error: "The rules assistant couldn't answer just now. Try again in a minute, or ask the Ladder Director." });
+      }
+    }
     // The Director's Update button: read the sheet and the rules doc again, now.
     if (url.pathname === '/api/admin/update' && req.method === 'POST') {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
@@ -367,7 +398,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Read only' });
     if (url.pathname === '/api/ladder') {
       const d = await data(url.searchParams.has('fresh'));
-      return send(res, 200, { ...d.view, players: withProfiles(d), stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined });
+      return send(res, 200, { ...d.view, players: withProfiles(d), stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined });
     }
     // The full rules from the Director's doc (fetched by the Rules page only, as they're long).
     if (url.pathname === '/api/rules') return rulesDoc ? send(res, 200, { html: rulesDoc.html, at: rulesDoc.at }) : send(res, 404, { error: 'No rules doc read yet' });
