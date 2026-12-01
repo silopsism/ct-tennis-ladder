@@ -1,13 +1,17 @@
 FROM node:24-alpine
 WORKDIR /app
-COPY server.js ladder.js profiles.js rules.js ask.js app.js pages.js index.html styles.css favicon.svg logo.webp ./
+COPY server.js ladder.js profiles.js rules.js ask.js awards.js secret.enc app.js pages.js index.html styles.css favicon.svg logo.webp ./
 COPY sample ./sample
+COPY tools/secret.js ./tools/
 # Player profiles are kept in /app/profiles: mount a persistent volume there (Coolify: Persistent Storage)
 RUN mkdir -p /app/profiles
 # Without SHEET_ID the site shows the made-up sample ladder. Set in Coolify:
 #   SHEET_ID                the ladder sheet's ID (from its URL)
 #   GOOGLE_SERVICE_ACCOUNT  optional: a service account key (JSON) the sheet is shared with, so the sheet can stay private
 #   ADMIN_KEY               the password for the Director's #/checks page
+#   BADGE_SECRET            the key that unlocks secret.enc (the badge rules)
+#   BADGE_PAGE_KEY          the password for the owner's #/badges page
+#   BADGES                  on: show badges on profiles (off until then)
 ENV NODE_ENV=production PORT=80
 EXPOSE 80
 HEALTHCHECK --interval=60s --timeout=5s CMD wget -qO- http://127.0.0.1/health || exit 1

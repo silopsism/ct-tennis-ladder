@@ -3,6 +3,7 @@
 //   #/fixtures        challenges lined up                  #/results[/<n>]  results, newest first
 //   #/stats[/<table>] alternate tables                     #/rules[/<part>]  full rules   #/rules/how-it-works  short version
 //   #/about  #/join  #/credits                             #/checks  the Director's checks (needs the key)
+//   #/badges  every badge, for the site's owner only (its own key)
 (() => {
   const $ = s => document.querySelector(s);
   const main = $('#main');
@@ -109,9 +110,9 @@
     // The 5-minute refresh mustn't wipe a profile form someone is filling in.
     if (!navigated && r.page === 'me' && lastRoute === `me/${r.arg}`) return;
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
-    const nav = r.page === 'rules' && r.arg === 'how-it-works' ? 'how' : { p: 'ladder', checks: '' }[r.page] ?? r.page;
+    const nav = r.page === 'rules' && r.arg === 'how-it-works' ? 'how' : { p: 'ladder', checks: '', badges: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
-    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, checks, me: mePage };
+    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, checks, me: mePage, badges: badgesPage };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
@@ -530,6 +531,7 @@
         ${p.frozen ? `<div class="banner frozen">❄ <b>${esc(p.frozen.label)}</b>${p.frozen.until ? ` until ${fmtDate(p.frozen.until)}` : ' (open-ended)'}. ${p.frozen.canIssue ? "Can't be challenged, but can still challenge." : "Can't be challenged or challenge."}${['injury', 'illness'].includes(p.frozen.reason) ? ' Injury breaks over 2 weeks cost places.' : ''}</div>` : ''}
         ${p.placementDue ? '<div class="banner new">New to the ladder: placement match due (one challenge, capped at #2, approved by the Director).</div>' : ''}
         ${profileCard(k, p)}
+        ${D.badges ? badgeShelf(k, p) : ''}
         ${pend ? `<ul class="fixtures inline">${fixtureCard(pend)}</ul>` : ''}
         ${p.rank ? challengeBox(k) : ''}
         <div class="tiles">${tiles}</div>
@@ -728,6 +730,126 @@
       });
     };
     $('#keyform').addEventListener('submit', e => { e.preventDefault(); show($('#key').value); });
+    if (key) show(key);
+  }
+
+  // ---------- badges ----------
+  // Which badges exist is secret: the server only sends the ones a player has earned. Each is drawn as a medal
+  // whose frame gets grander with the tier: Club (plain, 1 pip), Challenger (beaded ring, ribbon tails, 2 pips),
+  // Masters (scalloped edge, laurel, 3 pips), Grand Slam (sunburst, gold laurel, banner, and a star on top, or a
+  // crown for a badge that passes to whoever beats the record). The middle is the badge's artwork, or its
+  // initials until it has some.
+
+  const TIER = {
+    club: { label: 'Club', rim: '#b8794a', dark: '#6e4325', n: 1 },
+    challenger: { label: 'Challenger', rim: '#c3ccd2', dark: '#6f7b83', n: 2 },
+    masters: { label: 'Masters', rim: '#d4b469', dark: '#7d5f18', n: 3 },
+    slam: { label: 'Grand Slam', rim: '#d9e64a', dark: '#5f690e', n: 4 },
+  };
+  const badgeInitials = name => String(name).replace(/^the\s+/i, '').split(/[\s-]+/).filter(w => /^[a-z]/i.test(w)).slice(0, 2).map(w => w[0].toUpperCase()).join('');
+  function medal(b, size = 56) {
+    const t = TIER[b.tier] || TIER.club, L = t.n;
+    const f = v => v.toFixed(1);
+    const at = (r, deg) => [60 + r * Math.cos(deg * Math.PI / 180), 58 + r * Math.sin(deg * Math.PI / 180)];
+    let s = '';
+    if (L >= 4) {
+      const pts = [];
+      for (let k = 0; k < 64; k++) { const [x, y] = at(k % 2 ? 50 : 61, k * 360 / 64 - 90); pts.push(`${f(x)},${f(y)}`); }
+      s += `<polygon points="${pts.join(' ')}" fill="#8a6a1f"/>`;
+    }
+    if (L >= 2) {
+      const fill = L >= 4 ? '#d9e64a' : '#1f5a3d', edge = L >= 4 ? '#5f690e' : '#0f2f20';
+      s += `<path d="M50 90 L39 125 L46 119 L52 127 L59 93 Z" fill="${fill}" stroke="${edge}"/><path d="M70 90 L81 125 L74 119 L68 127 L61 93 Z" fill="${fill}" stroke="${edge}"/>`;
+    }
+    if (L >= 3) {
+      for (const side of [1, -1]) {
+        for (let j = 0; j < 8; j++) {
+          const a = 105 + j * 16;
+          let [x, y] = at(52, a);
+          if (side < 0) x = 120 - x;
+          s += `<ellipse cx="${f(x)}" cy="${f(y)}" rx="6" ry="2.6" transform="rotate(${Math.round(side > 0 ? a + 90 : 90 - a)} ${f(x)} ${f(y)})" fill="${L >= 4 ? '#d4b469' : '#9fbf5a'}" stroke="#10251a" stroke-width=".6"/>`;
+        }
+      }
+      for (let k = 0; k < 24; k++) { const [x, y] = at(42, k * 15); s += `<circle cx="${f(x)}" cy="${f(y)}" r="4.6" fill="${t.rim}" stroke="${t.dark}" stroke-width=".8"/>`; }
+    }
+    s += `<circle cx="60" cy="58" r="42" fill="${t.rim}"/>`;
+    if (L >= 4) s += '<circle cx="60" cy="58" r="42" fill="none" stroke="#d4b469" stroke-width="3" stroke-dasharray="2 2"/>';
+    s += `<circle cx="60" cy="58" r="32" fill="#1c4430" stroke="${t.dark}" stroke-width="2.5"/>`;
+    if (L >= 2) {
+      for (let k = 0; k < 30; k++) {
+        const a = k * 12 - 90;
+        if (Math.abs(((a + 270) % 360) - 180) < 30) continue; // leave room for the pips at the top
+        const [x, y] = at(37, a);
+        s += `<circle cx="${f(x)}" cy="${f(y)}" r="1.5" fill="${t.dark}"/>`;
+      }
+    }
+    s += '<path d="M32 70 Q60 58 88 70" fill="none" stroke="rgb(255 248 238 / .22)" stroke-width="2"/>';
+    s += b.art
+      ? `<image href="/badge-art/${esc(b.art)}.svg" x="32" y="30" width="56" height="56"/>`
+      : `<text x="60" y="67" text-anchor="middle" font-family="Libre Caslon Text, Georgia, serif" font-size="25" font-weight="700" fill="#fff8ee">${esc(badgeInitials(b.name))}</text>`;
+    if (L < 4) for (let k = 0; k < L; k++) { const [x, y] = at(37, -90 + (k - (L - 1) / 2) * 14); s += `<circle cx="${f(x)}" cy="${f(y)}" r="3.3" fill="#d9e64a" stroke="${t.dark}"/>`; }
+    if (L >= 4) {
+      s += '<path d="M27 84 Q60 98 93 84 L96 95 Q60 110 24 95 Z" fill="#d9e64a" stroke="#5f690e"/>';
+      s += b.top === 'crown'
+        ? '<path d="M47 20 L48 7 L54 13 L60 3 L66 13 L72 7 L73 20 Z" fill="#d9e64a" stroke="#5f690e" stroke-width="1.2"/>'
+        : '<polygon points="60,2 63.5,11 73,11 65.5,16.5 68.5,25 60,20 51.5,25 54.5,16.5 47,11 56.5,11" fill="#d9e64a" stroke="#5f690e" stroke-width="1.2"/>';
+    }
+    return `<svg class="medal-svg" width="${size}" height="${Math.round(size * 132 / 120)}" viewBox="0 -2 120 132" aria-hidden="true">${s}</svg>`;
+  }
+  const badgeMeta = b => [TIER[b.tier] ? TIER[b.tier].label : '', b.fin ? `awarded by ${D.settings.director || 'the Ladder Director'}` : '', b.top === 'crown' ? 'held until someone beats it' : ''].filter(Boolean).join(' · ');
+  function badgeShelf(k, p) {
+    const list = p.badges || [];
+    const more = '<span class="medal-more" title="More badges to find">?</span>';
+    if (!list.length) return `<h3 class="sub">Badges</h3><div class="medals">${more}<p class="small muted medal-none">No badges yet. They're secret until someone earns one.</p></div>`;
+    return `<h3 class="sub">Badges <span class="muted small">· ${list.length} earned</span></h3>
+      <div class="medals" data-shelf="${esc(k)}">${list.map((b, i) => `<button type="button" class="medal" data-medal="${i}" aria-label="${esc(b.name)}" title="${esc(b.name)}">${medal(b, 56)}</button>`).join('')}${more}</div>
+      <div class="medal-detail" id="medal-detail" hidden></div>`;
+  }
+  function badgeDetail(b) {
+    const others = b.holders > 1 ? `${b.holders} players have this` : b.top === 'crown' ? 'Held by one player' : 'The only player with this';
+    return `<div class="medal-big">${medal(b, 104)}</div><div>
+      <p class="medal-name">${esc(b.name)}</p><p class="small muted">${esc(badgeMeta(b))}</p>
+      ${b.how ? `<p class="medal-how">${esc(b.how)}</p>` : ''}
+      <p class="small muted">${b.date ? `${b.top === 'crown' ? 'Since' : 'Earned'} ${fmtDate(b.date, true)} · ` : ''}${others}</p></div>`;
+  }
+  document.addEventListener('click', e => {
+    const btn = e.target.closest('[data-medal]');
+    if (!btn) return;
+    const k = btn.closest('[data-shelf]').dataset.shelf, b = (P(k).badges || [])[+btn.dataset.medal], box = $('#medal-detail');
+    if (!b || !box) return;
+    const same = btn.classList.contains('on');
+    document.querySelectorAll('.medal.on').forEach(x => x.classList.remove('on'));
+    box.hidden = same;
+    if (!same) { btn.classList.add('on'); box.innerHTML = badgeDetail(b); }
+  });
+
+  // The owner's page (#/badges): every badge, who has it, and the ones nobody has yet. Its own password,
+  // which the Ladder Director doesn't have.
+  async function badgesPage() {
+    const key = (() => { try { return sessionStorage.getItem('badges-key') || ''; } catch { return ''; } })();
+    main.innerHTML = panel({ kicker: 'Private', title: 'All badges', body: `<form class="keyform" id="badge-keyform"><label>Key <input type="password" id="badge-key" value="${esc(key)}" autocomplete="current-password"></label> <button class="btn" type="submit">Show</button></form><div id="all-badges"></div>` });
+    const show = async k => {
+      const out = $('#all-badges');
+      out.innerHTML = '<p class="empty">Loading…</p>';
+      const res = await fetch('/api/badges', { headers: { 'x-badges-key': k } });
+      const body = await res.json();
+      if (!res.ok) { out.innerHTML = `<p class="empty">${esc(body.error)}</p>`; return; }
+      try { sessionStorage.setItem('badges-key', k); } catch { /* fine */ }
+      $('#badge-keyform').hidden = true;
+      const kinds = { once: 'once ever', held: 'held', limited: 'limited edition', manual: 'given by hand' };
+      const row = b => `<li class="ab-row${b.holders.length ? '' : ' nobody'}">${medal(b, 52)}<div>
+        <p class="ab-name">${esc(b.name)} <span class="muted small">${esc([b.series, kinds[b.kind]].filter(Boolean).join(' · '))}</span></p>
+        <p class="small">${esc(b.how || '')}</p>
+        <p class="small muted">${b.holders.length ? b.holders.map(h => `<a href="#/p/${esc(h.p)}">${esc(h.name)}</a> ${esc(shortDate(h.date))}`).join(', ') : 'Nobody yet'}</p></div></li>`;
+      const total = body.badges.length, earned = body.badges.filter(b => b.holders.length).length;
+      out.innerHTML = (body.secret ? `<p class="small muted">${earned} of ${total} badges earned by someone so far.</p>` : '<p class="empty">The secret badge rules aren\'t loaded on this server (BADGE_SECRET isn\'t set).</p>') +
+        Object.entries(TIER).map(([t, info]) => {
+          const list = body.badges.filter(b => b.tier === t);
+          return list.length ? `<h3 class="sub">${info.label}</h3><ul class="all-badges">${list.map(row).join('')}</ul>` : '';
+        }).join('') +
+        (body.fin.length ? `<h3 class="sub">Awarded by the Ladder Director</h3><ul class="all-badges">${body.fin.map(row).join('')}</ul>` : '');
+    };
+    $('#badge-keyform').addEventListener('submit', e => { e.preventDefault(); show($('#badge-key').value); });
     if (key) show(key);
   }
 

@@ -1,0 +1,129 @@
+// Achievement badges. Which badges exist, and how each is earned, is secret: the rules live in secret/badges.js,
+// which is never committed (the repo holds an encrypted copy, secret.enc; see tools/secret.js). Without the
+// key the site runs with no secret badges at all. Nothing here names one.
+//
+// What the public site gets: for each player, only the badges they have earned. The full list is only on the
+// owner's own page (#/badges, password BADGE_PAGE_KEY), never on the Director's checks page.
+//
+// The Ladder Director's own badges are the exception: he awards them in the sheet's "Badges" tab
+// (Date, Player, Badge, Tier, Reason), so those are his to see.
+const fs = require('fs');
+const path = require('path');
+const Module = require('module');
+const Secret = require('./tools/secret.js');
+
+const TIERS = ['club', 'challenger', 'masters', 'slam'];
+const tierOf = v => {
+  const s = String(v || '').toLowerCase();
+  return /slam|grand|unique/.test(s) ? 'slam' : /master|hard|gold/.test(s) ? 'masters' : /challeng|medium|silver/.test(s) ? 'challenger' : /club|easy|bronze/.test(s) ? 'club' : '';
+};
+const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+// The secret files: from secret/ when it's there (on the owner's computer), else unlocked from secret.enc.
+// Returns { files, rules } or null (no secret badges).
+function loadSecret(root, keyText) {
+  let files = null;
+  const dir = path.join(root, 'secret');
+  if (fs.existsSync(path.join(dir, 'badges.js'))) files = Secret.readDir(dir);
+  else if (keyText && fs.existsSync(path.join(root, 'secret.enc'))) files = Secret.unlock(fs.readFileSync(path.join(root, 'secret.enc'), 'utf8'), Secret.keyFrom(keyText));
+  if (!files || !files['badges.js']) return null;
+  const m = new Module(path.join(dir, 'badges.js'), module);
+  m.filename = path.join(dir, 'badges.js');
+  m.paths = Module._nodeModulePaths(root);
+  m._compile(files['badges.js'].toString('utf8'), m.filename);
+  return { files, rules: m.exports };
+}
+
+// The Director's Badges tab: { player, name, tier, reason, date } rows (the player resolved to an ID).
+function finAwards(model, rows) {
+  if (!rows || !rows.length) return [];
+  const head = rows[0].map(h => String(h || '').toLowerCase().replace(/[^a-z]/g, ''));
+  const col = (...names) => head.findIndex(h => names.includes(h));
+  const ci = { date: col('date'), player: col('player'), badge: col('badge', 'award', 'name'), tier: col('tier', 'level'), reason: col('reason', 'for', 'notes', 'note') };
+  if (ci.player < 0 || ci.badge < 0) return [];
+  const byName = new Map();
+  for (const p of model.players.values()) {
+    for (const n of [p.id, p.name, `${p.first} ${p.last}`]) byName.set(String(n).toLowerCase().replace(/\s+/g, ' ').trim(), p.id);
+  }
+  const cell = (r, i) => i < 0 ? '' : String((r || [])[i] ?? '').trim();
+  const out = [];
+  rows.slice(1).forEach((r, i) => {
+    const id = byName.get(cell(r, ci.player).toLowerCase().replace(/\s+/g, ' '));
+    const name = cell(r, ci.badge);
+    if (!name) return;
+    if (!id) { model.warnings.push({ date: '', text: `Badges tab: unknown player "${cell(r, ci.player)}"`, where: `Badges row ${i + 2}` }); return; }
+    const d = cell(r, ci.date).match(/^(\d{4})-(\d{2})-(\d{2})/);
+    out.push({ player: id, name, tier: tierOf(cell(r, ci.tier)) || 'masters', reason: cell(r, ci.reason), date: d ? d[0] : '' });
+  });
+  return out;
+}
+
+// Every player's badges: Map(playerId → [{ id, name, tier, how, date, top?, fin? }]), newest first.
+//   secret: from loadSecret (or null)    ctx: what the rules need besides the model (photos, notes, today)
+function compute(model, secret, finRows, ctx) {
+  const byPlayer = new Map();
+  const add = (id, b) => { if (!byPlayer.has(id)) byPlayer.set(id, []); byPlayer.get(id).push(b); };
+  if (secret) {
+    const cat = new Map(secret.rules.BADGES.map(b => [b.id, b]));
+    let won;
+    // Badges given by hand live with the rules, in secret/awards.json: [{ "player", "badge", "date" }].
+    let manual = [];
+    try { if (secret.files['awards.json']) manual = JSON.parse(secret.files['awards.json'].toString('utf8')); } catch (e) { console.error('Badges: awards.json:', e.message); }
+    try { won = secret.rules.award(model, { ...ctx, manual }); } catch (e) { console.error('Badges:', e.message); won = new Map(); }
+    for (const [id, list] of won) {
+      for (const w of list) {
+        const b = cat.get(w.id);
+        if (!b || !model.players.has(id)) continue;
+        add(id, { id: b.id, name: b.name, tier: b.tier, how: w.how || b.how, date: w.date || '', top: b.kind === 'held' ? 'crown' : b.tier === 'slam' ? 'star' : undefined, art: secret.files[`art/${b.id}.svg`] ? b.id : undefined });
+      }
+    }
+  }
+  for (const f of finAwards(model, finRows)) {
+    add(f.player, { id: `fin-${slug(f.name)}`, name: f.name, tier: f.tier, how: f.reason, date: f.date, top: f.tier === 'slam' ? 'star' : undefined, fin: true });
+  }
+  // How many players hold each badge, shown with it ("3 players have this").
+  const count = new Map();
+  for (const list of byPlayer.values()) for (const b of new Set(list.map(b => b.id))) count.set(b, (count.get(b) || 0) + 1);
+  for (const list of byPlayer.values()) {
+    list.forEach(b => { b.holders = count.get(b.id); });
+    list.sort((a, b) => (b.date || '').localeCompare(a.date || '') || TIERS.indexOf(b.tier) - TIERS.indexOf(a.tier));
+  }
+  return byPlayer;
+}
+
+// The owner's page: every badge, earned or not, with who has it.
+function catalogue(model, secret, byPlayer) {
+  const holders = new Map();
+  for (const [id, list] of byPlayer) {
+    for (const b of list) {
+      if (!holders.has(b.id)) holders.set(b.id, { id: b.id, name: b.name, tier: b.tier, how: b.how, top: b.top, fin: b.fin, art: b.art, holders: [] });
+      holders.get(b.id).holders.push({ p: model.players.get(id).key, name: model.players.get(id).name, date: b.date });
+    }
+  }
+  const list = secret ? secret.rules.BADGES.map(b => ({
+    id: b.id, name: b.name, tier: b.tier, how: b.how, kind: b.kind || '', series: b.series || '', manual: b.kind === 'manual' || undefined,
+    top: b.kind === 'held' ? 'crown' : b.tier === 'slam' ? 'star' : undefined, art: secret.files[`art/${b.id}.svg`] ? b.id : undefined,
+    holders: holders.has(b.id) ? holders.get(b.id).holders.sort((x, y) => (x.date || '').localeCompare(y.date || '')) : [],
+  })) : [];
+  const fin = [...holders.values()].filter(b => b.fin);
+  return { secret: !!secret, badges: list, fin };
+}
+
+// Small notes the rules need that the sheet forgets: e.g. that a challenge was once rained off (its Status
+// later changes to Played). Kept next to the profiles, on persistent storage.
+function notesStore(file) {
+  let notes = { rain: [] };
+  try { if (file) notes = { ...notes, ...JSON.parse(fs.readFileSync(file, 'utf8')) }; } catch { /* none yet */ }
+  return {
+    get: () => notes,
+    seeRain(ids) {
+      const add = ids.filter(id => !notes.rain.includes(id));
+      if (!add.length || !file) return;
+      notes.rain.push(...add);
+      const tmp = `${file}.${process.pid}.tmp`;
+      try { fs.writeFileSync(tmp, JSON.stringify(notes)); fs.renameSync(tmp, file); } catch (e) { console.error('Badge notes:', e.message); }
+    },
+  };
+}
+
+module.exports = { loadSecret, compute, catalogue, finAwards, notesStore, tierOf, TIERS };

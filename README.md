@@ -127,6 +127,18 @@ Players fill in their own profile (playing since, nationality, plays and backhan
 - **Storage:** `profiles.json` and `photos/` in `PROFILE_DIR` (default `./profiles`, git-ignored). **On the server this must be a persistent folder:** in Coolify, add Persistent Storage mounted at `/app/profiles`, or a redeploy loses every profile. Back that folder up with the server. `PROFILE_DIR=off` switches profiles off.
 - **Testing locally:** set `TEST_WHATSAPP` to your own number (e.g. `27821234567`) and every Send link goes there instead of to the player.
 
+## Badges
+
+Players earn achievement badges, shown on their profile as medals in four tiers: **Club**, **Challenger**, **Masters** and **Grand Slam** (each frame grander than the last). **Which badges exist, and how each is earned, is secret**: a profile only ever shows the badges that player has earned, with what it was for and how many players have it, plus a "?" for the rest. Nothing in this repo names one.
+
+- **Switched off for now:** profiles only show badges with `BADGES=on` (locally they're on unless `BADGES=off`). Until then they're still worked out on the live site, and `#/badges` shows who would have what.
+- **The rules** are in `secret/` (`badges.js`, its tests, `awards.json` for badges given by hand, and later `art/<id>.svg`), which is git-ignored. The repo holds `secret.enc`, an AES-256-GCM encrypted copy. The server unlocks it at start with `BADGE_SECRET`; without the key the site runs with no secret badges.
+- **Working on them** (on the owner's computer, where `secret/` and the key file `.badge-secret` live): edit `secret/`, run `node --test`, then `node tools/secret.js lock` and commit `secret.enc`. Keep commit messages vague ("Badges update"): they're public. On another computer, `node tools/secret.js unlock` with the key restores `secret/`. **Keep a copy of the key in a password manager**: without it nobody can open `secret.enc`.
+- **The full list:** `#/badges` (password `BADGE_PAGE_KEY`, `dev` locally) shows every badge, who has it and since when, and the ones nobody has yet. The Director's `ADMIN_KEY` doesn't open it.
+- **The Director's own badges:** a **Badges** tab in the sheet (Date, Player, Badge, Tier, Reason) gives any badge he likes. Tier is Club, Challenger, Masters or Grand Slam (blank: Masters); Reason is shown with it. These are the only badges he knows about.
+- **Remembered:** a few things the sheet forgets (that a challenge was once rained off) are noted in `badge-notes.json` in `PROFILE_DIR`.
+- **Artwork:** `/badge-art/<id>.svg` is only served for a badge someone has earned. Until a badge has art, its medal shows its initials.
+
 ## Connecting the real sheet
 
 Set `SHEET_ID` (the long ID in the sheet's URL). Then either:
@@ -154,7 +166,7 @@ The sheet is read at most once a minute (`CACHE_SECONDS`). The page checks every
 
 Same as ct-tennis: a Coolify app (build pack `dockerfile`, Node on port 80), behind a Cloudflare Tunnel route (e.g. `ladder.salwood.co.za`).
 
-- Environment: `SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT` (optional), `ADMIN_KEY`.
+- Environment: `SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT` (optional), `ADMIN_KEY`, `BADGE_SECRET`, `BADGE_PAGE_KEY` and `BADGES` (badges).
 - No volume needed: nothing is stored.
 - Phones pick up a deploy without a refresh (fingerprinted CSS/JS links, page served `no-store`).
 

@@ -127,7 +127,7 @@ function splitFixtures(rows) {
     }
     if (r.winner) {
       matches.push({ _row: r._row, _sameRow: !!isChallenge, date, player1: p1, player2: p2, winner: r.winner, score: r.score || '',
-        type: r.type || '', event: r.event || '', notes: r.notes || '' });
+        type: r.type || '', event: r.event || '', notes: r.notes || '', time: r.time || '' });
     }
   }
   return { challenges, matches };
@@ -374,7 +374,7 @@ function build(tabs, today) {
     const type = matchType(r.type);
     const m = {
       row: r._row, date, w, l: w === a ? b : a, type, counts: MATCH_TYPES[type].counts,
-      score: parseScore(r.score), scoreRaw: r.score || '', event: r.event || '',
+      score: parseScore(r.score), scoreRaw: r.score || '', event: r.event || '', time: r.time || '',
       challenge: r._sameRow ? challengeByRow.get(r._row) || null : r.challenge ? challengeById.get(r.challenge.toLowerCase()) || null : null,
     };
     if (r.challenge && !m.challenge) warn(date, `Match refers to challenge "${r.challenge}", which isn't in the Challenges tab`, where);

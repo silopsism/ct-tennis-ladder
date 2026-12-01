@@ -534,3 +534,27 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .ask-from a { color: var(--accent); }
 .ask-err { color: #a1301b; font-weight: 600; }
 .ask-note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+
+/* Achievement badges: a shelf of medals on the profile, tap one for what it was for */
+.medals { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 4px; }
+.medal { padding: 2px; border: 0; background: none; border-radius: 10px; cursor: pointer; line-height: 0; transition: transform .15s; }
+.medal:hover, .medal.on { transform: translateY(-2px); }
+.medal.on { background: var(--hover); outline: 1px solid var(--line); }
+.medal:focus-visible { outline: 2px solid var(--accent); }
+.medal-svg { display: block; }
+.medal-more { width: 52px; height: 52px; border-radius: 50%; border: 2px dashed var(--line); display: inline-flex; align-items: center; justify-content: center; color: var(--muted); font-family: var(--serif); font-size: 20px; margin: 0 4px 8px; }
+.medal-none { margin: 0 0 0 8px; }
+.medal-detail { display: flex; gap: 14px; align-items: center; margin: 6px 0 10px; padding: 12px 14px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); }
+.medal-detail[hidden] { display: none; }
+.medal-detail p { margin: 2px 0; }
+.medal-name { font-family: var(--serif); font-size: 18px; font-weight: 700; }
+.medal-how { margin: 6px 0 !important; }
+.medal-big { flex: none; line-height: 0; }
+.all-badges { list-style: none; padding: 0; margin: 0 0 8px; }
+.ab-row { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.ab-row p { margin: 2px 0; }
+.ab-row.nobody .medal-svg { opacity: .55; filter: grayscale(.6); }
+.ab-name { font-weight: 600; }
+.medals .small, .medal-detail .small, .all-badges .small, h3.sub .small, #all-badges > .small { font-size: 13px; font-weight: 400; }
+.keyform[hidden] { display: none; }
+.ab-row .medal-svg { flex: none; }

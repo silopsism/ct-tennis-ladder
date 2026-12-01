@@ -6,3 +6,7 @@ data/
 
 # Player profiles (answers and photos) saved by a local run: private, never committed
 profiles/
+
+# Secret badge rules: only the encrypted copy (secret.enc) is committed. The key never is.
+secret/
+.badge-secret
