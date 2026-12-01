@@ -36,6 +36,7 @@ test('an answer: newest Flash-Lite model, only real sections linked, repeats ans
   assert.strictEqual(a.model(), 'gemini-3.1-flash-lite');
   assert.deepStrictEqual(r, { answer: 'Within 10 days.', covered: true, sections: [{ id: 'scheduling', title: '5. Scheduling' }] });
   assert.match(calls[1].body.systemInstruction.parts[0].text, /ONLY from the official rules/);
+  assert.match(calls[1].body.systemInstruction.parts[0].text, /what happens if the player does it anyway/, 'it is told to go past the headline rule');
   await a.ask({ question: 'how long do I have?', rulesHTML: HTML, settings, today: '2026-12-01' }); // same question
   assert.strictEqual(calls.length, 2);
   await a.ask({ question: 'Another question', rulesHTML: HTML, settings, today: '2026-12-01' });
