@@ -10,3 +10,6 @@ profiles/
 # Secret badge rules: only the encrypted copy (secret.enc) is committed. The key never is.
 secret/
 .badge-secret
+
+# The Gemini key, for trying the rules assistant locally. Never committed.
+.gemini-key
