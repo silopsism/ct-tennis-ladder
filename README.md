@@ -36,6 +36,8 @@ Nothing stores positions. Every time the sheet is read, the ladder is **replayed
 
 It never changes anything: the Director decides.
 
+At the top is **Update the site now**: it reads the sheet and the rules doc again straight away and says when each was read (or why it couldn't be). The sheet is also read every minute by itself; the rules doc only on this button and when the site starts.
+
 ## The sheet
 
 One Google Sheet (the Director's copy has a Guide tab explaining each tab to Fin) with these tabs. Header names matter, but column order and capitals don't, and extra columns are ignored. Player cells can hold the player's **ID or full name**. A data-validation dropdown from the Players tab makes typos impossible. Dates can be `2026-11-25`, `2026/11/25` or `25/11/2026`.
@@ -85,11 +87,13 @@ One Google Sheet (the Director's copy has a Guide tab explaining each tab to Fin
 | Action | `Move to` (Spots = new position), `Drop` (Spots = places down), `Leave`, `Warning` (shown on the profile's ladder record, no movement). All the `Move to` rows on one date are applied together, so a big reshuffle comes out exactly as written, whatever order the rows are in. |
 | Spots, Reason | |
 
-**Settings**: `Setting` / `Value` rows, all optional: Ladder Name, Director, Director WhatsApp (e.g. 27794782718), Launch Date, Placements From, Challenge Range, Match Window Days, Rain Window Days, Rematch Cooldown Days, Challenge Every Days, Forfeits In A Row, Forfeit Penalty Spots, Injury Grace Days, Holiday Max Days, Holiday Every Months, Festive From, Festive To, Home Club. Festive From / To are the optional festive break: matches carry on, and players who take it get a Festive break row on Freezes. Placements From is the first day a newcomer owes a placement match (blank: anyone joining after the Launch Date); before it, the Director slots late entries in with Entry Position.
+**Settings**: `Setting` / `Value` rows, all optional: Ladder Name, Director, Director WhatsApp (e.g. 27794782718), Launch Date, Placements From, Challenge Range, Match Window Days, Rain Window Days, Rematch Cooldown Days, Challenge Every Days, Forfeits In A Row, Forfeit Penalty Spots, Injury Grace Days, Holiday Max Days, Holiday Every Months, Festive From, Festive To, Home Club, Rules Doc (a link to the rules doc, see below). Festive From / To are the optional festive break: matches carry on, and players who take it get a Festive break row on Freezes. Placements From is the first day a newcomer owes a placement match (blank: anyone joining after the Launch Date); before it, the Director slots late entries in with Entry Position.
 
 ## The rules page
 
-The full rules come word for word from the Director's Google Doc, "Rules: Challengers Ladder". When he changes it, export it as Markdown (File → Download → Markdown) and run `node tools/rules-from-doc.js <file.md>`, then check the diff. The site enforces the rules it can: range, Title Shot, cooldowns, freezes, injury decay.
+The full rules come word for word from the Director's Google Doc, "Rules: Challengers Ladder" (linked from Settings → Rules Doc). The site reads it itself with the same service account as the sheet: when it starts, and when the Director presses **Update the site now** on the checks page. rules.js lays it out (headings with anchors for the contents links, the bank details in the bank box, the ladder's old name updated), and the last good copy is kept in `PROFILE_DIR/rules.json`, so a failed read or a restart keeps it. A doc with fewer than 3 sections is refused (probably the wrong doc). For this the doc is shared with the service account as Viewer and the **Google Drive API** is enabled in its Google Cloud project.
+
+With no copy of the doc at all, the site shows its built-in copy in pages.js. To refresh that: export the doc as Markdown (File → Download → Markdown), run `node tools/rules-from-doc.js <file.md>` and check the diff. Locally, a `Rules.md` in the `DATA_DIR` folder stands in for the doc. The site enforces the rules it can: range, Title Shot, cooldowns, freezes, injury decay.
 
 ## About, Join and How it works
 

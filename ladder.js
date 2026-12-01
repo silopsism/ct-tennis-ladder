@@ -617,12 +617,17 @@ function build(tabs, today) {
 
   // ---------- today ----------
 
+  // pending: each player's Confirmed (or rained-out) challenge: nobody else can challenge them until it's
+  // played. awaiting: each player's Open challenges, waiting for the Director: they don't stop anyone.
+  // The sheet decides what stands: a player with a confirmed match and another challenge as well is only
+  // flagged on the checks page, for the Director to sort out.
   const open = challenges.filter(c => OPEN_STATUSES.has(c.status));
-  const pending = {};
+  const pending = {}, awaiting = {};
   for (const c of open) {
     for (const id of [c.challenger, c.defender]) {
-      if (pending[id]) warn(c.issued, `${nm(id)} has more than one open challenge`, `${CT} row ${c.row}`);
-      pending[id] = c.id;
+      if (c.status === 'open') { (awaiting[id] = awaiting[id] || []).push(c.id); continue; }
+      if (pending[id]) warn(c.issued, `${nm(id)} has more than one confirmed challenge`, `${CT} row ${c.row}`);
+      else pending[id] = c.id;
     }
     if (c.deadline < today) warn(c.deadline, `${nm(c.challenger)} v ${nm(c.defender)} is past its ${c.status === 'rain' ? 'rain' : settings.matchWindowDays + '-day'} window (${c.deadline})`, `${CT} row ${c.row}`);
   }
@@ -631,10 +636,15 @@ function build(tabs, today) {
       ? `${nm(f.id)} is down to come off the ladder from ${f.from}, but the row isn't ticked Approved`
       : `${nm(f.id)} asked for a ${FREEZES[f.reason].label.toLowerCase()} freeze from ${f.from}${f.to ? ` to ${f.to}` : ''}: not approved yet`, `Freezes row ${f.row}`);
   }
+  for (const [id, list] of Object.entries(awaiting)) {
+    if (!pending[id]) continue;
+    const c = open.find(x => x.id === pending[id]), o = open.find(x => x.id === list[0]);
+    warn(today, `${nm(id)} is double-booked: ${nm(c.challenger)} v ${nm(c.defender)} is confirmed, and ${nm(o.challenger)} v ${nm(o.defender)} is open as well`, `${CT} row ${o.row}`);
+  }
   // Who is off the ladder today, for the Director's checks page (never shown in public).
   const offNow = [...offAt].map(([id, at]) => {
     const f = offs.filter(x => x.id === id && x.from <= today).sort((a, b) => b.from.localeCompare(a.from))[0];
-    if (pending[id]) warn(today, `${nm(id)} is off the ladder but has a challenge open: cancel it, or record the result`, f ? `Freezes row ${f.row}` : '');
+    if (pending[id] || awaiting[id]) warn(today, `${nm(id)} is off the ladder but has a challenge open: cancel it, or record the result`, f ? `Freezes row ${f.row}` : '');
     return { id, name: nm(id), from: f ? f.from : '', until: f ? f.to : '', at };
   });
 
@@ -651,7 +661,7 @@ function build(tabs, today) {
   }
 
   warnings.sort((a, b) => b.date.localeCompare(a.date));
-  return { settings, players, ladder, matches, challenges, freezes, frozenNow, pending, lastIssued, lastMet, history, record, movements, stats, placementDue, titleRun, offNow, warnings, today };
+  return { settings, players, ladder, matches, challenges, freezes, frozenNow, pending, awaiting, lastIssued, lastMet, history, record, movements, stats, placementDue, titleRun, offNow, warnings, today };
 }
 
 // ---------- stats ----------
@@ -708,7 +718,7 @@ function canChallenge(state, me, them) {
   if (b.rank >= a.rank) return { ok: false, why: `Challenges go up the ladder: ${b.name} is below you` };
   if (a.frozen && !a.frozen.canIssue) return { ok: false, why: `You're frozen (${a.frozen.label.toLowerCase()})` };
   if (b.frozen) return { ok: false, why: `${b.name} is frozen (${b.frozen.label.toLowerCase()})${b.frozen.until ? ` until ${b.frozen.until}` : ''}` };
-  if (state.pending[me]) return { ok: false, why: 'You already have an open challenge' };
+  if (state.pending[me]) return { ok: false, why: 'You already have a match lined up' };
   if (state.pending[them]) return { ok: false, why: `${b.name} already has a match lined up` };
   const s = state.settings;
   const li = state.lastIssued[me];
@@ -755,7 +765,7 @@ function publicView(model, extra = {}) {
     matches: [],
     fixtures: [],
     movements: model.movements.slice(-40).reverse().map(m => ({ date: m.date, kind: m.kind, p: k(m.id), other: m.other ? k(m.other) : undefined, text: m.text })),
-    pending: {}, lastIssued: {}, lastMet: {},
+    pending: {}, awaiting: {}, lastIssued: {}, lastMet: {},
   };
   for (const p of players.values()) {
     const s = stats.get(p.id);
@@ -785,6 +795,7 @@ function publicView(model, extra = {}) {
       format: c.format,
     }));
   for (const [id, c] of Object.entries(model.pending)) out.pending[k(id)] = c;
+  for (const [id, list] of Object.entries(model.awaiting || {})) out.awaiting[k(id)] = list;
   for (const [id, d] of model.lastIssued) out.lastIssued[k(id)] = d;
   const cutoff = addDays(model.today, -settings.rematchCooldownDays);
   for (const [pr, d] of model.lastMet) {

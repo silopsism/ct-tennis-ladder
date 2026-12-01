@@ -7,6 +7,7 @@ const path = require('path');
 const crypto = require('crypto');
 const Ladder = require('./ladder.js');
 const Profiles = require('./profiles.js');
+const Rules = require('./rules.js');
 
 const PORT = +process.env.PORT || 8419;
 const ROOT = __dirname;
@@ -103,7 +104,8 @@ async function googleToken() {
   const now = Math.floor(Date.now() / 1000);
   const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
   const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
-    iss: sa.client_email, scope: 'https://www.googleapis.com/auth/spreadsheets.readonly',
+    // Read-only, and only to files shared with the service account: the sheet, and the rules doc.
+    iss: sa.client_email, scope: 'https://www.googleapis.com/auth/spreadsheets.readonly https://www.googleapis.com/auth/drive.readonly',
     aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
   })}`;
   const sig = crypto.createSign('RSA-SHA256').update(unsigned).sign(sa.private_key, 'base64url');
@@ -155,7 +157,7 @@ let loading = null;
 let lastError = '';
 async function data(fresh) {
   const age = cache ? (Date.now() - cache.at) / 1000 : Infinity;
-  if (cache && age < (fresh ? 10 : CACHE_SECONDS) && cache.day === today()) return cache;
+  if (cache && fresh !== 'now' && age < (fresh ? 10 : CACHE_SECONDS) && cache.day === today()) return cache;
   if (!loading) {
     loading = (async () => {
       try {
@@ -167,7 +169,7 @@ async function data(fresh) {
         if (startsOn) model = Ladder.build(tabs, startsOn);
         const view = Ladder.publicView(model, { source, updated: new Date().toISOString(), startsOn });
         const example = source !== 'sample' && !started(tabs) ? exampleView(day) : undefined;
-        cache = { at: Date.now(), day, model, view: { ...view, pages: pagesOf(tabs), example } };
+        cache = { at: Date.now(), day, model, view: { ...view, pages: pagesOf(tabs), example }, rulesDoc: settingOf(tabs, 'Rules Doc') };
         lastError = '';
       } catch (e) {
         lastError = e.message;
@@ -179,6 +181,52 @@ async function data(fresh) {
   await loading;
   return cache;
 }
+
+// A Settings row's value, for settings the ladder rules don't use (e.g. "Rules Doc").
+const settingOf = (tabs, name) => {
+  const k = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const row = (tabs.Settings || []).find(r => String((r || [])[0] || '').toLowerCase().replace(/[^a-z0-9]/g, '') === k);
+  return row ? String(row[1] ?? '').trim() : '';
+};
+
+// ---------- the rules doc ----------
+// The full rules come from the Director's Google Doc: Settings "Rules Doc" is a link to it, shared with the
+// service account like the sheet. It's read when the server starts and when he presses Update on the checks
+// page. The last good copy is kept on disk (next to the profiles), so a restart or a failed read keeps it;
+// with none at all, the site shows its built-in copy (pages.js).
+const RULES_FILE = PROFILE_DIR ? path.join(PROFILE_DIR, 'rules.json') : '';
+let rulesDoc = null; // { html, sections, at }
+let rulesError = '';
+try { if (RULES_FILE) rulesDoc = JSON.parse(fs.readFileSync(RULES_FILE, 'utf8')); } catch { /* none yet */ }
+async function rulesMarkdown() {
+  // Trying the site out locally: a Rules.md (the doc exported as Markdown) in the DATA_DIR folder.
+  const local = DATA_DIR && path.join(DATA_DIR, 'Rules.md');
+  if (source !== 'service-account') {
+    if (local && fs.existsSync(local)) return fs.readFileSync(local, 'utf8');
+    throw new Error('the rules doc can only be read by the live site');
+  }
+  const d = await data();
+  const id = Rules.docId(process.env.RULES_DOC || d.rulesDoc);
+  if (!id) throw new Error('there is no "Rules Doc" link in the Settings tab');
+  const res = await fetch(`https://www.googleapis.com/drive/v3/files/${id}/export?mimeType=text/markdown`, {
+    headers: { Authorization: `Bearer ${await googleToken()}` }, signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) {
+    const b = await res.json().catch(() => ({}));
+    throw new Error((b.error && b.error.message) || `Google said ${res.status}`);
+  }
+  return res.text();
+}
+async function readRules() {
+  const r = Rules.rulesFromMarkdown(await rulesMarkdown());
+  // A doc with hardly any sections is probably the wrong doc: keep the rules the site already has.
+  if (r.sections < 3) throw new Error(`only ${r.sections} sections found in the doc, so the site kept the rules it had`);
+  rulesDoc = { html: r.html, sections: r.sections, at: new Date().toISOString() };
+  rulesError = '';
+  if (RULES_FILE) { const tmp = `${RULES_FILE}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(rulesDoc)); fs.renameSync(tmp, RULES_FILE); }
+  return rulesDoc;
+}
+const rulesStatus = () => ({ at: rulesDoc ? rulesDoc.at : null, sections: rulesDoc ? rulesDoc.sections : 0, error: rulesError || undefined });
 
 // ---------- serving ----------
 
@@ -301,6 +349,14 @@ async function profileRoutes(req, res, url) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
+    // The Director's Update button: read the sheet and the rules doc again, now.
+    if (url.pathname === '/api/admin/update' && req.method === 'POST') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      const d = await data('now');
+      const sheet = lastError ? { error: lastError } : { at: new Date(d.at).toISOString() };
+      try { await readRules(); } catch (e) { rulesError = e.message; }
+      return send(res, 200, { sheet, rules: rulesStatus() });
+    }
     if (url.pathname.startsWith('/api/me/') || url.pathname.startsWith('/api/admin/')) return await profileRoutes(req, res, url);
     // Photos: approved ones for everyone; one still waiting only for the Director (to check before approving).
     if (url.pathname.startsWith('/photos/') && profiles) {
@@ -311,13 +367,15 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Read only' });
     if (url.pathname === '/api/ladder') {
       const d = await data(url.searchParams.has('fresh'));
-      return send(res, 200, { ...d.view, players: withProfiles(d), stale: lastError ? true : undefined });
+      return send(res, 200, { ...d.view, players: withProfiles(d), stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined });
     }
+    // The full rules from the Director's doc (fetched by the Rules page only, as they're long).
+    if (url.pathname === '/api/rules') return rulesDoc ? send(res, 200, { html: rulesDoc.html, at: rulesDoc.at }) : send(res, 404, { error: 'No rules doc read yet' });
     if (url.pathname === '/api/checks') {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
       const d = await data(url.searchParams.has('fresh'));
       const off = (d.model.offNow || []).map(o => ({ name: o.name, from: o.from, until: o.until, at: o.at }));
-      return send(res, 200, { source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined, warnings: d.model.warnings, off });
+      return send(res, 200, { source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined, warnings: d.model.warnings, off, rules: rulesStatus() });
     }
     if (url.pathname === '/health') return send(res, 200, { ok: true });
     if (url.pathname === '/' || url.pathname === '/index.html') return send(res, 200, indexHTML(), 'text/html; charset=utf-8');
@@ -345,5 +403,7 @@ function withProfiles(d) {
 }
 
 server.listen(PORT, () => {
+  // Read the rules doc once at start (a deploy picks up the latest), then only on the Director's Update.
+  if (source === 'service-account' || DATA_DIR) readRules().catch(e => { rulesError = e.message; console.error('Reading the rules doc failed:', e.message); });
   console.log(`Ladder on http://localhost:${PORT} (data: ${source}${source === 'sample' ? ', set SHEET_ID for the real sheet' : ''})${ADMIN_KEY ? '' : ' (checks page disabled: set ADMIN_KEY)'}`);
 });

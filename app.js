@@ -142,6 +142,16 @@
 
   // ---------- ladder ----------
 
+  // "You can challenge this player": a tennis ball (felt with a highlight and a shaded edge, white seams).
+  const BALL_ICON = `<svg class="ball-ic" viewBox="0 0 64 64" aria-hidden="true">
+      <defs><radialGradient id="ball-felt" cx="34%" cy="28%" r="74%"><stop offset="0" stop-color="#fbffc4"/><stop offset=".3" stop-color="#e8f45c"/><stop offset=".72" stop-color="#c3d22a"/><stop offset="1" stop-color="#8e9c14"/></radialGradient></defs>
+      <circle cx="32" cy="32" r="30" fill="url(#ball-felt)"/>
+      <path d="M11 13.5c11.5 8 11.5 29 0 37M53 13.5c-11.5 8-11.5 29 0 37" fill="none" stroke="#6f7a0e" stroke-opacity=".35" stroke-width="4.6" stroke-linecap="round" transform="translate(.8 1)"/>
+      <path d="M11 13.5c11.5 8 11.5 29 0 37M53 13.5c-11.5 8-11.5 29 0 37" fill="none" stroke="#fffdf0" stroke-width="3.2" stroke-linecap="round"/>
+      <ellipse cx="23" cy="17" rx="9" ry="5" fill="#fff" opacity=".28" transform="rotate(-28 23 17)"/>
+    </svg>`;
+  const challengeBall = (k, why, tag = 'span') => `<${tag}${tag === 'a' ? ` href="#/p/${k}"` : ''} class="can-tag ball" title="${esc(why)}" aria-label="Challenge ${esc(P(k).name)}">${BALL_ICON}</${tag}>`;
+
   function ladder() {
     // Compact: the whole ladder at a glance, in columns on a wide screen.
     const items = D.ladder.map(k => {
@@ -151,9 +161,10 @@
       const can = me && me !== k ? canChallenge(me, k) : null;
       const marks = [
         p.frozen ? `<span class="ic frozen" title="${esc(frozenText(p.frozen))}">❄</span>` : '',
-        pend ? `<span class="ic match" title="Challenge lined up v ${esc(P(opp).name)}">⚔</span>` : '',
+        // Gold: a confirmed match. Grey in a dashed ring: a challenge waiting for the Director to confirm it.
+        pend ? `<span class="ic match${pend.status === 'open' ? ' pending' : ''}" title="${pend.status === 'open' ? 'Challenge waiting for confirmation' : 'Match lined up'} v ${esc(P(opp).name)}">⚔</span>` : '',
         p.placementDue ? '<span class="ic new" title="New: placement match due">New</span>' : '',
-        can?.ok ? `<span class="can-tag" title="${esc(can.why)}">Challenge</span>` : '',
+        can?.ok ? challengeBall(k, can.why) : '',
       ].join('');
       return `<li class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}"><a href="#/p/${k}">
         <span class="rank r${p.rank}">${p.rank}</span>${moveTag(p.rank, p.rank7)}${badge(p.club)}<span class="nm">${esc(p.name)}</span>${marks}</a></li>`;
@@ -165,7 +176,8 @@
       const can = me && me !== k ? canChallenge(me, k) : null;
       const tags = [
         p.frozen ? `<span class="chip frozen" title="${esc(frozenText(p.frozen))}">❄ ${esc(frozenText(p.frozen))}</span>` : '',
-        pend ? `<span class="chip match" title="Challenge lined up">⚔ v ${esc(P(opp).name)}${pend.matchDate ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
+        // The date only once the Director has confirmed it.
+        pend ? `<span class="chip match${pend.status === 'open' ? ' pending' : ''}" title="${pend.status === 'open' ? 'Challenge waiting for confirmation' : 'Match lined up'}">⚔ v ${esc(P(opp).name)}${pend.matchDate && pend.status !== 'open' ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
         p.placementDue ? '<span class="chip new">New: placement match due</span>' : '',
       ].join('');
       return `<tr class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}" data-href="#/p/${k}">
@@ -174,7 +186,7 @@
         <td><div class="who">${badge(p.club)}<div>${link(k)}${k === me ? ' <span class="you">you</span>' : ''}<div class="tags">${tags}</div></div></div></td>
         <td class="hide-sm">${formDots(s.form)}</td>
         <td class="num wl">${s.wins + s.fw}–${s.losses + s.fl}</td>
-        <td class="cc">${can?.ok ? `<a href="#/p/${k}" class="can-tag" title="${esc(can.why)}">Challenge</a>` : ''}</td>
+        <td class="cc">${can?.ok ? challengeBall(k, can.why, 'a') : ''}</td>
       </tr>`;
     }).join('');
     const myBit = D.startsOn ? `The ladder starts on ${fmtDate(D.startsOn)}. Challenges open then.` : me ? (() => {
@@ -185,7 +197,7 @@
       if (mf) return `You have a fixture lined up. <a href="#/fixtures">See fixtures</a>.`;
       if (D.pending[me]) return `Your challenge is with ${esc(first())} to confirm.`;
       if (mine.frozen && !mine.frozen.canIssue) return `You're frozen (${esc(frozenText(mine.frozen))}).`;
-      return targets.length ? `You can challenge ${plural(targets.length, 'player')}, marked <span class="can-tag static">Challenge</span>.` : 'Nobody above you can be challenged right now. Tap a player to see why.';
+      return targets.length ? `You can challenge ${plural(targets.length, 'player')}, marked <span class="can-tag ball static" aria-label="with a tennis ball">${BALL_ICON}</span>.` : 'Nobody above you can be challenged right now. Tap a player to see why.';
     })() : 'Pick yourself to see who you can challenge.';
     const lined = D.fixtures.filter(live).length;
     const moves = D.movements.slice(0, 10).map(m => `<li><span class="when">${shortDate(m.date)}</span> <span>${link(m.p)} ${esc(m.text).replace(esc(m.other ? P(m.other).name : '\u0000'), m.other ? link(m.other) : '')}</span></li>`).join('');
@@ -207,7 +219,7 @@
         : `<table class="ladder">
         <thead><tr><th>#</th><th class="mvc"><span class="sr">Move</span></th><th>Player</th><th class="hide-sm">Form</th><th class="num">W–L</th><th class="cc"></th></tr></thead>
         <tbody>${rows}</tbody></table>`) +
-        (!D.ladder.length ? '' : `<p class="foot-note">▲▼ is movement over the last 7 days. ❄ frozen players can't be challenged, and they don't count towards your ${D.settings.challengeRange}-place range. ⚔ has a challenge lined up. Tap a player for their profile.</p>`),
+        (!D.ladder.length ? '' : `<p class="foot-note">▲▼ is movement over the last 7 days. ❄ frozen players can't be challenged, and they don't count towards your ${D.settings.challengeRange}-place range. <span class="ic match">⚔</span> has a match lined up; <span class="ic match pending">⚔</span> a challenge waiting for ${esc(first())} to confirm. Tap a player for their profile.</p>`),
     }) + `<div class="duo">
       ${panel({ kicker: 'Latest', title: 'Movements', body: moves ? `<ul class="moves">${moves}</ul>` : '<p class="empty">No movement yet.</p>' })}
       ${panel({ kicker: 'Coming up', title: lined ? `${plural(lined, 'challenge')} lined up` : 'Challenges', body: upcoming(4) + '<p class="more"><a href="#/fixtures">All fixtures →</a> · <a href="#/results">Results →</a></p>' })}
@@ -243,9 +255,9 @@
   // it), Confirmed, or Rained out.
   function fxWhen(f) {
     const when = f.status === 'rain' ? `Replay by <b>${fmtDate(f.deadline)}</b>`
-      : f.matchDate ? `<b>${fmtDate(f.matchDate)}</b>${f.time ? `, ${esc(niceTime(f.time))}` : ''}${f.venue ? ` · ${esc(f.venue)}` : ''}`
+      : f.matchDate ? `${f.status === 'open' ? 'Proposed: ' : ''}<b>${fmtDate(f.matchDate)}</b>${f.time ? `, ${esc(niceTime(f.time))}` : ''}${f.venue ? ` · ${esc(f.venue)}` : ''}`
       : `Date to be arranged${f.venue ? ` · ${esc(f.venue)}` : ''}`;
-    const s = f.status === 'rain' ? null : soonText(f);
+    const s = f.status === 'confirmed' ? soonText(f) : null; // no countdown to a date that isn't fixed
     const soon = s ? `<span class="due ${s[0]}">${s[1]}</span>` : '';
     const third = f.format ? `<span class="fx-format">3rd set: ${thirdSet(f)}</span>` : '';
     return `<span class="st st-${f.status}">${STATUS[f.status] || ''}</span>${f.placement ? '<span class="chip new">Placement</span>' : ''}<span>${when}</span>${third}${soon}`;
@@ -277,7 +289,12 @@
   const confirmed = f => f && f.status === 'confirmed';
   const lined = () => D.fixtures.filter(live)
     .sort((a, b) => (a.matchDate || a.deadline).localeCompare(b.matchDate || b.deadline));
-  const shownFixture = k => { const f = D.pending[k] ? D.fixtures.find(x => x.id === D.pending[k]) : null; return live(f) ? f : null; };
+  // A player's fixture to show: their confirmed match, else an open challenge still waiting for the Director.
+  const shownFixture = k => {
+    const id = D.pending[k] || ((D.awaiting || {})[k] || [])[0];
+    const f = id ? D.fixtures.find(x => x.id === id) : null;
+    return live(f) ? f : null;
+  };
   function upcoming(limit, skip) {
     const list = lined().filter(f => f !== skip);
     return list.length ? `<ul class="fixtures">${list.slice(0, limit || 99).map(fixtureCard).join('')}</ul>` : `<p class="empty">No ${skip ? 'other ' : ''}challenges lined up.</p>`;
@@ -585,13 +602,34 @@
       main.innerHTML = panel({ kicker, title: esc(pg.title || title), tools, cls: 'paper', body: pg.body });
       return;
     }
-    main.innerHTML = panel({ kicker, title, tools, cls: 'paper', body: window.Pages[short ? 'howItWorks' : r.page](D.settings) });
+    // The full rules: from the Director's doc when the server has read it, else the built-in copy.
+    const doc = r.page === 'rules' && !short ? docRules() : null;
+    if (doc === undefined) { main.innerHTML = panel({ kicker, title, tools, cls: 'paper', body: '<p class="empty">Loading the rules…</p>' }); return; }
+    main.innerHTML = panel({ kicker, title, tools, cls: 'paper', body: window.Pages[short ? 'howItWorks' : r.page](D.settings, doc) });
+  }
+  // The rules as the server last read them from the Director's doc: the HTML, null when there's none (so the
+  // built-in copy shows), or undefined while they're being fetched (fetched again whenever he updates them).
+  let rulesDoc = { at: null, html: null, loading: false };
+  function docRules() {
+    if (!D.rulesAt) return null;
+    if (rulesDoc.at === D.rulesAt) return rulesDoc.html;
+    if (!rulesDoc.loading) {
+      rulesDoc.loading = true;
+      const at = D.rulesAt;
+      fetch('/api/rules').then(x => x.ok ? x.json() : null).catch(() => null).then(j => {
+        rulesDoc = { at, html: (j && j.html) || null, loading: false };
+        const r = route();
+        if (r.page === 'rules' && r.arg !== 'how-it-works') { render(false); if (r.arg) document.getElementById(r.arg)?.scrollIntoView(); }
+      });
+    }
+    return undefined;
   }
 
   // ---------- the Director's checks ----------
 
   // Two tabs: Checks (who's off the ladder, and anything in the sheet that breaks a rule) and Profiles
   // (what's waiting for approval, and the players' profile links).
+  let updateNote = ''; // the last Update's result, shown once after the checks page redraws
   async function checks(r) {
     const key = (() => { try { return sessionStorage.getItem('ladder-key') || ''; } catch { return ''; } })();
     const onProfiles = r.arg === 'profiles';
@@ -620,9 +658,33 @@
       fetch('/api/admin/profiles', { headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).then(p => p && count(p.waiting.length)).catch(() => {});
       // Who is off the ladder (Freezes rows with reason Off ladder): private to this page.
       const off = (body.off || []).length ? `<h3 class="sub">Off the ladder</h3><ul class="record checks">${body.off.map(o => `<li><span class="when">${shortDate(o.from)}</span> ${esc(o.name)} <span class="muted">left #${o.at} · ${o.until ? `back on ${fmtDate(o.until)}, at #${o.at}` : 'until further notice'}</span></li>`).join('')}</ul><h3 class="sub">Checks</h3>` : '';
-      out.innerHTML = `<p class="foot-note">Read from ${body.source === 'sample' ? 'the sample data' : 'the sheet'} at ${new Date(body.loadedAt).toLocaleTimeString('en-ZA')}. ${body.error ? `Last read failed: ${esc(body.error)}` : ''}</p>` + off +
+      // Update now: the sheet is read every minute anyway, but the rules doc only when this is pressed.
+      const when = iso => iso ? `${shortDate(iso.slice(0, 10))}, ${new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}` : '';
+      const rulesLine = ru => ru.error ? `<span class="pf-error-inline">Rules doc couldn't be read: ${esc(ru.error)}.</span>${ru.at ? ` The site is showing the rules as read on ${when(ru.at)}.` : ' The site is showing its built-in copy.'}`
+        : ru.at ? `Rules: from your doc, read ${when(ru.at)} (${ru.sections} sections).` : 'Rules: the site\'s built-in copy (your doc hasn\'t been read yet).';
+      const update = `<div class="update-box">
+        <p><button type="button" class="btn" id="update-now">Update the site now</button></p>
+        <p class="small muted">Changed the sheet's text tabs (About, Join, How it Works) or your rules doc? This reads them again straight away. The sheet is also read every minute by itself; the rules doc only when you press this.</p>
+        <p class="small" id="update-status">${updateNote || rulesLine(body.rules || {})}</p>
+      </div>`;
+      updateNote = '';
+      out.innerHTML = update + `<p class="foot-note">Read from ${body.source === 'sample' ? 'the sample data' : 'the sheet'} at ${new Date(body.loadedAt).toLocaleTimeString('en-ZA')}. ${body.error ? `Last read failed: ${esc(body.error)}` : ''}</p>` + off +
         (body.warnings.length ? `<ul class="record checks">${body.warnings.map(w => `<li><span class="when">${shortDate(w.date)}</span> ${esc(w.text)} <span class="muted">${esc(w.where)}</span></li>`).join('')}</ul>`
           : '<p class="empty">All clear: nothing in the sheet breaks the rules.</p>');
+      $('#update-now').addEventListener('click', async e => {
+        const b = e.target, st = $('#update-status');
+        b.disabled = true; b.textContent = 'Updating…';
+        try {
+          const x = await fetch('/api/admin/update', { method: 'POST', headers: { 'x-admin-key': k } });
+          const u = await x.json();
+          if (!x.ok) throw new Error(u.error || x.status);
+          // Reloading the site's own copy (so every page shows the update) redraws this page: keep the message.
+          updateNote = `<b>Updated.</b> ${u.sheet.error ? `<span class="pf-error-inline">The sheet couldn't be read: ${esc(u.sheet.error)}.</span>` : `Sheet: read ${when(u.sheet.at)}.`} ${rulesLine(u.rules)}`;
+          st.innerHTML = updateNote;
+          await load(true);
+        } catch (err) { st.innerHTML = `<span class="pf-error-inline">That didn't work: ${esc(err.message)}</span>`; }
+        b.disabled = false; b.textContent = 'Update the site now';
+      });
     };
     $('#keyform').addEventListener('submit', e => { e.preventDefault(); show($('#key').value); });
     if (key) show(key);

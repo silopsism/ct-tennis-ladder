@@ -82,3 +82,23 @@ test('rained out: the replay window is 7 days from the Match Date', () => {
   assert.strictEqual(m.challenges[0].status, 'rain');
   assert.strictEqual(m.challenges[0].deadline, '2026-11-21');
 });
+
+test('only a confirmed challenge holds its players; an open one alongside it stands, flagged as double-booked', () => {
+  const Players = [['ID', 'First Name', 'Last Name', 'Club', 'Joined', 'Entry Position'],
+    ...['A', 'B', 'C', 'D', 'E'].map((x, i) => [`P${i + 1}`, x + 'nn', x, 'Claremont', '2026-11-01', i + 1])];
+  const Settings = [['Setting', 'Value'], ['Launch Date', '2026-11-01']];
+  const H = ['ID', 'OpenedDate', 'Player 1 (Challenger)', 'Player 2 (Defender)', 'Status', 'Match Date', 'Winner', 'Score'];
+  const build = rows => { const m = L.build({ Players, Settings, Fixtures: [H, ...rows] }, '2026-11-20'); return { m, v: L.publicView(m) }; };
+  const key = (v, first) => v.ladder.find(k => v.players[k].name.startsWith(first));
+  // P4 has an open challenge against P3: P5 can still challenge either of them.
+  let { m, v } = build([['1', '2026-11-18', 'P4', 'P3', 'Open', '', '', '']]);
+  assert.ok(L.canChallenge(v, key(v, 'Enn'), key(v, 'Cnn')).ok);
+  assert.ok(L.canChallenge(v, key(v, 'Enn'), key(v, 'Dnn')).ok);
+  assert.deepStrictEqual(v.awaiting[key(v, 'Cnn')], ['1']);
+  assert.ok(!m.warnings.some(w => /double-booked/.test(w.text)));
+  // Once P5 v P3 is confirmed, P3 is held. The open P4 v P3 stands (the sheet decides), flagged for the Director.
+  ({ m, v } = build([['1', '2026-11-18', 'P4', 'P3', 'Open', '', '', ''], ['2', '2026-11-19', 'P5', 'P3', 'Confirmed', '2026-11-22', '', '']]));
+  assert.strictEqual(m.challenges.find(c => c.id === '1').status, 'open');
+  assert.ok(m.warnings.some(w => /^Cnn.* is double-booked/.test(w.text) && w.where === 'Fixtures row 2'), JSON.stringify(m.warnings));
+  assert.strictEqual(L.canChallenge(v, key(v, 'Enn'), key(v, 'Cnn')).ok, false);
+});
