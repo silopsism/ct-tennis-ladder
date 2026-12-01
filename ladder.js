@@ -103,6 +103,36 @@ function table(rows, required) {
     .filter(o => Object.keys(o).some(k => k !== '_row' && o[k] && !/^false$/i.test(o[k])));
 }
 
+// The Fixtures tab: one row per match, from challenge to result. Returns the rows as the old Challenges and
+// Matches tabs would have given them (keeping the Fixtures row numbers), or null when there's no Fixtures tab
+// with any rows, so the old tabs are read instead.
+//   A challenge: a ladder row (Type blank, Challenge, Placement or Forfeit) with an OpenedDate, or one that
+//   hasn't been played yet (so a missing OpenedDate gets flagged).
+//   A result: any row with a Winner. On a challenge row it's that challenge's result.
+// Player 1 / Player 2 are the challenger and defender; outside matches (league, TSA, friendlies…) use them too.
+const LADDER_TYPES = ['challenge', 'placement', 'forfeit'];
+function splitFixtures(rows) {
+  const fx = table(rows, 'winner');
+  if (!fx.length) return null;
+  const challenges = [], matches = [];
+  for (const r of fx) {
+    const p1 = r.player1challenger || r.challenger || r.player1 || '';
+    const p2 = r.player2defender || r.defender || r.player2 || '';
+    const date = r.matchdate || r.date || '';
+    const ladder = LADDER_TYPES.includes(matchType(r.type));
+    const isChallenge = ladder && (r.openeddate || r.opened || r.issued || !r.winner);
+    if (isChallenge) {
+      challenges.push({ _row: r._row, id: r.id || '', openeddate: r.openeddate || r.opened || r.issued || '', challenger: p1, defender: p2,
+        status: r.status || '', matchdate: date, time: r.time || '', venue: r.venue || '', raindate: r.raindate || '', format: r.format || '' });
+    }
+    if (r.winner) {
+      matches.push({ _row: r._row, _sameRow: !!isChallenge, date, player1: p1, player2: p2, winner: r.winner, score: r.score || '',
+        type: r.type || '', event: r.event || '', notes: r.notes || '' });
+    }
+  }
+  return { challenges, matches };
+}
+
 function matchType(v) {
   const s = clean(v).toLowerCase();
   if (!s) return 'challenge';
@@ -297,11 +327,16 @@ function build(tabs, today) {
     }
   });
 
+  // Since Dec 2026 one Fixtures tab holds what were two (Challenges and Matches). Split back into those two
+  // shapes here, so the rules below read them as before. Without a Fixtures tab, the old two are read.
+  const fx = splitFixtures(tabs.Fixtures);
+  const CT = fx ? 'Fixtures' : 'Challenges', MT = fx ? 'Fixtures' : 'Matches';
+
   // Challenges (fixtures)
   const challenges = [];
-  for (const r of table(tabs.Challenges, 'challenger')) {
-    const where = `Challenges row ${r._row}`;
-    const issued = parseDate(r.issued);
+  for (const r of fx ? fx.challenges : table(tabs.Challenges, 'challenger')) {
+    const where = `${CT} row ${r._row}`;
+    const issued = parseDate(r.openeddate || r.opened || r.issued); // "OpenedDate" (called "Issued" until Dec 2026)
     const c = {
       id: r.id || `C${r._row}`, issued,
       challenger: resolve(r.challenger, where, issued), defender: resolve(r.defender, where, issued),
@@ -310,22 +345,26 @@ function build(tabs, today) {
       rainDate: parseDate(r.raindate), format: r.format || '', row: r._row,
     };
     if (!c.challenger || !c.defender) continue;
-    if (!issued) { warn('', `Challenge ${c.id} has no Issued date`, where); continue; }
+    if (!issued) { warn('', `Challenge ${c.id} has no OpenedDate`, where); continue; }
     if (c.status === 'played' || c.status === 'done' || c.status === 'complete') c.status = 'played';
     if (/cancel|void|drop/.test(c.status)) c.status = 'cancelled';
     if (/forfeit|walk/.test(c.status)) c.status = 'forfeit';
     if (/confirm|accept|booked|agreed/.test(c.status)) c.status = 'confirmed';
     if (/rain/.test(c.status)) c.status = 'rain';
     if (!['open', 'confirmed', 'rain', 'played', 'cancelled', 'forfeit'].includes(c.status)) c.status = 'open';
-    c.deadline = c.status === 'rain' && c.rainDate ? addDays(c.rainDate, settings.rainWindowDays) : addDays(issued, settings.matchWindowDays);
+    // Rained out: the replay window runs from the day it was rained out, which is its Match Date (an old
+    // Challenges tab could give a separate Rain Date).
+    const rainedOn = c.rainDate || c.matchDate;
+    c.deadline = c.status === 'rain' && rainedOn ? addDays(rainedOn, settings.rainWindowDays) : addDays(issued, settings.matchWindowDays);
     challenges.push(c);
   }
   const challengeById = new Map(challenges.map(c => [c.id.toLowerCase(), c]));
+  const challengeByRow = new Map(challenges.map(c => [c.row, c]));
 
   // Matches
   const matches = [];
-  for (const r of table(tabs.Matches, 'winner')) {
-    const where = `Matches row ${r._row}`;
+  for (const r of fx ? fx.matches : table(tabs.Matches, 'winner')) {
+    const where = `${MT} row ${r._row}`;
     const date = parseDate(r.date);
     if (!date) { warn('', 'Match has no date', where); continue; }
     const a = resolve(r.player1, where, date), b = resolve(r.player2, where, date), w = resolve(r.winner, where, date);
@@ -336,7 +375,7 @@ function build(tabs, today) {
     const m = {
       row: r._row, date, w, l: w === a ? b : a, type, counts: MATCH_TYPES[type].counts,
       score: parseScore(r.score), scoreRaw: r.score || '', event: r.event || '',
-      challenge: r.challenge ? challengeById.get(r.challenge.toLowerCase()) || null : null,
+      challenge: r._sameRow ? challengeByRow.get(r._row) || null : r.challenge ? challengeById.get(r.challenge.toLowerCase()) || null : null,
     };
     if (r.challenge && !m.challenge) warn(date, `Match refers to challenge "${r.challenge}", which isn't in the Challenges tab`, where);
     if (type !== 'forfeit' && type !== 'incomplete' && m.counts && !m.score) warn(date, 'Counted match has no readable score', where);
@@ -394,7 +433,7 @@ function build(tabs, today) {
   }
   for (const c of challenges) events.push({ date: c.issued, order: 4, sub: c.row, kind: 'issue', c }); // after that day's results
   for (const m of matches) events.push({ date: m.date, order: 3, sub: m.row, kind: 'match', m });
-  for (const e of events) if (e.kind === 'match' && e.date > today) warn(e.date, 'Match is dated in the future, so it is left out for now', `Matches row ${e.m.row}`);
+  for (const e of events) if (e.kind === 'match' && e.date > today) warn(e.date, 'Match is dated in the future, so it is left out for now', `${MT} row ${e.m.row}`);
   events.sort((x, y) => x.date.localeCompare(y.date) || x.order - y.order || x.sub - y.sub);
   events.splice(0, events.length, ...events.filter(e => e.date <= today)); // later rows wait until their day
 
@@ -503,7 +542,7 @@ function build(tabs, today) {
         movements.push({ date: d, kind: 'decay', id: e.f.id, text: `down ${moved} (injury break)` });
       }
     } else if (e.kind === 'issue') {
-      const c = e.c, where = `Challenges row ${c.row}`;
+      const c = e.c, where = `${CT} row ${c.row}`;
       const cr = rankOf(c.challenger), dr = rankOf(c.defender);
       if (!cr || !dr) {
         const off = [c.challenger, c.defender].find(id => offAt.has(id));
@@ -529,7 +568,7 @@ function build(tabs, today) {
       lastMet.set(pair(c.challenger, c.defender), d);
       c.cRank = cr; c.dRank = dr; c.placement = !!isPlacement;
     } else if (e.kind === 'match') {
-      const m = e.m, where = `Matches row ${m.row}`;
+      const m = e.m, where = `${MT} row ${m.row}`;
       const wr = rankOf(m.w), lr = rankOf(m.l);
       m.wRank = wr; m.lRank = lr;
       if (!m.counts) continue;
@@ -582,10 +621,10 @@ function build(tabs, today) {
   const pending = {};
   for (const c of open) {
     for (const id of [c.challenger, c.defender]) {
-      if (pending[id]) warn(c.issued, `${nm(id)} has more than one open challenge`, `Challenges row ${c.row}`);
+      if (pending[id]) warn(c.issued, `${nm(id)} has more than one open challenge`, `${CT} row ${c.row}`);
       pending[id] = c.id;
     }
-    if (c.deadline < today) warn(c.deadline, `${nm(c.challenger)} v ${nm(c.defender)} is past its ${c.status === 'rain' ? 'rain' : settings.matchWindowDays + '-day'} window (${c.deadline})`, `Challenges row ${c.row}`);
+    if (c.deadline < today) warn(c.deadline, `${nm(c.challenger)} v ${nm(c.defender)} is past its ${c.status === 'rain' ? 'rain' : settings.matchWindowDays + '-day'} window (${c.deadline})`, `${CT} row ${c.row}`);
   }
   for (const f of freezes.filter(f => !f.approved && (!f.to || f.to >= today))) {
     warn(f.from, FREEZES[f.reason].off

@@ -56,23 +56,20 @@ One Google Sheet (the Director's copy has a Guide tab explaining each tab to Fin
 | Phone, Email, Notes | Private, never sent to the site. |
 | Challenge Range | Optional. 1 puts a player in the 1-place tier (they only play the player directly above or below). Blank is the usual range. |
 
-**Matches**: every result, ladder or not.
+**Fixtures**: every match, ladder or not, one row from the challenge to its result. (Until Dec 2026 this was two tabs, Challenges and Matches. The site still reads those two when there's no Fixtures tab with rows, and `node tools/fixtures.js <folder>` merges CSV copies of them.)
 | Column | Notes |
 |---|---|
-| Date, Player 1, Player 2, Winner | |
-| Score | Either player's side, e.g. `6-4 3-6 10-7` (a third set of 10+ reads as a match tiebreak), `7-6(5) 6-2`, `6-4 2-1 ret`. |
-| Type | Challenge (default), Placement, Forfeit, League, TSA, Club Champs, Club Ladder, Incomplete. Friendlies are not entered. |
-| Event | E.g. "WP Masters", shown next to the result. |
-| Challenge | Optional ID from the Challenges tab. Blank links to the open challenge between the same two players. |
-
-**Challenges**: the fixtures list.
-| Column | Notes |
-|---|---|
-| ID, Issued, Challenger, Defender | |
-| Status | Open (finding a date), Confirmed, Rain, Played, Cancelled, Forfeit. It flips to Played by itself once the result is in Matches. Only Confirmed challenges appear on the site (Fixtures, the posters and the ⚔ marks); Open and Rain still count for the rules, e.g. one challenge at a time, but stay off the site until set to Confirmed. |
-| Match Date, Time, Venue | Shown once confirmed. |
-| Rain Date | Rained out: the deadline becomes this + 7 days. |
+| ID | Optional, e.g. 12. |
+| OpenedDate | The day the challenge was made. Blank on outside matches (league, TSA…) and on a ladder match only sent in afterwards. A ladder row with no OpenedDate and no result yet is flagged on the checks page. |
+| Player 1 (Challenger), Player 2 (Defender) | Plain "Challenger"/"Defender" or "Player 1"/"Player 2" headers work too. Outside matches use them for the two players either way round. |
+| Status | Open (being checked), Confirmed, Rain, Played, Cancelled, Forfeit. Rain means rained out on its Match Date: the replay must be within 7 days of it; once a new day is agreed, change the Match Date and set it back to Confirmed. A row with a Winner counts as played whatever its Status. Open, Confirmed and Rain rows appear on Fixtures and as ⚔ marks, tagged Awaiting confirmation, Confirmed or Rained out. Only Confirmed ones can be the Feature match or Title Match poster. |
+| Match Date, Time, Venue | Shown as soon as they're filled in; once played, Match Date is the day it was played. Times show in 24-hour form (10:30am and 17:00pm read 10:30, 17:00). |
 | Format | The agreed 3rd set: Full 3rd set, 4-game short set or 10-point tiebreak (dropdown). Shown on the fixture. |
+| Winner | Filled in once it's played: that's the result. |
+| Score | Either player's side, e.g. `6-4 3-6 10-7` (a third set of 10+ reads as a match tiebreak), `7-6(5) 6-2`, `6-4 2-1 ret`. |
+| Type | Challenge (default), Placement, Forfeit, League, TSA, Club Champs, Club Ladder, Incomplete. Outside matches get a row when they're known: before they're played if they're arranged in advance, otherwise once the result is in. |
+| Event | E.g. "WP Masters", shown next to the result. |
+| Notes | Private. |
 
 **Freezes**
 | Column | Notes |
@@ -125,7 +122,7 @@ Set `SHEET_ID` (the long ID in the sheet's URL). Then either:
 
 Before the Launch Date the site shows the starting order (the ladder as it will stand on launch day) with challenges closed, so players can see their seeding early.
 
-Until the sheet has its first row in **Challenges** or **Matches**, Fixtures, Results and Stats show the made-up matches from `sample/` (with the made-up players' profiles), under a notice that they're examples and not real. The ladder and the real players' profiles are always the real ones. The first fixture Fin enters switches the examples off by itself.
+Until the sheet has its first row in **Fixtures** (or the old Challenges or Matches tabs), Fixtures, Results and Stats show the made-up matches from `sample/` (with the made-up players' profiles), under a notice that they're examples and not real. The ladder and the real players' profiles are always the real ones. The first fixture Fin enters switches the examples off by itself.
 
 Nobody is blocked for an unpaid visitor pass: the checks page only notes a non-member playing without one, for the Director to follow up.
 

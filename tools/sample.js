@@ -1,4 +1,4 @@
-// Builds the made-up sample sheet in sample/*.csv: 26 invented players and about eight weeks of play,
+// Builds the made-up sample sheet in sample/*.csv (tools/fixtures.js merges its challenges and results into one Fixtures tab): 26 invented players and about eight weeks of play,
 // simulated day by day through the real rules so every challenge in it is legal (apart from the few
 // deliberate slips that show up on the Checks page). Run: node tools/sample.js
 const fs = require('fs');
@@ -45,7 +45,7 @@ skill[newId] = newcomer[4];
 players[22][9] = '2026-11-15';
 
 const matches = [['Date', 'Player 1', 'Player 2', 'Winner', 'Score', 'Type', 'Event', 'Challenge', 'Notes']];
-const challenges = [['ID', 'Issued', 'Challenger', 'Defender', 'Status', 'Match Date', 'Time', 'Venue', 'Rain Date', 'Format', 'Notes']];
+const challenges = [['ID', 'OpenedDate', 'Challenger', 'Defender', 'Status', 'Match Date', 'Time', 'Venue', 'Rain Date', 'Format', 'Notes']];
 const freezes = [
   ['Player', 'Reason', 'From', 'To', 'Approved', 'Notes'],
   ['P03', 'Injury', '2026-10-24', '', 'TRUE', 'Calf strain'],
@@ -169,5 +169,8 @@ const csv = rows => rows.map(r => r.map(v => {
 }).join(',')).join('\n') + '\n';
 const dir = path.join(__dirname, '..', 'sample');
 fs.mkdirSync(dir, { recursive: true });
-for (const [name, rows] of Object.entries(tabs())) fs.writeFileSync(path.join(dir, `${name}.csv`), csv(rows));
+// The simulation keeps challenges and results apart; the sheet has them in one Fixtures tab.
+const { Challenges, Matches, ...rest } = tabs();
+const out2 = { ...rest, Fixtures: require('./fixtures.js').mergeTabs(tabs(), TODAY) };
+for (const [name, rows] of Object.entries(out2)) fs.writeFileSync(path.join(dir, `${name}.csv`), csv(rows));
 console.log(`sample/: ${players.length - 1} players, ${matches.length - 1} matches, ${challenges.length - 1} challenges, up to ${TODAY}`);

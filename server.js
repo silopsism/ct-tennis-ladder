@@ -15,7 +15,7 @@ const SERVICE_ACCOUNT = process.env.GOOGLE_SERVICE_ACCOUNT || ''; // the key's J
 const ADMIN_KEY = process.env.ADMIN_KEY || (process.env.NODE_ENV === 'production' ? '' : 'dev');
 const CACHE_SECONDS = +process.env.CACHE_SECONDS || 60;
 const TIME_ZONE = 'Africa/Johannesburg';
-const TABS = ['Players', 'Matches', 'Challenges', 'Freezes', 'Adjustments', 'Settings'];
+const TABS = ['Players', 'Fixtures', 'Matches', 'Challenges', 'Freezes', 'Adjustments', 'Settings'];
 // The Director's own pages, written in the sheet as one paragraph per row (column A). Public text, so it's
 // sent to the site as is; pages.js turns it into headings, lists and links.
 const PAGE_TABS = { about: 'About', join: 'Join', how: 'How it Works' };
@@ -65,7 +65,7 @@ async function fromSample() { return fromFolder(DATA_DIR || path.join(ROOT, 'sam
 // Until the first real fixture or result is in the sheet, Fixtures, Results and Stats show the made-up
 // sample matches (clearly labelled) so people can see how the site will work. The ladder itself is real.
 const hasRows = rows => (rows || []).slice(1).some(r => (r || []).some(c => String(c ?? '').trim() && !/^(true|false)$/i.test(String(c).trim())));
-const started = tabs => hasRows(tabs.Matches) || hasRows(tabs.Challenges);
+const started = tabs => hasRows(tabs.Fixtures) || hasRows(tabs.Matches) || hasRows(tabs.Challenges);
 function exampleView(day) {
   const model = Ladder.build(fromFolder(path.join(ROOT, 'sample')), day);
   return Ladder.publicView(model, { source: 'sample', updated: new Date().toISOString() });

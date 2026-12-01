@@ -180,7 +180,9 @@
     const myBit = D.startsOn ? `The ladder starts on ${fmtDate(D.startsOn)}. Challenges open then.` : me ? (() => {
       const targets = D.ladder.filter(k => k !== me && canChallenge(me, k).ok);
       const mine = P(me);
-      if (shownFixture(me)) return `You have a fixture lined up. <a href="#/fixtures">See fixtures</a>.`;
+      const mf = shownFixture(me);
+      if (mf && mf.status === 'open') return `Your challenge is with ${esc(first())} to confirm. <a href="#/fixtures">See fixtures</a>.`;
+      if (mf) return `You have a fixture lined up. <a href="#/fixtures">See fixtures</a>.`;
       if (D.pending[me]) return `Your challenge is with ${esc(first())} to confirm.`;
       if (mine.frozen && !mine.frozen.canIssue) return `You're frozen (${esc(frozenText(mine.frozen))}).`;
       return targets.length ? `You can challenge ${plural(targets.length, 'player')}, marked <span class="can-tag static">Challenge</span>.` : 'Nobody above you can be challenged right now. Tap a player to see why.';
@@ -190,7 +192,7 @@
     const notice = !D.ladder.length ? '<p class="empty">Nobody is on the ladder yet: the Ladder Director is setting it up.</p>'
       : D.startsOn ? `<div class="banner new">The ladder starts on <b>${fmtDate(D.startsOn)}</b>. This is the starting order; challenges open on the day.</div>` : '';
     // A Title Match lined up gets a gold ribbon above the ladder, pointing to its poster on Fixtures.
-    const tm = D.fixtures.find(f => live(f) && (f.dRank || P(f.defender).rank) === 1);
+    const tm = D.fixtures.find(f => confirmed(f) && (f.dRank || P(f.defender).rank) === 1);
     const ribbon = tm ? `<a class="tm-ribbon" href="#/fixtures"><span class="tm-ribbon-k">★ Title Match</span>
       <span>${esc(P(tm.challenger).name)} <small>#${tm.cRank || P(tm.challenger).rank}</small> v ${esc(P(tm.defender).name)} <small>#1</small></span>
       <span class="tm-ribbon-when">${tm.matchDate ? fmtDate(tm.matchDate) : 'Date to be confirmed'} →</span></a>` : '';
@@ -220,17 +222,43 @@
 
   // ---------- fixtures ----------
 
-  // When a fixture is played: shared by the cards and the posters. Only confirmed fixtures are shown, so
-  // there's no status tag, just the day, time and venue and how soon it is.
-  function fxWhen(f) {
-    const when = f.matchDate
-      ? `<b>${fmtDate(f.matchDate)}</b>${f.time ? `, ${esc(f.time)}` : ''}${f.venue ? ` · ${esc(f.venue)}` : ''}`
-      : 'Date to be confirmed';
+  // A time as typed in the sheet, shown in 24-hour form: "10:30am" → 10:30, "5pm" → 17:00, and a slip
+  // like "17:00pm" → 17:00. Anything else ("?", "after work") is shown as typed.
+  function niceTime(t) {
+    const m = String(t || '').trim().match(/^(\d{1,2})(?:[:h.](\d{2}))?\s*(am|pm)?$/i);
+    if (!m) return String(t || '').trim();
+    let h = +m[1];
+    const ap = (m[3] || '').toLowerCase();
+    if (ap === 'pm' && h < 12) h += 12;
+    if (ap === 'am' && h === 12) h = 0;
+    return h > 23 || (!m[2] && !ap) ? String(t).trim() : `${String(h).padStart(2, '0')}:${m[2] || '00'}`;
+  }
+  const STATUS = { open: 'Awaiting confirmation', confirmed: 'Confirmed', rain: 'Rained out' };
+  const thirdSet = f => f.format ? esc(f.format.replace(/^3rd set:?\s*/i, '')) : '';
+  const soonText = f => {
     const n = f.matchDate ? days(D.today, f.matchDate) : null;
-    const soon = n === null ? '' : n < 0 ? '<span class="due over">Awaiting the result</span>' : n === 0 ? '<span class="due soon">Today</span>'
-      : n === 1 ? '<span class="due soon">Tomorrow</span>' : `<span class="due">In ${plural(n, 'day')}</span>`;
-    const third = f.format ? `<span class="fx-format">3rd set: ${esc(f.format.replace(/^3rd set:?\s*/i, ''))}</span>` : '';
-    return `${f.placement ? '<span class="chip new">Placement</span>' : ''}<span>${when}</span>${third}${soon}`;
+    return n === null ? null : n < 0 ? ['over', 'Awaiting the result'] : n === 0 ? ['soon', 'Today'] : n === 1 ? ['soon', 'Tomorrow'] : ['', `In ${plural(n, 'day')}`];
+  };
+  // When a fixture is played, with its status: Awaiting confirmation (Open: the Director is still checking
+  // it), Confirmed, or Rained out.
+  function fxWhen(f) {
+    const when = f.status === 'rain' ? `Replay by <b>${fmtDate(f.deadline)}</b>`
+      : f.matchDate ? `<b>${fmtDate(f.matchDate)}</b>${f.time ? `, ${esc(niceTime(f.time))}` : ''}${f.venue ? ` · ${esc(f.venue)}` : ''}`
+      : `Date to be arranged${f.venue ? ` · ${esc(f.venue)}` : ''}`;
+    const s = f.status === 'rain' ? null : soonText(f);
+    const soon = s ? `<span class="due ${s[0]}">${s[1]}</span>` : '';
+    const third = f.format ? `<span class="fx-format">3rd set: ${thirdSet(f)}</span>` : '';
+    return `<span class="st st-${f.status}">${STATUS[f.status] || ''}</span>${f.placement ? '<span class="chip new">Placement</span>' : ''}<span>${when}</span>${third}${soon}`;
+  }
+  // The posters' date line: big, at the top, so it's on the first screen of a phone.
+  function posterWhen(f) {
+    const s = soonText(f);
+    if (!f.matchDate) return '<p class="poster-when"><span class="pw-day">Date to be confirmed</span></p>';
+    return `<p class="poster-when">
+      ${s ? `<span class="pw-soon ${s[0]}">${s[1]}</span>` : ''}
+      <span class="pw-main"><span class="pw-day">${fmtDate(f.matchDate)}</span>${f.time ? `<span class="pw-time">${esc(niceTime(f.time))}</span>` : ''}</span>
+      ${f.venue ? `<span class="pw-venue">${esc(f.venue)}</span>` : ''}
+    </p>`;
   }
   function fixtureCard(f) {
     const c = P(f.challenger), d = P(f.defender);
@@ -243,10 +271,10 @@
       <div class="fx-when">${fxWhen(f)}</div>
     </li>`;
   }
-  // The fixtures the site shows: confirmed ones only. The Director can enter a challenge as Open (or mark a
-  // confirmed one Rain) while details are sorted; it still counts for the rules, but stays off the site
-  // until he sets it to Confirmed.
-  const live = f => f && f.status === 'confirmed';
+  // The fixtures the site shows: Open (awaiting the Director's confirmation), Confirmed and Rained out.
+  // Only Confirmed ones are billed on the posters and the Title Match ribbon.
+  const live = f => f && ['open', 'confirmed', 'rain'].includes(f.status);
+  const confirmed = f => f && f.status === 'confirmed';
   const lined = () => D.fixtures.filter(live)
     .sort((a, b) => (a.matchDate || a.deadline).localeCompare(b.matchDate || b.deadline));
   const shownFixture = k => { const f = D.pending[k] ? D.fixtures.find(x => x.id === D.pending[k]) : null; return live(f) ? f : null; };
@@ -259,9 +287,15 @@
   // tournament headliner with a mini profile of each player.
   function featureMatch() {
     const top = f => [P(f.challenger).rank || 999, P(f.defender).rank || 999].sort((a, b) => a - b);
-    return lined().sort((a, b) => { const x = top(a), y = top(b); return x[0] - y[0] || x[1] - y[1]; })[0] || null;
+    return lined().filter(confirmed).sort((a, b) => { const x = top(a), y = top(b); return x[0] - y[0] || x[1] - y[1]; })[0] || null;
   }
-  function billing(k, role, claim = '') {
+  // A poster's photo: the player's approved profile photo; if only the other player has one, a disc with
+  // their initials keeps the two sides matched.
+  const initials = name => { const w = String(name).trim().split(/\s+/); return (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); };
+  const hasPhoto = k => !!(P(k).profile && P(k).profile.photo);
+  const billPhoto = (k, pair) => hasPhoto(k) ? avatar(P(k), 'bill-photo')
+    : pair ? `<span class="bill-photo bill-initials" aria-hidden="true">${esc(initials(P(k).name))}</span>` : '';
+  function billing(k, role, claim = '', pair = false) {
     const p = P(k), s = p.stats;
     const decided = s.wins + s.losses + s.fw + s.fl;
     const facts = [
@@ -271,7 +305,7 @@
       ['Streak', s.streak > 0 ? `W${s.streak}` : s.streak < 0 ? `L${-s.streak}` : '–'],
     ];
     return `<a class="bill" href="#/p/${k}">
-      ${avatar(p, 'bill-photo')}
+      ${billPhoto(k, pair)}
       <span class="bill-role">${role}</span>
       <span class="bill-rank">#${p.rank || '–'}</span>
       <span class="bill-name">${esc(p.name)}</span>
@@ -314,6 +348,7 @@
     const claimD = r.from
       ? `Reigning #1 for ${plural(r.days, 'day')}${r.defences ? ` · ${plural(r.defences, 'defence')}` : ''}`
       : 'Reigning #1';
+    const pair = hasPhoto(f.challenger) || hasPhoto(f.defender);
     return `<section class="feature title-match" aria-label="Title match">
       <div class="tm-glow" aria-hidden="true"></div>
       <div class="tm-head">
@@ -321,28 +356,30 @@
         <p class="tm-kicker"><span>★</span> Title Match <span>★</span></p>
         <p class="tm-sub">For #1 on the ${esc(D.settings.ladderName)}</p>
       </div>
+      ${posterWhen(f)}
       <div class="feature-card">
-        ${billing(f.challenger, 'Challenger', claimC)}
+        ${billing(f.challenger, 'Challenger', claimC, pair)}
         <div class="feature-vs tm-vs" aria-hidden="true">${BALL}<span>VS</span></div>
-        ${billing(f.defender, 'Champion', claimD)}
+        ${billing(f.defender, 'Champion', claimD, pair)}
       </div>
       <p class="tm-stakes">Winner takes <b>#1</b> · loser drops to <b>#2</b></p>
-      <p class="feature-h2h">${headToHead(f)}</p>
-      <div class="fx-when feature-when">${fxWhen(f)}</div>
+      ${posterFoot(f)}
     </section>`;
   }
+  // Under the poster: head to head and the agreed 3rd set.
+  const posterFoot = f => `<p class="feature-h2h">${headToHead(f)}${f.format ? ` · 3rd set: ${thirdSet(f)}` : ''}</p>`;
   function poster(f) {
     if ((f.dRank || P(f.defender).rank) === 1) return titlePoster(f);
-    const h2h = headToHead(f);
+    const pair = hasPhoto(f.challenger) || hasPhoto(f.defender);
     return `<section class="feature" aria-label="Feature match">
       <p class="feature-kicker"><span>★</span> Feature match <span>★</span></p>
+      ${posterWhen(f)}
       <div class="feature-card">
-        ${billing(f.challenger, 'Challenger')}
+        ${billing(f.challenger, 'Challenger', '', pair)}
         <div class="feature-vs" aria-hidden="true">${BALL}<span>VS</span></div>
-        ${billing(f.defender, 'Defender')}
+        ${billing(f.defender, 'Defender', '', pair)}
       </div>
-      <p class="feature-h2h">${h2h}</p>
-      <div class="fx-when feature-when">${fxWhen(f)}</div>
+      ${posterFoot(f)}
     </section>`;
   }
   function resultRow(m, from) {
@@ -369,9 +406,9 @@
   function fixtures() {
     const top = featureMatch();
     main.innerHTML = (top ? poster(top) : '') + panel({
-      kicker: 'Confirmed by the Ladder Director',
+      kicker: 'Challenges lined up',
       title: top ? 'Also lined up' : 'Fixtures',
-      body: upcoming(0, top) + `<p class="foot-note">A fixture appears here once both players have sent ${esc(first())} the details and he has confirmed it. To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
+      body: upcoming(0, top) + `<p class="foot-note"><b>Awaiting confirmation</b>: ${esc(first())} is checking the challenge against the rules. <b>Confirmed</b>: both players have sent him the details and he has confirmed it. To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
     });
   }
   function results(r) {
