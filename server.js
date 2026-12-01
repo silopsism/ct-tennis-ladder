@@ -504,6 +504,10 @@ function withProfiles(d) {
   return out;
 }
 
+// Read the sheet once an hour even when nobody visits, so the badge notes (and anything the secret rules
+// watch for) stay current on quiet days.
+setInterval(() => { data().catch(() => {}); }, 3600e3).unref();
+
 server.listen(PORT, () => {
   // Read the rules doc once at start (a deploy picks up the latest), then only on the Director's Update.
   if (source === 'service-account' || DATA_DIR) readRules().catch(e => { rulesError = e.message; console.error('Reading the rules doc failed:', e.message); });
