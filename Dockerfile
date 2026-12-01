@@ -1,6 +1,6 @@
 FROM node:24-alpine
 WORKDIR /app
-COPY server.js ladder.js profiles.js rules.js ask.js awards.js secret.enc app.js pages.js index.html styles.css favicon.svg logo.webp ./
+COPY server.js ladder.js profiles.js rules.js ask.js awards.js secret.enc app.js pages.js medal.js index.html styles.css favicon.svg logo.webp ./
 COPY sample ./sample
 COPY tools/secret.js ./tools/
 # Player profiles are kept in /app/profiles: mount a persistent volume there (Coolify: Persistent Storage)

@@ -542,7 +542,7 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .medal.on { background: var(--hover); outline: 1px solid var(--line); }
 .medal:focus-visible { outline: 2px solid var(--accent); }
 .medal-svg { display: block; }
-.medal-more { width: 52px; height: 52px; border-radius: 50%; border: 2px dashed var(--line); display: inline-flex; align-items: center; justify-content: center; color: var(--muted); font-family: var(--serif); font-size: 20px; margin: 0 4px 8px; }
+.medal-more { width: 46px; height: 46px; border-radius: 50%; border: 2px dashed var(--line); display: inline-flex; align-items: center; justify-content: center; color: var(--muted); font-family: var(--serif); font-size: 20px; margin: 0 4px 8px; }
 .medal-none { margin: 0 0 0 8px; }
 .medal-detail { display: flex; gap: 14px; align-items: center; margin: 6px 0 10px; padding: 12px 14px; border-radius: 8px; background: var(--raised); border: 1px solid var(--line); }
 .medal-detail[hidden] { display: none; }
@@ -558,3 +558,7 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .medals .small, .medal-detail .small, .all-badges .small, h3.sub .small, #all-badges > .small { font-size: 13px; font-weight: 400; }
 .keyform[hidden] { display: none; }
 .ab-row .medal-svg { flex: none; }
+/* The Grand Slam medals' foil sheen (medal.js), moving across the art now and then */
+.medal-sheen { animation: medal-sheen 4.5s ease-in-out infinite; }
+@keyframes medal-sheen { 0% { transform: translateX(-10px); } 55%, 100% { transform: translateX(190px); } }
+@media (prefers-reduced-motion: reduce) { .medal-sheen { animation: none; display: none; } }

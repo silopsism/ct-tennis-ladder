@@ -272,6 +272,7 @@ const FILES = {
   '/styles.css': 'text/css; charset=utf-8',
   '/app.js': 'text/javascript; charset=utf-8',
   '/pages.js': 'text/javascript; charset=utf-8',
+  '/medal.js': 'text/javascript; charset=utf-8',
   '/ladder.js': 'text/javascript; charset=utf-8',
   '/favicon.svg': 'image/svg+xml',
   '/logo.webp': 'image/webp',
@@ -291,7 +292,7 @@ function fingerprint(file) {
 }
 function indexHTML() {
   return fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
-    .replace(/(href|src)="(styles\.css|app\.js|pages\.js|ladder\.js|favicon\.svg|logo\.webp)"/g, (m, attr, f) => `${attr}="${f}?v=${fingerprint(f)}"`);
+    .replace(/(href|src)="(styles\.css|app\.js|pages\.js|medal\.js|ladder\.js|favicon\.svg|logo\.webp)"/g, (m, attr, f) => `${attr}="${f}?v=${fingerprint(f)}"`);
 }
 
 function send(res, status, body, type = 'application/json; charset=utf-8', headers = {}) {
@@ -445,6 +446,8 @@ const server = http.createServer(async (req, res) => {
       if (!file || !(earned || isBadgeOwner(req))) return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
       return send(res, 200, file, 'image/svg+xml', { 'Cache-Control': 'public, max-age=3600', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" });
     }
+    // Designing the badge frames (local only): tools/medal-gallery.html, with placeholder art.
+    if (url.pathname === '/tools/medal-gallery.html' && process.env.NODE_ENV !== 'production') return send(res, 200, fs.readFileSync(path.join(ROOT, 'tools/medal-gallery.html')), 'text/html; charset=utf-8');
     if (url.pathname === '/health') return send(res, 200, { ok: true });
     if (url.pathname === '/' || url.pathname === '/index.html') return send(res, 200, indexHTML(), 'text/html; charset=utf-8');
     const type = FILES[url.pathname];

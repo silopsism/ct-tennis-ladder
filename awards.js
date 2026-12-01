@@ -12,10 +12,10 @@ const path = require('path');
 const Module = require('module');
 const Secret = require('./tools/secret.js');
 
-const TIERS = ['club', 'challenger', 'masters', 'slam'];
+const TIERS = ['club', 'challenger', 'masters', 'slam', 'special'];
 const tierOf = v => {
   const s = String(v || '').toLowerCase();
-  return /slam|grand|unique/.test(s) ? 'slam' : /master|hard|gold/.test(s) ? 'masters' : /challeng|medium|silver/.test(s) ? 'challenger' : /club|easy|bronze/.test(s) ? 'club' : '';
+  return /special|limited|occasion/.test(s) ? 'special' : /slam|grand|unique/.test(s) ? 'slam' : /master|hard|gold/.test(s) ? 'masters' : /challeng|medium|silver/.test(s) ? 'challenger' : /club|easy|bronze/.test(s) ? 'club' : '';
 };
 const slug = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
@@ -102,7 +102,9 @@ function catalogue(model, secret, byPlayer) {
   }
   const list = secret ? secret.rules.BADGES.map(b => ({
     id: b.id, name: b.name, tier: b.tier, how: b.how, kind: b.kind || '', series: b.series || '', manual: b.kind === 'manual' || undefined,
-    top: b.kind === 'held' ? 'crown' : b.tier === 'slam' ? 'star' : undefined, art: secret.files[`art/${b.id}.svg`] ? b.id : undefined,
+    top: b.kind === 'held' ? 'crown' : b.tier === 'slam' ? 'star' : undefined,
+    // the art itself, inline: this page is the owner's, so it shows art for badges nobody has earned yet too
+    artSvg: secret.files[`art/${b.id}.svg`] ? secret.files[`art/${b.id}.svg`].toString('utf8') : undefined,
     holders: holders.has(b.id) ? holders.get(b.id).holders.sort((x, y) => (x.date || '').localeCompare(y.date || '')) : [],
   })) : [];
   const fin = [...holders.values()].filter(b => b.fin);
