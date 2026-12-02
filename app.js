@@ -663,21 +663,21 @@
       kicker = { about: 'About', join: 'Join the ladder', how: 'How it works' }[key];
       if (!pg.title || pg.title.toLowerCase() === kicker.toLowerCase()) kicker = ''; // don't say it twice
       main.innerHTML = panel({ kicker, title: esc(pg.title || title), tools, cls: 'paper', body: pg.body });
-      if (r.page === 'rules') addAskBox();
+      if (r.page === 'rules' && !short) addAskBox();
       return;
     }
     // The full rules: from the Director's doc when the server has read it, else the built-in copy.
     const doc = r.page === 'rules' && !short ? docRules() : null;
     if (doc === undefined) { main.innerHTML = panel({ kicker, title, tools, cls: 'paper', body: '<p class="empty">Loading the rules…</p>' }); return; }
     main.innerHTML = panel({ kicker, title, tools, cls: 'paper', body: window.Pages[short ? 'howItWorks' : r.page](D.settings, doc) });
-    if (r.page === 'rules') addAskBox();
+    if (r.page === 'rules' && !short) addAskBox(); // the Rules page only, not How it works
   }
 
   // ---------- ask about the rules ----------
-  // A question box at the top of the Rules and How it works pages, answered on the server from the official
+  // A question box at the top of the Rules page, answered on the server from the official
   // rules (by Google's Gemini, when the site has a key for it). The answer says which sections it comes from;
   // when the rules don't cover the question, the player is offered the Director on WhatsApp instead.
-  let lastAsk = null; // { q, html }: the last answer, kept while moving between the two pages
+  let lastAsk = null; // { q, html }: the last answer, kept while moving between pages
   function addAskBox() {
     if (!D.ask) return;
     const art = main.querySelector('article');

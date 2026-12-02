@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-02', title: 'How it works is just your words', link: ['#/rules/how-it-works', 'Open How it works'],
+    text: 'The “Ask about the rules” box is no longer on the How it works page. It’s still at the top of the Rules page.' },
   { date: '2026-12-02', title: 'Fixtures show today’s ranks', link: ['#/fixtures', 'Open Fixtures'],
     text: 'Upcoming fixtures now show each player’s current place on the ladder, updated until the match is played, so someone with two fixtures has the same number on both. Results still show the ranks on the day of the match.' },
   { date: '2026-12-02', title: 'The ▲▼ arrows have a clear meaning', link: ['#/', 'Open the ladder'],
