@@ -112,6 +112,7 @@
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
     const nav = r.page === 'rules' && r.arg === 'how-it-works' ? 'how' : { p: 'ladder', checks: '', badges: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
+    showNavItem();
     const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, checks, me: mePage, badges: badgesPage };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
@@ -128,6 +129,25 @@
     lastRoute = key;
   }
   window.addEventListener('hashchange', () => render(true));
+
+  // The menu bar scrolls sideways on a phone. Keep the current page's item in view, and fade whichever edge
+  // has more items past it, so Results and Stats don't just sit off-screen unnoticed.
+  const navBar = $('#nav');
+  function navEdges() {
+    const max = navBar.scrollWidth - navBar.clientWidth;
+    navBar.classList.toggle('more-l', navBar.scrollLeft > 4);
+    navBar.classList.toggle('more-r', navBar.scrollLeft < max - 4);
+  }
+  function showNavItem() {
+    const a = navBar.querySelector('a.on');
+    if (a && navBar.scrollWidth > navBar.clientWidth) {
+      const left = a.offsetLeft - navBar.offsetLeft, right = left + a.offsetWidth;
+      if (left < navBar.scrollLeft + 24 || right > navBar.scrollLeft + navBar.clientWidth - 24) navBar.scrollLeft = left - (navBar.clientWidth - a.offsetWidth) / 2;
+    }
+    navEdges();
+  }
+  navBar.addEventListener('scroll', navEdges, { passive: true });
+  window.addEventListener('resize', navEdges);
 
   // ---------- who am I ----------
 
@@ -170,6 +190,8 @@
       return `<li class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}"><a href="#/p/${k}">
         <span class="rank r${p.rank}">${p.rank}</span>${moveTag(p.rank, p.rank7)}${badge(p.club)}<span class="nm">${esc(p.name)}</span>${marks}</a></li>`;
     }).join('');
+    // Form and W–L only once there's a ladder result to show: until then every row would read 0–0.
+    const played = D.matches.some(m => m.counts);
     const rows = D.ladder.map(k => {
       const p = P(k), s = p.stats;
       const pend = shownFixture(k);
@@ -185,8 +207,8 @@
         <td class="rank r${p.rank}">${p.rank}</td>
         <td class="mvc">${moveTag(p.rank, p.rank7)}</td>
         <td><div class="who">${badge(p.club)}<div>${link(k)}${k === me ? ' <span class="you">you</span>' : ''}<div class="tags">${tags}</div></div></div></td>
-        <td class="hide-sm">${formDots(s.form)}</td>
-        <td class="num wl">${s.wins + s.fw}–${s.losses + s.fl}</td>
+        ${played ? `<td class="hide-sm">${formDots(s.form)}</td>
+        <td class="num wl">${s.wins + s.fw}–${s.losses + s.fl}</td>` : ''}
         <td class="cc">${can?.ok ? challengeBall(k, can.why, 'a') : ''}</td>
       </tr>`;
     }).join('');
@@ -223,12 +245,12 @@
       body: notice + (!D.ladder.length ? '' : view === 'list'
         ? `<ol class="ladder-list">${items}</ol>`
         : `<table class="ladder">
-        <thead><tr><th>#</th><th class="mvc"><span class="sr">Move</span></th><th>Player</th><th class="hide-sm">Form</th><th class="num">W–L</th><th class="cc"></th></tr></thead>
+        <thead><tr><th>#</th><th class="mvc"><span class="sr">Move</span></th><th>Player</th>${played ? '<th class="hide-sm">Form</th><th class="num">W–L</th>' : ''}<th class="cc"></th></tr></thead>
         <tbody>${rows}</tbody></table>`) +
         (!D.ladder.length ? '' : `<p class="foot-note">▲▼ is movement over the last 7 days. ❄ frozen players can't be challenged, and they don't count towards your ${D.settings.challengeRange}-place range. <span class="ic match">⚔</span> has a match lined up; <span class="ic match pending">⚔</span> a challenge still being arranged. Tap a player for their profile.</p>`),
     }) + `<div class="duo">
-      ${panel({ kicker: 'Latest', title: 'Movements', body: moves ? `<ul class="moves">${moves}</ul>` : '<p class="empty">No movement yet.</p>' })}
-      ${panel({ kicker: 'Coming up', title: lined ? `${plural(lined, 'challenge')} lined up` : 'Challenges', body: upcoming(4) + '<p class="more"><a href="#/fixtures">All fixtures →</a> · <a href="#/results">Results →</a></p>' })}
+      ${panel({ title: 'Movements', body: moves ? `<ul class="moves">${moves}</ul>` : '<p class="empty">No movement yet.</p>' })}
+      ${panel({ title: lined ? `${plural(lined, 'challenge')} lined up` : 'Challenges', body: upcoming(4) + '<p class="more"><a href="#/fixtures">All fixtures →</a> · <a href="#/results">Results →</a></p>' })}
     </div>`;
   }
   main.addEventListener('click', e => {
@@ -260,14 +282,14 @@
   };
   // When a fixture is played, with its status: Requested or Finalising (still being arranged), Confirmed, or
   // Rained out.
-  function fxWhen(f) {
+  function fxWhen(f, grouped) {
     const when = f.status === 'rain' ? `Replay by <b>${fmtDate(f.deadline)}</b>`
       : f.matchDate ? `${arranging(f) ? 'Proposed: ' : ''}<b>${fmtDate(f.matchDate)}</b>${f.time ? `, ${esc(niceTime(f.time))}` : ''}${f.venue ? ` · ${esc(f.venue)}` : ''}`
       : `${f.status === 'requested' ? 'Waiting on other player' : 'Date to be arranged'}${f.venue ? ` · ${esc(f.venue)}` : ''}`;
     const s = f.status === 'confirmed' ? soonText(f) : null; // no countdown to a date that isn't fixed
     const soon = s ? `<span class="due ${s[0]}">${s[1]}</span>` : '';
     const third = f.format ? `<span class="fx-format">3rd set: ${thirdSet(f)}</span>` : '';
-    return `<span class="st st-${f.status}">${STATUS[f.status] || ''}</span>${f.placement ? '<span class="chip new">Placement</span>' : ''}<span>${when}</span>${third}${soon}`;
+    return `${grouped ? '' : `<span class="st st-${f.status}">${STATUS[f.status] || ''}</span>`}${f.placement ? '<span class="chip new">Placement</span>' : ''}<span>${when}</span>${third}${soon}`;
   }
   // The posters' date line: big, at the top, so it's on the first screen of a phone.
   function posterWhen(f) {
@@ -281,7 +303,7 @@
   }
   // A Requested challenge waits on the player challenged: a small clock after their name.
   const waiting = name => `<span class="fx-wait" title="Waiting for ${esc(name)} to reply" aria-label="waiting for ${esc(name)} to reply"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#d9e64a" stroke="#17301f" stroke-width="1.2"/><path d="M8 3.8V8l2.9 1.9" fill="none" stroke="#17301f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
-  function fixtureCard(f) {
+  function fixtureCard(f, grouped) {
     const c = P(f.challenger), d = P(f.defender);
     return `<li class="fx ${f.status}">
       <div class="fx-players">
@@ -289,7 +311,7 @@
         <span class="v">v</span>
         <span class="fx-p">${badge(d.club)}<span class="fx-rank">#${f.dRank || d.rank}</span> ${link(f.defender)}${f.status === 'requested' ? waiting(d.name) : ''}</span>
       </div>
-      <div class="fx-when">${fxWhen(f)}</div>
+      <div class="fx-when">${fxWhen(f, grouped)}</div>
     </li>`;
   }
   // The fixtures the site shows: Requested, Finalising, Confirmed and Rained out.
@@ -306,7 +328,23 @@
   };
   function upcoming(limit, skip) {
     const list = lined().filter(f => f !== skip);
-    return list.length ? `<ul class="fixtures">${list.slice(0, limit || 99).map(fixtureCard).join('')}</ul>` : `<p class="empty">No ${skip ? 'other ' : ''}challenges lined up.</p>`;
+    return list.length ? `<ul class="fixtures">${list.slice(0, limit || 99).map(f => fixtureCard(f)).join('')}</ul>` : `<p class="empty">No ${skip ? 'other ' : ''}challenges lined up.</p>`;
+  }
+  // The Fixtures page: the challenges under a heading for each stage, the firmest first, so a status mark on
+  // every row isn't needed. Each stage keeps the date order.
+  const STAGES = [
+    ['confirmed', 'Confirmed'],
+    ['rain', 'Rained out: to be replayed'],
+    ['finalising', 'Finalising the details'],
+    ['requested', 'Requested: waiting on a reply'],
+  ];
+  function byStage(skip) {
+    const list = lined().filter(f => f !== skip);
+    if (!list.length) return `<p class="empty">No ${skip ? 'other ' : ''}challenges lined up.</p>`;
+    return STAGES.map(([st, label]) => {
+      const fs = list.filter(f => f.status === st);
+      return fs.length ? `<h3 class="sub stage stage-${st}">${label} <span>${fs.length}</span></h3><ul class="fixtures">${fs.map(f => fixtureCard(f, true)).join('')}</ul>` : '';
+    }).join('');
   }
 
   // The feature match: the biggest challenge lined up (the one with the best-ranked player), billed like a
@@ -432,9 +470,8 @@
   function fixtures() {
     const top = featureMatch();
     main.innerHTML = (top ? poster(top) : '') + panel({
-      kicker: 'Challenges lined up',
       title: top ? 'Also lined up' : 'Fixtures',
-      body: upcoming(0, top) + `<p class="foot-note">To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
+      body: byStage(top) + `<p class="foot-note">To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
     });
   }
   function results(r) {
@@ -459,6 +496,8 @@
     if (!h.length) return '';
     // On their first day there's only one point to plot.
     if (h.length === 1 && h[0][0] >= D.today) return `<p class="empty">Started at #${h[0][1]} on ${shortDate(h[0][0])}. The chart draws itself as the ladder moves.</p>`;
+    // A flat line says nothing: until the first move, say it in words.
+    if (h.every(v => v[1] === h[0][1]) && (p.rank || h[0][1]) === h[0][1]) return `<p class="empty">At #${h[0][1]} since ${shortDate(h[0][0])}. The chart draws itself as the ladder moves.</p>`;
     if (h[h.length - 1][0] < D.today) h.push([D.today, p.rank || h[h.length - 1][1]]);
     const W = 640, H = 170, pad = { l: 34, r: 12, t: 12, b: 24 };
     const t0 = dt(h[0][0]).getTime(), t1 = Math.max(dt(D.today).getTime(), t0 + 86400000);
@@ -542,11 +581,11 @@
         ${D.badges ? badgeShelf(k, p) : ''}
         ${pend ? `<ul class="fixtures inline">${fixtureCard(pend)}</ul>` : ''}
         ${p.rank ? challengeBox(k) : ''}
-        <div class="tiles">${tiles}</div>
+        ${mine.length ? `<div class="tiles">${tiles}</div>` : ''}
         <h3 class="sub">Ladder position</h3>
         ${rankChart(p)}
         <h3 class="sub">Matches</h3>
-        ${mine.length ? `<ul class="results">${mine.slice((page - 1) * per, page * per).map(m => resultRow(m, k)).join('')}</ul>${pager(`#/p/${k}`, page, pages)}` : '<p class="empty">No matches yet.</p>'}
+        ${mine.length ? `<ul class="results">${mine.slice((page - 1) * per, page * per).map(m => resultRow(m, k)).join('')}</ul>${pager(`#/p/${k}`, page, pages)}` : `<p class="empty">No matches yet. Record, win rate and streaks appear here after ${esc(p.name.split(' ')[0])}'s first result.</p>`}
         ${h2h.size ? `<h3 class="sub">Head to head</h3><table class="h2h"><thead><tr><th>Opponent</th><th class="num">W–L</th><th class="num">Last</th></tr></thead><tbody>${[...h2h].sort((a, b) => b[1].last.localeCompare(a[1].last)).map(([o, e]) => `<tr><td>${badge(P(o).club)} ${link(o)}</td><td class="num">${e.w}–${e.l}</td><td class="num">${shortDate(e.last)}</td></tr>`).join('')}</tbody></table>` : ''}
         <h3 class="sub">Ladder record</h3>
         ${record.length ? `<ul class="record">${record.map(e => `<li class="${e.kind}"><span class="when">${shortDate(e.date)}</span><span class="chip">${kinds[e.kind] || 'Note'}</span> ${esc(e.text)}</li>`).join('')}</ul>` : '<p class="empty">Clean record: no forfeits or penalties.</p>'}
@@ -557,7 +596,7 @@
   // ---------- alternate tables ----------
 
   const TABLES = [
-    { key: 'wins', label: 'Most wins', note: 'Ladder wins, walkovers included.', value: s => s.wins + s.fw, show: s => s.wins + s.fw, sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
+    { key: 'wins', label: 'Most wins', note: 'Ladder wins, walkovers included.', min: s => s.wins + s.fw > 0, value: s => s.wins + s.fw, show: s => s.wins + s.fw, sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
     { key: 'win-rate', label: 'Win rate', note: 'At least 3 results.', min: s => s.wins + s.losses + s.fw + s.fl >= 3, value: s => s.winRate, show: s => pct(s.winRate), sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
     { key: 'form', label: 'Form', note: 'Last five results, the most recent weighted most.', min: s => s.form.length > 0, value: s => s.form.reduce((t, r, i) => t + (r === 'W' ? i + 1 : 0), 0) + s.form.length / 100, show: s => formDots(s.form), sub: () => '' },
     { key: 'climbers', label: 'Climbers', note: 'Places gained over the last 30 days.', min: (s, p) => (p.rank30 || p.rank) > p.rank, value: (s, p) => (p.rank30 || p.rank) - p.rank, show: (s, p) => moveTag(p.rank, p.rank30 || p.rank, 'in 30 days'), sub: (s, p) => `#${p.rank30 || p.rank} → #${p.rank}` },
@@ -583,7 +622,6 @@
     }).join('');
     const sel = (id, label, opts, val) => `<label class="flt"><span>${label}</span><select id="${id}"><option value="">All</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
     main.innerHTML = panel({
-      kicker: 'Alternate tables',
       title: t.label,
       tools: `<nav class="tabs">${TABLES.map(x => `<a href="#/stats/${x.key}" class="${x === t ? 'on' : ''}">${x.label}</a>`).join('')}</nav>
         <div class="filters">${sel('f-club', 'Club', clubs.map(c => [c, c]), filters.club)}${sel('f-member', 'Players', [['member', 'Claremont members'], ['visitor', 'Visitors']], filters.member)}</div>`,
@@ -600,7 +638,8 @@
 
   function staticPage(r) {
     const short = r.page === 'rules' && r.arg === 'how-it-works';
-    const titles = { rules: short ? ['The rules, short version', 'How it works'] : ['Official rules', 'Rules'], about: ['Cape Town Challengers Ladder', 'About'], join: ['Men\'s singles, all clubs', 'Join the ladder'], credits: ['With thanks', 'Credits'] };
+    // A small line above the heading only where it adds something the heading doesn't say.
+    const titles = { rules: short ? ['The rules, short version', 'How it works'] : ['', 'Rules'], about: ['', 'About'], join: ['Men\'s singles, all clubs', 'Join the ladder'], credits: ['', 'Credits'] };
     let [kicker, title] = titles[r.page];
     const tools = ''; // How it works and Rules each have their own menu item now
     // About, Join and How it works come from the Director's tabs in the sheet when they're there.
@@ -609,6 +648,7 @@
     if (own) {
       const pg = window.Pages.fromSheet(key, own, D.settings);
       kicker = { about: 'About', join: 'Join the ladder', how: 'How it works' }[key];
+      if (!pg.title || pg.title.toLowerCase() === kicker.toLowerCase()) kicker = ''; // don't say it twice
       main.innerHTML = panel({ kicker, title: esc(pg.title || title), tools, cls: 'paper', body: pg.body });
       if (r.page === 'rules') addAskBox();
       return;

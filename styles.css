@@ -27,7 +27,7 @@
   --raised: #224232;
   --ink: #f1e3c2;
   --muted: #b7a77f;
-  --faint: #8d8466;
+  --faint: #b2a685; /* small print: at least 4.5:1 on the raised tiles */
   --line: #2f4f3d;
   --hover: #244535;
   --accent: #d4b469;
@@ -38,9 +38,15 @@
   --new: #e8c86a;
 }
 .panel.paper {
-  --bg: #fbf6ec; --surface: #fbf6ec; --raised: #f5ecdc; --ink: #2b231d; --muted: #6f6256; --faint: #9a8b7a;
+  --bg: #fbf6ec; --surface: #fbf6ec; --raised: #f5ecdc; --ink: #2b231d; --muted: #6f6256; --faint: #756858;
   --line: #d8cbb6; --hover: #f3ead9; --accent: #1f4f6e; --accent-ink: #fff8ee; --gold: #8a6a1f;
+  --focus: #1f4f6e;
 }
+
+/* Keyboard focus: a ball-yellow ring on the green, ink blue on the cream pages. */
+:root { --focus: #d9e64a; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
+.ladder tbody tr:focus-within { background: var(--hover); }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -101,6 +107,12 @@ a { color: inherit; }
 .nav a { padding: 12px 12px 10px; text-decoration: none; font-weight: 600; font-size: 14px; color: var(--muted); border-bottom: 3px solid transparent; white-space: nowrap; }
 .nav a:hover { color: var(--ink); }
 .nav a.on { color: var(--ink); border-color: var(--accent); } /* lime, like the ball */
+.nav a:focus-visible { outline-offset: -3px; }
+/* On a phone the menu is wider than the screen: the edge it scrolls towards fades out, so the cut-off items read
+   as "more this way" (app.js sets the classes as it scrolls). */
+.nav-inner.more-r { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
+.nav-inner.more-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px); mask-image: linear-gradient(90deg, transparent, #000 56px); }
+.nav-inner.more-l.more-r { -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
 
 main { padding-top: 22px; padding-bottom: 8px; }
 .example-note { margin: 0 0 16px; padding: 10px 14px; border-radius: 8px; background: #fff6c8; color: #3a3208; border: 2px dashed #c9a400; font-size: 14px; line-height: 1.45; }
@@ -113,12 +125,13 @@ main { padding-top: 22px; padding-bottom: 8px; }
 .panel.paper { border: 6px solid #d8cbb6; border-radius: var(--radius); box-shadow: 0 1px 0 #d8cbb6, 0 10px 24px rgb(60 35 15 / .12); }
 .panel-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 20px; padding: 18px 20px 14px; border-bottom: 1px solid var(--line); }
 .panel-head .title { min-width: 0; }
-.kicker { margin: 0 0 2px; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.kicker { margin: 0 0 2px; font-size: 13px; color: var(--muted); font-weight: 500; }
 .kicker a { text-decoration: none; }
 .panel h2 { margin: 0; font: 700 26px/1.15 var(--serif); color: var(--gold); }
 .panel.paper h2 { color: var(--ink); }
 .panel-body { padding: 8px 20px 18px; }
-.empty { color: var(--muted); font-style: italic; margin: 12px 0; }
+/* In the serif's italic: Work Sans is only loaded in 800 italic (the posters'), which made these shout. */
+.empty { color: var(--muted); font: italic 400 15px/1.5 var(--serif); margin: 12px 0; }
 .foot-note { color: var(--muted); font-size: 12.5px; margin: 12px 0 0; }
 .more { margin: 12px 0 0; font-size: 14px; }
 .more a { color: var(--accent); font-weight: 600; text-decoration: none; }
@@ -135,7 +148,7 @@ h3.sub { font: 700 17px/1.2 var(--serif); color: var(--gold); margin: 26px 0 8px
 .foot-note .ic.match:not(.pending) { color: var(--gold); }
 .chip.new { color: var(--new); border-color: color-mix(in srgb, var(--new) 45%, transparent); }
 .chip.dim { opacity: .8; }
-.you { font-size: 10px; text-transform: uppercase; letter-spacing: .08em; background: var(--gold); color: var(--accent-ink); padding: 1px 5px; border-radius: 3px; font-weight: 700; vertical-align: 2px; }
+.you { font-size: 11px; background: var(--gold); color: var(--accent-ink); padding: 1px 5px; border-radius: 3px; font-weight: 700; vertical-align: 2px; }
 .form { display: inline-flex; gap: 3px; }
 .form i { font-style: normal; width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 10px; font-weight: 700; }
 .form i.w { background: var(--win); color: #17301f; }
@@ -144,10 +157,11 @@ h3.sub { font: 700 17px/1.2 var(--serif); color: var(--gold); margin: 26px 0 8px
 .mv.up { color: var(--win); }
 .mv.down { color: var(--loss); }
 .mv.same { color: var(--faint); }
+.ladder .mv.same { visibility: hidden; } /* only movement is worth a mark; "no change" on every row was noise */
 
 /* ---------- ladder table ---------- */
 .ladder { width: 100%; border-collapse: collapse; }
-.ladder th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 600; padding: 10px 6px; border-bottom: 1px solid var(--line); }
+.ladder th { text-align: left; font-size: 12.5px; color: var(--muted); font-weight: 500; padding: 10px 6px; border-bottom: 1px solid var(--line); }
 .ladder td { padding: 9px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .ladder tbody tr { cursor: pointer; }
 .ladder tbody tr:hover { background: var(--hover); }
@@ -166,7 +180,7 @@ h3.sub { font: 700 17px/1.2 var(--serif); color: var(--gold); margin: 26px 0 8px
 .tags:empty { display: none; }
 .wl { font-weight: 600; white-space: nowrap; }
 .cc { width: 44px; text-align: right; }
-.can-tag { display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; padding: 3px 8px; border-radius: 4px; background: var(--win); color: #17301f; text-decoration: none; }
+.can-tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 4px; background: var(--win); color: #17301f; text-decoration: none; }
 .can-tag.static { padding: 1px 6px; }
 /* The tennis ball that marks who you can challenge (a button in the ladder, a picture in the notes). */
 .can-tag.ball { display: inline-block; width: 30px; height: 30px; padding: 0; border-radius: 50%; background: none; vertical-align: middle;
@@ -192,7 +206,7 @@ a.can-tag.ball:hover, .ladder-list a:hover .can-tag.ball { transform: rotate(-25
 .ladder-list .ic.frozen { color: var(--frost); }
 .ladder-list .ic.match { color: var(--gold); }
 .ladder-list .ic.match.pending { color: var(--muted); font-size: 10px; }
-.ladder-list .ic.new { font-size: 9.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--new); border: 1px solid color-mix(in srgb, var(--new) 45%, transparent); border-radius: 3px; padding: 1px 3px; }
+.ladder-list .ic.new { font-size: 10.5px; font-weight: 700; color: var(--new); border: 1px solid color-mix(in srgb, var(--new) 45%, transparent); border-radius: 3px; padding: 1px 3px; }
 .ladder-list .can-tag { margin-left: auto; padding: 2px 6px; font-size: 9.5px; }
 .ladder-list .can-tag.ball { flex: none; width: 22px; height: 22px; padding: 0; }
 .ladder-list li.me a { background: color-mix(in srgb, var(--gold) 14%, transparent); }
@@ -216,10 +230,17 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .when { color: var(--muted); font-size: 12px; min-width: 46px; font-variant-numeric: tabular-nums; padding-top: 2px; }
 
 /* ---------- fixtures and results ---------- */
-.fixtures { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 10px; }
+/* Fixtures are ruled lines on the board, like the ladder itself; on a profile the one fixture is a card. */
+.fixtures { list-style: none; margin: 2px 0 0; padding: 0; }
+.fx { padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.fx.rain { border-bottom-style: dashed; }
 .fixtures.inline { margin: 14px 0; }
-.fx { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
-.fx.rain { border-style: dashed; }
+.fixtures.inline .fx { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+/* The Fixtures page's stage headings, firmest first, each with a count. */
+h3.stage { display: flex; align-items: baseline; gap: 8px; margin: 22px 0 2px; }
+h3.stage:first-child { margin-top: 10px; }
+h3.stage span { font: 600 13px var(--font); color: var(--muted); }
+h3.stage-finalising, h3.stage-requested { color: var(--ink); }
 .fx-players { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .fx-p { display: inline-flex; align-items: center; gap: 6px; }
 .fx-rank { font: 700 14px var(--serif); color: var(--gold); }
@@ -227,7 +248,7 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .fx-when { margin-top: 6px; font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .fx-when b { color: var(--ink); font-weight: 600; }
 .fx-format::before { content: "· "; }
-.st { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; padding: 1px 6px; border-radius: 3px; }
+.st { font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 3px; }
 /* The stages of a challenge, filling in as it firms up: Requested (an outline), Finalising (half filled), Confirmed (solid) */
 .st-requested { background: transparent; color: var(--muted); border: 1px dashed color-mix(in srgb, var(--gold) 60%, transparent); padding: 0 5px; }
 .st-finalising { background: color-mix(in srgb, #e8a33a 22%, transparent); color: #f0b85a; border: 1px solid color-mix(in srgb, #e8a33a 70%, transparent); padding: 0 5px; }
@@ -239,24 +260,25 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .due.soon { color: var(--gold); font-weight: 600; }
 .due.over { color: var(--loss); font-weight: 700; }
 
-/* The feature match: a headliner poster in the logo's navy, blue and ball green. */
+/* The feature match: a headliner poster in court green and ball yellow, brighter than the boards around it
+   (the Title Match below is the same green in gold). */
 .feature {
-  --ink: #fff8ee; --muted: #b5cbe0; --faint: #8eaac4; --gold: var(--ball); --win: #a9d18e; --loss: #f0a184; --frost: #9fd3e6; --new: #e8c86a;
+  --ink: #fff8ee; --muted: #cbd8bd; --faint: #c2d4b8; --gold: var(--ball); --win: #a9d18e; --loss: #f0a184; --frost: #9fd3e6; --new: #e8c86a;
   --line: rgb(255 255 255 / .16);
   position: relative; overflow: hidden; isolation: isolate; margin-bottom: 22px; padding: 16px 22px 16px; border-radius: 10px; color: var(--ink);
-  background: radial-gradient(ellipse 55% 70% at 50% 0%, rgb(217 230 74 / .2), transparent 70%), linear-gradient(160deg, #0c2238, #17507a 55%, #0c2238);
-  border: 3px solid #0a1c2e; box-shadow: 0 2px 0 #06121e, 0 16px 30px rgb(10 30 50 / .35);
+  background: radial-gradient(ellipse 55% 70% at 50% 0%, rgb(217 230 74 / .2), transparent 70%), linear-gradient(160deg, #0c2216, #1d5236 55%, #0c2216);
+  border: 3px solid #0b1d13; box-shadow: 0 2px 0 #06120b, 0 16px 30px rgb(0 0 0 / .4);
 }
 .feature::before { content: ""; position: absolute; z-index: -1; left: -10%; right: -10%; top: 50%; height: 90px; transform: skewY(-7deg); background: linear-gradient(90deg, transparent, rgb(217 230 74 / .15) 30%, rgb(217 230 74 / .15) 70%, transparent); }
-.feature-kicker { margin: 0 0 14px; text-align: center; font: italic 800 clamp(15px, 3vw, 30px)/1 var(--font); letter-spacing: .2em; text-transform: uppercase; color: var(--ball); text-shadow: 0 3px 0 #0a1c2e; }
+.feature-kicker { margin: 0 0 14px; text-align: center; font: italic 800 clamp(15px, 3vw, 30px)/1 var(--font); letter-spacing: .2em; text-transform: uppercase; color: var(--ball); text-shadow: 0 3px 0 #0b1d13; }
 .feature-kicker span { letter-spacing: 0; }
 .feature-card { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; }
 .bill { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; text-decoration: none; }
 .bill:last-child { align-items: flex-end; text-align: right; }
 .bill:hover .bill-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .bill-role { font-size: 10.5px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
-.bill-rank { font: italic 800 clamp(40px, 7vw, 60px)/.9 var(--font); color: var(--ball); text-shadow: 0 3px 0 #0a1c2e; }
-.bill-name { font: italic 800 clamp(22px, 3.6vw, 34px)/1 var(--font); text-transform: uppercase; color: #fff; text-shadow: 0 3px 0 #0a1c2e; overflow-wrap: anywhere; }
+.bill-rank { font: italic 800 clamp(40px, 7vw, 60px)/.9 var(--font); color: var(--ball); text-shadow: 0 3px 0 #0b1d13; }
+.bill-name { font: italic 800 clamp(22px, 3.6vw, 34px)/1 var(--font); text-transform: uppercase; color: #fff; text-shadow: 0 3px 0 #0b1d13; overflow-wrap: anywhere; }
 .bill-club { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .bill:last-child .bill-club { flex-direction: row-reverse; }
 .bill-facts { display: grid; grid-template-columns: repeat(4, auto); gap: 4px 16px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
@@ -266,10 +288,10 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .bill-facts small, .bill-form small { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
 .bill-facts b { font-size: 16px; font-variant-numeric: tabular-nums; }
 /* A real tennis ball: felt shading and the two white seams, with VS across the middle. */
-.feature-vs { position: relative; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 5px 0 #0a1c2e, 0 0 0 4px rgb(255 255 255 / .12), 0 10px 22px rgb(0 0 0 / .4); }
+.feature-vs { position: relative; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 5px 0 #0b1d13, 0 0 0 4px rgb(255 255 255 / .12), 0 10px 22px rgb(0 0 0 / .4); }
 .feature-vs svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .feature-vs .seam { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; opacity: .95; }
-.feature-vs span { position: relative; font: italic 800 21px/1 var(--font); color: #0c2238; text-shadow: 0 1px 0 rgb(255 255 255 / .45); }
+.feature-vs span { position: relative; font: italic 800 21px/1 var(--font); color: #17301f; text-shadow: 0 1px 0 rgb(255 255 255 / .45); }
 .feature-h2h { margin: 14px 0 0; text-align: center; font-size: 13px; color: var(--muted); }
 .feature-when { justify-content: center; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--line); }
 .feature-when .due { margin-left: 0; }
@@ -281,7 +303,7 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .pw-soon.soon { color: var(--ball); }
 .pw-soon.over { color: var(--loss); }
 .pw-main { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 14px; }
-.pw-day, .pw-time { font: italic 800 clamp(22px, 4vw, 30px)/1.1 var(--font); text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 #0a1c2e; }
+.pw-day, .pw-time { font: italic 800 clamp(22px, 4vw, 30px)/1.1 var(--font); text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 #0b1d13; }
 .pw-time { color: var(--ball); }
 .pw-venue { font-size: 13px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: #e8eedd; }
 .pw-venue::before { content: "📍 "; letter-spacing: 0; }
@@ -371,7 +393,7 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .btn.ghost { background: transparent; color: var(--accent); }
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0 4px; }
 .tile { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; min-width: 0; }
-.tl { font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 600; }
+.tl { font-size: 12.5px; color: var(--muted); font-weight: 500; }
 .tv { font: 700 22px/1.2 var(--serif); color: var(--gold); margin-top: 2px; }
 .ts { font-size: 12px; color: var(--muted); }
 .chart { margin: 0; }
@@ -381,7 +403,7 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .chart .line { fill: none; stroke: var(--gold); stroke-width: 2.5; stroke-linejoin: round; }
 .chart .now { fill: var(--gold); stroke: var(--bg); stroke-width: 2; }
 .h2h { width: 100%; border-collapse: collapse; font-size: 14px; }
-.h2h th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 600; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+.h2h th { text-align: left; font-size: 12.5px; color: var(--muted); font-weight: 500; padding: 6px 4px; border-bottom: 1px solid var(--line); }
 .h2h td { padding: 7px 4px; border-bottom: 1px solid var(--line); }
 .h2h td .badge { vertical-align: middle; margin-right: 8px; }
 .h2h .pl { font-size: 15px; }
@@ -396,8 +418,8 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .tabs a { white-space: nowrap; padding: 5px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; text-decoration: none; color: var(--muted); border: 1px solid var(--line); }
 .tabs a.on { background: var(--gold); color: var(--accent-ink); border-color: var(--gold); }
 .filters { display: flex; flex-wrap: wrap; gap: 8px 14px; }
-.flt { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
-.flt select { text-transform: none; letter-spacing: 0; font-weight: 400; padding: 4px 6px; font-size: 13px; }
+.flt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); font-weight: 500; }
+.flt select { font-weight: 400; padding: 4px 6px; font-size: 13px; }
 
 /* ---------- fixed pages ---------- */
 .prose { max-width: 680px; padding: 6px 0 8px; }
@@ -425,7 +447,7 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .contact-card p { margin: 0; }
 .contact-card .who { font: 700 18px var(--serif); display: block; }
 .credits { display: grid; grid-template-columns: max-content 1fr; gap: 8px 22px; margin: 10px 0 18px; }
-.credits dt { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); font-weight: 600; padding-top: 3px; }
+.credits dt { font-size: 13px; color: var(--muted); font-weight: 500; padding-top: 3px; }
 .credits dd { margin: 0; font: 400 16px var(--serif); }
 .keyform { display: flex; gap: 8px; align-items: center; margin: 10px 0; font-size: 14px; }
 
@@ -476,10 +498,10 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .pcard-photo { flex: none; width: 112px; height: 112px; border-radius: 50%; object-fit: cover; border: 3px solid var(--gold); box-shadow: 0 4px 12px rgb(0 0 0 / .3); }
 .pcard-body { min-width: 0; flex: 1; }
 .pcard-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; margin: 0; }
-.pcard-facts dt { font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
+.pcard-facts dt { font-size: 12.5px; color: var(--faint); }
 .pcard-facts dd { margin: 1px 0 0; font-weight: 600; }
 .pcard-words { margin: 10px 0 0; line-height: 1.5; white-space: pre-line; }
-.pcard-words b { display: block; font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); font-weight: 700; }
+.pcard-words b { display: block; font-size: 12.5px; color: var(--faint); font-weight: 600; }
 @media (max-width: 560px) { .pcard { flex-direction: column; align-items: center; } .pcard-facts { width: 100%; } }
 .bill-photo { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 3px solid var(--ball); margin-bottom: 4px; box-shadow: 0 4px 10px rgb(0 0 0 / .35); }
 .bill-initials { display: grid; place-items: center; background: #1c4430; color: var(--ball); font: italic 800 32px/1 var(--font); }
@@ -515,7 +537,7 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .profile-ask { margin: 18px 0 0; font-size: 13px; }
 .profile-ask .linkish { color: var(--muted); }
 .director-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 18px 0 0; padding-top: 12px; border-top: 1px dashed var(--line); font-size: 12px; }
-.director-bar span { letter-spacing: .12em; text-transform: uppercase; color: var(--faint); font-weight: 700; }
+.director-bar span { color: var(--faint); font-weight: 600; }
 
 /* The Director's Update button on the checks page. */
 .update-box { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--raised); }
