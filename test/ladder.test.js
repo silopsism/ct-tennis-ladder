@@ -220,16 +220,42 @@ test('a player with no Joined date: the Launch Date for the founders, the day fi
   const t = tabs({ players: 4, matches: [['2026-10-20', P(3), P(2), P(3), '6-4 6-4', 'Challenge']] });
   t.Players[3][4] = '';                                   // P3: a founder, blank date, has played
   t.Players.push([P(5), 'First5', 'Last5', 'Claremont', '', '']);  // P5: added later, blank date
-  const seen = {};
-  const firstSeen = (id, active, launch) => (seen[id] ||= active ? launch : '2026-12-02');
+  const seen = { [P(3)]: '2026-10-01', [P(1)]: '2026-10-01', [P(2)]: '2026-10-01', [P(4)]: '2026-10-01' };  // on the sheet at the first look
+  const firstSeen = (id, active, launch) => (seen[id] ||= '2026-12-02');
   const m = L.build(t, '2026-12-02', { firstSeen });
   assert.strictEqual(m.players.get(P(3)).joined, '2026-10-01');
   assert.strictEqual(m.players.get(P(5)).joined, '2026-12-02');
   assert.ok(m.warnings.some(w => /Last5 has no Joined date: counted as joining on 2026-12-02/.test(w.text)));
+  assert.ok(!m.warnings.some(w => /has no Joined date/.test(w.text) && !/Last5/.test(w.text)));   // founders aren't flagged
   // A week on it's still the day first seen; and a match entered with an earlier date moves the join back to it.
   assert.strictEqual(L.build(t, '2026-12-09', { firstSeen }).players.get(P(5)).joined, '2026-12-02');
   const t2 = { ...t, Matches: [...t.Matches, ['2026-12-01', P(5), P(4), P(5), '6-3 6-3', 'Placement']] };
   assert.strictEqual(L.build(t2, '2026-12-09', { firstSeen }).players.get(P(5)).joined, '2026-12-01');
   // Without a memory of when players were seen: the Launch Date, as before.
   assert.strictEqual(L.build(t, '2026-12-02').players.get(P(5)).joined, '2026-10-01');
+});
+
+test('Entry Positions that clash or leave gaps are flagged; the same position on different days is fine', () => {
+  const t = tabs({ players: 5 });
+  t.Players.push([P(6), 'First6', 'Last6', 'Claremont', '2026-11-01', 3]);   // a newcomer at #3: fine
+  assert.ok(!L.build(t, '2026-12-02').warnings.some(w => /Entry Position|starting order/.test(w.text)));
+  t.Players[2][5] = 4;                                                       // P2 now shares 4 with P4, and 2 is missing
+  const w = L.build(t, '2026-12-02').warnings.map(w => w.text);
+  assert.ok(w.some(x => /First2 Last2 and First4 Last4 all have Entry Position 4 for 2026-10-01/.test(x)));
+  assert.ok(w.some(x => /starting order skips Entry Position 2\b/.test(x)));
+});
+
+test('a changed Entry Position is reported with who it moves', () => {
+  const t = tabs({ players: 5 });
+  const before = L.build(t, '2026-12-02');
+  const placed = Object.fromEntries([...before.players.values()].map(p => [p.id, { joined: p.joined, entry: p.entry }]));
+  assert.strictEqual(L.placementChanges(placed, t, '2026-12-02', {}, before), null);
+  t.Players[5][5] = 1; t.Players[1][5] = 5;                                  // P5 and P1 swap starting places
+  const after = L.build(t, '2026-12-02');
+  const r = L.placementChanges(placed, t, '2026-12-02', {}, after);
+  assert.deepStrictEqual(r.changes.map(c => c.what.join()), ['Entry Position 1 → 5', 'Entry Position 5 → 1']);
+  assert.deepStrictEqual(r.moved.map(m => [m.was, m.now]), [[5, 1], [1, 5]]);
+  // A new player isn't a change.
+  t.Players.push([P(7), 'First7', 'Last7', 'Claremont', '2026-12-01', 2]);
+  assert.strictEqual(L.placementChanges(Object.fromEntries([...after.players.values()].map(p => [p.id, { joined: p.joined, entry: p.entry }])), t, '2026-12-02', {}, L.build(t, '2026-12-02')), null);
 });

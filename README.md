@@ -14,7 +14,7 @@ Run locally with `node server.js` and open http://localhost:8419.
 
 Nothing stores positions. Every time the sheet is read, the ladder is **replayed from the start**, in date order. Fixing a row in the sheet therefore fixes everything after it, and every player's rank history comes for free.
 
-- **Joins:** each player enters on their Joined date at their Entry Position (blank means the bottom), and everyone below moves down one. The launch-day seeding is just everyone's Entry Position on the launch date.
+- **Joins:** each player enters on their Joined date at their Entry Position (blank means the bottom), and everyone below moves down one. The launch-day seeding is just everyone's Entry Position on the launch date. Each Entry Position is used once, on that player's Joined date, so the same number on different days is fine. **Adding a player touches only his own row** (Joined date and Entry Position): never renumber anyone else, as the site moves them down itself, and changing a founder's Entry Position rewrites the ladder from launch day on.
 - **Results:** if the lower-ranked player wins, they take the loser's place and everyone in between moves down one (leapfrog). If the higher-ranked player wins, nothing changes. This applies to challenges, placement matches, forfeits, and League / TSA / Club Champs / club ladder results. Incomplete (rain-abandoned) matches are shown but never count. Friendlies aren't entered at all.
 - **Forfeits:** three in a row costs a further 5 places. Any completed match resets the count.
 - **Injury and illness freezes:** you hold your place for 2 weeks, then drop 1, then 2 more, 3 more and so on every 2 weeks until the freeze's To date. (The rules say "continuing by an additional spot". Read here as 6, 7, … more each fortnight; Fin to confirm.)
@@ -25,6 +25,8 @@ Nothing stores positions. Every time the sheet is read, the ladder is **replayed
 
 `#/checks` (password: `ADMIN_KEY`, `dev` locally) lists everything in the sheet that breaks a rule or doesn't add up, newest first. For example:
 
+- a Joined date or Entry Position changed after the Launch Date, with who it moved (shown for two weeks; the site remembers what it last saw in `PROFILE_DIR/players-placed.json`)
+- two players going in at the same Entry Position on the same day, or a gap in the starting order
 - challenges more than 4 places up, or against a frozen player
 - two challenges in a week, or a rematch inside 4 weeks
 - matches played while injured

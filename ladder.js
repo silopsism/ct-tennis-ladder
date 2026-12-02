@@ -423,7 +423,37 @@ function build(tabs, today, opts = {}) {
     const seen = launch && today > launch && opts.firstSeen ? opts.firstSeen(p.id, active, launch) : '';
     p.joined = seen ? [seen, active].filter(Boolean).sort()[0] : launch;
     if (!p.joined) warn('', `${p.first} ${p.last} has no Joined date`, `Players row ${p.row}`);
-    else if (seen) warn('', `${p.first} ${p.last} has no Joined date: counted as joining on ${p.joined}. Fill it in to be sure.`, `Players row ${p.row}`);
+    else if (seen && seen !== launch) warn('', `${p.first} ${p.last} has no Joined date: counted as joining on ${p.joined}. Fill it in to be sure.`, `Players row ${p.row}`);
+  }
+  // Someone's Joined date and Entry Position as they were before an edit (opts.placed, from placementChanges):
+  // to see what the ladder would be without the edit.
+  for (const [id, v] of Object.entries(opts.placed || {})) {
+    const p = players.get(id);
+    if (p) { p.joined = v.joined; p.entry = v.entry; }
+  }
+
+  // Entry Positions that don't add up. Each is used once, on that player's Joined date: the same position on
+  // different days is fine. On one day, two players at the same position leave their order to the order of the
+  // rows. And the founders' positions are the starting order, so they should run 1, 2, 3… with none missed: a gap
+  // usually means someone's position was changed after the fact.
+  const byDay = new Map();
+  for (const p of players.values()) {
+    if (!p.joined || !p.entry) continue;
+    const k = `${p.joined}|${p.entry}`;
+    byDay.set(k, [...(byDay.get(k) || []), p]);
+  }
+  for (const list of byDay.values()) {
+    if (list.length < 2) continue;
+    const who = list.map(p => `${p.first} ${p.last}`), { joined, entry } = list[0];
+    warn(joined, `${who.slice(0, -1).join(', ')} and ${who.at(-1)} all have Entry Position ${entry} for ${joined}: only one can go in there. Give each their own.`,
+      `Players rows ${list.map(p => p.row).join(', ')}`);
+  }
+  const launchDay = settings.launchDate || '';
+  const starting = new Set([...players.values()].filter(p => p.joined === launchDay && p.entry).map(p => p.entry));
+  const missed = [];
+  for (let i = 1; i <= Math.max(0, ...starting); i++) if (!starting.has(i)) missed.push(i);
+  if (launchDay && missed.length) {
+    warn(launchDay, `The starting order skips Entry Position ${missed.length > 6 ? `${missed.slice(0, 6).join(', ')} and ${missed.length - 6} more` : missed.join(', ')}. The founders' positions should run 1, 2, 3… with none missed: has one been changed?`, 'Players tab');
   }
 
   // ---------- replay ----------
@@ -828,6 +858,26 @@ function publicView(model, extra = {}) {
   return out;
 }
 
-const api = { build, publicView, canChallenge, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+// Joined dates and Entry Positions that changed since they were last seen. Changing one rewrites the ladder's
+// history from that day on, so the server keeps what it saw (before: { id: { joined, entry } }) and the
+// Director's checks page says what changed and who it moved. Null when nothing did.
+function placementChanges(before, tabs, today, opts, model) {
+  const was = {}, changes = [];
+  for (const p of model.players.values()) {
+    const b = before[p.id];
+    if (!b) continue;   // new to the sheet
+    const what = [];
+    if (b.joined !== p.joined) what.push(`Joined date ${b.joined || 'blank'} → ${p.joined || 'blank'}`);
+    if (b.entry !== p.entry) what.push(`Entry Position ${b.entry || 'blank'} → ${p.entry || 'blank'}`);
+    if (what.length) { was[p.id] = b; changes.push({ id: p.id, name: `${p.first} ${p.last}`, what }); }
+  }
+  if (!changes.length) return null;
+  const old = build(tabs, today, { ...opts, placed: was });
+  const then = new Map(old.ladder.map((id, i) => [id, i + 1]));
+  const moved = model.ladder.map((id, i) => ({ name: model.players.get(id).name, was: then.get(id), now: i + 1 })).filter(m => m.was && m.was !== m.now);
+  return { changes, moved };
+}
+
+const api = { build, publicView, placementChanges, canChallenge, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);

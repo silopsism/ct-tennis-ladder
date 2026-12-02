@@ -195,7 +195,9 @@ function prepareBadges(model, day) {
 
 // When the site first saw each player who has no Joined date in the sheet, so a newcomer the Director adds without
 // one joins that day (and stays joined that day), not on the Launch Date. Kept next to the profiles. The first
-// time it's used, everyone already on the sheet who has played or been challenged counts as the founding roster.
+// time it's used, everyone already on the sheet counts as the founding roster and joins on the Launch Date.
+// (players-joined.json: the first version of this file, players-seen.json, gave founders who hadn't played yet
+// that day's date, so it's set aside.)
 function seenStore(file) {
   let seen = null;
   try { if (file) seen = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
@@ -209,14 +211,53 @@ function seenStore(file) {
   return {
     // For Ladder.build: the date this player was first seen (recording today if they're new).
     firstSeen: day => (id, active, launch) => {
-      if (!seen[id]) { seen[id] = seeding && active ? launch : day; save(); }
+      if (!seen[id]) { seen[id] = seeding ? launch : day; save(); }
       return seen[id];
     },
     // After the first look past the Launch Date, anyone new is a newcomer.
     seeded(day, launch) { if (seeding && launch && day > launch) { seeding = false; save(); } },
   };
 }
-const playersSeen = seenStore(PROFILE_DIR && source !== 'sample' ? path.join(PROFILE_DIR, 'players-seen.json') : '');
+const playersSeen = seenStore(PROFILE_DIR && source !== 'sample' ? path.join(PROFILE_DIR, 'players-joined.json') : '');
+
+// Each player's Joined date and Entry Position as the site last saw them, in players-placed.json next to the
+// profiles. Changing either after the Launch Date rewrites the ladder's history, so when one changes the
+// Director's checks page says what changed and who it moved, for two weeks. (Before the Launch Date the starting
+// order is still being set, so nothing is flagged.)
+function placedStore(file) {
+  let st = null;
+  try { if (file) st = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
+  st = st || { placed: {}, notes: [] };
+  const save = () => {
+    const tmp = `${file}.${process.pid}.tmp`;
+    try { fs.writeFileSync(tmp, JSON.stringify(st)); fs.renameSync(tmp, file); } catch (e) { console.error('Players placed:', e.message); }
+  };
+  const say = r => {
+    const moved = r.moved.slice(0, 8).map(m => `${m.name} #${m.was} → #${m.now}`).join(', ') + (r.moved.length > 8 ? ` and ${r.moved.length - 8} more` : '');
+    return `Changed in the sheet: ${r.changes.map(c => `${c.name}'s ${c.what.join(', ')}`).join('; ')}. `
+      + (r.moved.length ? `That rewrites the ladder's history and moves ${moved}.` : "Nobody's place changes.")
+      + " If it was meant, there's nothing to do; if not, put the old value back.";
+  };
+  return {
+    check(day, tabs, opts, model) {
+      if (!file) return;
+      const launch = model.settings.launchDate;
+      if (!launch || day <= launch) return;
+      let dirty = false;
+      const r = Ladder.placementChanges(st.placed, tabs, day, opts, model);
+      if (r) { st.notes.push({ on: day, text: say(r) }); dirty = true; }
+      for (const p of model.players.values()) {
+        const v = { joined: p.joined, entry: p.entry }, b = st.placed[p.id];
+        if (!b || b.joined !== v.joined || b.entry !== v.entry) { st.placed[p.id] = v; dirty = true; }
+      }
+      const keep = st.notes.filter(n => Ladder.daysBetween(n.on, day) <= 14);
+      if (keep.length !== st.notes.length) { st.notes = keep; dirty = true; }
+      if (dirty) save();
+      for (const n of st.notes.slice().reverse()) model.warnings.unshift({ date: n.on, text: n.text, where: 'Players tab' });
+    },
+  };
+}
+const playersPlaced = placedStore(PROFILE_DIR && source !== 'sample' ? path.join(PROFILE_DIR, 'players-placed.json') : '');
 
 let cache = null;   // { at, model, view, badges }
 let loading = null;
@@ -232,6 +273,7 @@ async function data(fresh) {
         const opts = source === 'sample' ? {} : { firstSeen: playersSeen.firstSeen(day) };
         let model = Ladder.build(tabs, day, opts);
         playersSeen.seeded(day, model.settings.launchDate);
+        playersPlaced.check(day, tabs, opts, model);
         // Before the Launch Date, show the ladder as it will stand on launch day: the starting order.
         const startsOn = model.settings.launchDate > day ? model.settings.launchDate : undefined;
         if (startsOn) model = Ladder.build(tabs, startsOn, opts);
