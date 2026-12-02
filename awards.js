@@ -3,7 +3,7 @@
 // key the site runs with no secret badges at all. Nothing here names one.
 //
 // What the public site gets: for each player, only the badges they have earned. The full list is only on the
-// owner's own page (#/badges, password BADGE_PAGE_KEY), never on the Director's checks page.
+// owner's own page (#/badges, password BADGE_PAGE_KEY), never on the Director's admin page.
 //
 // The Ladder Director's own badges are the exception: he awards them in the sheet's "Badges" tab
 // (Date, Player, Badge, Tier, Reason), so those are his to see.

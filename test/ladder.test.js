@@ -259,3 +259,11 @@ test('a changed Entry Position is reported with who it moves', () => {
   t.Players.push([P(7), 'First7', 'Last7', 'Claremont', '2026-12-01', 2]);
   assert.strictEqual(L.placementChanges(Object.fromEntries([...after.players.values()].map(p => [p.id, { joined: p.joined, entry: p.entry }])), t, '2026-12-02', {}, L.build(t, '2026-12-02')), null);
 });
+
+test('a new row goes after the last row with anything in it, whatever stray spaces or gaps there are', () => {
+  const head = ['First Name', 'Last Name'];
+  assert.strictEqual(L.nextFreeRow([head, ['A', 'B']]), 3);
+  assert.strictEqual(L.nextFreeRow([head, ['A', 'B'], ['', '', ' ']]), 3);            // a row of spaces is free
+  assert.strictEqual(L.nextFreeRow([head, ['A', 'B'], [], ['C', 'D'], ['  ']]), 5);   // a gap mid-list: after the last real row
+  assert.strictEqual(L.nextFreeRow([head]), 2);
+});

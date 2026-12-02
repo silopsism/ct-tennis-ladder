@@ -21,9 +21,9 @@ Nothing stores positions. Every time the sheet is read, the ladder is **replayed
 - **Challenge range:** up to 4 places up, skipping frozen players. Newcomers get one placement match (capped at #2), and their first challenge counts as it.
 - Rows dated after today wait until their day.
 
-## The checks page
+## The admin page
 
-`#/checks` (password: `ADMIN_KEY`, `dev` locally) lists everything in the sheet that breaks a rule or doesn't add up, newest first. For example:
+`#/admin` (password: `ADMIN_KEY`, `dev` locally; the old `#/checks` links still work) has four tabs. **Checks** lists everything in the sheet that breaks a rule or doesn't add up, newest first. The **Players** tab has **Add a player**: name, club, phone, visitor pass and the place he goes in at (blank: the bottom). **Check** shows where he lands and who moves down one; **Add him to the sheet** then writes a single new row to the Players tab (Joined today, his Entry Position) and touches nobody else's. The box at the top (**Whose details**) also finds anyone already on the ladder, by typing part of his name, club or place: the form then edits him. **Check** lists what changes; **Save changes** writes only those cells of his row (never Joined or Entry Position: moving someone is an Adjustments row), and a new name is also written into every Fixtures, Freezes, Adjustments and Badges row that names him. The site never writes into a column whose header cell is a formula (like Full Name). Checks it lists, for example:
 
 - a Joined date or Entry Position changed after the Launch Date, with who it moved (shown for two weeks; the site remembers what it last saw in `PROFILE_DIR/players-placed.json`)
 - two players going in at the same Entry Position on the same day, or a gap in the starting order
@@ -38,7 +38,7 @@ Nothing stores positions. Every time the sheet is read, the ladder is **replayed
 
 It never changes anything: the Director decides.
 
-At the top is **Update the site now**: it reads the sheet and the rules doc again straight away and says when each was read (or why it couldn't be). The sheet is also read every minute by itself; the rules doc only on this button and when the site starts.
+The **Updates** tab says when the site last read the sheet and the rules doc (or why it couldn't). The sheet is read every minute by itself, About, Join and How it Works tabs included; **Read it now** does it straight away. The rules doc is only read when the site starts and when the Director presses **Re-read the rules** (shown only when Settings has a Rules Doc link). More things the site reads can go on this tab later.
 
 ## The sheet
 
@@ -64,7 +64,7 @@ One Google Sheet (the Director's copy has a Guide tab explaining each tab to Fin
 | Column | Notes |
 |---|---|
 | ID | Optional, e.g. 12. |
-| OpenedDate | The day the challenge was made. Blank on outside matches (league, TSA…) and on a ladder match only sent in afterwards. A ladder row with no OpenedDate and no result yet is flagged on the checks page. |
+| OpenedDate | The day the challenge was made. Blank on outside matches (league, TSA…) and on a ladder match only sent in afterwards. A ladder row with no OpenedDate and no result yet is flagged on the admin page. |
 | Player 1 (Challenger), Player 2 (Defender) | Plain "Challenger"/"Defender" or "Player 1"/"Player 2" headers work too. Outside matches use them for the two players either way round. |
 | Status | Requested (a player has challenged; the other hasn't replied yet), Finalising (both agreed, sorting out the details), Confirmed, Rain, Played, Cancelled, Forfeit. An old Open reads as Requested, and Finalizing works too. Rain means rained out on its Match Date: the replay must be within 7 days of it; once a new day is agreed, change the Match Date and set it back to Confirmed. A row with a Winner counts as played whatever its Status. Requested, Finalising, Confirmed and Rain rows appear on Fixtures and as ⚔ marks, tagged with their status; Requested and Finalising don't stop anyone being challenged. Only Confirmed ones can be the Feature match or Title Match poster. |
 | Match Date, Time, Venue | Shown as soon as they're filled in; once played, Match Date is the day it was played. Times show in 24-hour form (10:30am and 17:00pm read 10:30, 17:00). |
@@ -78,7 +78,7 @@ One Google Sheet (the Director's copy has a Guide tab explaining each tab to Fin
 **Freezes**
 | Column | Notes |
 |---|---|
-| Player, Reason | Holiday, Injury, Illness, Singles League, TSA tournament, Club Champs, Festive break, Off ladder, Other. The festive break is optional: only players who take it get a row, and blank dates mean the whole break (Festive From / To in Settings). It doesn't use up the holiday allowance. **Off ladder** quietly takes a player off: from the From date they're not on the ladder (everyone below moves up one), with nothing in the public movements or on their record; on the To date they go back in at the place they left (blank To: until further notice; a Move to that day overrides it). Their results and profile stay, and the checks page lists who is off. |
+| Player, Reason | Holiday, Injury, Illness, Singles League, TSA tournament, Club Champs, Festive break, Off ladder, Other. The festive break is optional: only players who take it get a row, and blank dates mean the whole break (Festive From / To in Settings). It doesn't use up the holiday allowance. **Off ladder** quietly takes a player off: from the From date they're not on the ladder (everyone below moves up one), with nothing in the public movements or on their record; on the To date they go back in at the place they left (blank To: until further notice; a Move to that day overrides it). Their results and profile stay, and the admin page lists who is off. |
 | From, To | Blank To means open-ended (e.g. injured until fit). |
 | Approved | A checkbox. Only ticked rows count, since only the Director signs off. |
 
@@ -93,7 +93,7 @@ One Google Sheet (the Director's copy has a Guide tab explaining each tab to Fin
 
 ## The rules page
 
-The full rules come word for word from the Director's Google Doc, "Rules: Challengers Ladder" (linked from Settings → Rules Doc). The site reads it itself with the same service account as the sheet: when it starts, and when the Director presses **Update the site now** on the checks page. rules.js lays it out (headings with anchors for the contents links, the bank details in the bank box, the ladder's old name updated), and the last good copy is kept in `PROFILE_DIR/rules.json`, so a failed read or a restart keeps it. A doc with fewer than 3 sections is refused (probably the wrong doc). For this the doc is shared with the service account as Viewer and the **Google Drive API** is enabled in its Google Cloud project.
+The full rules come word for word from the Director's Google Doc, "Rules: Challengers Ladder" (linked from Settings → Rules Doc). The site reads it itself with the same service account as the sheet: when it starts, and when the Director presses **Re-read the rules** on the admin page's **Updates** tab (the doc is only read when asked, so a half-edited doc never goes live by itself; the Updates tab also says when the sheet was last read, which happens every minute anyway). rules.js lays it out (headings with anchors for the contents links, the bank details in the bank box, the ladder's old name updated), and the last good copy is kept in `PROFILE_DIR/rules.json`, so a failed read or a restart keeps it. A doc with fewer than 3 sections is refused (probably the wrong doc). For this the doc is shared with the service account as Viewer and the **Google Drive API** is enabled in its Google Cloud project.
 
 With no copy of the doc at all, the site shows its built-in copy in pages.js. To refresh that: export the doc as Markdown (File → Download → Markdown), run `node tools/rules-from-doc.js <file.md>` and check the diff. Locally, a `Rules.md` in the `DATA_DIR` folder stands in for the doc. The site enforces the rules it can: range, Title Shot, cooldowns, freezes, injury decay.
 
@@ -122,8 +122,8 @@ The site adds its own parts around them: the bank box after the visitor-pass par
 
 Players fill in their own profile (playing since, nationality, plays and backhand, racquet, ladder availability, tennis achievements, a personal summary and a photo; the questions are the `FIELDS` list in profiles.js) on the site, through a personal link. **Everything waits for the Director's approval**, text and photo alike: the site only ever shows approved profiles.
 
-- **Links:** on the checks page (or on a player's profile, once the checks page has been opened with the key), **Send link** makes a new personal link (`/#/me/<code>`) and opens WhatsApp to the player's number from the Players tab's **Phone** column (with no number there, WhatsApp opens with the message ready and the Director picks the chat). A new link cancels the old one, so it's also the reset. Only a hash of each code is stored. On public profiles, "Is this you? Get your profile link" WhatsApps the Director to ask for one.
-- **Approving:** the checks page lists what's waiting, with the new photo and the changed answers; **Approve** puts it live, **Reject** throws it away (the approved version stays up).
+- **Links:** on the admin page (or on a player's profile, once the admin page has been opened with the key), **Send link** makes a new personal link (`/#/me/<code>`) and opens WhatsApp to the player's number from the Players tab's **Phone** column (with no number there, WhatsApp opens with the message ready and the Director picks the chat). A new link cancels the old one, so it's also the reset. Only a hash of each code is stored. On public profiles, "Is this you? Get your profile link" WhatsApps the Director to ask for one.
+- **Approving:** the admin page lists what's waiting, with the new photo and the changed answers; **Approve** puts it live, **Reject** throws it away (the approved version stays up).
 - **Photos:** cropped to a circle and shrunk to 600×600 in the player's browser (which also drops the photo's hidden location data). The server keeps only real JPEGs under 450KB, under random names. Photos still waiting are only visible with the admin key.
 - **Limits:** answers have length limits and fixed choices, the consent box must be ticked, request bodies are capped at 700KB, and one address can save 10 times an hour.
 - **Storage:** `profiles.json` and `photos/` in `PROFILE_DIR` (default `./profiles`, git-ignored). **On the server this must be a persistent folder:** in Coolify, add Persistent Storage mounted at `/app/profiles`, or a redeploy loses every profile. Back that folder up with the server. `PROFILE_DIR=off` switches profiles off.
@@ -145,14 +145,14 @@ Players earn achievement badges, shown on their profile as medals in four tiers:
 
 Set `SHEET_ID` (the long ID in the sheet's URL). Then either:
 
-- **Private (recommended):** create a Google Cloud service account, share the sheet with its email as Viewer, and put its JSON key in `GOOGLE_SERVICE_ACCOUNT` (the JSON itself, or a file path).
+- **Private (recommended):** create a Google Cloud service account, share the sheet with its email as **Editor**, and put its JSON key in `GOOGLE_SERVICE_ACCOUNT` (the JSON itself, or a file path). Editor is only for the admin page's **Players** tab, which adds a player (one new row) or edits one (his cells, and his name where other tabs use it); everything else is read-only. Shared as Viewer, the site still works and the form says to add the row by hand.
 - **Quick:** share the sheet as "anyone with the link can view". The ID is only on the server, but anyone who learns it can read the full names.
 
 Before the Launch Date the site shows the starting order (the ladder as it will stand on launch day) with challenges closed, so players can see their seeding early.
 
 Until the sheet has its first row in **Fixtures** (or the old Challenges or Matches tabs), Fixtures, Results and Stats show the made-up matches from `sample/` (with the made-up players' profiles), under a notice that they're examples and not real. The ladder and the real players' profiles are always the real ones. The first fixture Fin enters switches the examples off by itself.
 
-Nobody is blocked for an unpaid visitor pass: the checks page only notes a non-member playing without one, for the Director to follow up.
+Nobody is blocked for an unpaid visitor pass: the admin page only notes a non-member playing without one, for the Director to follow up.
 
 To try a copy of the sheet locally, export each tab as CSV into a folder and run `DATA_DIR=<folder> TODAY=2026-12-03 node server.js`: `TODAY` pretends it's another day.
 

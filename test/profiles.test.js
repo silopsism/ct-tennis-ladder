@@ -85,3 +85,14 @@ test('photo names are checked before any file is touched', () => {
   assert.strictEqual(s.photoFile('../profiles.json'), null);
   assert.strictEqual(s.photoFile('abc.jpg'), null);
 });
+
+test('a renamed player keeps his profile and link, and nobody else is overwritten', () => {
+  const dir = tmp(); const s = makeStore(dir);
+  const code = s.newLink('Liam Petersen');
+  s.newLink('Thabo Nkosi');
+  assert.equal(s.rename('Liam Petersen', 'Liam Peterson'), true);
+  assert.equal(s.whoseLink(code), 'liam peterson');
+  assert.equal(s.hasLink('Liam Petersen'), false);
+  assert.equal(s.rename('Liam Peterson', 'Thabo Nkosi'), false); // that name already has a profile
+  assert.equal(makeStore(dir).hasLink('Liam Peterson'), true);   // and it was saved
+});

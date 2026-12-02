@@ -113,7 +113,7 @@ async function fromLinkShared() {
   return tabs;
 }
 
-// Private sheet shared with a Google service account (read-only).
+// Private sheet shared with a Google service account.
 let token = { value: '', expires: 0 };
 async function googleToken() {
   if (token.value && token.expires > Date.now() + 60000) return token.value;
@@ -122,8 +122,9 @@ async function googleToken() {
   const now = Math.floor(Date.now() / 1000);
   const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
   const unsigned = `${b64({ alg: 'RS256', typ: 'JWT' })}.${b64({
-    // Read-only, and only to files shared with the service account: the sheet, and the rules doc.
-    iss: sa.client_email, scope: 'https://www.googleapis.com/auth/spreadsheets.readonly https://www.googleapis.com/auth/drive.readonly',
+    // Only files shared with the service account: the sheet (read, and new Players rows from the admin page,
+    // which needs it shared as Editor) and the rules doc (read-only).
+    iss: sa.client_email, scope: 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.readonly',
     aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
   })}`;
   const sig = crypto.createSign('RSA-SHA256').update(unsigned).sign(sa.private_key, 'base64url');
@@ -156,6 +157,190 @@ async function fromServiceAccount() {
 
 const source = !SHEET_ID ? (DATA_DIR ? 'local' : 'sample') : SERVICE_ACCOUNT ? 'service-account' : 'link';
 const load = { sample: fromSample, local: fromSample, link: fromLinkShared, 'service-account': fromServiceAccount }[source];
+
+// Adding a player from the Director's admin page: one new row at the end of the Players tab, with the day he
+// joins and the place he goes in at. Nothing else in the sheet is touched (the site moves everyone below him down
+// itself). For the real sheet the service account must be an Editor of it; locally it's the DATA_DIR folder's
+// Players.csv.
+const canAddPlayers = source === 'service-account' || source === 'local';
+const headKey = h => String(h || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const csvCell = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
+// Calls to the Sheets API for the site's few writes, with a plain message when the sheet isn't shared for editing.
+async function sheetsCall(url, init = {}) {
+  const auth = { Authorization: `Bearer ${await googleToken()}`, 'Content-Type': 'application/json' };
+  const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${SHEET_ID}${url}`, { headers: auth, signal: AbortSignal.timeout(15000), ...init });
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 403) {
+    const raw = SERVICE_ACCOUNT.trim().startsWith('{') ? SERVICE_ACCOUNT : fs.readFileSync(SERVICE_ACCOUNT, 'utf8');
+    throw new Error(`The site can't write to the sheet yet: share it with ${JSON.parse(raw).client_email} as an Editor.`);
+  }
+  if (!res.ok) throw new Error(`Sheet: ${(body.error && body.error.message) || res.status}`);
+  return body;
+}
+// Columns the sheet fills in by itself: a formula in the header cell (like Full Name's ARRAYFORMULA). Typing into
+// any cell below one stops the formula filling the column, so the site never writes there.
+async function formulaColumns(title) {
+  const r = await sheetsCall(`/values/${encodeURIComponent(`'${title.replace(/'/g, "''")}'!1:1`)}?valueRenderOption=FORMULA`);
+  return new Set(((r.values || [])[0] || []).map((v, i) => String(v).startsWith('=') ? i : -1).filter(i => i >= 0));
+}
+async function appendPlayerRow(values) {
+  if (source === 'local') {
+    const file = path.join(DATA_DIR, 'Players.csv'), text = fs.readFileSync(file, 'utf8');
+    fs.appendFileSync(file, (text.endsWith('\n') ? '' : '\n') + values.map(csvCell).join(',') + '\n');
+    return;
+  }
+  // Not Google's "append", which guesses where the list ends and can be thrown by a stray space or a gap: the
+  // site finds the last row with anything real in it, writes to the row after by its number (adding rows to the
+  // tab first if it's full), then reads it back.
+  const api = '', call = sheetsCall;
+  const meta = await call(`${api}?fields=sheets.properties(sheetId,title,gridProperties.rowCount)`);
+  const tab = meta.sheets.map(x => x.properties).find(x => x.title.trim().toLowerCase() === 'players');
+  if (!tab) throw new Error('The sheet has no Players tab.');
+  const a1 = r => encodeURIComponent(`'${tab.title.replace(/'/g, "''")}'!${r}`);
+  const row = Ladder.nextFreeRow((await call(`${api}/values/${a1('A1:ZZ')}`)).values || []);
+  const have = tab.gridProperties.rowCount;
+  if (row > have) {
+    await call(`${api}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests: [{ appendDimension: { sheetId: tab.sheetId, dimension: 'ROWS', length: row - have + 20 } }] }) });
+  }
+  const computed = await formulaColumns(tab.title);
+  const send = values.map((v, i) => computed.has(i) ? null : v); // null: Google leaves that cell as it is
+  await call(`${api}/values/${a1(`A${row}`)}?valueInputOption=RAW`, { method: 'PUT', body: JSON.stringify({ values: [send] }) });
+  const back = ((await call(`${api}/values/${a1(`A${row}:ZZ${row}`)}`)).values || [[]])[0] || [];
+  if (send.some((v, i) => v !== null && String(v) !== '' && String(back[i] ?? '').trim() !== String(v).trim())) {
+    throw new Error(`The new row (row ${row} of the Players tab) didn't read back as written: check it in the sheet.`);
+  }
+}
+// What adding this player would do, without doing it: { error } or { values, name, rank, moved, joined }.
+function planPlayer(d, f) {
+  const clean = v => String(v ?? '').replace(/\s+/g, ' ').trim();
+  const first = clean(f.first), last = clean(f.last), club = clean(f.club), phone = clean(f.phone), pass = clean(f.passUntil);
+  if (!first || !last) return { error: 'Fill in his first and last name.' };
+  const same = [...d.model.players.values()].find(p => `${p.first} ${p.last}`.replace(/\s+/g, ' ').trim().toLowerCase() === `${first} ${last}`.toLowerCase());
+  if (same) return { error: `${first} ${last} is already on the Players tab (row ${same.row}).`, existing: same.id };
+  const size = d.model.ladder.length;
+  const at = clean(f.position) ? parseInt(f.position, 10) : 0;
+  if (clean(f.position) && !(at >= 1 && at <= size + 1)) return { error: `The place he goes in at is a number from 1 to ${size + 1}, or blank for the bottom.` };
+  if (pass && !/^\d{4}-\d{2}-\d{2}$/.test(pass)) return { error: 'Visitor pass until: a date like 2027-06-30.' };
+  const launch = d.model.settings.launchDate || '';
+  const joined = launch > d.day ? launch : d.day;
+  const head = (d.tabs.Players[0] || []).map(headKey);
+  const ids = d.tabs.Players.slice(1).map(r => String(r[head.indexOf('id')] || '')).filter(x => /^P\d+$/.test(x)).map(x => +x.slice(1));
+  const id = head.includes('id') ? `P${String(Math.max(0, ...ids) + 1).padStart(2, '0')}` : '';
+  const cell = {
+    id, fullname: `${first} ${last}`, firstname: first, lastname: last, club,
+    member: f.member === undefined ? (/claremont/i.test(club) ? 'Y' : 'N') : f.member ? 'Y' : 'N',
+    joined, entryposition: at || '', visitorpassuntil: pass, passuntil: pass, phone, mobile: phone, cell: phone,
+  };
+  const values = head.map(h => cell[h] ?? '');
+  const after = Ladder.build({ ...d.tabs, Players: [...d.tabs.Players, values] }, d.day, d.opts);
+  const newId = id || `${first} ${last}`;
+  const rank = after.ladder.indexOf(newId) + 1;
+  const was = new Map(d.model.ladder.map((pid, i) => [pid, i + 1]));
+  const moved = after.ladder.map((pid, i) => ({ pid, now: i + 1 })).filter(x => was.has(x.pid) && was.get(x.pid) !== x.now).map(x => d.model.players.get(x.pid).name);
+  return { values, name: `${first} ${last}`, rank, moved, joined, size };
+}
+// Editing a player from the Director's Players tab. Only his own row changes, and only the cells that differ;
+// Joined and Entry Position are never touched (moving someone is an Adjustments row, not an edit). A new name is
+// also written into every cell of the other tabs that names him, so his fixtures, freezes and badges stay his.
+const REF_TABS = ['Fixtures', 'Matches', 'Challenges', 'Freezes', 'Adjustments', 'Badges'];
+const isRefColumn = h => /player|challenger|defender|winner/.test(h);
+const EDIT_FIELDS = [
+  ['firstname', 'First name', []], ['lastname', 'Last name', []], ['displayname', 'Display name', []], ['club', 'Club', []],
+  ['member', 'Member', []], ['phone', 'Phone', ['mobile', 'cell']], ['visitorpassuntil', 'Visitor pass until', ['passuntil']],
+];
+const tidy = v => String(v ?? '').replace(/\s+/g, ' ').trim();
+const yes = v => /^(y|yes|true|1)$/i.test(tidy(v));
+// Every player for the picker, in ladder order, with what the edit form shows.
+function playerList(d) {
+  const rank = new Map(d.model.ladder.map((id, i) => [id, i + 1]));
+  return [...d.model.players.values()].map(p => ({
+    id: p.id, first: tidy(p.first), last: tidy(p.last), name: p.name, display: p.displayOverride, club: p.club,
+    member: p.member, phone: p.phone, passUntil: p.passUntil, rank: rank.get(p.id) || 0,
+  })).sort((a, b) => (a.rank || 1e6) - (b.rank || 1e6) || a.name.localeCompare(b.name));
+}
+// What editing him would do, without doing it: { error } or { name, changes, cells, refs }.
+// cells: [{ tab, row, col, value }] with sheet row numbers (from 1) and column indexes (from 0).
+function planEdit(tabs, model, f) {
+  const p = model.players.get(f.edit);
+  if (!p) return { error: "That player isn't on the Players tab any more. Refresh the page." };
+  const want = {
+    firstname: tidy(f.first), lastname: tidy(f.last), displayname: tidy(f.display), club: tidy(f.club),
+    member: f.member ? 'Y' : 'N', phone: tidy(f.phone), visitorpassuntil: tidy(f.passUntil),
+  };
+  if (!want.firstname || !want.lastname) return { error: 'Fill in his first and last name.' };
+  if (want.visitorpassuntil && !/^\d{4}-\d{2}-\d{2}$/.test(want.visitorpassuntil)) return { error: 'Visitor pass until: a date like 2027-06-30.' };
+  const full = `${want.firstname} ${want.lastname}`;
+  const other = [...model.players.values()].find(q => q.id !== p.id && `${tidy(q.first)} ${tidy(q.last)}`.toLowerCase() === full.toLowerCase());
+  if (other) return { error: `There's already a ${full} on the Players tab (row ${other.row}).` };
+  const head = (tabs.Players[0] || []).map(headKey), row = tabs.Players[p.row - 1] || [];
+  if (tidy(row[head.indexOf('firstname')]) !== tidy(p.first) || tidy(row[head.indexOf('lastname')]) !== tidy(p.last)) {
+    return { error: 'The Players tab changed while you were editing. Refresh the page and try again.' };
+  }
+  const cells = [], changes = [];
+  for (const [k, label, alt] of EDIT_FIELDS) {
+    let col = head.indexOf(k);
+    for (const a of alt) if (col < 0) col = head.indexOf(a);
+    const v = want[k];
+    if (col < 0) { if (v && k !== 'member') return { error: `The Players tab has no ${label} column, so that can't be saved.` }; continue; }
+    const was = tidy(row[col]);
+    if (k === 'member' ? (was ? yes(was) : p.member) === (v === 'Y') : was === v) continue;
+    cells.push({ tab: 'Players', row: p.row, col, value: v });
+    changes.push({ field: label, was: k === 'member' ? (p.member ? 'Y' : 'N') : was, now: v });
+  }
+  const renamed = full !== `${tidy(p.first)} ${tidy(p.last)}`;
+  const fullCol = head.indexOf('fullname');
+  if (renamed && fullCol >= 0) cells.push({ tab: 'Players', row: p.row, col: fullCol, value: full });
+  // The names other tabs may use for him today.
+  const refs = [];
+  if (renamed || changes.some(c => c.field === 'Display name')) {
+    const namesOf = q => [`${tidy(q.first)} ${tidy(q.last)}`, q.name, q.displayOverride, q.id].map(n => tidy(n).toLowerCase()).filter(Boolean);
+    const taken = new Set([...model.players.values()].filter(q => q.id !== p.id).flatMap(namesOf));
+    const names = new Set(namesOf(p).filter(n => !taken.has(n))); // a name two players answer to is left alone
+    if (head.includes('id')) names.delete(p.id.toLowerCase()); // an ID stays valid whatever he's called
+    for (const t of REF_TABS) {
+      const rows = tabs[t] || [], h = (rows[0] || []).map(headKey);
+      rows.slice(1).forEach((r, i) => h.forEach((hk, c) => {
+        if (isRefColumn(hk) && names.has(tidy(r[c]).toLowerCase()) && tidy(r[c]) !== full) refs.push({ tab: t, row: i + 2, col: c, value: full });
+      }));
+    }
+  }
+  if (!cells.length && !refs.length) return { error: 'Nothing has changed.' };
+  // Last check: after the edit, nothing in the sheet may name a player the site can't find.
+  const unknown = m => m.warnings.filter(w => /^Unknown player/.test(w.text)).length;
+  const after = JSON.parse(JSON.stringify(tabs));
+  for (const c of [...cells, ...refs]) { const r = after[c.tab][c.row - 1] || (after[c.tab][c.row - 1] = []); r[c.col] = c.value; }
+  if (unknown(Ladder.build(after, model.today)) > unknown(Ladder.build(tabs, model.today))) {
+    return { error: 'Saving that would leave some rows naming a player the site can’t find. Nothing was changed: check the name.' };
+  }
+  const byTab = {};
+  const seenRows = new Set();
+  for (const r of refs) if (!seenRows.has(`${r.tab}|${r.row}`)) { seenRows.add(`${r.tab}|${r.row}`); byTab[r.tab] = (byTab[r.tab] || 0) + 1; } // rows, not cells
+  return { name: full, was: `${tidy(p.first)} ${tidy(p.last)}`, changes, cells: [...cells, ...refs], refs: byTab, from: p.id, to: head.includes('id') ? p.id : full };
+}
+const colLetter = n => { let s = ''; for (n += 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+async function writeCells(cells) {
+  if (source === 'local') {
+    for (const tab of new Set(cells.map(c => c.tab))) {
+      const file = path.join(DATA_DIR, `${tab}.csv`), rows = parseCSV(fs.readFileSync(file, 'utf8'));
+      for (const c of cells.filter(x => x.tab === tab)) { const r = rows[c.row - 1] || (rows[c.row - 1] = []); while (r.length <= c.col) r.push(''); r[c.col] = c.value; }
+      fs.writeFileSync(file, rows.map(r => r.map(v => csvCell(v ?? '')).join(',')).join('\n') + '\n');
+    }
+    return;
+  }
+  const meta = await sheetsCall('?fields=sheets.properties.title');
+  const titles = new Map(meta.sheets.map(x => [x.properties.title.trim().toLowerCase(), x.properties.title]));
+  const title = tab => titles.get(tab.toLowerCase()) || tab;
+  const keep = [];
+  for (const tab of new Set(cells.map(c => c.tab))) {
+    const computed = await formulaColumns(title(tab));
+    keep.push(...cells.filter(c => c.tab === tab && !computed.has(c.col)));
+  }
+  if (!keep.length) return;
+  const range = c => `'${title(c.tab).replace(/'/g, "''")}'!${colLetter(c.col)}${c.row}`;
+  await sheetsCall('/values:batchUpdate', {
+    method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: keep.map(c => ({ range: range(c), values: [[c.value]] })) }),
+  });
+}
 
 // Each page tab as a list of paragraphs, with '' for a blank row (blank rows separate paragraphs).
 function pagesOf(tabs) {
@@ -216,13 +401,14 @@ function seenStore(file) {
     },
     // After the first look past the Launch Date, anyone new is a newcomer.
     seeded(day, launch) { if (seeding && launch && day > launch) { seeding = false; save(); } },
+    rename(from, to) { if (seen[from] && !seen[to]) { seen[to] = seen[from]; delete seen[from]; save(); } },
   };
 }
 const playersSeen = seenStore(PROFILE_DIR && source !== 'sample' ? path.join(PROFILE_DIR, 'players-joined.json') : '');
 
 // Each player's Joined date and Entry Position as the site last saw them, in players-placed.json next to the
 // profiles. Changing either after the Launch Date rewrites the ladder's history, so when one changes the
-// Director's checks page says what changed and who it moved, for two weeks. (Before the Launch Date the starting
+// Director's admin page says what changed and who it moved, for two weeks. (Before the Launch Date the starting
 // order is still being set, so nothing is flagged.)
 function placedStore(file) {
   let st = null;
@@ -255,6 +441,7 @@ function placedStore(file) {
       if (dirty) save();
       for (const n of st.notes.slice().reverse()) model.warnings.unshift({ date: n.on, text: n.text, where: 'Players tab' });
     },
+    rename(from, to) { if (file && st.placed[from] && !st.placed[to]) { st.placed[to] = st.placed[from]; delete st.placed[from]; save(); } },
   };
 }
 const playersPlaced = placedStore(PROFILE_DIR && source !== 'sample' ? path.join(PROFILE_DIR, 'players-placed.json') : '');
@@ -281,7 +468,7 @@ async function data(fresh) {
         const example = source !== 'sample' && !started(tabs) ? exampleView(day) : undefined;
         const badges = badgesFor(model, tabs, startsOn || day);
         prepareBadges(model, startsOn || day);
-        cache = { at: Date.now(), day, model, badges, view: { ...view, pages: pagesOf(tabs), example }, rulesDoc: settingOf(tabs, 'Rules Doc') };
+        cache = { at: Date.now(), day, tabs, opts, model, badges, view: { ...view, pages: pagesOf(tabs), example }, rulesDoc: settingOf(tabs, 'Rules Doc') };
         lastError = '';
       } catch (e) {
         lastError = e.message;
@@ -303,8 +490,8 @@ const settingOf = (tabs, name) => {
 
 // ---------- the rules doc ----------
 // The full rules come from the Director's Google Doc: Settings "Rules Doc" is a link to it, shared with the
-// service account like the sheet. It's read when the server starts and when he presses Update on the checks
-// page. The last good copy is kept on disk (next to the profiles), so a restart or a failed read keeps it;
+// service account like the sheet. It's read when the server starts and when he presses Re-read the rules
+// on the admin page's Updates tab. The last good copy is kept on disk (next to the profiles), so a restart or a failed read keeps it;
 // with none at all, the site shows its built-in copy (pages.js).
 const RULES_FILE = PROFILE_DIR ? path.join(PROFILE_DIR, 'rules.json') : '';
 let rulesDoc = null; // { html, sections, at }
@@ -494,11 +681,48 @@ const server = http.createServer(async (req, res) => {
       }
     }
     // The Director's Update button: read the sheet and the rules doc again, now.
+    // Adding a player: { first, last, club, member, position, phone, passUntil, confirm }. Without confirm it only
+    // says what would happen; with it, the row is written to the sheet.
+    if (url.pathname === '/api/admin/players' && req.method === 'GET') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      const d = await data();
+      return send(res, 200, { players: playerList(d), canWrite: canAddPlayers });
+    }
+    if (url.pathname === '/api/admin/player' && req.method === 'POST') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      const f = await readJSON(req, 20 * 1024);
+      if (f.edit) {
+        let d = await data();
+        let plan = planEdit(d.tabs, d.model, f);
+        if (plan.error) return send(res, 400, { error: plan.error });
+        const out = { name: plan.name, was: plan.was, changes: plan.changes, refs: plan.refs, canWrite: canAddPlayers };
+        if (!f.confirm) return send(res, 200, out);
+        if (!canAddPlayers) return send(res, 400, { error: "The site reads the sheet by its share link, so it can't write to it. Change the row in the sheet by hand." });
+        d = await data('now'); // plan again on the sheet as it is this second, so nothing anyone just typed is overwritten
+        plan = planEdit(d.tabs, d.model, f);
+        if (plan.error) return send(res, 400, { error: plan.error });
+        await writeCells(plan.cells);
+        if (plan.from !== plan.to) { if (profiles) profiles.rename(plan.from, plan.to); playersSeen.rename(plan.from, plan.to); playersPlaced.rename(plan.from, plan.to); }
+        await data('now');
+        return send(res, 200, { ...out, changes: plan.changes, refs: plan.refs, saved: true });
+      }
+      const d = await data();
+      const plan = planPlayer(d, f);
+      if (plan.error) return send(res, 400, { error: plan.error, existing: plan.existing });
+      const out = { name: plan.name, rank: plan.rank, moved: plan.moved, joined: plan.joined, canWrite: canAddPlayers };
+      if (!f.confirm) return send(res, 200, out);
+      if (!canAddPlayers) return send(res, 400, { error: "The site reads the sheet by its share link, so it can't write to it. Add the row in the sheet by hand." });
+      await appendPlayerRow(plan.values);
+      await data('now');
+      return send(res, 200, { ...out, added: true });
+    }
     if (url.pathname === '/api/admin/update' && req.method === 'POST') {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
-      const d = await data('now');
+      // ?what=sheet or ?what=rules for just one (the admin page's Updates tab); neither: both.
+      const what = url.searchParams.get('what');
+      const d = await data(what === 'rules' ? false : 'now');
       const sheet = lastError ? { error: lastError } : { at: new Date(d.at).toISOString() };
-      try { await readRules(); } catch (e) { rulesError = e.message; }
+      if (what !== 'sheet') { try { await readRules(); } catch (e) { rulesError = e.message; } }
       return send(res, 200, { sheet, rules: rulesStatus() });
     }
     if (url.pathname.startsWith('/api/me/') || url.pathname.startsWith('/api/admin/')) return await profileRoutes(req, res, url);
@@ -527,7 +751,7 @@ const server = http.createServer(async (req, res) => {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
       const d = await data(url.searchParams.has('fresh'));
       const off = (d.model.offNow || []).map(o => ({ name: o.name, from: o.from, until: o.until, at: o.at }));
-      return send(res, 200, { source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined, warnings: d.model.warnings, off, rules: rulesStatus() });
+      return send(res, 200, { source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined, warnings: d.model.warnings, off, rules: { ...rulesStatus(), linked: !!Rules.docId(process.env.RULES_DOC || d.rulesDoc) } });
     }
     // The owner's page of every badge: secret, so not even the Director's key opens it.
     if (url.pathname === '/api/badges') {
@@ -581,5 +805,5 @@ server.listen(PORT, () => {
   // Read the rules doc once at start (a deploy picks up the latest), then only on the Director's Update.
   if (source === 'service-account' || DATA_DIR) readRules().catch(e => { rulesError = e.message; console.error('Reading the rules doc failed:', e.message); });
   console.log(`Badges: ${badgesPublic() ? 'shown on profiles' : 'hidden from players (switch on the #/badges page)'}; ${secret ? `${secret.rules.BADGES.length} secret badges loaded` : 'secret rules not loaded (no secret/ folder, or no BADGE_SECRET)'}`);
-  console.log(`Ladder on http://localhost:${PORT} (data: ${source}${source === 'sample' ? ', set SHEET_ID for the real sheet' : ''})${ADMIN_KEY ? '' : ' (checks page disabled: set ADMIN_KEY)'}`);
+  console.log(`Ladder on http://localhost:${PORT} (data: ${source}${source === 'sample' ? ', set SHEET_ID for the real sheet' : ''})${ADMIN_KEY ? '' : ' (admin page disabled: set ADMIN_KEY)'}`);
 });

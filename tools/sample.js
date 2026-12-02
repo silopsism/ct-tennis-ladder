@@ -1,6 +1,6 @@
 // Builds the made-up sample sheet in sample/*.csv (tools/fixtures.js merges its challenges and results into one Fixtures tab): 26 invented players and about eight weeks of play,
 // simulated day by day through the real rules so every challenge in it is legal (apart from the few
-// deliberate slips that show up on the Checks page). Run: node tools/sample.js
+// deliberate slips that show up on the admin page's Checks tab). Run: node tools/sample.js
 const fs = require('fs');
 const path = require('path');
 const L = require('../ladder.js');
@@ -158,7 +158,7 @@ challenges.filter(r => r[4] === 'Confirmed' && r[5] >= TODAY).forEach((r, i) => 
   if (i === 2) { r[4] = 'Rain'; r[8] = L.addDays(TODAY, -2); r[5] = ''; r[6] = ''; }
 });
 
-// One deliberate slip for the Checks page: a challenge six spots up.
+// One deliberate slip for the admin page's Checks tab: a challenge six spots up.
 const out = L.build(tabs(), TODAY);
 const lad = out.ladder;
 matches.push([L.addDays(TODAY, -1), lad[12], lad[18], lad[12], '6-3 6-2', 'Challenge', '', '', 'Arranged directly, sent to Fin']);

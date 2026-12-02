@@ -602,3 +602,55 @@ h3.stage-finalising, h3.stage-requested { color: var(--ink); }
 @keyframes medal-sheen { 0% { transform: translateX(-10px); } 55%, 100% { transform: translateX(190px); } }
 @media (prefers-reduced-motion: reduce) { .medal-sheen { animation: none; display: none; } }
 .badge-switch .sw-on { color: var(--win); } .badge-switch .sw-off { color: var(--loss); } .badge-switch p { margin: 4px 0; }
+/* ---------- the Director's checks page ---------- */
+/* Locked: a short line on what the page is, then the key. */
+.gate { max-width: 460px; margin: 6px 0 4px; }
+.gate-lead { font: 400 17px/1.55 var(--serif); margin: 0 0 18px; }
+.gate-field { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.gate-row { display: flex; gap: 8px; }
+.gate-row input { flex: 1; min-width: 0; font: 400 16px/1.4 var(--font); padding: 9px 11px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); }
+.gate-row .btn { padding: 9px 18px; }
+.gate-problem { min-height: 1.5em; margin: 8px 0 0; color: var(--loss); font-size: 14px; }
+/* Unlocked: one status line, the player actions, then the checks. */
+.desk-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 0 0 12px; border-bottom: 1px solid var(--line); }
+.desk-status p { margin: 0; color: var(--muted); flex: 1 1 260px; }
+.desk-status p b { color: var(--ink); }
+.desk-status-tools { display: flex; align-items: center; gap: 14px; }
+.btn.btn-small { padding: 5px 11px; font-size: 13px; }
+.desk-lock { font-size: 13px; }
+.desk-form { max-width: 720px; }
+.desk-form .sub { margin-top: 18px; }
+.desk-form .pf-field input { background: var(--surface); color: var(--ink); color-scheme: dark; }
+.desk-form .pf-consent { margin: 12px 0 10px; }
+.desk-form #ap-result p { margin: 12px 0 0; }
+.desk-section { margin-top: 26px; }
+.desk-count { font: 700 22px/1.2 var(--serif); color: var(--gold); margin: 0 0 8px; }
+
+/* Players tab: whose details the form holds. A text box that narrows the list as you type, opening like a dropdown. */
+.pick { position: relative; max-width: 420px; margin-top: 6px; }
+.pick-label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; }
+.pick-box { position: relative; }
+.pick-box input { width: 100%; font: 400 16px/1.4 var(--font); padding: 10px 40px 10px 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); color-scheme: dark; }
+.pick-box input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pick-toggle { position: absolute; right: 0; top: 0; bottom: 0; width: 40px; display: grid; place-items: center; background: none; border: 0; color: var(--muted); cursor: pointer; }
+.pick-toggle svg { width: 12px; height: 8px; }
+.pick-box input[aria-expanded="true"] + .pick-toggle svg { transform: rotate(180deg); }
+.pick-list { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); max-height: min(50vh, 360px); overflow-y: auto; margin: 0; padding: 4px 0; list-style: none;
+  background: var(--raised, var(--surface)); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 28px rgb(0 0 0 / .4); }
+.pick-list li { display: grid; grid-template-columns: 2.4em 1fr auto; gap: 8px; align-items: baseline; padding: 8px 12px; cursor: pointer; }
+.pick-list li.active { background: var(--hover, var(--line)); }
+.pick-list li[aria-selected="true"] .pick-name { color: var(--gold); }
+.pick-rank { font-variant-numeric: tabular-nums; color: var(--muted); text-align: right; }
+.pick-club { font-size: 13px; color: var(--muted); }
+.pick-list .pick-none { display: block; cursor: default; color: var(--muted); }
+.ap-changes { margin: 8px 0 0; padding-left: 18px; }
+.ap-changes li { margin: 2px 0; }
+.ap-changes li > span:first-child { font-weight: 600; }
+.desk-form [hidden] { display: none; }
+
+/* Admin page, Updates tab: one block per thing the site reads. */
+.up-list { max-width: 640px; }
+.up-item { padding: 4px 0 18px; border-bottom: 1px solid var(--line); }
+.up-item:last-child { border-bottom: 0; }
+.up-item p { margin: 8px 0 0; }
+.up-item .sub { margin-top: 14px; }

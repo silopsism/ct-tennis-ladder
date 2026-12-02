@@ -111,6 +111,15 @@ function makeStore(dir) {
       return fs.existsSync(f) ? f : null;
     },
     isLivePhoto: name => Object.values(db.players).some(p => p.live && p.live.photo === name),
+    // A player renamed in the sheet (his ID is his name when the sheet has no ID column): his profile goes with him.
+    rename(from, to) {
+      const a = from.toLowerCase(), b = to.toLowerCase();
+      if (a === b || !db.players[a] || db.players[b]) return false;
+      db.players[b] = db.players[a];
+      delete db.players[a];
+      save();
+      return true;
+    },
   };
 }
 

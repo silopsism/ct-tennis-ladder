@@ -1,7 +1,7 @@
 // Writes the Ladder Director's rules doc ("Rules: Challengers Ladder", exported from Google Docs as Markdown)
 // into pages.js, between the rules:begin and rules:end markers, as the site's built-in copy of the rules.
 //   node tools/rules-from-doc.js <exported.md>        then check the diff and the page before deploying.
-// The live site normally reads the doc itself (the Update button on the checks page), and only falls back
+// The live site normally reads the doc itself (Re-read the rules, on the admin page's Updates tab), and only falls back
 // to this copy when it can't. The conversion is in rules.js.
 const fs = require('fs');
 const path = require('path');

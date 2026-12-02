@@ -2,7 +2,7 @@
 //   #/                ladder            #/p/<player>[/<page>]  player profile
 //   #/fixtures        challenges lined up                  #/results[/<n>]  results, newest first
 //   #/stats[/<table>] alternate tables                     #/rules[/<part>]  full rules   #/rules/how-it-works  short version
-//   #/about  #/join  #/credits                             #/checks  the Director's checks (needs the key)
+//   #/about  #/join  #/credits                             #/admin   the Director's admin page (needs the key)
 //   #/badges  every badge, for the site's owner only (its own key)
 (() => {
   const $ = s => document.querySelector(s);
@@ -110,10 +110,10 @@
     // The 5-minute refresh mustn't wipe a profile form someone is filling in.
     if (!navigated && r.page === 'me' && lastRoute === `me/${r.arg}`) return;
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
-    const nav = r.page === 'rules' && r.arg === 'how-it-works' ? 'how' : { p: 'ladder', checks: '', badges: '' }[r.page] ?? r.page;
+    const nav = r.page === 'rules' && r.arg === 'how-it-works' ? 'how' : { p: 'ladder', admin: '', checks: '', badges: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
     showNavItem();
-    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, checks, me: mePage, badges: badgesPage };
+    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, admin, checks: oldChecks, me: mePage, badges: badgesPage };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
@@ -726,69 +726,320 @@
     return undefined;
   }
 
-  // ---------- the Director's checks ----------
+  // ---------- the Director's admin page ----------
 
-  // Two tabs: Checks (who's off the ladder, and anything in the sheet that breaks a rule) and Profiles
-  // (what's waiting for approval, and the players' profile links).
-  let updateNote = ''; // the last Update's result, shown once after the checks page redraws
-  async function checks(r) {
-    const key = (() => { try { return sessionStorage.getItem('ladder-key') || ''; } catch { return ''; } })();
-    const onProfiles = r.arg === 'profiles';
-    const tabs = `<nav class="tabs"><a href="#/checks"${onProfiles ? '' : ' class="on"'}>Checks</a><a href="#/checks/profiles"${onProfiles ? ' class="on"' : ''} id="tab-profiles">Profiles</a></nav>`;
-    main.innerHTML = panel({
-      kicker: 'For the Ladder Director', title: onProfiles ? 'Profiles' : 'Checks', tools: tabs,
-      body: `<form class="keyform" id="keyform"><label>Key <input type="password" id="key" value="${esc(key)}" autocomplete="current-password"></label> <button class="btn" type="submit">Show</button></form><div id="checks"></div>`,
-    });
-    // The Profiles tab shows how many are waiting, from either tab.
+  // Four tabs, one per job: Checks (who's off the ladder, and anything in the sheet that breaks a rule), Players
+  // (adding and editing them), Profiles (what's waiting for approval, and the players' profile links) and Updates
+  // (when the site last read the sheet and the rules doc, and re-reading them).
+  let updateNote = ''; // the last re-read's or save's result, shown once after the admin page redraws
+  const deskKey = {
+    get: () => { try { return sessionStorage.getItem('ladder-key') || ''; } catch { return ''; } },
+    set: k => { try { if (k) sessionStorage.setItem('ladder-key', k); else sessionStorage.removeItem('ladder-key'); } catch { /* fine */ } },
+  };
+  // Locked: one sentence on what the tab is for, the Director key, Unlock. Unlocked: a status line with Lock,
+  // then the tab itself.
+  async function admin(r) {
+    const TABS = { checks: 'Checks', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
+    const tab = TABS[r.arg] ? r.arg : 'checks';
+    const tabs = `<nav class="tabs">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'checks' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'profiles' ? ' id="tab-profiles"' : ''}>${label}</a>`).join('')}</nav>`;
+    main.innerHTML = panel({ kicker: 'For the Ladder Director', title: 'Admin', tools: tabs, body: '<div id="checks" class="desk"></div>' });
+    const out = $('#checks');
+    // The Profiles tab shows how many are waiting, from any tab.
     const count = n => { const t = $('#tab-profiles'); if (t) t.textContent = n ? `Profiles · ${n} waiting` : 'Profiles'; };
-    const show = async k => {
-      const out = $('#checks');
-      out.innerHTML = '<p class="empty">Checking…</p>';
-      if (onProfiles) {
-        const test = await fetch('/api/checks', { headers: { 'x-admin-key': k } });
-        if (!test.ok) { out.innerHTML = `<p class="empty">${esc((await test.json()).error)}</p>`; return; }
-        try { sessionStorage.setItem('ladder-key', k); } catch { /* fine */ }
-        out.innerHTML = '<div id="pf-admin"></div>';
+    const when = iso => iso ? `${shortDate(iso.slice(0, 10))}, ${new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}` : '';
+    const time = iso => new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
+    const director = (D && D.settings && D.settings.director) || 'the Ladder Director';
+
+    const gate = (problem = '') => {
+      const what = {
+        checks: 'Everything in the sheet that breaks a rule.', players: 'Add players to the ladder, and edit their details.',
+        profiles: "Approve players' profile changes and send them their profile links.", updates: 'Re-read your rules doc, and see when the site last read the sheet.',
+      }[tab];
+      out.innerHTML = `<form class="gate" id="gate">
+          <p class="gate-lead">${what} For ${esc(director)} only.</p>
+          <label class="gate-field" for="gate-key">Director key</label>
+          <div class="gate-row"><input type="password" id="gate-key" autocomplete="current-password" aria-describedby="gate-problem">
+            <button class="btn" type="submit">Unlock</button></div>
+          <p class="gate-problem" id="gate-problem" role="alert">${esc(problem)}</p>
+        </form>`;
+      const input = $('#gate-key');
+      input.focus();
+      $('#gate').addEventListener('submit', async e => {
+        e.preventDefault();
+        const k = input.value.trim();
+        if (!k) { $('#gate-problem').textContent = 'Type the Director key first.'; return; }
+        const ok = await fetch('/api/checks', { headers: { 'x-admin-key': k } }).then(x => x.ok).catch(() => false);
+        if (!ok) { gate("That key didn't work. Check it and try again."); return; }
+        deskKey.set(k);
+        open(k);
+      });
+    };
+    const lock = () => { deskKey.set(''); updateNote = ''; gate(); };
+
+    const open = async k => {
+      out.innerHTML = '<p class="empty">Opening…</p>';
+      const lockOnly = note => `<div class="desk-status"><p class="small" id="desk-read">${note || 'Unlocked.'}</p><div class="desk-status-tools"><button type="button" class="linkish desk-lock" id="desk-lock">Lock</button></div></div>`;
+      if (tab === 'profiles') {
+        out.innerHTML = lockOnly() + '<div id="pf-admin"></div>';
+        $('#desk-lock').addEventListener('click', lock);
         profileAdmin($('#pf-admin'), k, count);
         return;
       }
-      const res = await fetch('/api/checks?fresh', { headers: { 'x-admin-key': k } });
-      const body = await res.json();
-      if (!res.ok) { out.innerHTML = `<p class="empty">${esc(body.error)}</p>`; return; }
-      try { sessionStorage.setItem('ladder-key', k); } catch { /* fine */ }
+      const res = await fetch(`/api/checks${tab === 'checks' ? '?fresh' : ''}`, { headers: { 'x-admin-key': k } });
+      const body = await res.json().catch(() => ({}));
+      if (res.status === 403) { deskKey.set(''); gate('That key no longer works. Type it again.'); return; }
+      if (!res.ok) { out.innerHTML = `<p class="pf-error">The admin page couldn't be loaded (${esc(body.error || res.status)}). Try again in a minute.</p>`; return; }
       fetch('/api/admin/profiles', { headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).then(p => p && count(p.waiting.length)).catch(() => {});
-      // Who is off the ladder (Freezes rows with reason Off ladder): private to this page.
-      const off = (body.off || []).length ? `<h3 class="sub">Off the ladder</h3><ul class="record checks">${body.off.map(o => `<li><span class="when">${shortDate(o.from)}</span> ${esc(o.name)} <span class="muted">left #${o.at} · ${o.until ? `back on ${fmtDate(o.until)}, at #${o.at}` : 'until further notice'}</span></li>`).join('')}</ul><h3 class="sub">Checks</h3>` : '';
-      // Update now: the sheet is read every minute anyway, but the rules doc only when this is pressed.
-      const when = iso => iso ? `${shortDate(iso.slice(0, 10))}, ${new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}` : '';
-      const rulesLine = ru => ru.error ? `<span class="pf-error-inline">Rules doc couldn't be read: ${esc(ru.error)}.</span>${ru.at ? ` The site is showing the rules as read on ${when(ru.at)}.` : ' The site is showing its built-in copy.'}`
-        : ru.at ? `Rules: from your doc, read ${when(ru.at)} (${ru.sections} sections).` : 'Rules: the site\'s built-in copy (your doc hasn\'t been read yet).';
-      const update = `<div class="update-box">
-        <p><button type="button" class="btn" id="update-now">Update the site now</button></p>
-        <p class="small muted">Changed the sheet's text tabs (About, Join, How it Works) or your rules doc? This reads them again straight away. The sheet is also read every minute by itself; the rules doc only when you press this.</p>
-        <p class="small" id="update-status">${updateNote || rulesLine(body.rules || {})}</p>
-      </div>`;
-      updateNote = '';
-      out.innerHTML = update + `<p class="foot-note">Read from ${body.source === 'sample' ? 'the sample data' : 'the sheet'} at ${new Date(body.loadedAt).toLocaleTimeString('en-ZA')}. ${body.error ? `Last read failed: ${esc(body.error)}` : ''}</p>` + off +
-        (body.warnings.length ? `<ul class="record checks">${body.warnings.map(w => `<li><span class="when">${shortDate(w.date)}</span> ${esc(w.text)} <span class="muted">${esc(w.where)}</span></li>`).join('')}</ul>`
-          : '<p class="empty">All clear: nothing in the sheet breaks the rules.</p>');
-      $('#update-now').addEventListener('click', async e => {
-        const b = e.target, st = $('#update-status');
-        b.disabled = true; b.textContent = 'Updating…';
+      const sheetLine = body.error ? `<span class="pf-error-inline">The sheet couldn't be read just now (${esc(body.error)}).</span>` : `Sheet read at ${time(body.loadedAt)}.`;
+
+      if (tab === 'players') {
+        out.innerHTML = lockOnly(updateNote) + addPlayerBox();
+        updateNote = '';
+        $('#desk-lock').addEventListener('click', lock);
+        addPlayerForm(k);
+        return;
+      }
+      if (tab === 'updates') {
+        out.innerHTML = lockOnly(updateNote) + updatesBox(body, sheetLine, when);
+        updateNote = '';
+        $('#desk-lock').addEventListener('click', lock);
+        updatesActions(k, time, when);
+        return;
+      }
+
+      const n = body.warnings.length;
+      const off = (body.off || []).length ? `<section class="desk-section"><h3 class="sub">Off the ladder</h3><ul class="record checks">${body.off.map(o => `<li><span class="when">${shortDate(o.from)}</span> ${esc(o.name)} <span class="muted">left #${o.at} · ${o.until ? `back on ${fmtDate(o.until)}, at #${o.at}` : 'until further notice'}</span></li>`).join('')}</ul></section>` : '';
+      out.innerHTML = `
+        ${lockOnly(sheetLine)}
+        ${off}
+        <section class="desk-section">
+          <h3 class="desk-count">${n ? `${n} ${n === 1 ? 'thing' : 'things'} to look at` : 'All clear'}</h3>
+          ${n ? `<ul class="record checks">${body.warnings.map(w => `<li><span class="when">${shortDate(w.date)}</span> ${esc(w.text)} <span class="muted">${esc(w.where)}</span></li>`).join('')}</ul>`
+            : '<p class="empty">Nothing in the sheet breaks the rules.</p>'}
+        </section>`;
+      $('#desk-lock').addEventListener('click', lock);
+    };
+
+    const k = deskKey.get();
+    if (k) open(k); else gate();
+  }
+
+  // The page was called Checks, at #/checks: old links land on the same tab of Admin.
+  function oldChecks(r) { location.replace(`#/admin${r.arg ? `/${r.arg}` : ''}`); }
+
+  // The Updates tab: each thing the site reads, when it last read it, and a button where pressing one helps.
+  // The sheet (and its About, Join and How it Works tabs) is read every minute by itself; the rules doc only
+  // when the Director asks, as it changes rarely and a half-edited doc shouldn't go live by accident.
+  function updatesBox(body, sheetLine, when) {
+    const ru = body.rules || {};
+    const rules = !ru.linked
+      ? `<p>No rules doc is linked, so the Rules page shows the site's own copy of the rules. To use your own Google Doc, put its link in the sheet's Settings tab, next to <b>Rules Doc</b>.</p>`
+      : `<p id="up-rules-status">${ru.error ? `<span class="pf-error-inline">Your rules doc couldn't be read (${esc(ru.error)}).</span> ${ru.at ? `The Rules page still shows the copy read ${when(ru.at)}.` : "The Rules page shows the site's own copy."}`
+          : ru.at ? `Last read ${when(ru.at)}: that's the version on the Rules page.` : "Not read yet: the Rules page shows the site's own copy."}</p>
+        <p class="small muted">The site only reads your doc when you press this, so you can edit it in peace and put the changes live when you're done.</p>
+        <p><button type="button" class="btn" id="up-rules">Re-read the rules</button></p>`;
+    return `<section class="desk-section up-list">
+        <div class="up-item">
+          <h3 class="sub">Rules doc</h3>
+          ${rules}
+        </div>
+        <div class="up-item">
+          <h3 class="sub">The sheet</h3>
+          <p id="up-sheet-status">${sheetLine}</p>
+          <p class="small muted">Read by itself every minute, About, Join and How it Works tabs included, so there's nothing to press. Players' phones pick up changes within five minutes.</p>
+          <p><button type="button" class="btn ghost btn-small" id="up-sheet">Read it now</button></p>
+        </div>
+      </section>`;
+  }
+  function updatesActions(k, time, when) {
+    const run = (id, what, busy, idle, note) => {
+      const b = $(id);
+      if (!b) return;
+      b.addEventListener('click', async () => {
+        b.disabled = true; b.textContent = busy;
         try {
-          const x = await fetch('/api/admin/update', { method: 'POST', headers: { 'x-admin-key': k } });
+          const x = await fetch(`/api/admin/update?what=${what}`, { method: 'POST', headers: { 'x-admin-key': k } });
           const u = await x.json();
           if (!x.ok) throw new Error(u.error || x.status);
-          // Reloading the site's own copy (so every page shows the update) redraws this page: keep the message.
-          updateNote = `<b>Updated.</b> ${u.sheet.error ? `<span class="pf-error-inline">The sheet couldn't be read: ${esc(u.sheet.error)}.</span>` : `Sheet: read ${when(u.sheet.at)}.`} ${rulesLine(u.rules)}`;
-          st.innerHTML = updateNote;
+          // Reloading the site's own copy (so every page shows the update) redraws this tab: keep the message.
+          updateNote = note(u);
           await load(true);
-        } catch (err) { st.innerHTML = `<span class="pf-error-inline">That didn't work: ${esc(err.message)}</span>`; }
-        b.disabled = false; b.textContent = 'Update the site now';
+        } catch (err) { b.disabled = false; b.textContent = idle; b.insertAdjacentHTML('afterend', ` <span class="pf-error-inline">That didn't work: ${esc(err.message)}</span>`); }
       });
     };
-    $('#keyform').addEventListener('submit', e => { e.preventDefault(); show($('#key').value); });
-    if (key) show(key);
+    run('#up-rules', 'rules', 'Reading…', 'Re-read the rules', u => u.rules.error
+      ? `<span class="pf-error-inline">Your rules doc couldn't be read (${esc(u.rules.error)}).</span> The Rules page is unchanged.`
+      : `<b>Rules read again</b> at ${time(u.rules.at)}: the Rules page now shows your doc as it is.`);
+    run('#up-sheet', 'sheet', 'Reading…', 'Read it now', u => u.sheet.error
+      ? `<span class="pf-error-inline">The sheet couldn't be read (${esc(u.sheet.error)}).</span>`
+      : `<b>Sheet read again</b> at ${time(u.sheet.at)}.`);
+  }
+
+  // The Players tab. One form for both jobs: a picker at the top says whose details it holds (New player, or anyone
+  // on the ladder, found by typing part of a name, club or place). Adding writes one new row to the Players tab and
+  // touches nobody else's row: everyone from his place down moves down one by itself. Editing changes only the
+  // cells of his row that differ (never his Joined date or starting place), and a new name is carried into every
+  // other tab that names him. Check always shows exactly what will be written before anything is.
+  function addPlayerBox() {
+    return `<section class="desk-form" id="add-player">
+      <div class="pick" id="pp">
+        <label class="pick-label" for="pp-input">Whose details</label>
+        <div class="pick-box">
+          <input id="pp-input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="pp-list" autocomplete="off" spellcheck="false" value="New player">
+          <button type="button" class="pick-toggle" id="pp-toggle" tabindex="-1" aria-label="Show every player"><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+        </div>
+        <ul class="pick-list" id="pp-list" role="listbox" aria-label="Players" hidden></ul>
+      </div>
+      <h3 class="sub" id="ap-title">Add a player</h3>
+      <form id="ap-form" novalidate>
+        <div class="pf-grid">
+          <label class="pf-field"><span>First name</span><input name="first" autocomplete="off" required></label>
+          <label class="pf-field"><span>Last name</span><input name="last" autocomplete="off" required></label>
+          <label class="pf-field" data-only="edit" hidden><span>Display name</span><input name="display" autocomplete="off"></label>
+          <label class="pf-field"><span>Club</span><input name="club" autocomplete="off"></label>
+          <label class="pf-field" data-only="add"><span>Goes in at</span><input name="position" type="number" min="1" inputmode="numeric" placeholder="Blank for the bottom"></label>
+          <label class="pf-field"><span>Phone (private)</span><input name="phone" type="tel" autocomplete="off"></label>
+          <label class="pf-field"><span>Visitor pass until (non-members)</span><input name="passUntil" type="date"></label>
+        </div>
+        <label class="pf-consent"><input type="checkbox" name="member"> Claremont member</label>
+        <p class="small muted" data-only="edit" hidden>To move him up or down the ladder, add a row to the Adjustments tab: his starting place stays as it is.</p>
+        <div class="btns"><button type="submit" class="btn">Check</button><button type="button" class="btn ghost" id="ap-clear">Clear</button></div>
+        <div id="ap-result" aria-live="polite"></div>
+      </form></section>`;
+  }
+  async function addPlayerForm(k) {
+    const form = $('#ap-form'), result = $('#ap-result');
+    if (!form) return;
+    const input = $('#pp-input'), list = $('#pp-list'), title = $('#ap-title'), clear = $('#ap-clear');
+    let players = [], editing = null, memberTouched = false, planned = null;
+    const api = (path, body) => fetch(path, body ? { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { 'x-admin-key': k } })
+      .then(async x => { const b = await x.json().catch(() => ({})); if (!x.ok) { const e = new Error(b.error || x.status); e.body = b; throw e; } return b; });
+    const label = p => p ? `#${p.rank || '–'} ${p.first} ${p.last}` : 'New player';
+    const forget = () => { planned = null; result.innerHTML = ''; };
+
+    // Add mode or edit mode: which fields show, what the heading and buttons say, what's filled in.
+    const setMode = p => {
+      editing = p || null;
+      form.reset(); forget();
+      memberTouched = !!p;
+      for (const el of form.querySelectorAll('[data-only]')) el.hidden = el.dataset.only !== (p ? 'edit' : 'add');
+      title.textContent = p ? `Editing ${p.first} ${p.last}${p.rank ? ` (#${p.rank})` : ''}` : 'Add a player';
+      clear.textContent = p ? 'Back to a new player' : 'Clear';
+      input.value = label(p);
+      if (p) {
+        form.first.value = p.first; form.last.value = p.last; form.display.value = p.display || ''; form.club.value = p.club || '';
+        form.phone.value = p.phone || ''; form.passUntil.value = p.passUntil || ''; form.member.checked = !!p.member;
+        form.display.placeholder = `Blank: shown as ${p.name}`;
+      }
+    };
+
+    // The picker: a text box that narrows the list as he types, and opens like a dropdown.
+    let shown = [], active = -1;
+    const options = () => [null, ...players];
+    const matches = q => {
+      const words = q.toLowerCase().replace(/^#/, '').split(/\s+/).filter(Boolean);
+      if (!words.length || q === label(editing)) return options();
+      return players.filter(p => { const hay = `${p.rank} ${p.first} ${p.last} ${p.name} ${p.club}`.toLowerCase(); return words.every(w => hay.includes(w)); });
+    };
+    const render = () => {
+      list.innerHTML = shown.length ? shown.map((p, i) => `<li role="option" id="pp-${i}" data-i="${i}" aria-selected="${p === editing}"${i === active ? ' class="active"' : ''}>${p
+        ? `<span class="pick-rank">${p.rank || '–'}</span><span class="pick-name">${esc(p.first)} ${esc(p.last)}</span><span class="pick-club">${esc(p.club || '')}</span>`
+        : '<span class="pick-rank">+</span><span class="pick-name">New player</span>'}</li>`).join('')
+        : '<li class="pick-none">Nobody by that name. Clear the box to see everyone.</li>';
+      input.setAttribute('aria-activedescendant', active >= 0 ? `pp-${active}` : '');
+      const a = list.querySelector('.active');
+      if (a) a.scrollIntoView({ block: 'nearest' });
+    };
+    const openList = (q = input.value) => {
+      shown = matches(q);
+      active = shown.length ? Math.max(0, shown.indexOf(editing)) : -1;
+      list.hidden = false; input.setAttribute('aria-expanded', 'true');
+      render();
+    };
+    const closeList = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); };
+    const pick = i => { const p = shown[i]; closeList(); if (p !== undefined) setMode(p); form.first.focus(); };
+    input.addEventListener('focus', () => { input.select(); openList(); });
+    input.addEventListener('click', () => { if (list.hidden) openList(); });
+    input.addEventListener('input', () => { shown = matches(input.value); active = shown.length ? 0 : -1; list.hidden = false; input.setAttribute('aria-expanded', 'true'); render(); });
+    input.addEventListener('keydown', e => {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (list.hidden) return openList();
+        if (shown.length) { active = (active + (e.key === 'ArrowDown' ? 1 : -1) + shown.length) % shown.length; render(); }
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (!list.hidden && active >= 0) pick(active);
+      } else if (e.key === 'Escape') {
+        if (!list.hidden) { e.preventDefault(); closeList(); input.value = label(editing); input.select(); }
+      }
+    });
+    input.addEventListener('blur', () => setTimeout(() => { if (!$('#pp').contains(document.activeElement)) { closeList(); input.value = label(editing); } }, 120));
+    list.addEventListener('mousedown', e => e.preventDefault()); // keep the focus in the box while choosing
+    list.addEventListener('click', e => { const li = e.target.closest('[data-i]'); if (li) pick(+li.dataset.i); });
+    $('#pp-toggle').addEventListener('mousedown', e => e.preventDefault());
+    $('#pp-toggle').addEventListener('click', () => { if (list.hidden) { input.focus(); openList(''); } else closeList(); });
+
+    const fields = () => {
+      const f = Object.fromEntries(new FormData(form));
+      const out = { first: f.first, last: f.last, club: f.club, phone: f.phone, passUntil: f.passUntil, member: form.member.checked };
+      return editing ? { ...out, display: f.display, edit: editing.id } : { ...out, position: f.position };
+    };
+    form.member.addEventListener('change', () => { memberTouched = true; });
+    form.addEventListener('input', e => {
+      if (e.target.name === 'club' && !memberTouched) form.member.checked = /claremont/i.test(e.target.value);
+      if (planned) forget(); // anything changed: check again
+    });
+    clear.addEventListener('click', () => { setMode(null); form.first.focus(); });
+
+    const confirmButton = (text, busy, done) => {
+      const b = $('#ap-go');
+      if (b) b.addEventListener('click', async () => {
+        b.disabled = true; b.textContent = busy;
+        try { const r = await api('/api/admin/player', { ...planned, confirm: true }); updateNote = done(r); await load(true); }
+        catch (err) { b.disabled = false; b.textContent = text; result.insertAdjacentHTML('beforeend', `<p class="pf-error">${esc(err.message)}</p>`); }
+      });
+    };
+    const showAdd = p => {
+      const n = p.moved.length;
+      const who = n ? `${n === 1 ? '1 player moves' : `${n} players move`} down one: ${esc(p.moved.slice(0, 6).join(', '))}${n > 6 ? ` and ${n - 6} more` : ''}.` : 'Nobody else moves.';
+      result.innerHTML = `<p><b>${esc(p.name)}</b> goes in at <b>#${p.rank}</b> on ${fmtDate(p.joined)}. ${who}</p>`
+        + (p.canWrite ? '<p><button type="button" class="btn" id="ap-go">Add him to the sheet</button></p>'
+          : `<p class="small muted">The site can't write to this sheet: add his row by hand: Joined ${p.joined}, Entry Position ${p.rank}.</p>`);
+      confirmButton('Add him to the sheet', 'Adding…', r => `<b>Added ${esc(r.name)}</b> at #${r.rank}: a new row at the end of the sheet's Players tab.`);
+    };
+    const showEdit = p => {
+      const refs = Object.entries(p.refs || {}), nRefs = refs.reduce((s, [, n]) => s + n, 0);
+      const shownAs = v => v ? esc(v) : '<span class="muted">blank</span>';
+      result.innerHTML = (p.changes.length ? `<p>This changes ${p.changes.length === 1 ? 'one thing' : `${p.changes.length} things`} in his row of the Players tab:</p>` : '<p>His row of the Players tab stays as it is.</p>')
+        + (p.changes.length ? `<ul class="ap-changes">${p.changes.map(c => `<li><span>${esc(c.field)}</span> ${shownAs(c.was)} <span class="muted">→</span> ${shownAs(c.now)}</li>`).join('')}</ul>` : '')
+        + (nRefs ? `<p>His name is also changed to <b>${esc(p.name)}</b> in ${nRefs === 1 ? '1 row' : `${nRefs} rows`} that name him: ${refs.map(([t, n]) => `${esc(t)} ${n}`).join(', ')}.</p>` : '')
+        + (p.canWrite ? '<p><button type="button" class="btn" id="ap-go">Save changes</button></p>'
+          : '<p class="small muted">The site can’t write to this sheet: make these changes in his row by hand.</p>');
+      confirmButton('Save changes', 'Saving…', r => `<b>Saved ${esc(r.name)}.</b> ${r.changes.length ? `Changed ${r.changes.map(c => c.field.toLowerCase()).join(', ')} in his row` : 'His row is unchanged'}${Object.keys(r.refs || {}).length ? ', and his name in the other tabs.' : '.'}`);
+    };
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = fields();
+      result.innerHTML = '<p class="small muted">Checking…</p>';
+      try {
+        const p = await api('/api/admin/player', f);
+        planned = f;
+        (editing ? showEdit : showAdd)(p);
+      } catch (err) {
+        planned = null;
+        result.innerHTML = `<p class="pf-error">${esc(err.message)}</p>`;
+        const there = err.body && err.body.existing && players.find(x => x.id === err.body.existing);
+        if (there) {
+          result.insertAdjacentHTML('beforeend', `<p><button type="button" class="btn ghost" id="ap-instead">Edit ${esc(there.first)} instead</button></p>`);
+          $('#ap-instead').addEventListener('click', () => { setMode(there); form.first.focus(); });
+        }
+      }
+    });
+
+    setMode(null);
+    form.first.focus();
+    try { players = (await api('/api/admin/players')).players; }
+    catch (err) { $('#pp').insertAdjacentHTML('beforeend', `<p class="pf-error">The player list couldn't be loaded (${esc(err.message)}), so only adding works just now.</p>`); }
   }
 
   // ---------- badges ----------
@@ -1030,7 +1281,7 @@
     });
   }
 
-  // On the Director's checks page: profiles waiting for approval, and the players' link buttons.
+  // On the Director's admin page: profiles waiting for approval, and the players' link buttons.
   async function profileAdmin(box, k, count = () => {}) {
     const res = await fetch('/api/admin/profiles', { headers: { 'x-admin-key': k } });
     if (!res.ok) { box.innerHTML = '<p class="empty">Profiles aren\'t switched on for this site.</p>'; return; }

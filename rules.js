@@ -3,7 +3,7 @@
 // contents links, the bank details become the site's bank box (marked <!--bank-->), and the ladder's old
 // name is updated to its current one.
 //
-// The live site reads the doc itself (server.js, when the Director presses Update on the checks page);
+// The live site reads the doc itself (server.js, when the Director presses Re-read the rules on the admin page's Updates tab);
 // tools/rules-from-doc.js writes the same page into pages.js as the built-in copy.
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const unescapeMd = s => s.replace(/\\([\\`*_{}[\]()#+\-.!=|>~])/g, '$1');

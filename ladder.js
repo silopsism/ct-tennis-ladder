@@ -673,7 +673,7 @@ function build(tabs, today, opts = {}) {
   // pending: each player's Confirmed (or rained-out) challenge: nobody else can challenge them until it's
   // played. awaiting: each player's challenges still being arranged (Requested, Finalising): they don't stop anyone.
   // The sheet decides what stands: a player with a confirmed match and another challenge as well is only
-  // flagged on the checks page, for the Director to sort out.
+  // flagged on the admin page, for the Director to sort out.
   const open = challenges.filter(c => OPEN_STATUSES.has(c.status));
   const pending = {}, awaiting = {};
   for (const c of open) {
@@ -694,7 +694,7 @@ function build(tabs, today, opts = {}) {
     const c = open.find(x => x.id === pending[id]), o = open.find(x => x.id === list[0]);
     warn(today, `${nm(id)} is double-booked: ${nm(c.challenger)} v ${nm(c.defender)} is confirmed, and ${nm(o.challenger)} v ${nm(o.defender)} is open as well`, `${CT} row ${o.row}`);
   }
-  // Who is off the ladder today, for the Director's checks page (never shown in public).
+  // Who is off the ladder today, for the Director's admin page (never shown in public).
   const offNow = [...offAt].map(([id, at]) => {
     const f = offs.filter(x => x.id === id && x.from <= today).sort((a, b) => b.from.localeCompare(a.from))[0];
     if (pending[id] || awaiting[id]) warn(today, `${nm(id)} is off the ladder but has a challenge open: cancel it, or record the result`, f ? `Freezes row ${f.row}` : '');
@@ -860,7 +860,7 @@ function publicView(model, extra = {}) {
 
 // Joined dates and Entry Positions that changed since they were last seen. Changing one rewrites the ladder's
 // history from that day on, so the server keeps what it saw (before: { id: { joined, entry } }) and the
-// Director's checks page says what changed and who it moved. Null when nothing did.
+// Director's admin page says what changed and who it moved. Null when nothing did.
 function placementChanges(before, tabs, today, opts, model) {
   const was = {}, changes = [];
   for (const p of model.players.values()) {
@@ -878,6 +878,14 @@ function placementChanges(before, tabs, today, opts, model) {
   return { changes, moved };
 }
 
-const api = { build, publicView, placementChanges, canChallenge, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+// Where a new row goes on a tab: the row after the last one with anything in it (a row of only spaces doesn't
+// count). Numbered from 1, as the sheet numbers rows.
+function nextFreeRow(rows) {
+  let last = 0;
+  (rows || []).forEach((r, i) => { if ((r || []).some(c => String(c ?? '').trim())) last = i + 1; });
+  return last + 1;
+}
+
+const api = { build, publicView, placementChanges, nextFreeRow, canChallenge, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);
