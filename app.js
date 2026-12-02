@@ -361,26 +361,46 @@
   const hasPhoto = k => !!(P(k).profile && P(k).profile.photo);
   const billPhoto = (k, pair) => hasPhoto(k) ? avatar(P(k), 'bill-photo')
     : pair ? `<span class="bill-photo bill-initials" aria-hidden="true">${esc(initials(P(k).name))}</span>` : '';
-  function billing(k, role, claim = '', pair = false) {
-    const p = P(k), s = p.stats;
-    const decided = s.wins + s.losses + s.fw + s.fl;
-    const facts = [
-      ['Record', `${s.wins + s.fw}–${s.losses + s.fl}`],
-      ['Win rate', decided ? pct(s.winRate) : '–'],
-      ['Best', p.bestRank ? `#${p.bestRank}` : '–'],
-      ['Streak', s.streak > 0 ? `W${s.streak}` : s.streak < 0 ? `L${-s.streak}` : '–'],
-    ];
-    return `<a class="bill" href="#/p/${k}">
+  // One side of a poster: who they are. side is 'c' (challenger, on the left) or 'd' (defender, on the right).
+  function billing(k, role, claim, pair, side) {
+    const p = P(k);
+    return `<a class="bill bill-${side}" href="#/p/${k}">
       ${billPhoto(k, pair)}
       <span class="bill-role">${role}</span>
       <span class="bill-rank">#${p.rank || '–'}</span>
       <span class="bill-name">${esc(p.name)}</span>
       <span class="bill-club">${badge(p.club)}<span>${esc(p.club || 'No club')}</span></span>
       ${claim ? `<span class="bill-claim">${claim}</span>` : ''}
-      <span class="bill-facts">${facts.map(([l, v]) => `<span><small>${l}</small><b>${v}</b></span>`).join('')}</span>
-      <span class="bill-form">${s.form && s.form.length ? `<small>Form</small>${formDots(s.form)}` : '<small>No ladder matches yet</small>'}</span>
     </a>`;
   }
+  // The tale of the tape: both players' numbers on one row each, what they are down the middle, and the better
+  // figure lit (where there is a better one).
+  function tape(a, b) {
+    const played = s => s.wins + s.losses + s.fw + s.fl;
+    const rows = [
+      ['Record', (s) => `${s.wins + s.fw}–${s.losses + s.fl}`, (s) => played(s) ? s.wins + s.fw - s.losses - s.fl : null],
+      ['Win rate', (s) => played(s) ? pct(s.winRate) : '–', (s) => played(s) ? s.winRate : null],
+      ['Best', (s, p) => p.bestRank ? `#${p.bestRank}` : '–', (s, p) => p.bestRank ? -p.bestRank : null],
+      ['Streak', (s) => s.streak > 0 ? `W${s.streak}` : s.streak < 0 ? `L${-s.streak}` : '–', (s) => s.streak || null],
+      ['Form', (s) => s.form && s.form.length ? formDots(s.form) : '–', () => null],
+    ];
+    const A = P(a), B = P(b);
+    return `<table class="tape"><caption class="sr">${esc(A.name)} and ${esc(B.name)} compared</caption><tbody>${rows.map(([label, show, score]) => {
+      const x = score(A.stats, A), y = score(B.stats, B), both = x != null && y != null && x !== y;
+      return `<tr><td${both && x > y ? ' class="lead"' : ''}>${show(A.stats, A)}</td><th scope="row">${label}</th><td${both && y > x ? ' class="lead"' : ''}>${show(B.stats, B)}</td></tr>`;
+    }).join('')}</tbody></table>`;
+  }
+  // The middle of a poster: the two sides, the ball and the date between them, the tape underneath.
+  const posterCard = (f, roles, claims, vsClass = '') => {
+    const pair = hasPhoto(f.challenger) || hasPhoto(f.defender);
+    return `<div class="feature-card">
+        ${billing(f.challenger, roles[0], claims[0], pair, 'c')}
+        <div class="feature-vs ${vsClass}" aria-hidden="true">${BALL}<span>VS</span></div>
+        ${posterWhen(f)}
+        ${billing(f.defender, roles[1], claims[1], pair, 'd')}
+        ${tape(f.challenger, f.defender)}
+      </div>`;
+  };
   const BALL = `<svg viewBox="0 0 64 64"><defs><radialGradient id="felt" cx="36%" cy="30%" r="75%"><stop offset="0" stop-color="#f4fb9c"/><stop offset=".5" stop-color="#d9e64a"/><stop offset="1" stop-color="#9fae1c"/></radialGradient></defs>
             <circle cx="32" cy="32" r="30" fill="url(#felt)"/>
             <path class="seam" d="M9 13c12 8 12 30 0 38M55 13c-12 8-12 30 0 38"/>
@@ -414,7 +434,6 @@
     const claimD = r.from
       ? `Reigning #1 for ${plural(r.days, 'day')}${r.defences ? ` · ${plural(r.defences, 'defence')}` : ''}`
       : 'Reigning #1';
-    const pair = hasPhoto(f.challenger) || hasPhoto(f.defender);
     return `<section class="feature title-match" aria-label="Title match">
       <div class="tm-glow" aria-hidden="true"></div>
       <div class="tm-head">
@@ -422,12 +441,7 @@
         <p class="tm-kicker"><span>★</span> Title Match <span>★</span></p>
         <p class="tm-sub">For #1 on the ${esc(D.settings.ladderName)}</p>
       </div>
-      ${posterWhen(f)}
-      <div class="feature-card">
-        ${billing(f.challenger, 'Challenger', claimC, pair)}
-        <div class="feature-vs tm-vs" aria-hidden="true">${BALL}<span>VS</span></div>
-        ${billing(f.defender, 'Champion', claimD, pair)}
-      </div>
+      ${posterCard(f, ['Challenger', 'Champion'], [claimC, claimD], 'tm-vs')}
       <p class="tm-stakes">Winner takes <b>#1</b> · loser drops to <b>#2</b></p>
       ${posterFoot(f)}
     </section>`;
@@ -436,15 +450,9 @@
   const posterFoot = f => `<p class="feature-h2h">${headToHead(f)}${f.format ? ` · 3rd set: ${thirdSet(f)}` : ''}</p>`;
   function poster(f) {
     if ((f.dRank || P(f.defender).rank) === 1) return titlePoster(f);
-    const pair = hasPhoto(f.challenger) || hasPhoto(f.defender);
     return `<section class="feature" aria-label="Feature match">
       <p class="feature-kicker"><span>★</span> Feature match <span>★</span></p>
-      ${posterWhen(f)}
-      <div class="feature-card">
-        ${billing(f.challenger, 'Challenger', '', pair)}
-        <div class="feature-vs" aria-hidden="true">${BALL}<span>VS</span></div>
-        ${billing(f.defender, 'Defender', '', pair)}
-      </div>
+      ${posterCard(f, ['Challenger', 'Defender'], ['', ''])}
       ${posterFoot(f)}
     </section>`;
   }

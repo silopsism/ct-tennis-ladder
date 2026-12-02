@@ -272,23 +272,29 @@ h3.stage-finalising, h3.stage-requested { color: var(--ink); }
 .feature::before { content: ""; position: absolute; z-index: -1; left: -10%; right: -10%; top: 50%; height: 90px; transform: skewY(-7deg); background: linear-gradient(90deg, transparent, rgb(217 230 74 / .15) 30%, rgb(217 230 74 / .15) 70%, transparent); }
 .feature-kicker { margin: 0 0 14px; text-align: center; font: italic 800 clamp(15px, 3vw, 30px)/1 var(--font); letter-spacing: .2em; text-transform: uppercase; color: var(--ball); text-shadow: 0 3px 0 #0b1d13; }
 .feature-kicker span { letter-spacing: 0; }
-.feature-card { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 14px; }
+/* The two sides with the ball and the date between them, the tale of the tape underneath. */
+.feature-card { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); grid-template-areas: "c vs d" "c when d" "tape tape tape"; align-items: center; column-gap: 18px; }
 .bill { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; text-decoration: none; }
-.bill:last-child { align-items: flex-end; text-align: right; }
+.bill-c { grid-area: c; }
+.bill-d { grid-area: d; align-items: flex-end; text-align: right; }
 .bill:hover .bill-name { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .bill-role { font-size: 10.5px; font-weight: 700; letter-spacing: .18em; text-transform: uppercase; color: var(--muted); }
 .bill-rank { font: italic 800 clamp(40px, 7vw, 60px)/.9 var(--font); color: var(--ball); text-shadow: 0 3px 0 #0b1d13; }
 .bill-name { font: italic 800 clamp(22px, 3.6vw, 34px)/1 var(--font); text-transform: uppercase; color: #fff; text-shadow: 0 3px 0 #0b1d13; overflow-wrap: anywhere; }
 .bill-club { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-.bill:last-child .bill-club { flex-direction: row-reverse; }
-.bill-facts { display: grid; grid-template-columns: repeat(4, auto); gap: 4px 16px; margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--line); }
-.bill-facts span, .bill-form { display: flex; flex-direction: column; gap: 1px; }
-.bill-form { gap: 4px; }
-.bill:last-child .bill-facts span, .bill:last-child .bill-form { align-items: flex-end; }
-.bill-facts small, .bill-form small { font-size: 10px; letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
-.bill-facts b { font-size: 16px; font-variant-numeric: tabular-nums; }
-/* A real tennis ball: felt shading and the two white seams, with VS across the middle. */
-.feature-vs { position: relative; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 5px 0 #0b1d13, 0 0 0 4px rgb(255 255 255 / .12), 0 10px 22px rgb(0 0 0 / .4); }
+.bill-d .bill-club { flex-direction: row-reverse; }
+.feature-card .poster-when { grid-area: when; align-self: start; margin: 12px 0 0; padding: 8px 14px 10px; max-width: 250px; }
+.feature-card .pw-day, .feature-card .pw-time { font-size: clamp(19px, 2.6vw, 24px); }
+/* The tale of the tape: numbers either side of a spine of labels, the better figure lit. */
+.tape { grid-area: tape; justify-self: center; width: 100%; max-width: 560px; margin-top: 16px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tape th, .tape td { padding: 5px 0; border-top: 1px solid var(--line); }
+.tape td { width: 50%; font-size: 17px; font-weight: 700; color: var(--ink); }
+.tape td:first-child { text-align: right; padding-right: 18px; }
+.tape td:last-child { text-align: left; padding-left: 18px; }
+.tape th { width: 1%; white-space: nowrap; text-align: center; font-size: 12px; font-weight: 600; color: var(--muted); }
+.tape td.lead { color: var(--ball); text-shadow: 0 2px 0 #0b1d13; }
+.tape .form { vertical-align: middle; }
+.feature-vs { grid-area: vs; justify-self: center; align-self: end; position: relative; display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; box-shadow: 0 5px 0 #0b1d13, 0 0 0 4px rgb(255 255 255 / .12), 0 10px 22px rgb(0 0 0 / .4); }
 .feature-vs svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .feature-vs .seam { fill: none; stroke: #fff; stroke-width: 3.2; stroke-linecap: round; opacity: .95; }
 .feature-vs span { position: relative; font: italic 800 21px/1 var(--font); color: #17301f; text-shadow: 0 1px 0 rgb(255 255 255 / .45); }
@@ -326,8 +332,8 @@ h3.stage-finalising, h3.stage-requested { color: var(--ink); }
   background: linear-gradient(180deg, #fff3c4, #e9c55e 55%, #b4862a); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 3px 0 #0b1d13); }
 .tm-kicker span { font-size: .55em; vertical-align: .3em; letter-spacing: 0; }
 .tm-sub { margin: 2px 0 0; font-size: 11px; font-weight: 700; letter-spacing: .22em; text-transform: uppercase; color: var(--muted); }
-.title-match .bill:last-child .bill-rank { color: #f0cd68; text-shadow: 0 3px 0 #0b1d13, 0 0 18px rgb(233 197 94 / .5); }
-.title-match .bill:last-child .bill-claim { color: #f0cd68; }
+.title-match .bill-d .bill-rank { color: #f0cd68; text-shadow: 0 3px 0 #0b1d13, 0 0 18px rgb(233 197 94 / .5); }
+.title-match .bill-d .bill-claim { color: #f0cd68; }
 .title-match .bill-rank, .title-match .bill-name { text-shadow: 0 3px 0 #0b1d13; }
 .tm-vs { box-shadow: 0 5px 0 #0b1d13, 0 0 0 4px #c9a24a, 0 0 0 7px rgb(233 197 94 / .25), 0 0 26px rgb(233 197 94 / .45); }
 .tm-stakes { margin: 16px 0 0; text-align: center; font: italic 700 15px/1.3 var(--font); letter-spacing: .06em; text-transform: uppercase; color: #f3e6c0; }
@@ -341,15 +347,22 @@ h3.stage-finalising, h3.stage-requested { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) { .tm-glow { animation: none; } }
 @media (max-width: 640px) {
   .feature { padding: 14px 16px; }
-  .feature-card { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; }
-  .bill, .bill:last-child { align-items: center; text-align: center; }
-  .bill:last-child .bill-club { flex-direction: row; }
-  .bill-facts span, .bill-form, .bill:last-child .bill-facts span, .bill:last-child .bill-form { align-items: center; }
-  .feature-vs { width: 56px; height: 56px; }
-  .feature-vs span { font-size: 17px; }
+  .feature-card { grid-template-areas: "when when when" "c vs d" "tape tape tape"; column-gap: 8px; }
+  .feature-card .poster-when { justify-self: stretch; max-width: none; margin: 0 0 14px; }
+  .feature-vs { align-self: center; width: 46px; height: 46px; }
+  .feature-vs span { font-size: 15px; }
+  .bill { gap: 4px; }
+  .bill-rank { font-size: 38px; }
+  .bill-name { font-size: 19px; }
+  .bill-club { font-size: 12px; gap: 6px; }
+  .bill-claim { font-size: 11px; }
+  .tape { margin-top: 14px; }
+  .tape td { font-size: 15px; }
+  .tape td:first-child { padding-right: 12px; }
+  .tape td:last-child { padding-left: 12px; }
   .title-match { padding: 16px 14px; }
   .tm-cup { width: 44px; height: 44px; }
-  .tm-sub { letter-spacing: .14em; }
+  .tm-sub { font-size: 10px; letter-spacing: .1em; }
   .tm-stakes { font-size: 13px; }
 }
 
@@ -507,8 +520,8 @@ h3.stage-finalising, h3.stage-requested { color: var(--ink); }
 .bill-initials { display: grid; place-items: center; background: #1c4430; color: var(--ball); font: italic 800 32px/1 var(--font); }
 .title-match .bill-photo { width: 112px; height: 112px; border-color: #c9a24a; }
 .title-match .bill-initials { color: #f0cd68; }
-@media (max-width: 640px) { .bill-photo { width: 88px; height: 88px; } .title-match .bill-photo { width: 100px; height: 100px; } }
-.title-match .bill:last-child .bill-photo { border-color: #f0cd68; box-shadow: 0 0 0 3px rgb(233 197 94 / .35), 0 4px 10px rgb(0 0 0 / .35); }
+@media (max-width: 640px) { .bill-photo { width: 64px; height: 64px; border-width: 2px; } .bill-initials { font-size: 22px; } .title-match .bill-photo { width: 72px; height: 72px; } }
+.title-match .bill-d .bill-photo { border-color: #f0cd68; box-shadow: 0 0 0 3px rgb(233 197 94 / .35), 0 4px 10px rgb(0 0 0 / .35); }
 
 .pform .muted { margin: 0 0 14px; }
 .pf-photo { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-bottom: 18px; }
