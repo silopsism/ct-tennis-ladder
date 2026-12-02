@@ -654,3 +654,16 @@ h3.stage-finalising, h3.stage-requested { color: var(--ink); }
 .up-item:last-child { border-bottom: 0; }
 .up-item p { margin: 8px 0 0; }
 .up-item .sub { margin-top: 14px; }
+
+/* Updates tab: what's new on the site. A dot on the tab until this browser has seen the newest entry. */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.tab-dot { display: inline-block; width: 7px; height: 7px; margin-left: 6px; border-radius: 50%; background: var(--ball); vertical-align: 1px; }
+.news { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.news li { display: grid; grid-template-columns: 4.2em minmax(0, 1fr); gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.news li[hidden] { display: none; }
+.news .when { font-size: 13px; color: var(--muted); padding-top: 1px; }
+.news p { margin: 0; }
+.news .news-title { font-weight: 600; }
+.news .small { margin-top: 3px; line-height: 1.5; }
+.news-new { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 4px; font-size: 11px; font-weight: 600; background: var(--ball); color: var(--accent-ink); vertical-align: 1px; }
+.news-more { margin-top: 10px; color: var(--muted); font-size: 13px; }

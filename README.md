@@ -38,7 +38,7 @@ Nothing stores positions. Every time the sheet is read, the ladder is **replayed
 
 It never changes anything: the Director decides.
 
-The **Updates** tab says when the site last read the sheet and the rules doc (or why it couldn't). The sheet is read every minute by itself, About, Join and How it Works tabs included; **Read it now** does it straight away. The rules doc is only read when the site starts and when the Director presses **Re-read the rules** (shown only when Settings has a Rules Doc link). More things the site reads can go on this tab later.
+The **Updates** tab says when the site last read the sheet and the rules doc (or why it couldn't). The sheet is read every minute by itself, About, Join and How it Works tabs included; **Read it now** does it straight away. The rules doc is only read when the site starts and when the Director presses **Re-read the rules** (shown only when Settings has a Rules Doc link). Above those, **What's new on the site** lists changes the Director would notice, newest first, in plain words with a link to the right page: the entries are hand-written in `news.js` (add one at the top with each such change; never mention badges there, as the file is public). Each browser remembers the newest entry it has shown, so the Updates tab carries a dot, and new entries a New label, until it's opened.
 
 ## The sheet
 

@@ -550,6 +550,7 @@ const FILES = {
   '/app.js': 'text/javascript; charset=utf-8',
   '/pages.js': 'text/javascript; charset=utf-8',
   '/medal.js': 'text/javascript; charset=utf-8',
+  '/news.js': 'text/javascript; charset=utf-8',
   '/ladder.js': 'text/javascript; charset=utf-8',
   '/favicon.svg': 'image/svg+xml',
   '/logo.webp': 'image/webp',

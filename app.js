@@ -736,12 +736,25 @@
     get: () => { try { return sessionStorage.getItem('ladder-key') || ''; } catch { return ''; } },
     set: k => { try { if (k) sessionStorage.setItem('ladder-key', k); else sessionStorage.removeItem('ladder-key'); } catch { /* fine */ } },
   };
+  // What's new on the site (news.js), newest first. This browser remembers the newest entry it has shown on the
+  // Updates tab: anything above it is new, and the tab carries a dot until it's opened. A browser that has never
+  // looked counts only the latest day's entries as new.
+  const NEWS = (window.News || []).map(n => ({ ...n, id: `${n.date} ${n.title}` }));
+  const newsSeen = {
+    get: () => { try { return localStorage.getItem('ladder-news-seen') || ''; } catch { return ''; } },
+    set: id => { try { localStorage.setItem('ladder-news-seen', id); } catch { /* fine */ } },
+  };
+  const unseenNews = () => {
+    const at = NEWS.findIndex(n => n.id === newsSeen.get());
+    return at >= 0 ? NEWS.slice(0, at) : NEWS.filter(n => NEWS.length && n.date === NEWS[0].date);
+  };
   // Locked: one sentence on what the tab is for, the Director key, Unlock. Unlocked: a status line with Lock,
   // then the tab itself.
   async function admin(r) {
     const TABS = { checks: 'Checks', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
     const tab = TABS[r.arg] ? r.arg : 'checks';
-    const tabs = `<nav class="tabs">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'checks' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'profiles' ? ' id="tab-profiles"' : ''}>${label}</a>`).join('')}</nav>`;
+    const dot = t => t === 'updates' && unseenNews().length ? '<span class="tab-dot" id="news-dot"><span class="sr-only"> (new)</span></span>' : '';
+    const tabs = `<nav class="tabs">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'checks' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'profiles' ? ' id="tab-profiles"' : ''}>${label}${dot(t)}</a>`).join('')}</nav>`;
     main.innerHTML = panel({ kicker: 'For the Ladder Director', title: 'Admin', tools: tabs, body: '<div id="checks" class="desk"></div>' });
     const out = $('#checks');
     // The Profiles tab shows how many are waiting, from any tab.
@@ -800,9 +813,14 @@
         return;
       }
       if (tab === 'updates') {
-        out.innerHTML = lockOnly(updateNote) + updatesBox(body, sheetLine, when);
+        const fresh = new Set(unseenNews().map(n => n.id));
+        out.innerHTML = lockOnly(updateNote) + newsBox(fresh) + updatesBox(body, sheetLine, when);
         updateNote = '';
+        if (NEWS.length) newsSeen.set(NEWS[0].id); // seen now: the dot goes, the New labels stay until next time
+        const d = $('#news-dot'); if (d) d.remove();
         $('#desk-lock').addEventListener('click', lock);
+        const more = $('#news-more');
+        if (more) more.addEventListener('click', () => { for (const li of document.querySelectorAll('.news li[hidden]')) li.hidden = false; more.remove(); });
         updatesActions(k, time, when);
         return;
       }
@@ -826,6 +844,20 @@
 
   // The page was called Checks, at #/checks: old links land on the same tab of Admin.
   function oldChecks(r) { location.replace(`#/admin${r.arg ? `/${r.arg}` : ''}`); }
+
+  // The top of the Updates tab: what's new on the site, the newest five, with the rest one click away.
+  function newsBox(fresh) {
+    if (!NEWS.length) return '';
+    const SHOW = 5;
+    const item = (n, i) => `<li${i >= SHOW ? ' hidden' : ''}><span class="when">${shortDate(n.date)}</span><div>
+        <p class="news-title">${esc(n.title)}${fresh.has(n.id) ? ' <span class="news-new">New</span>' : ''}</p>
+        <p class="small muted">${esc(n.text)}${n.link ? ` <a href="${esc(n.link[0])}">${esc(n.link[1])}</a>` : ''}</p></div></li>`;
+    return `<section class="desk-section up-list up-news">
+        <h3 class="sub">What's new on the site</h3>
+        <ul class="news">${NEWS.map(item).join('')}</ul>
+        ${NEWS.length > SHOW ? `<button type="button" class="linkish news-more" id="news-more">Show ${NEWS.length - SHOW} older</button>` : ''}
+      </section>`;
+  }
 
   // The Updates tab: each thing the site reads, when it last read it, and a button where pressing one helps.
   // The sheet (and its About, Join and How it Works tabs) is read every minute by itself; the rules doc only
