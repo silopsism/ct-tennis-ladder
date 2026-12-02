@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Medal gallery</title>
 <!-- For designing the badge frames: open this file in a browser. Placeholder art only; no real badges. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:wght@400;700&family=Work+Sans:wght@400;500&display=swap">
 <style>
   body { margin: 0; padding: 24px 16px 48px; background: #17301f; color: #f1e3c2; font: 15px/1.5 "Work Sans", system-ui, sans-serif; }
   h1, h2 { font-family: "Libre Caslon Text", Georgia, serif; font-weight: 700; color: #d4b469; }
@@ -20,24 +21,27 @@
 </head>
 <body>
 <h1>Badge frames</h1>
-<p>Rarity the way card games show it: a richer metal, a more elaborate frame and a brighter gem at each step, and the rarest breaking out of the circle. The pictures are placeholders.</p>
+<p>Enamel orders: cast metal, an enamel band with the ladder's name, the picture under see-through enamel over engine turning. Rarity shows in the outline: bronze coin, silver band, gold laurels, the star of an order. The pictures are placeholders.</p>
 <div class="row" id="big"></div>
-<h2>Grand Slam: once ever (star) and held (crown)</h2>
+<h2>Grand Slam: held (crown) and once ever (star)</h2>
 <div class="row" id="slams"></div>
-<h2>Every tier with different art</h2>
+<h2>Every tier with every placeholder (80px)</h2>
 <div id="grid"></div>
-<h2>On a profile (56px)</h2>
+<h2>On a profile (60px)</h2>
 <div class="shelf" id="shelf"></div>
+<h2>Small (40px)</h2>
+<div class="shelf" id="small"></div>
 <script src="../medal.js"></script>
 <script>
-  const A = Medal.PLACEHOLDERS, u = () => Math.random().toString(36).slice(2, 8);
+  const A = Medal.PLACEHOLDERS;
   const tiers = [['club', 'Club', 'common'], ['challenger', 'Challenger', 'rare'], ['masters', 'Masters', 'epic'], ['slam', 'Grand Slam', 'legendary'], ['special', 'Limited Edition', 'special occasions']];
   const arts = Object.keys(A);
-  document.getElementById('big').innerHTML = tiers.map(([t, l, s], i) => `<div class="cell">${Medal.draw({ tier: t, top: 'star', artSvg: A[['ball', 'sunrise', 'mountain', 'crown', 'trophy'][i]](u()) }, 112)}<b>${l}</b><span>${s}</span></div>`).join('');
-  document.getElementById('slams').innerHTML = [['star', 'trophy', 'Once ever'], ['crown', 'flame', 'Held']].map(([top, a, l]) => `<div class="cell">${Medal.draw({ tier: 'slam', top, artSvg: A[a](u()) }, 112)}<b>${l}</b></div>`).join('');
-  document.getElementById('grid').innerHTML = tiers.map(([t]) => `<div class="row" style="margin-bottom:10px">${arts.map(a => Medal.draw({ tier: t, top: 'star', artSvg: A[a](u()) }, 80)).join('')}</div>`).join('');
-  const mix = [['slam', 'flame', 'crown'], ['masters', 'mountain'], ['masters', 'wall'], ['challenger', 'racquets'], ['challenger', 'night'], ['club', 'sunrise'], ['club', 'ball'], ['club', 'trophy'], ['slam', 'trophy', 'star']];
-  document.getElementById('shelf').innerHTML = mix.map(([t, a, top]) => Medal.draw({ tier: t, top, artSvg: A[a](u()) }, 52)).join('');
+  document.getElementById('big').innerHTML = tiers.map(([t, l, s], i) => `<div class="cell">${Medal.draw({ tier: t, top: 'crown', artSvg: A[['ace', 'racquets', 'mountain', 'trophy', 'dawn'][i]]() }, 140)}<b>${l}</b><span>${s}</span></div>`).join('');
+  document.getElementById('slams').innerHTML = [['crown', 'Held'], ['star', 'Once ever']].map(([top, l]) => `<div class="cell">${Medal.draw({ tier: 'slam', top, artSvg: A.trophy() }, 120)}<b>${l}</b></div>`).join('');
+  document.getElementById('grid').innerHTML = tiers.map(([t]) => `<div class="row" style="margin-bottom:10px">${arts.map(a => Medal.draw({ tier: t, top: 'star', artSvg: A[a]() }, 80)).join('')}</div>`).join('');
+  const mix = [['slam', 'trophy', 'crown'], ['masters', 'mountain'], ['masters', 'dawn'], ['special', 'ace'], ['challenger', 'racquets'], ['challenger', 'net'], ['club', 'dawn'], ['club', 'ace'], ['club', 'mountain'], ['slam', 'net', 'star']];
+  document.getElementById('shelf').innerHTML = mix.map(([t, a, top]) => Medal.draw({ tier: t, top, artSvg: A[a]() }, 60)).join('');
+  document.getElementById('small').innerHTML = mix.map(([t, a, top]) => Medal.draw({ tier: t, top, artSvg: A[a]() }, 40)).join('');
 </script>
 </body>
 </html>

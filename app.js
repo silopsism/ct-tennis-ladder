@@ -801,7 +801,7 @@
   }
   function badgeDetail(b) {
     const others = b.holders > 1 ? `${b.holders} players have this` : b.top === 'crown' ? 'Held by one player' : 'The only player with this';
-    return `<div class="medal-big">${medal(b, 120)}</div><div>
+    return `<div class="medal-big">${medal(b, 136)}</div><div>
       <p class="medal-name">${esc(b.name)}</p><p class="small muted">${esc(badgeMeta(b))}</p>
       ${b.how ? `<p class="medal-how">${esc(b.how)}</p>` : ''}
       <p class="small muted">${b.date ? `${b.top === 'crown' ? 'Since' : 'Earned'} ${fmtDate(b.date, true)} · ` : ''}${others}</p></div>`;
