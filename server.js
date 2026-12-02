@@ -193,6 +193,31 @@ function prepareBadges(model, day) {
     .finally(() => { preparing = false; });
 }
 
+// When the site first saw each player who has no Joined date in the sheet, so a newcomer the Director adds without
+// one joins that day (and stays joined that day), not on the Launch Date. Kept next to the profiles. The first
+// time it's used, everyone already on the sheet who has played or been challenged counts as the founding roster.
+function seenStore(file) {
+  let seen = null;
+  try { if (file) seen = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
+  let seeding = !seen;
+  seen = seen || {};
+  const save = () => {
+    if (!file) return;
+    const tmp = `${file}.${process.pid}.tmp`;
+    try { fs.writeFileSync(tmp, JSON.stringify(seen)); fs.renameSync(tmp, file); } catch (e) { console.error('Players seen:', e.message); }
+  };
+  return {
+    // For Ladder.build: the date this player was first seen (recording today if they're new).
+    firstSeen: day => (id, active, launch) => {
+      if (!seen[id]) { seen[id] = seeding && active ? launch : day; save(); }
+      return seen[id];
+    },
+    // After the first look past the Launch Date, anyone new is a newcomer.
+    seeded(day, launch) { if (seeding && launch && day > launch) { seeding = false; save(); } },
+  };
+}
+const playersSeen = seenStore(PROFILE_DIR && source !== 'sample' ? path.join(PROFILE_DIR, 'players-seen.json') : '');
+
 let cache = null;   // { at, model, view, badges }
 let loading = null;
 let lastError = '';
@@ -204,10 +229,12 @@ async function data(fresh) {
       try {
         const tabs = await load();
         const day = today();
-        let model = Ladder.build(tabs, day);
+        const opts = source === 'sample' ? {} : { firstSeen: playersSeen.firstSeen(day) };
+        let model = Ladder.build(tabs, day, opts);
+        playersSeen.seeded(day, model.settings.launchDate);
         // Before the Launch Date, show the ladder as it will stand on launch day: the starting order.
         const startsOn = model.settings.launchDate > day ? model.settings.launchDate : undefined;
-        if (startsOn) model = Ladder.build(tabs, startsOn);
+        if (startsOn) model = Ladder.build(tabs, startsOn, opts);
         const view = Ladder.publicView(model, { source, updated: new Date().toISOString(), startsOn });
         const example = source !== 'sample' && !started(tabs) ? exampleView(day) : undefined;
         const badges = badgesFor(model, tabs, startsOn || day);

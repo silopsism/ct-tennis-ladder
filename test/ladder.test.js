@@ -215,3 +215,21 @@ test('Move rows on the same date land exactly where written, in any row order', 
   assert.deepStrictEqual(order(m), [10, 5, 1, 2, 3, 4, 6, 7, 8, 9]);
   assert.strictEqual(m.warnings.length, 0);
 });
+
+test('a player with no Joined date: the Launch Date for the founders, the day first seen for a newcomer', () => {
+  const t = tabs({ players: 4, matches: [['2026-10-20', P(3), P(2), P(3), '6-4 6-4', 'Challenge']] });
+  t.Players[3][4] = '';                                   // P3: a founder, blank date, has played
+  t.Players.push([P(5), 'First5', 'Last5', 'Claremont', '', '']);  // P5: added later, blank date
+  const seen = {};
+  const firstSeen = (id, active, launch) => (seen[id] ||= active ? launch : '2026-12-02');
+  const m = L.build(t, '2026-12-02', { firstSeen });
+  assert.strictEqual(m.players.get(P(3)).joined, '2026-10-01');
+  assert.strictEqual(m.players.get(P(5)).joined, '2026-12-02');
+  assert.ok(m.warnings.some(w => /Last5 has no Joined date: counted as joining on 2026-12-02/.test(w.text)));
+  // A week on it's still the day first seen; and a match entered with an earlier date moves the join back to it.
+  assert.strictEqual(L.build(t, '2026-12-09', { firstSeen }).players.get(P(5)).joined, '2026-12-02');
+  const t2 = { ...t, Matches: [...t.Matches, ['2026-12-01', P(5), P(4), P(5), '6-3 6-3', 'Placement']] };
+  assert.strictEqual(L.build(t2, '2026-12-09', { firstSeen }).players.get(P(5)).joined, '2026-12-01');
+  // Without a memory of when players were seen: the Launch Date, as before.
+  assert.strictEqual(L.build(t, '2026-12-02').players.get(P(5)).joined, '2026-10-01');
+});

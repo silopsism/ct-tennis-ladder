@@ -50,7 +50,7 @@ test('each player gets only their own badges, with how many hold each', () => {
   const by = Awards.compute(model, secret, [], { today: '2026-11-01' });
   assert.deepStrictEqual(by.get('P1').map(b => b.id), ['beta', 'alpha'], 'newest first');
   assert.strictEqual(by.get('P1').find(b => b.id === 'alpha').holders, 2);
-  assert.strictEqual(by.get('P1').find(b => b.id === 'beta').top, 'crown');
+  assert.strictEqual(by.get('P1').find(b => b.id === 'beta').top, 'baton');
   assert.ok(by.get('P2').some(b => b.id === 'gamma'), 'awards.json is passed to the rules');
   const cat = Awards.catalogue(model, secret, by);
   assert.strictEqual(cat.badges.length, 3);

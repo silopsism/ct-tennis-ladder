@@ -74,7 +74,7 @@ function compute(model, secret, finRows, ctx) {
       for (const w of list) {
         const b = cat.get(w.id);
         if (!b || !model.players.has(id)) continue;
-        add(id, { id: b.id, name: b.name, tier: b.tier, how: w.how || b.how, date: w.date || '', top: b.kind === 'held' ? 'crown' : b.tier === 'slam' ? 'star' : undefined, art: secret.files[`art/${b.id}.svg`] ? b.id : undefined });
+        add(id, { id: b.id, name: b.name, tier: b.tier, how: w.how || b.how, date: w.date || '', top: b.kind === 'held' ? 'baton' : b.tier === 'slam' ? 'star' : undefined, art: secret.files[`art/${b.id}.svg`] ? b.id : undefined });
       }
     }
   }
@@ -102,7 +102,7 @@ function catalogue(model, secret, byPlayer) {
   }
   const list = secret ? secret.rules.BADGES.map(b => ({
     id: b.id, name: b.name, tier: b.tier, how: b.how, kind: b.kind || '', series: b.series || '', manual: b.kind === 'manual' || undefined,
-    top: b.kind === 'held' ? 'crown' : b.tier === 'slam' ? 'star' : undefined,
+    top: b.kind === 'held' ? 'baton' : b.tier === 'slam' ? 'star' : undefined,
     // the art itself, inline: this page is the owner's, so it shows art for badges nobody has earned yet too
     artSvg: secret.files[`art/${b.id}.svg`] ? secret.files[`art/${b.id}.svg`].toString('utf8') : undefined,
     holders: holders.has(b.id) ? holders.get(b.id).holders.sort((x, y) => (x.date || '').localeCompare(y.date || '')) : [],

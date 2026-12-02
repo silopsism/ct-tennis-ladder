@@ -23,7 +23,7 @@
 <h1>Badge frames</h1>
 <p>Enamel orders: cast metal, an enamel band with the ladder's name, the picture under see-through enamel over engine turning. Rarity shows in the outline: bronze coin, silver band, gold laurels, the star of an order. The pictures are placeholders.</p>
 <div class="row" id="big"></div>
-<h2>Grand Slam: held (crown) and once ever (star)</h2>
+<h2>Passes on (baton) and Grand Slam once ever (star)</h2>
 <div class="row" id="slams"></div>
 <h2>Every tier with every placeholder (80px)</h2>
 <div id="grid"></div>
@@ -36,10 +36,10 @@
   const A = Medal.PLACEHOLDERS;
   const tiers = [['club', 'Club', 'common'], ['challenger', 'Challenger', 'rare'], ['masters', 'Masters', 'epic'], ['slam', 'Grand Slam', 'legendary'], ['special', 'Limited Edition', 'special occasions']];
   const arts = Object.keys(A);
-  document.getElementById('big').innerHTML = tiers.map(([t, l, s], i) => `<div class="cell">${Medal.draw({ tier: t, top: 'crown', artSvg: A[['ace', 'racquets', 'mountain', 'trophy', 'dawn'][i]]() }, 140)}<b>${l}</b><span>${s}</span></div>`).join('');
-  document.getElementById('slams').innerHTML = [['crown', 'Held'], ['star', 'Once ever']].map(([top, l]) => `<div class="cell">${Medal.draw({ tier: 'slam', top, artSvg: A.trophy() }, 120)}<b>${l}</b></div>`).join('');
+  document.getElementById('big').innerHTML = tiers.map(([t, l, s], i) => `<div class="cell">${Medal.draw({ tier: t, artSvg: A[['ace', 'racquets', 'mountain', 'trophy', 'dawn'][i]]() }, 140)}<b>${l}</b><span>${s}</span></div>`).join('');
+  document.getElementById('slams').innerHTML = [['baton', 'Passes on', 'slam'], ['baton', 'Passes on', 'masters'], ['star', 'Once ever', 'slam']].map(([top, l, tier]) => `<div class="cell">${Medal.draw({ tier, top, artSvg: A.trophy() }, 120)}<b>${l}</b></div>`).join('');
   document.getElementById('grid').innerHTML = tiers.map(([t]) => `<div class="row" style="margin-bottom:10px">${arts.map(a => Medal.draw({ tier: t, top: 'star', artSvg: A[a]() }, 80)).join('')}</div>`).join('');
-  const mix = [['slam', 'trophy', 'crown'], ['masters', 'mountain'], ['masters', 'dawn'], ['special', 'ace'], ['challenger', 'racquets'], ['challenger', 'net'], ['club', 'dawn'], ['club', 'ace'], ['club', 'mountain'], ['slam', 'net', 'star']];
+  const mix = [['slam', 'trophy', 'baton'], ['masters', 'mountain'], ['masters', 'dawn'], ['special', 'ace'], ['challenger', 'racquets'], ['challenger', 'net'], ['club', 'dawn'], ['club', 'ace'], ['club', 'mountain'], ['slam', 'net', 'star']];
   document.getElementById('shelf').innerHTML = mix.map(([t, a, top]) => Medal.draw({ tier: t, top, artSvg: A[a]() }, 60)).join('');
   document.getElementById('small').innerHTML = mix.map(([t, a, top]) => Medal.draw({ tier: t, top, artSvg: A[a]() }, 40)).join('');
 </script>

@@ -800,7 +800,7 @@
   const TIER = Object.fromEntries(Object.entries(window.Medal.TIERS).map(([k, v]) => [k, { label: v.label }]));
   const PREVIEW_ART = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const medal = (b, size = 56) => window.Medal.draw(!b.art && !b.artSvg && PREVIEW_ART ? { ...b, artSvg: window.Medal.placeholder(b.id) } : b, size);
-  const badgeMeta = b => [TIER[b.tier] ? TIER[b.tier].label : '', b.fin ? `awarded by ${D.settings.director || 'the Ladder Director'}` : '', b.top === 'crown' ? 'held until someone beats it' : ''].filter(Boolean).join(' · ');
+  const badgeMeta = b => [TIER[b.tier] ? TIER[b.tier].label : '', b.fin ? `awarded by ${D.settings.director || 'the Ladder Director'}` : '', b.top === 'baton' ? 'passes on when someone beats it' : ''].filter(Boolean).join(' · ');
   function badgeShelf(k, p) {
     const list = p.badges || [];
     const more = '<span class="medal-more" title="More badges to find">?</span>';
@@ -810,11 +810,11 @@
       <div class="medal-detail" id="medal-detail" hidden></div>`;
   }
   function badgeDetail(b) {
-    const others = b.holders > 1 ? `${b.holders} players have this` : b.top === 'crown' ? 'Held by one player' : 'The only player with this';
+    const others = b.holders > 1 ? `${b.holders} players have this` : b.top === 'baton' ? 'Held by one player' : 'The only player with this';
     return `<div class="medal-big">${medal(b, 136)}</div><div>
       <p class="medal-name">${esc(b.name)}</p><p class="small muted">${esc(badgeMeta(b))}</p>
       ${b.how ? `<p class="medal-how">${esc(b.how)}</p>` : ''}
-      <p class="small muted">${b.date ? `${b.top === 'crown' ? 'Since' : 'Earned'} ${fmtDate(b.date, true)} · ` : ''}${others}</p></div>`;
+      <p class="small muted">${b.date ? `${b.top === 'baton' ? 'Since' : 'Earned'} ${fmtDate(b.date, true)} · ` : ''}${others}</p></div>`;
   }
   document.addEventListener('click', e => {
     const btn = e.target.closest('[data-medal]');

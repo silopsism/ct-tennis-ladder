@@ -239,7 +239,7 @@ function division(birthYear, year) {
 
 // ---------- the build ----------
 
-function build(tabs, today) {
+function build(tabs, today, opts = {}) {
   const warnings = [];
   const warn = (date, text, where) => warnings.push({ date: date || '', text, where: where || '' });
 
@@ -268,14 +268,13 @@ function build(tabs, today) {
       club: r.club || '',
       member: r.member ? truthy(r.member) : /claremont/i.test(r.club || ''),
       birthYear: r.birthyear || '',
-      joined: parseDate(r.joined) || settings.launchDate || '',
+      joined: parseDate(r.joined), // blank: worked out below, once the matches are read
       entry: parseInt(r.entryposition, 10) || 0,
       range: parseInt(r.challengerange, 10) || 0, // set by the Director for a few players (e.g. 1): blank is the usual range
       passUntil: parseDate(r.visitorpassuntil || r.passuntil),
       phone: r.phone || r.mobile || r.cell || '', // private: only for the Director's WhatsApp buttons, never sent to the site
       row: r._row,
     };
-    if (!p.joined) warn('', `${first} ${last} has no Joined date`, `Players row ${r._row}`);
     players.set(id, p);
     lookup.set(id.toLowerCase(), id);
     lookup.set(`${first} ${last}`.toLowerCase().replace(/\s+/g, ' '), id);
@@ -407,6 +406,24 @@ function build(tabs, today) {
     const a = clean(r.action).toLowerCase();
     const kind = /leave|remove|withdraw/.test(a) ? 'leave' : /move|place|rejoin|set/.test(a) ? 'move' : /drop|penal/.test(a) ? 'drop' : 'note';
     adjustments.push({ date, id, kind, spots: parseInt(r.spots, 10) || 0, reason: r.reason || '', action: r.action, row: r._row });
+  }
+
+  // A player with no Joined date. Up to the Launch Date they're the founding roster and join on it. After it
+  // they're a newcomer: they join the day the site first saw them (opts.firstSeen, which the server remembers),
+  // or on their first challenge, match or adjustment if that's earlier, so nothing they did comes before it.
+  // Without that memory (tests, the sample data), the Launch Date as before.
+  for (const p of players.values()) {
+    if (p.joined) continue;
+    const active = [
+      ...challenges.filter(c => c.challenger === p.id || c.defender === p.id).map(c => c.issued || c.matchDate),
+      ...matches.filter(m => m.w === p.id || m.l === p.id).map(m => m.date),
+      ...adjustments.filter(a => a.id === p.id).map(a => a.date),
+    ].filter(Boolean).sort()[0] || '';
+    const launch = settings.launchDate || '';
+    const seen = launch && today > launch && opts.firstSeen ? opts.firstSeen(p.id, active, launch) : '';
+    p.joined = seen ? [seen, active].filter(Boolean).sort()[0] : launch;
+    if (!p.joined) warn('', `${p.first} ${p.last} has no Joined date`, `Players row ${p.row}`);
+    else if (seen) warn('', `${p.first} ${p.last} has no Joined date: counted as joining on ${p.joined}. Fill it in to be sure.`, `Players row ${p.row}`);
   }
 
   // ---------- replay ----------

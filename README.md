@@ -52,7 +52,7 @@ One Google Sheet (the Director's copy has a Guide tab explaining each tab to Fin
 | Club | Shown as a badge. Used for the club filter. |
 | Member | Y for Claremont members. Blank guesses from the club name. |
 | Birth Year | Optional and private. Age groups are not shown for now. |
-| Joined | Date they go on the ladder. |
+| Joined | Date they go on the ladder. Blank: the Launch Date for the founding players; for anyone added after launch, the day the site first saw them (or their first match, if it is earlier). Fill it in to be sure. |
 | Entry Position | Where Fin places them. Blank means the bottom. |
 | Visitor Pass Until | Non-members: when their R250 pass runs out. |
 | Phone, Email, Notes | Private, never sent to the site. |
