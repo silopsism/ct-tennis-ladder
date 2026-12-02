@@ -50,12 +50,13 @@
   const P = k => D.players[k] || { name: '?', club: '' };
   const link = (k, cls = '') => `<a class="pl ${cls}" href="#/p/${k}">${esc(P(k).name)}</a>`;
   const formDots = form => `<span class="form" aria-label="Last ${form.length}: ${form.join(' ')}">${form.map(r => `<i class="${r === 'W' ? 'w' : 'l'}">${r}</i>`).join('')}</span>`;
-  const moveTag = (now, before, label = 'since last week') => {
-    if (!now || !before || now === before) return `<span class="mv same" title="No change ${label}">–</span>`;
-    return now < before
-      ? `<span class="mv up" title="Up ${before - now} ${label}">▲${before - now}</span>`
-      : `<span class="mv down" title="Down ${now - before} ${label}">▼${now - before}</span>`;
-  };
+  // ▲▼: places won or lost through a player's own results over the last 30 days (Ladder.stats: mv30). Moves
+  // caused by others, such as a new player joining above, don't count.
+  const moveTag = n => !n
+    ? '<span class="mv same" title="No change from own matches in the last 30 days">–</span>'
+    : n > 0
+      ? `<span class="mv up" title="Won ${n} place${n === 1 ? '' : 's'} in own matches, last 30 days">▲${n}</span>`
+      : `<span class="mv down" title="Lost ${-n} place${n === -1 ? '' : 's'} in own matches, last 30 days">▼${-n}</span>`;
   const canChallenge = (a, b) => D.startsOn
     ? { ok: false, why: `Challenges open when the ladder starts on ${fmtDate(D.startsOn)}` }
     : Ladder.canChallenge(D, a, b);
@@ -188,7 +189,7 @@
         can?.ok ? challengeBall(k, can.why) : '',
       ].join('');
       return `<li class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}"><a href="#/p/${k}">
-        <span class="rank r${p.rank}">${p.rank}</span>${moveTag(p.rank, p.rank7)}${badge(p.club)}<span class="nm">${esc(p.name)}</span>${marks}</a></li>`;
+        <span class="rank r${p.rank}">${p.rank}</span>${moveTag(p.mv30)}${badge(p.club)}<span class="nm">${esc(p.name)}</span>${marks}</a></li>`;
     }).join('');
     // Form and W–L only once there's a ladder result to show: until then every row would read 0–0.
     const played = D.matches.some(m => m.counts);
@@ -205,7 +206,7 @@
       ].join('');
       return `<tr class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}" data-href="#/p/${k}">
         <td class="rank r${p.rank}">${p.rank}</td>
-        <td class="mvc">${moveTag(p.rank, p.rank7)}</td>
+        <td class="mvc">${moveTag(p.mv30)}</td>
         <td><div class="who">${badge(p.club)}<div>${link(k)}${k === me ? ' <span class="you">you</span>' : ''}<div class="tags">${tags}</div></div></div></td>
         ${played ? `<td class="hide-sm">${formDots(s.form)}</td>
         <td class="num wl">${s.wins + s.fw}–${s.losses + s.fl}</td>` : ''}
@@ -247,7 +248,7 @@
         : `<table class="ladder">
         <thead><tr><th>#</th><th class="mvc"><span class="sr">Move</span></th><th>Player</th>${played ? '<th class="hide-sm">Form</th><th class="num">W–L</th>' : ''}<th class="cc"></th></tr></thead>
         <tbody>${rows}</tbody></table>`) +
-        (!D.ladder.length ? '' : `<p class="foot-note">▲▼ is movement over the last 7 days. ❄ frozen players can't be challenged, and they don't count towards your ${D.settings.challengeRange}-place range. <span class="ic match">⚔</span> has a match lined up; <span class="ic match pending">⚔</span> a challenge still being arranged. Tap a player for their profile.</p>`),
+        (!D.ladder.length ? '' : `<p class="foot-note">▲▼ is places won or lost in a player's own matches over the last 30 days. Moving down because someone else climbed or joined above doesn't count. ❄ frozen players can't be challenged, and they don't count towards your ${D.settings.challengeRange}-place range. <span class="ic match">⚔</span> has a match lined up; <span class="ic match pending">⚔</span> a challenge still being arranged. Tap a player for their profile.</p>`),
     }) + `<div class="duo">
       ${panel({ title: 'Movements', body: moves ? `<ul class="moves">${moves}</ul>` : '<p class="empty">No movement yet.</p>' })}
       ${panel({ title: lined ? `${plural(lined, 'challenge')} lined up` : 'Challenges', body: upcoming(4) + '<p class="more"><a href="#/fixtures">All fixtures →</a> · <a href="#/results">Results →</a></p>' })}
@@ -583,7 +584,7 @@
       kicker: `<a href="#/">← Ladder</a>`,
       title: esc(p.name),
       cls: 'profile',
-      tools: `<div class="big-rank${p.rank ? '' : ' off'}"><span>${p.rank ? `#${p.rank}` : 'Off'}</span><small>${p.rank ? moveTag(p.rank, p.rank30, 'in 30 days') + ' 30 days' : 'the ladder'}</small></div>`,
+      tools: `<div class="big-rank${p.rank ? '' : ' off'}"><span>${p.rank ? `#${p.rank}` : 'Off'}</span><small>${p.rank ? moveTag(p.mv30) + ' 30 days' : 'the ladder'}</small></div>`,
       body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${p.member ? 'Claremont member' : 'Visitor'}</span>${p.joined && p.joined > D.today ? `<span class="muted">joins ${shortDate(p.joined)}</span>` : D.startsOn ? `<span class="muted">starts ${shortDate(D.startsOn)}</span>` : !p.rank ? '<span class="muted">not on the ladder at the moment</span>' : p.joined ? `<span class="muted">on the ladder since ${shortDate(p.joined)}</span>` : ''}</div>
         ${p.frozen ? `<div class="banner frozen">❄ <b>${esc(p.frozen.label)}</b>${p.frozen.until ? ` until ${fmtDate(p.frozen.until)}` : ' (open-ended)'}. ${p.frozen.canIssue ? "Can't be challenged, but can still challenge." : "Can't be challenged or challenge."}${['injury', 'illness'].includes(p.frozen.reason) ? ' Injury breaks over 2 weeks cost places.' : ''}</div>` : ''}
         ${p.placementDue ? '<div class="banner new">New to the ladder: placement match due (one challenge, capped at #2, approved by the Director).</div>' : ''}
@@ -609,7 +610,7 @@
     { key: 'wins', label: 'Most wins', note: 'Ladder wins, walkovers included.', min: s => s.wins + s.fw > 0, value: s => s.wins + s.fw, show: s => s.wins + s.fw, sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
     { key: 'win-rate', label: 'Win rate', note: 'At least 3 results.', min: s => s.wins + s.losses + s.fw + s.fl >= 3, value: s => s.winRate, show: s => pct(s.winRate), sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
     { key: 'form', label: 'Form', note: 'Last five results, the most recent weighted most.', min: s => s.form.length > 0, value: s => s.form.reduce((t, r, i) => t + (r === 'W' ? i + 1 : 0), 0) + s.form.length / 100, show: s => formDots(s.form), sub: () => '' },
-    { key: 'climbers', label: 'Climbers', note: 'Places gained over the last 30 days.', min: (s, p) => (p.rank30 || p.rank) > p.rank, value: (s, p) => (p.rank30 || p.rank) - p.rank, show: (s, p) => moveTag(p.rank, p.rank30 || p.rank, 'in 30 days'), sub: (s, p) => `#${p.rank30 || p.rank} → #${p.rank}` },
+    { key: 'climbers', label: 'Climbers', note: 'Places won in their own matches over the last 30 days.', min: (s, p) => p.mv30 > 0, value: (s, p) => p.mv30, show: (s, p) => moveTag(p.mv30), sub: () => "" },
     { key: 'giant-killers', label: 'Giant-killers', note: 'Places taken by beating higher-ranked players.', min: s => s.spotsGained > 0, value: s => s.spotsGained, show: s => `+${s.spotsGained}`, sub: s => plural(s.upsets, 'upset') },
     { key: 'active', label: 'Most active', note: 'Matches played in the last 30 days.', min: s => s.recent > 0, value: s => s.recent, show: s => s.recent, sub: s => s.lastPlayed ? `last ${shortDate(s.lastPlayed)}` : '' },
     { key: 'streaks', label: 'Win streaks', note: 'Longest run of wins.', min: s => s.bestStreak > 0, value: s => s.bestStreak + (s.streak > 0 ? 0.5 : 0), show: s => `W${s.bestStreak}`, sub: s => s.streak > 0 ? `on W${s.streak} now` : '' },

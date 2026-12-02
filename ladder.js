@@ -654,6 +654,7 @@ function build(tabs, today, opts = {}) {
         record.get(m.l).push({ date: d, kind: 'forfeit', text: `Forfeited to ${nm(m.w)}` });
         if (run >= settings.forfeitsInARow) {
           const moved = moveDown(m.l, settings.forfeitPenaltySpots);
+          m.penalty = moved; // counts against the loser's own 30-day change (stats: mv30)
           forfeitRun.set(m.l, 0);
           record.get(m.l).push({ date: d, kind: 'penalty', text: `${settings.forfeitsInARow} forfeits in a row: down ${moved} more` });
           movements.push({ date: d, kind: 'drop', id: m.l, text: `dropped ${moved} (${settings.forfeitsInARow} forfeits in a row)` });
@@ -722,7 +723,7 @@ function build(tabs, today, opts = {}) {
 function playerStats(players, matches, history, ladder, today) {
   const out = new Map();
   for (const id of players.keys()) {
-    out.set(id, { played: 0, wins: 0, losses: 0, fw: 0, fl: 0, setsW: 0, setsL: 0, gamesW: 0, gamesL: 0, form: [], streak: 0, bestStreak: 0, upsets: 0, spotsGained: 0, recent: 0, lastPlayed: '' });
+    out.set(id, { played: 0, wins: 0, losses: 0, fw: 0, fl: 0, setsW: 0, setsL: 0, gamesW: 0, gamesL: 0, form: [], streak: 0, bestStreak: 0, upsets: 0, spotsGained: 0, recent: 0, lastPlayed: '', mv30: 0 });
   }
   const month = addDays(today, -30);
   const sorted = matches.filter(m => m.counts).sort((a, b) => a.date.localeCompare(b.date) || a.row - b.row);
@@ -741,6 +742,10 @@ function playerStats(players, matches, history, ladder, today) {
       w.gamesW += m.score.gamesW; w.gamesL += m.score.gamesL; l.gamesW += m.score.gamesL; l.gamesL += m.score.gamesW;
     }
     if (m.moved) { w.upsets++; w.spotsGained += m.moved; }
+    // The ladder's ▲▼: places won or lost through a player's own results in the last 30 days. A winner from below
+    // takes the loser's spot (the loser slides one); a forfeit penalty counts too. Places moved because of
+    // others (someone joining above, other players' matches, the Director's moves) don't.
+    if (m.date >= month) { w.mv30 += m.moved || 0; l.mv30 -= (m.moved ? 1 : 0) + (m.penalty || 0); }
   }
   const rankAt = (id, date) => {
     let r = 0;
@@ -824,7 +829,7 @@ function publicView(model, extra = {}) {
     const s = stats.get(p.id);
     out.players[p.key] = {
       name: p.name, club: p.club, member: p.member, // age groups (division()) are dropped for now
-      joined: p.joined, rank: s.rank, bestRank: s.bestRank, startRank: s.startRank, rank7: s.rank7, rank30: s.rank30,
+      joined: p.joined, rank: s.rank, bestRank: s.bestRank, startRank: s.startRank, rank7: s.rank7, rank30: s.rank30, mv30: s.mv30,
       frozen: frozenNow.get(p.id) || null,
       placementDue: model.placementDue.has(p.id) || undefined,
       titleRun: model.titleRun.get(p.id) || 0,

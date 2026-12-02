@@ -267,3 +267,23 @@ test('a new row goes after the last row with anything in it, whatever stray spac
   assert.strictEqual(L.nextFreeRow([head, ['A', 'B'], [], ['C', 'D'], ['  ']]), 5);   // a gap mid-list: after the last real row
   assert.strictEqual(L.nextFreeRow([head]), 2);
 });
+
+test('▲▼ counts only places won or lost in your own matches, over 30 days', () => {
+  const matches = [
+    ['2026-10-05', P(8), P(5), P(8), '6-4 6-4', 'Challenge'], // P8 #8 → #5; P5 slides one; P6, P7 pushed down by others
+    ['2026-10-08', P(6), P(4), P(6), '6-4 6-4', 'Challenge'], // P6 #7 → #4
+  ];
+  const adjustments = [['2026-10-09', P(10), 'Move', 1, 'Seeded']]; // pushes everyone down one: not personal
+  const mv = day => { const s = L.build(tabs({ matches, adjustments }), day).stats; return n => s.get(P(n)).mv30; };
+  const now = mv('2026-10-20');
+  assert.deepStrictEqual([8, 5, 6, 4, 7, 1, 10].map(now), [3, -1, 3, -1, 0, 0, 0]);
+  const later = mv('2026-11-10'); // both matches more than 30 days ago
+  assert.deepStrictEqual([8, 5, 6, 4].map(later), [0, 0, 0, 0]);
+  // A forfeit penalty counts against the player who forfeited.
+  const f = L.build(tabs({ matches: [
+    ['2026-10-05', P(4), P(3), P(4), '', 'Forfeit'],
+    ['2026-10-12', P(6), P(3), P(6), '', 'Forfeit'],
+    ['2026-10-19', P(7), P(3), P(7), '', 'Forfeit'],
+  ] }), '2026-10-25');
+  assert.strictEqual(f.stats.get(P(3)).mv30, -7); // slid one three times, then the penalty: #6 to the bottom (#10)
+});
