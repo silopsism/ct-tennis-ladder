@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-02', title: 'Fixtures show today’s ranks', link: ['#/fixtures', 'Open Fixtures'],
+    text: 'Upcoming fixtures now show each player’s current place on the ladder, updated until the match is played, so someone with two fixtures has the same number on both. Results still show the ranks on the day of the match.' },
   { date: '2026-12-02', title: 'The ▲▼ arrows have a clear meaning', link: ['#/', 'Open the ladder'],
     text: 'They now show the places a player won or lost in his own matches over the last 30 days. Being pushed down because someone joined or climbed above him no longer shows a ▼. Profiles and the Climbers list on Stats use the same count.' },
   { date: '2026-12-02', title: 'Edit a player’s details', link: ['#/admin/players', 'Open Players'],

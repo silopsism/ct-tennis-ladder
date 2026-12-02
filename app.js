@@ -236,7 +236,7 @@
     // A Title Match lined up gets a gold ribbon above the ladder, pointing to its poster on Fixtures.
     const tm = D.fixtures.find(f => confirmed(f) && (f.dRank || P(f.defender).rank) === 1);
     const ribbon = tm ? `<a class="tm-ribbon" href="#/fixtures"><span class="tm-ribbon-k">★ Title Match</span>
-      <span>${esc(P(tm.challenger).name)} <small>#${tm.cRank || P(tm.challenger).rank}</small> v ${esc(P(tm.defender).name)} <small>#1</small></span>
+      <span>${esc(P(tm.challenger).name)} <small>#${P(tm.challenger).rank || '–'}</small> v ${esc(P(tm.defender).name)} <small>#1</small></span>
       <span class="tm-ribbon-when">${tm.matchDate ? fmtDate(tm.matchDate) : 'Date to be confirmed'} →</span></a>` : '';
     main.innerHTML = ribbon + panel({
       title: 'The Ladder',
@@ -304,13 +304,15 @@
   }
   // A Requested challenge waits on the player challenged: a small clock after their name.
   const waiting = name => `<span class="fx-wait" title="Waiting for ${esc(name)} to reply" aria-label="waiting for ${esc(name)} to reply"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="#d9e64a" stroke="#17301f" stroke-width="1.2"/><path d="M8 3.8V8l2.9 1.9" fill="none" stroke="#17301f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`;
+  // Ranks are today's, not the ones when the challenge was entered: two fixtures entered on different days would
+  // otherwise show the same player at two different numbers. (Results keep the ranks at the time of the match.)
   function fixtureCard(f, grouped) {
     const c = P(f.challenger), d = P(f.defender);
     return `<li class="fx ${f.status}">
       <div class="fx-players">
-        <span class="fx-p">${badge(c.club)}<span class="fx-rank">#${f.cRank || c.rank}</span> ${link(f.challenger)}</span>
+        <span class="fx-p">${badge(c.club)}<span class="fx-rank">#${c.rank || '–'}</span> ${link(f.challenger)}</span>
         <span class="v">v</span>
-        <span class="fx-p">${badge(d.club)}<span class="fx-rank">#${f.dRank || d.rank}</span> ${link(f.defender)}${f.status === 'requested' ? waiting(d.name) : ''}</span>
+        <span class="fx-p">${badge(d.club)}<span class="fx-rank">#${d.rank || '–'}</span> ${link(f.defender)}${f.status === 'requested' ? waiting(d.name) : ''}</span>
       </div>
       <div class="fx-when">${fxWhen(f, grouped)}</div>
     </li>`;
