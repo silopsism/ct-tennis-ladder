@@ -176,6 +176,8 @@ h3.sub { font: 700 17px/1.2 var(--serif); color: var(--gold); margin: 26px 0 8px
 .who { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .pl { font: 700 16px/1.25 var(--serif); text-decoration: none; }
 .pl:hover { text-decoration: underline; }
+/* The club tag sits after the name, so names line up whether a player has a club or not. */
+.pl + .badge { margin-left: 8px; vertical-align: middle; }
 .tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 .tags:empty { display: none; }
 .wl { font-weight: 600; white-space: nowrap; }
@@ -418,7 +420,7 @@ h3.stage-finalising, h3.stage-requested { color: var(--ink); }
 .h2h { width: 100%; border-collapse: collapse; font-size: 14px; }
 .h2h th { text-align: left; font-size: 12.5px; color: var(--muted); font-weight: 500; padding: 6px 4px; border-bottom: 1px solid var(--line); }
 .h2h td { padding: 7px 4px; border-bottom: 1px solid var(--line); }
-.h2h td .badge { vertical-align: middle; margin-right: 8px; }
+.h2h td .badge { vertical-align: middle; margin-left: 8px; }
 .h2h .pl { font-size: 15px; }
 .record { list-style: none; margin: 0; padding: 0; font-size: 14px; }
 .record li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }

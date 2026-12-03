@@ -189,7 +189,7 @@
         can?.ok ? challengeBall(k, can.why) : '',
       ].join('');
       return `<li class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}"><a href="#/p/${k}">
-        <span class="rank r${p.rank}">${p.rank}</span>${moveTag(p.mv30)}${badge(p.club)}<span class="nm">${esc(p.name)}</span>${marks}</a></li>`;
+        <span class="rank r${p.rank}">${p.rank}</span>${moveTag(p.mv30)}<span class="nm">${esc(p.name)}</span>${badge(p.club)}${marks}</a></li>`;
     }).join('');
     // Form and W–L only once there's a ladder result to show: until then every row would read 0–0.
     const played = D.matches.some(m => m.counts);
@@ -207,7 +207,7 @@
       return `<tr class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}" data-href="#/p/${k}">
         <td class="rank r${p.rank}">${p.rank}</td>
         <td class="mvc">${moveTag(p.mv30)}</td>
-        <td><div class="who">${badge(p.club)}<div>${link(k)}${k === me ? ' <span class="you">you</span>' : ''}<div class="tags">${tags}</div></div></div></td>
+        <td><div class="who"><div>${link(k)}${badge(p.club)}${k === me ? ' <span class="you">you</span>' : ''}<div class="tags">${tags}</div></div></div></td>
         ${played ? `<td class="hide-sm">${formDots(s.form)}</td>
         <td class="num wl">${s.wins + s.fw}–${s.losses + s.fl}</td>` : ''}
         <td class="cc">${can?.ok ? challengeBall(k, can.why, 'a') : ''}</td>
@@ -310,9 +310,9 @@
     const c = P(f.challenger), d = P(f.defender);
     return `<li class="fx ${f.status}">
       <div class="fx-players">
-        <span class="fx-p">${badge(c.club)}<span class="fx-rank">#${c.rank || '–'}</span> ${link(f.challenger)}</span>
+        <span class="fx-p"><span class="fx-rank">#${c.rank || '–'}</span> ${link(f.challenger)}${badge(c.club)}</span>
         <span class="v">v</span>
-        <span class="fx-p">${badge(d.club)}<span class="fx-rank">#${d.rank || '–'}</span> ${link(f.defender)}${f.status === 'requested' ? waiting(d.name) : ''}</span>
+        <span class="fx-p"><span class="fx-rank">#${d.rank || '–'}</span> ${link(f.defender)}${badge(d.club)}${f.status === 'requested' ? waiting(d.name) : ''}</span>
       </div>
       <div class="fx-when">${fxWhen(f, grouped)}</div>
     </li>`;
@@ -599,7 +599,7 @@
         ${rankChart(p)}
         <h3 class="sub">Matches</h3>
         ${mine.length ? `<ul class="results">${mine.slice((page - 1) * per, page * per).map(m => resultRow(m, k)).join('')}</ul>${pager(`#/p/${k}`, page, pages)}` : `<p class="empty">No matches yet. Record, win rate and streaks appear here after ${esc(p.name.split(' ')[0])}'s first result.</p>`}
-        ${h2h.size ? `<h3 class="sub">Head to head</h3><table class="h2h"><thead><tr><th>Opponent</th><th class="num">W–L</th><th class="num">Last</th></tr></thead><tbody>${[...h2h].sort((a, b) => b[1].last.localeCompare(a[1].last)).map(([o, e]) => `<tr><td>${badge(P(o).club)} ${link(o)}</td><td class="num">${e.w}–${e.l}</td><td class="num">${shortDate(e.last)}</td></tr>`).join('')}</tbody></table>` : ''}
+        ${h2h.size ? `<h3 class="sub">Head to head</h3><table class="h2h"><thead><tr><th>Opponent</th><th class="num">W–L</th><th class="num">Last</th></tr></thead><tbody>${[...h2h].sort((a, b) => b[1].last.localeCompare(a[1].last)).map(([o, e]) => `<tr><td>${link(o)}${badge(P(o).club)}</td><td class="num">${e.w}–${e.l}</td><td class="num">${shortDate(e.last)}</td></tr>`).join('')}</tbody></table>` : ''}
         <h3 class="sub">Ladder record</h3>
         ${record.length ? `<ul class="record">${record.map(e => `<li class="${e.kind}"><span class="when">${shortDate(e.date)}</span><span class="chip">${kinds[e.kind] || 'Note'}</span> ${esc(e.text)}</li>`).join('')}</ul>` : '<p class="empty">Clean record: no forfeits or penalties.</p>'}
         ${profileFoot(k, p)}`,
@@ -630,7 +630,7 @@
     const body = rows.map(([k, p], i) => {
       const v = t.value(p.stats, p);
       if (v !== prev) { pos = i + 1; prev = v; }
-      return `<tr data-href="#/p/${k}"><td class="rank">${pos}</td><td><div class="who">${badge(p.club)}<div>${link(k)}</div></div></td>
+      return `<tr data-href="#/p/${k}"><td class="rank">${pos}</td><td><div class="who"><div>${link(k)}${badge(p.club)}</div></div></td>
         <td class="num big">${t.show(p.stats, p)}</td><td class="num sub hide-sm">${t.sub(p.stats, p)}</td><td class="num">#${p.rank}</td></tr>`;
     }).join('');
     const sel = (id, label, opts, val) => `<label class="flt"><span>${label}</span><select id="${id}"><option value="">All</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;

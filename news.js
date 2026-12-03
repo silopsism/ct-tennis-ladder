@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-03', title: 'Club tags after the names', link: ['#/', 'Open the ladder'],
+    text: 'The small club tag (CLA, CB and so on) now comes after each player’s name, on the ladder, Fixtures, Stats and profiles. Names line up in a neat column, even for a player with no club.' },
   { date: '2026-12-02', title: 'How it works is just your words', link: ['#/rules/how-it-works', 'Open How it works'],
     text: 'The “Ask about the rules” box is no longer on the How it works page. It’s still at the top of the Rules page.' },
   { date: '2026-12-02', title: 'Fixtures show today’s ranks', link: ['#/fixtures', 'Open Fixtures'],
