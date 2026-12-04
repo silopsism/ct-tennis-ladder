@@ -120,7 +120,7 @@
     const nav = r.page === 'rules' && r.arg === 'how-it-works' ? 'how' : { p: 'ladder', admin: '', checks: '', badges: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
     showNavItem();
-    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, admin, checks: oldChecks, me: mePage, badges: badgesPage };
+    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
@@ -1283,16 +1283,31 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const res = await fetch(`/api/me/${encodeURIComponent(r.arg)}`);
     const d = await res.json();
     if (!res.ok) { main.innerHTML = panel({ kicker: 'Your page', title: 'Link not working', body: `<p class="empty">${esc(d.error)}</p>` }); return; }
+    // This device remembers the link, so #/my (the address in the players' WhatsApp messages) and the ladder's
+    // "Your ladder page" button open it without hunting for the message.
+    store.set('ladder-link', JSON.stringify({ code: r.arg, key: d.key }));
+    if (D.players[d.key] && me !== d.key) { me = d.key; store.set('ladder-me', me); }
     if (d.play) {
       // Suggestions and challenge checks read the public ladder: make sure it's this minute's.
       try { const lr = await fetch('/api/ladder?fresh', { cache: 'no-store' }); if (lr.ok) D = await lr.json(); } catch { /* keep the one we have */ }
-      // This device remembers the link, so the ladder can offer "Your ladder page" without the WhatsApp message.
-      store.set('ladder-link', JSON.stringify({ code: r.arg, key: d.key }));
-      if (D.players[d.key] && me !== d.key) { me = d.key; store.set('ladder-me', me); }
     }
     main.innerHTML = `${d.play ? '<div id="play"></div>' : ''}<div id="pf-wrap"></div>`;
     if (d.play) playSection($('#play'), d, r.arg);
     profileSection($('#pf-wrap'), d, r.arg);
+  }
+
+  // #/my: the player's own page, on a phone where they've opened their personal link before. It's the address the
+  // online-challenge WhatsApp messages give, as a message can't carry the other player's own link.
+  function myLinkPage() {
+    let l = null;
+    try { l = JSON.parse(store.get('ladder-link') || 'null'); } catch { /* an old value */ }
+    if (l && l.code) { location.replace(`#/me/${encodeURIComponent(l.code)}`); return; }
+    main.innerHTML = panel({
+      kicker: 'Your ladder page', title: 'Open your personal link', cls: 'paper',
+      body: `<p>Your ladder page opens from the personal link ${esc(first())} sent you on WhatsApp. Find that message and tap the link. After that, this address takes you straight to your page on this phone.</p>
+        <p>Can't find it, or it says it isn't valid any more?</p>
+        <p class="btns"><a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, please could you send me my ladder link?`)}">Ask ${esc(first())} for your link</a></p>`,
+    });
   }
 
   function profileSection(box, d, code) {

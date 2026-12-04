@@ -672,8 +672,9 @@ async function playAction(req, res, code, action) {
   const director = String(s.director || 'the Ladder Director').split(' ')[0];
   const cols = Bookings.columns((d.tabs.Fixtures || [])[0]);
   const list = Bookings.fixtures(d.tabs, d.model);
-  const site = `${siteURL(req)}/#/fixtures`;
-  const linkNote = `Reply with your own ladder link (ask ${director} if you haven't got it).`;
+  // A message can't carry the other player's own link (the sender would have it), so it gives #/my: their page on
+  // any phone where they've opened their link before, and a way to ask for it where they haven't.
+  const myPageURL = `${siteURL(req)}/#/my`;
   const fail = msg => send(res, 400, { error: msg });
   const cellsFor = (f, vals) => Object.entries(vals).filter(([c]) => cols[c] >= 0).map(([c, value]) => ({ tab: 'Fixtures', row: f.row, col: cols[c], value }));
   // whatsapp: a message ready to send (to: whose chat it's for, as the button says).
@@ -704,7 +705,7 @@ async function playAction(req, res, code, action) {
     put('type', type); put('notes', md.test ? 'Test of online challenges: not a ladder match' : 'Made on the site');
     await appendRow('Fixtures', row);
     bookings.log(fid, p.id, `challenged ${them.id}`);
-    return done(waTo(them, `Hi ${tidy(them.first)}, I've challenged you on the ${s.ladderName}${md.test ? ' (a test of online challenges, not a real match)' : ''}. Please offer me a few times to play. ${linkNote}\n${site}`), `You've challenged ${them.name}.`, them.name);
+    return done(waTo(them, `Hi ${tidy(them.first)}, I've challenged you on the ${s.ladderName}${md.test ? ' (a test of online challenges, not a real match)' : ''}. Please offer me some times on your ladder page:\n${myPageURL}`), `You've challenged ${them.name}.`, them.name);
   }
 
   const f = list.find(x => x.id === String(body.id || ''));
@@ -724,7 +725,7 @@ async function playAction(req, res, code, action) {
     bookings.log(f.id, p.id, `offered ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')} (${format})`);
     if (f.status === 'requested') await writeCells(cellsFor(f, { status: 'Finalising' }));
     const when = r.slots.map(x => `• ${x.date} at ${x.time}, ${x.venue}`).join('\n');
-    return done(waTo(otherP, `Hi ${firstOf(other)}, here are some times for our ladder match (3rd set: ${format}):\n${when}\nPick one with your ladder link (ask ${director} if you haven't got it).\n${site}`), `Times sent to ${nm(other)}.`, nm(other));
+    return done(waTo(otherP, `Hi ${firstOf(other)}, I've offered some times for our ladder match (3rd set: ${format}):\n${when}\nPick one on your ladder page:\n${myPageURL}`), `Times sent to ${nm(other)}.`, nm(other));
   }
 
   if (action === 'accept') {
@@ -759,7 +760,7 @@ async function playAction(req, res, code, action) {
     if (sc.error) return fail(sc.error);
     bookings.report(f.id, p.id, winner.id, sc.score, date);
     bookings.log(f.id, p.id, `entered ${winner.id} won ${sc.score} on ${date}`);
-    return done(waTo(otherP, `Hi ${firstOf(other)}, I've entered our ladder result: ${winner.name} won ${sc.score}. Please confirm it with your ladder link (ask ${director} if you haven't got it).\n${site}`), `Result sent to ${nm(other)} to confirm.`, nm(other));
+    return done(waTo(otherP, `Hi ${firstOf(other)}, I've entered our ladder result: ${winner.name} won ${sc.score}. Please confirm it on your ladder page:\n${myPageURL}`), `Result sent to ${nm(other)} to confirm.`, nm(other));
   }
 
   if (action === 'confirm') {

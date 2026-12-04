@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-04', title: 'Challenge messages open the player’s own page',
+    text: 'The WhatsApp messages players send each other after a challenge, an offer of times or a result now end with challengersladder.co.za/#/my instead of the Fixtures page. On a phone where that player has opened his personal link before, it opens straight on his own ladder page. If he hasn’t, it tells him to find the link you sent him, with a button to ask you for it.' },
   { date: '2026-12-04', title: 'Try online challenges (only you and David for now)', link: ['#/admin/profiles', 'Open Profiles'],
     text: 'Your personal link now opens your own ladder page. From it you can challenge, offer times and pick one, enter a result and confirm the other player’s, and see suggested opponents with the reasons. While it’s being tested only you and David can use it, and only with each other: your test challenges go into the Fixtures tab as Type “Test”, and nothing else on the site counts or shows them. If you haven’t got your link, send yourself one from Profiles. When you’re happy, change the Settings tab’s “Online Challenges” to On and every player can use their link.' },
   { date: '2026-12-03', title: 'Club tags after the names', link: ['#/', 'Open the ladder'],
