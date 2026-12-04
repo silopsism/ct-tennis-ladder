@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-04', title: 'Dates the site writes are real dates',
+    text: 'When the site adds or changes a row in the sheet (a challenge, a booking, a new player), its dates now go in as proper dates, shown 2026-12-04 like yours, instead of as text. A new row also takes the formatting of the row above it.' },
   { date: '2026-12-04', title: 'Suggested challenges: always up to three',
     text: 'A player’s ladder page suggests up to three opponents, best first. If fewer than three can be challenged today, the rest are the next players he can challenge, soonest first, each with the date (“You can challenge from Fri 11 Dec”) and what’s stopping it today: a freeze, a match already lined up, one challenge a week or the rematch cooldown. Players he’s already arranging a challenge with aren’t suggested.' },
   { date: '2026-12-04', title: 'A challenge comes with times',

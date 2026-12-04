@@ -184,6 +184,18 @@ async function formulaColumns(title) {
   const r = await sheetsCall(`/values/${encodeURIComponent(`'${title.replace(/'/g, "''")}'!1:1`)}?valueRenderOption=FORMULA`);
   return new Set(((r.values || [])[0] || []).map((v, i) => String(v).startsWith('=') ? i : -1).filter(i => i >= 0));
 }
+// A date the site writes ("2026-12-04") goes in as a real date, like the Director's own: the day number Sheets
+// counts from 30 Dec 1899, shown as yyyy-mm-dd. As text it would sit left-aligned and sort as text.
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const sheetDay = v => {
+  if (!ISO_DAY.test(String(v))) return v;
+  const t = Date.parse(`${v}T00:00:00Z`);
+  return isNaN(t) ? v : Math.round((t - Date.UTC(1899, 11, 30)) / 864e5);
+};
+const dayFormat = (sheetId, row, col) => ({ repeatCell: {
+  range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: col, endColumnIndex: col + 1 },
+  cell: { userEnteredFormat: { numberFormat: { type: 'DATE', pattern: 'yyyy-mm-dd' } } }, fields: 'userEnteredFormat.numberFormat',
+} });
 async function appendRow(tabName, values) {
   if (source === 'local') {
     const file = path.join(DATA_DIR, `${tabName}.csv`), text = fs.readFileSync(file, 'utf8');
@@ -205,7 +217,15 @@ async function appendRow(tabName, values) {
   }
   const computed = await formulaColumns(tab.title);
   const send = values.map((v, i) => computed.has(i) ? null : v); // null: Google leaves that cell as it is
-  await call(`${api}/values/${a1(`A${row}`)}?valueInputOption=RAW`, { method: 'PUT', body: JSON.stringify({ values: [send] }) });
+  // The new row looks like the one above it (alignment, text and date columns), and its dates are real dates.
+  const fmt = [];
+  if (row > 2) {
+    const span = r => ({ sheetId: tab.sheetId, startRowIndex: r - 1, endRowIndex: r, startColumnIndex: 0, endColumnIndex: values.length });
+    fmt.push({ copyPaste: { source: span(row - 1), destination: span(row), pasteType: 'PASTE_FORMAT' } });
+  }
+  send.forEach((v, i) => { if (v !== null && sheetDay(v) !== v) fmt.push(dayFormat(tab.sheetId, row, i)); });
+  if (fmt.length) await call(`${api}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests: fmt }) });
+  await call(`${api}/values/${a1(`A${row}`)}?valueInputOption=RAW`, { method: 'PUT', body: JSON.stringify({ values: [send.map(v => v === null ? null : sheetDay(v))] }) });
   const back = ((await call(`${api}/values/${a1(`A${row}:ZZ${row}`)}`)).values || [[]])[0] || [];
   if (send.some((v, i) => v !== null && String(v) !== '' && String(back[i] ?? '').trim() !== String(v).trim())) {
     throw new Error(`The new row (row ${row} of the ${tab.title} tab) didn't read back as written: check it in the sheet.`);
@@ -330,9 +350,9 @@ async function writeCells(cells) {
     }
     return;
   }
-  const meta = await sheetsCall('?fields=sheets.properties.title');
-  const titles = new Map(meta.sheets.map(x => [x.properties.title.trim().toLowerCase(), x.properties.title]));
-  const title = tab => titles.get(tab.toLowerCase()) || tab;
+  const meta = await sheetsCall('?fields=sheets.properties(sheetId,title)');
+  const titles = new Map(meta.sheets.map(x => [x.properties.title.trim().toLowerCase(), x.properties]));
+  const title = tab => (titles.get(tab.toLowerCase()) || { title: tab }).title;
   const keep = [];
   for (const tab of new Set(cells.map(c => c.tab))) {
     const computed = await formulaColumns(title(tab));
@@ -340,8 +360,13 @@ async function writeCells(cells) {
   }
   if (!keep.length) return;
   const range = c => `'${title(c.tab).replace(/'/g, "''")}'!${colLetter(c.col)}${c.row}`;
+  // Dates go in as real dates (see sheetDay), formatted first so they show as yyyy-mm-dd.
+  const days = keep.filter(c => sheetDay(c.value) !== c.value && titles.get(c.tab.toLowerCase()));
+  if (days.length) {
+    await sheetsCall(':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: days.map(c => dayFormat(titles.get(c.tab.toLowerCase()).sheetId, c.row, c.col)) }) });
+  }
   await sheetsCall('/values:batchUpdate', {
-    method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: keep.map(c => ({ range: range(c), values: [[c.value]] })) }),
+    method: 'POST', body: JSON.stringify({ valueInputOption: 'RAW', data: keep.map(c => ({ range: range(c), values: [[sheetDay(c.value)]] })) }),
   });
 }
 
