@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-04', title: 'A challenge comes with times',
+    text: 'On a player’s ladder page, Challenge now opens a short form right there: up to three days, times and venues, and the 3rd-set format. One tap sends the challenge with those times, and the WhatsApp message lists them, so the other player just picks one to book it (or offers others). Someone you already have a challenge with no longer shows a Challenge button.' },
   { date: '2026-12-04', title: 'Challenge messages open the player’s own page',
     text: 'The WhatsApp messages players send each other after a challenge, an offer of times or a result now end with challengersladder.co.za/#/my instead of the Fixtures page. On a phone where that player has opened his personal link before, it opens straight on his own ladder page. If he hasn’t, it tells him to find the link you sent him, with a button to ask you for it.' },
   { date: '2026-12-04', title: 'Try online challenges (only you and David for now)', link: ['#/admin/profiles', 'Open Profiles'],

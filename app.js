@@ -1383,20 +1383,30 @@ To: `)}">Ask for a freeze</a></p></div>`;
     return `<a class="btn ghost small-btn" download="ladder-match.ics" href="data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}">Add to my calendar</a>`;
   }
 
-  function offerForm(c, play) {
-    const venues = `<datalist id="pl-venues-${esc(c.id)}">${play.venues.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
+  // Up to three times and venues, and the 3rd-set format: for offering times, or for making a challenge with them.
+  function timesForm(play, o) {
+    const uid = esc(o.uid);
+    const venues = `<datalist id="pl-venues-${uid}">${play.venues.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
     const row = i => `<div class="pl-slot">
-        <label class="pf-field"><span>Day ${i + 1}</span><input type="date" name="date${i}" min="${play.today}"${c.deadline ? ` max="${c.deadline}"` : ''}></label>
+        <label class="pf-field"><span>Day ${i + 1}</span><input type="date" name="date${i}" min="${play.today}"${o.deadline ? ` max="${o.deadline}"` : ''}></label>
         <label class="pf-field"><span>Time</span><input type="time" name="time${i}" step="900"></label>
-        <label class="pf-field"><span>Venue</span><input name="venue${i}" list="pl-venues-${esc(c.id)}" maxlength="60" value="${i === 0 ? esc(c.venue || D.settings.homeClub || '') : ''}"></label>
+        <label class="pf-field"><span>Venue</span><input name="venue${i}" list="pl-venues-${uid}" maxlength="60" value="${i === 0 ? esc(o.venue || D.settings.homeClub || '') : ''}"></label>
       </div>`;
-    return `<form class="pl-form" data-pl-form="offer" data-id="${esc(c.id)}">
-      <p class="small muted">Offer up to three times${c.deadline ? `, up to ${fmtDate(c.deadline)}` : ''}. ${esc(P(c.you === 'challenger' ? c.defender : c.challenger).name)} picks one. A venue left blank is the same as the one above.</p>
+    return `<form class="pl-form" data-pl-form="${o.kind}" ${o.attrs}>
+      ${o.lead || ''}<p class="small muted">Offer up to three times${o.deadline ? `, up to ${fmtDate(o.deadline)}` : ''}. ${esc(o.who)} picks one. A venue left blank is the same as the one above.</p>
       ${[0, 1, 2].map(row).join('')}${venues}
-      <label class="pf-field pl-format"><span>3rd set</span><select name="format"><option value="">Pick…</option>${play.formats.map(f => `<option${f === c.format ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
-      <p><button class="btn" type="submit">Send these times</button></p>
+      <label class="pf-field pl-format"><span>3rd set</span><select name="format"><option value="">Pick…</option>${play.formats.map(f => `<option${f === o.format ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+      <p class="btns"><button class="btn" type="submit">${o.button}</button>${o.cancel ? ' <button type="button" class="btn ghost" data-pl="cancel">Cancel</button>' : ''}</p>
     </form>`;
   }
+  const offerForm = (c, play) => timesForm(play, {
+    kind: 'offer', uid: c.id, attrs: `data-id="${esc(c.id)}"`, deadline: c.deadline, venue: c.venue, format: c.format,
+    who: P(c.you === 'challenger' ? c.defender : c.challenger).name, button: 'Send these times',
+  });
+  const challengeForm = (k, play) => timesForm(play, {
+    kind: 'challenge', uid: `new-${k}`, attrs: `data-opp="${esc(k)}"`, deadline: play.newDeadline, who: P(k).name, cancel: true,
+    lead: `<p><b>Challenge ${esc(P(k).name)}${play.mode === 'test' ? ' (a test: it won’t count)' : ''}</b></p>`, button: 'Send the challenge',
+  });
 
   function resultForm(c, play) {
     const opp = c.you === 'challenger' ? c.defender : c.challenger;
@@ -1444,7 +1454,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const of = c.offers;
       if (c.deadline) body += `<p class="small muted">To be played by ${fmtDate(c.deadline)}.</p>`;
       if (of && !of.byYou) {
-        body += `<form class="pl-form" data-pl-form="accept" data-id="${esc(c.id)}"><p><b>${on} offered these times</b> (3rd set: ${esc(of.format)}). Pick one to book it:</p>
+        body += `<form class="pl-form" data-pl-form="accept" data-id="${esc(c.id)}"><p><b>${c.you === 'defender' ? `${on} has challenged you and offered these times` : `${on} offered these times`}</b> (3rd set: ${esc(of.format)}). Pick one to book it:</p>
           <div class="pl-picks">${of.slots.map((s, i) => `<label class="pl-pick"><input type="radio" name="slot" value="${i}"${s.date < play.today ? ' disabled' : ''}> ${slotText(s)}</label>`).join('')}</div>
           <p><button class="btn" type="submit">Book this time</button></p></form>
           <details class="pl-more"><summary>None of these work? Offer other times</summary>${offerForm(c, play)}</details>`;
@@ -1470,7 +1480,10 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const all = test || D.startsOn ? [] : D.ladder.filter(k => k !== play.me && canChallenge(play.me, k).ok);
     const above = P(play.me).rank > 1 ? D.ladder[P(play.me).rank - 2] : '';
     const blocked = !test && !sugg.length && above ? canChallenge(play.me, above).why : '';
-    const chBtn = (k, label = 'Challenge') => `<button type="button" class="btn small-btn" data-pl="challenge" data-opp="${esc(k)}" data-name="${esc(P(k).name)}">${label}</button>`;
+    // Nobody gets a second challenge button for someone they're already playing or arranging with.
+    const openWith = new Set(mine.map(c => (c.you === 'challenger' ? c.defender : c.challenger)));
+    const chBtn = (k, label = 'Challenge') => openWith.has(k) ? '<span class="small muted">Challenge open, see above</span>'
+      : `<button type="button" class="btn small-btn" data-pl="challenge" data-opp="${esc(k)}">${label}</button>`;
     const suggCard = s => `<li class="pl-sugg">
         <div class="pl-head"><span class="pl-who">${link(s.key)} <span class="fx-rank">#${s.rank}</span>${badge(P(s.key).club)}</span>
           <span class="pl-climb">${s.title ? 'Title Match' : `Win: up ${plural(s.climb, 'place')} to #${s.rank}`}</span></div>
@@ -1492,7 +1505,20 @@ To: `)}">Ask for a freeze</a></p></div>`;
         ${all.length > sugg.length ? `<details class="pl-more"><summary>Everyone you can challenge (${all.length})</summary><ul class="pl-testers">${all.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank}</span> ${chBtn(k)}</li>`).join('')}</ul></details>` : ''}
         <p class="pf-error" id="pl-error" hidden></p>`,
     });
-    const showErr = t => { const el = $('#pl-error'); el.textContent = t; el.hidden = !t; if (t) el.scrollIntoView({ block: 'nearest' }); };
+    // An error shows under the button that caused it (else at the bottom), so it's seen where the player is looking.
+    const showErr = (t, near) => {
+      const el = $('#pl-error');
+      if (near) near.after(el);
+      el.textContent = t; el.hidden = !t;
+      if (t) el.scrollIntoView({ block: 'nearest' });
+    };
+    const closeChallenge = f => {
+      const b = box.querySelector(`[data-pl="challenge"][data-opp="${CSS.escape(f.dataset.opp)}"]`);
+      if (b) b.hidden = false;
+      const err = $('#pl-error');
+      if (f.contains(err)) { err.hidden = true; f.after(err); }
+      f.remove();
+    };
     const act = async (action, payload, btn) => {
       showErr('');
       const was = btn && btn.textContent;
@@ -1505,7 +1531,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         playSection(box, { ...d, play: out.play }, code, out);
         box.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (err) {
-        showErr(err instanceof TypeError ? "That didn't go through: check your connection and try again." : err.message || "That didn't work. Try again.");
+        showErr(err instanceof TypeError ? "That didn't go through: check your connection and try again." : err.message || "That didn't work. Try again.", btn && (btn.closest('p') || btn));
         if (btn) { btn.disabled = false; btn.textContent = was; }
       }
     };
@@ -1514,8 +1540,16 @@ To: `)}">Ask for a freeze</a></p></div>`;
       if (!b) return;
       const a = b.dataset.pl;
       if (a === 'challenge') {
-        if (!confirm(`Challenge ${b.dataset.name}${test ? ' (a test: it won’t count)' : ''}? It goes into the Fixtures tab straight away, and you'll get a WhatsApp message to send them.`)) return;
-        act('challenge', { opponent: b.dataset.opp }, b);
+        // The times form opens in place; sending it makes the challenge.
+        box.querySelectorAll('[data-pl-form="challenge"]').forEach(closeChallenge);
+        b.hidden = true;
+        const at = b.closest('p') || b;
+        at.insertAdjacentHTML('afterend', challengeForm(b.dataset.opp, play));
+        const f = at.nextElementSibling;
+        f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        f.querySelector('input').focus({ preventScroll: true });
+      } else if (a === 'cancel') {
+        closeChallenge(b.closest('form'));
       } else if (a === 'withdraw') {
         if (confirm('Withdraw this challenge? It will be marked Cancelled.')) act('withdraw', { id: b.dataset.id }, b);
       } else if (a === 'confirm') {
@@ -1531,16 +1565,17 @@ To: `)}">Ask for a freeze</a></p></div>`;
       e.preventDefault();
       const v = new FormData(f), id = f.dataset.id, btn = f.querySelector('button[type=submit]');
       const kind = f.dataset.plForm;
-      if (kind === 'offer') {
+      if (kind === 'offer' || kind === 'challenge') {
         const slots = [0, 1, 2].map(i => ({ date: v.get(`date${i}`), time: v.get(`time${i}`), venue: String(v.get(`venue${i}`) || '').trim() })).filter(s => s.date || s.time);
         // A venue left blank on a later time is the same as the one above it.
         slots.forEach((s, i) => { if (!s.venue && i) s.venue = slots[i - 1].venue; });
-        act('offer', { id, slots, format: v.get('format') }, btn);
+        if (kind === 'challenge') act('challenge', { opponent: f.dataset.opp, slots, format: v.get('format') }, btn);
+        else act('offer', { id, slots, format: v.get('format') }, btn);
       } else if (kind === 'accept') {
-        if (v.get('slot') === null) { showErr('Pick one of the times.'); return; }
+        if (v.get('slot') === null) { showErr('Pick one of the times.', btn.closest('p')); return; }
         act('accept', { id, slot: +v.get('slot') }, btn);
       } else if (kind === 'report') {
-        if (!v.get('winner')) { showErr('Pick who won.'); return; }
+        if (!v.get('winner')) { showErr('Pick who won.', btn.closest('p')); return; }
         act('report', { id, winner: v.get('winner'), score: v.get('score'), date: v.get('date') }, btn);
       }
     };

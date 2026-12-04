@@ -628,6 +628,12 @@ const OPEN = ['requested', 'finalising', 'confirmed', 'rain'];
 const deadlineOf = (f, s) => f.status === 'rain' && f.matchDate ? Ladder.addDays(f.matchDate, s.rainWindowDays) : f.opened ? Ladder.addDays(f.opened, s.matchWindowDays) : '';
 // A WhatsApp message to a player: to their number when the Players tab has one, else WhatsApp asks which chat.
 const waTo = (p, text) => `https://wa.me/${waNumber(TEST_WHATSAPP || (p && p.phone) || '')}?text=${encodeURIComponent(text)}`;
+// "Thu 10 Dec" from 2026-12-10, and offered times as lines for a message.
+const dayText = iso => {
+  const t = new Date(`${iso}T12:00:00Z`);
+  return isNaN(t) ? iso : `${'Sun Mon Tue Wed Thu Fri Sat'.split(' ')[t.getUTCDay()]} ${t.getUTCDate()} ${'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')[t.getUTCMonth()]}`;
+};
+const slotLines = slots => slots.map(x => `• ${dayText(x.date)} at ${x.time}, ${x.venue}`).join('\n');
 
 // What a player's own page shows: their challenges with what's being agreed, and who they can test with.
 function playState(d, p) {
@@ -650,6 +656,7 @@ function playState(d, p) {
   const venues = [...new Set([d.model.settings.homeClub, ...list.map(f => f.venue)].map(v => String(v || '').trim()).filter(Boolean))].slice(0, 12);
   return {
     mode: md.test ? 'test' : 'on', me: p.key, mine, venues, formats: Bookings.FORMATS, today: d.day,
+    newDeadline: Ladder.addDays(d.day, d.model.settings.matchWindowDays), // the last day for a challenge made today
     testers: md.test ? [...md.testers].filter(id => id !== p.id && d.model.players.get(id)).map(k) : undefined,
     canWrite: canAddPlayers,
   };
@@ -697,15 +704,23 @@ async function playAction(req, res, code, action) {
       if (!c.ok) return fail(`You can't challenge ${them.name}: ${c.why}.`);
       if (c.placement) type = 'Placement';
     }
+    // A challenge comes with the challenger's times, so the other player can book it in one tap.
+    const r = Bookings.checkSlots(body.slots, d.day, Ladder.addDays(d.day, s.matchWindowDays));
+    if (r.error) return fail(r.error);
+    const format = String(body.format || '');
+    if (!Bookings.FORMATS.includes(format)) return fail('Pick the 3rd-set format.');
     const fid = Bookings.nextId(d.tabs);
     const head = (d.tabs.Fixtures || [])[0] || [];
     const row = head.map(() => '');
     const put = (c, v) => { if (cols[c] >= 0) row[cols[c]] = v; };
-    put('id', fid); put('opened', d.day); put('p1', Bookings.fullName(p)); put('p2', Bookings.fullName(them)); put('status', 'Requested');
+    put('id', fid); put('opened', d.day); put('p1', Bookings.fullName(p)); put('p2', Bookings.fullName(them)); put('status', 'Finalising');
     put('type', type); put('notes', md.test ? 'Test of online challenges: not a ladder match' : 'Made on the site');
     await appendRow('Fixtures', row);
-    bookings.log(fid, p.id, `challenged ${them.id}`);
-    return done(waTo(them, `Hi ${tidy(them.first)}, I've challenged you on the ${s.ladderName}${md.test ? ' (a test of online challenges, not a real match)' : ''}. Please offer me some times on your ladder page:\n${myPageURL}`), `You've challenged ${them.name}.`, them.name);
+    bookings.settle(fid); // anything left from a deleted row that had the same ID
+    bookings.offer(fid, p.id, r.slots, format);
+    bookings.log(fid, p.id, `challenged ${them.id}, offering ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')} (${format})`);
+    return done(waTo(them, `Hi ${tidy(them.first)}, I've challenged you on the ${s.ladderName}${md.test ? ' (a test of online challenges, not a real match)' : ''}. These times suit me (3rd set: ${format}):\n${slotLines(r.slots)}\nPick one on your ladder page, or offer others:\n${myPageURL}`),
+      `You've challenged ${them.name} and offered ${r.slots.length === 1 ? 'a time' : `${r.slots.length} times`}.`, them.name);
   }
 
   const f = list.find(x => x.id === String(body.id || ''));
@@ -724,8 +739,7 @@ async function playAction(req, res, code, action) {
     bookings.offer(f.id, p.id, r.slots, format);
     bookings.log(f.id, p.id, `offered ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')} (${format})`);
     if (f.status === 'requested') await writeCells(cellsFor(f, { status: 'Finalising' }));
-    const when = r.slots.map(x => `• ${x.date} at ${x.time}, ${x.venue}`).join('\n');
-    return done(waTo(otherP, `Hi ${firstOf(other)}, I've offered some times for our ladder match (3rd set: ${format}):\n${when}\nPick one on your ladder page:\n${myPageURL}`), `Times sent to ${nm(other)}.`, nm(other));
+    return done(waTo(otherP, `Hi ${firstOf(other)}, I've offered some times for our ladder match (3rd set: ${format}):\n${slotLines(r.slots)}\nPick one on your ladder page:\n${myPageURL}`), `Times sent to ${nm(other)}.`, nm(other));
   }
 
   if (action === 'accept') {
@@ -737,7 +751,7 @@ async function playAction(req, res, code, action) {
     await writeCells(cellsFor(f, { status: 'Confirmed', date: slot.date, time: slot.time, venue: slot.venue, format: of.format }));
     bookings.clearOffers(f.id);
     bookings.log(f.id, p.id, `booked ${slot.date} ${slot.time} ${slot.venue}`);
-    return done(waTo(otherP, `Hi ${firstOf(other)}, booked: our ladder match is on ${slot.date} at ${slot.time}, ${slot.venue} (3rd set: ${of.format}). See you there!`), `Booked: ${slot.date} at ${slot.time}, ${slot.venue}.`, nm(other));
+    return done(waTo(otherP, `Hi ${firstOf(other)}, booked: our ladder match is on ${dayText(slot.date)} at ${slot.time}, ${slot.venue} (3rd set: ${of.format}). See you there!`), `Booked: ${dayText(slot.date)} at ${slot.time}, ${slot.venue}.`, nm(other));
   }
 
   if (action === 'withdraw') {
