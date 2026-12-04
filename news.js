@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-04', title: 'Form on phones held upright', link: ['#/', 'Open the ladder'],
+    text: 'On a phone held upright, the ladder had no room for the Form column, so form only showed in landscape. Each player’s last results now show as small dots under his name instead.' },
   { date: '2026-12-04', title: 'Off the ladder means out of the recent movements too', link: ['#/', 'Open the ladder'],
     text: 'While a player is off the ladder (an Off ladder row on the Freezes tab), his own lines, like “joined at #27”, no longer show in the ladder page’s recent movements. They come back if he does.' },
   { date: '2026-12-04', title: 'Take a player off the ladder, or delete him', link: ['#/admin/players', 'Open Players'],
