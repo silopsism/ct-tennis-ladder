@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-04', title: 'Change a player’s place from the Players tab', link: ['#/admin/players', 'Open Players'],
+    text: 'Pick him in “Whose details” and change “Place on the ladder”. If nothing has been played since he joined (no result, no move), the site corrects his Entry Position, as if he’d gone in there in the first place, and no result changes. If results have been played since, his start stays as it was and the site adds a Move to row on the Adjustments tab for today instead, which shows in the ladder’s movements. Check tells you which it will be and who moves, before anything is written.' },
   { date: '2026-12-04', title: 'Every player enters results on his own page',
     text: 'Every match in the Fixtures tab that’s booked now shows on both players’ own pages (their personal links), however it got there, including the ones you type in yourself: challenges with Status Confirmed, and league, TSA, club champs and club ladder matches with a date and no result yet. From an hour before the start time in the Time column (from the start of the day if there’s no time), either player enters the result and the other confirms it; only then does it go into the sheet. This works for every player with a link, whether or not online challenges are on for him. Players without online challenges only see their matches there, not challenges. Each row needs an ID.' },
   { date: '2026-12-04', title: 'Dates the site writes are real dates',

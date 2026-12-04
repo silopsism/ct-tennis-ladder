@@ -262,9 +262,9 @@ function planPlayer(d, f) {
   const moved = after.ladder.map((pid, i) => ({ pid, now: i + 1 })).filter(x => was.has(x.pid) && was.get(x.pid) !== x.now).map(x => d.model.players.get(x.pid).name);
   return { values, name: `${first} ${last}`, rank, moved, joined, size };
 }
-// Editing a player from the Director's Players tab. Only his own row changes, and only the cells that differ;
-// Joined and Entry Position are never touched (moving someone is an Adjustments row, not an edit). A new name is
-// also written into every cell of the other tabs that names him, so his fixtures, freezes and badges stay his.
+// Editing a player from the Director's Players tab. Only his own row changes, and only the cells that differ. A new
+// name is also written into every cell of the other tabs that names him, so his fixtures, freezes and badges stay
+// his. A new place on the ladder is planPlace's: his Entry Position, or a row on the Adjustments tab.
 const REF_TABS = ['Fixtures', 'Matches', 'Challenges', 'Freezes', 'Adjustments', 'Badges'];
 const isRefColumn = h => /player|challenger|defender|winner/.test(h);
 const EDIT_FIELDS = [
@@ -281,9 +281,57 @@ function playerList(d) {
     member: p.member, phone: p.phone, passUntil: p.passUntil, rank: rank.get(p.id) || 0,
   })).sort((a, b) => (a.rank || 1e6) - (b.rank || 1e6) || a.name.localeCompare(b.name));
 }
-// What editing him would do, without doing it: { error } or { name, changes, cells, refs }.
+// Moving him to another place on the ladder, without doing it: null (no change), { error }, or
+// { how, from, to, entry, cells, append, moved }.
+// - Nothing has moved the ladder since the day he went in (no result that counts, no Director's move or drop, no
+//   injury drop): his Entry Position is corrected, as if he'd gone in there. No result or record changes.
+// - Otherwise his start stays as it was, and he's moved from today by an Adjustments row (Move to), which the
+//   ladder's movements show. An existing Move to for him today is changed rather than adding a second.
+function planPlace(tabs, model, p, target, opts) {
+  const size = model.ladder.length, from = model.ladder.indexOf(p.id) + 1, day = model.today;
+  if (!from) return { error: `${p.name} isn't on the ladder today, so his place can't be changed here.` };
+  if (!(Number.isInteger(target) && target >= 1 && target <= size)) return { error: `His place on the ladder is a number from 1 to ${size}.` };
+  if (target === from) return null;
+  const was = new Map(model.ladder.map((id, i) => [id, i + 1]));
+  const moved = after => after.ladder.map((id, i) => ({ id, now: i + 1 })).filter(x => x.id !== p.id && was.has(x.id) && was.get(x.id) !== x.now)
+    .map(x => ({ name: model.players.get(x.id).name, was: was.get(x.id), now: x.now }));
+  const withCells = cells => {
+    const t = JSON.parse(JSON.stringify(tabs));
+    for (const c of cells) { const r = t[c.tab][c.row - 1] || (t[c.tab][c.row - 1] = []); r[c.col] = c.value; }
+    return t;
+  };
+  const since = model.matches.some(m => m.counts && m.date >= p.joined) || model.movements.some(x => x.date >= p.joined && x.kind !== 'join');
+  const head = (tabs.Players[0] || []).map(headKey), entryCol = head.indexOf('entryposition');
+  if (!since && p.joined && entryCol >= 0) {
+    // The Entry Position that puts him there: usually the place itself, unless others went in after him.
+    const tries = [...Array(size + 1).keys()].map(i => i + 1).sort((a, b) => Math.abs(a - target) - Math.abs(b - target));
+    for (const e of tries) {
+      const cells = [{ tab: 'Players', row: p.row, col: entryCol, value: e }];
+      const after = Ladder.build(withCells(cells), day, opts);
+      if (after.ladder.indexOf(p.id) + 1 === target) return { how: 'entry', from, to: target, entry: { was: p.entry || '', now: e }, cells, moved: moved(after) };
+    }
+  }
+  const rows = tabs.Adjustments || [], ah = (rows[0] || []).map(headKey), col = k => ah.indexOf(k);
+  if (['date', 'player', 'action', 'spots'].some(k => col(k) < 0)) return { error: 'Results have been played since he joined, so this needs a row on the Adjustments tab, and that tab needs Date, Player, Action and Spots columns.' };
+  const names = new Set([`${tidy(p.first)} ${tidy(p.last)}`, p.name, p.id, p.displayOverride].map(n => tidy(n).toLowerCase()).filter(Boolean));
+  const at = rows.findIndex((r, i) => i > 0 && Ladder.parseDate(r[col('date')]) === day && names.has(tidy(r[col('player')]).toLowerCase()) && /move|place|set|rejoin/i.test(String(r[col('action')])));
+  let cells = [], append = null, t;
+  if (at > 0) {
+    cells = [{ tab: 'Adjustments', row: at + 1, col: col('spots'), value: target }];
+    t = withCells(cells);
+  } else {
+    const cell = { date: day, player: `${tidy(p.first)} ${tidy(p.last)}`, action: 'Move to', spots: target, reason: 'place corrected' };
+    append = ah.map(h => cell[h] ?? '');
+    t = { ...tabs, Adjustments: [...rows, append] };
+  }
+  const after = Ladder.build(t, day, opts);
+  if (after.ladder.indexOf(p.id) + 1 !== target) return { error: `Moving him to #${target} didn't come out right, so nothing was changed. Add a Move to row on the Adjustments tab by hand.` };
+  return { how: 'adjust', from, to: target, cells, append, moved: moved(after) };
+}
+
+// What editing him would do, without doing it: { error } or { name, changes, cells, refs, place, append }.
 // cells: [{ tab, row, col, value }] with sheet row numbers (from 1) and column indexes (from 0).
-function planEdit(tabs, model, f) {
+function planEdit(tabs, model, f, opts) {
   const p = model.players.get(f.edit);
   if (!p) return { error: "That player isn't on the Players tab any more. Refresh the page." };
   const want = {
@@ -327,7 +375,9 @@ function planEdit(tabs, model, f) {
       }));
     }
   }
-  if (!cells.length && !refs.length) return { error: 'Nothing has changed.' };
+  const place = tidy(f.place) ? planPlace(tabs, model, p, Number(tidy(f.place)), opts) : null;
+  if (place && place.error) return { error: place.error };
+  if (!cells.length && !refs.length && !place) return { error: 'Nothing has changed.' };
   // Last check: after the edit, nothing in the sheet may name a player the site can't find.
   const unknown = m => m.warnings.filter(w => /^Unknown player/.test(w.text)).length;
   const after = JSON.parse(JSON.stringify(tabs));
@@ -338,7 +388,11 @@ function planEdit(tabs, model, f) {
   const byTab = {};
   const seenRows = new Set();
   for (const r of refs) if (!seenRows.has(`${r.tab}|${r.row}`)) { seenRows.add(`${r.tab}|${r.row}`); byTab[r.tab] = (byTab[r.tab] || 0) + 1; } // rows, not cells
-  return { name: full, was: `${tidy(p.first)} ${tidy(p.last)}`, changes, cells: [...cells, ...refs], refs: byTab, from: p.id, to: head.includes('id') ? p.id : full };
+  return {
+    name: full, was: `${tidy(p.first)} ${tidy(p.last)}`, changes, cells: [...cells, ...refs, ...(place ? place.cells : [])], refs: byTab, from: p.id, to: head.includes('id') ? p.id : full,
+    place: place ? { how: place.how, from: place.from, to: place.to, entry: place.entry, moved: place.moved, joined: p.joined } : undefined,
+    append: place ? place.append : null, id: p.id,
+  };
 }
 const colLetter = n => { let s = ''; for (n += 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
 async function writeCells(cells) {
@@ -475,6 +529,8 @@ function placedStore(file) {
       for (const n of st.notes.slice().reverse()) model.warnings.unshift({ date: n.on, text: n.text, where: 'Players tab' });
     },
     rename(from, to) { if (file && st.placed[from] && !st.placed[to]) { st.placed[to] = st.placed[from]; delete st.placed[from]; save(); } },
+    // The Director changed it himself, from the admin page: nothing to flag.
+    accept(id, v) { if (file && st.placed[id]) { st.placed[id] = v; save(); } },
   };
 }
 const playersPlaced = placedStore(PROFILE_DIR && source !== 'sample' ? path.join(PROFILE_DIR, 'players-placed.json') : '');
@@ -932,18 +988,22 @@ const server = http.createServer(async (req, res) => {
       const f = await readJSON(req, 20 * 1024);
       if (f.edit) {
         let d = await data();
-        let plan = planEdit(d.tabs, d.model, f);
+        let plan = planEdit(d.tabs, d.model, f, d.opts);
         if (plan.error) return send(res, 400, { error: plan.error });
-        const out = { name: plan.name, was: plan.was, changes: plan.changes, refs: plan.refs, canWrite: canAddPlayers };
+        const out = { name: plan.name, was: plan.was, changes: plan.changes, refs: plan.refs, place: plan.place, canWrite: canAddPlayers };
         if (!f.confirm) return send(res, 200, out);
         if (!canAddPlayers) return send(res, 400, { error: "The site reads the sheet by its share link, so it can't write to it. Change the row in the sheet by hand." });
         d = await data('now'); // plan again on the sheet as it is this second, so nothing anyone just typed is overwritten
-        plan = planEdit(d.tabs, d.model, f);
+        plan = planEdit(d.tabs, d.model, f, d.opts);
         if (plan.error) return send(res, 400, { error: plan.error });
+        // A result or move since he checked can turn a correction into an Adjustments row: show him first.
+        if ((plan.place && plan.place.how) !== (out.place && out.place.how)) return send(res, 400, { error: 'The ladder changed while you were editing. Press Check again.' });
         await writeCells(plan.cells);
+        if (plan.append) await appendRow('Adjustments', plan.append);
+        if (plan.place && plan.place.how === 'entry') playersPlaced.accept(plan.id, { joined: plan.place.joined, entry: plan.place.entry.now });
         if (plan.from !== plan.to) { if (profiles) profiles.rename(plan.from, plan.to); if (bookings) bookings.rename(plan.from, plan.to); playersSeen.rename(plan.from, plan.to); playersPlaced.rename(plan.from, plan.to); }
         await data('now');
-        return send(res, 200, { ...out, changes: plan.changes, refs: plan.refs, saved: true });
+        return send(res, 200, { ...out, changes: plan.changes, refs: plan.refs, place: plan.place, saved: true });
       }
       const d = await data();
       const plan = planPlayer(d, f);

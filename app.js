@@ -932,8 +932,9 @@ To: `)}">Ask for a freeze</a></p></div>`;
   // The Players tab. One form for both jobs: a picker at the top says whose details it holds (New player, or anyone
   // on the ladder, found by typing part of a name, club or place). Adding writes one new row to the Players tab and
   // touches nobody else's row: everyone from his place down moves down one by itself. Editing changes only the
-  // cells of his row that differ (never his Joined date or starting place), and a new name is carried into every
-  // other tab that names him. Check always shows exactly what will be written before anything is.
+  // cells of his row that differ (never his Joined date), and a new name is carried into every other tab that names
+  // him. A new place corrects his Entry Position, or adds an Adjustments row once results have been played since he
+  // joined (server.js planPlace). Check always shows exactly what will be written before anything is.
   function addPlayerBox() {
     return `<section class="desk-form" id="add-player">
       <div class="pick" id="pp">
@@ -952,11 +953,12 @@ To: `)}">Ask for a freeze</a></p></div>`;
           <label class="pf-field" data-only="edit" hidden><span>Display name</span><input name="display" autocomplete="off"></label>
           <label class="pf-field"><span>Club</span><input name="club" autocomplete="off"></label>
           <label class="pf-field" data-only="add"><span>Goes in at</span><input name="position" type="number" min="1" inputmode="numeric" placeholder="Blank for the bottom"></label>
+          <label class="pf-field" data-only="edit" hidden><span>Place on the ladder</span><input name="place" type="number" min="1" inputmode="numeric"></label>
           <label class="pf-field"><span>Phone (private)</span><input name="phone" type="tel" autocomplete="off"></label>
           <label class="pf-field"><span>Visitor pass until (non-members)</span><input name="passUntil" type="date"></label>
         </div>
         <label class="pf-consent"><input type="checkbox" name="member"> Claremont member</label>
-        <p class="small muted" data-only="edit" hidden>To move him up or down the ladder, add a row to the Adjustments tab: his starting place stays as it is.</p>
+        <p class="small muted" data-only="edit" hidden>A new place: if nothing has been played since he joined, his Entry Position is corrected, as if he'd gone in there. Otherwise he's moved from today with a row on the Adjustments tab. Check says which, and who moves.</p>
         <div class="btns"><button type="submit" class="btn">Check</button><button type="button" class="btn ghost" id="ap-clear">Clear</button></div>
         <div id="ap-result" aria-live="polite"></div>
       </form></section>`;
@@ -983,6 +985,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       if (p) {
         form.first.value = p.first; form.last.value = p.last; form.display.value = p.display || ''; form.club.value = p.club || '';
         form.phone.value = p.phone || ''; form.passUntil.value = p.passUntil || ''; form.member.checked = !!p.member;
+        form.place.value = p.rank || ''; form.place.disabled = !p.rank; // not on the ladder today: nothing to move
         form.display.placeholder = `Blank: shown as ${p.name}`;
       }
     };
@@ -1036,7 +1039,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const fields = () => {
       const f = Object.fromEntries(new FormData(form));
       const out = { first: f.first, last: f.last, club: f.club, phone: f.phone, passUntil: f.passUntil, member: form.member.checked };
-      return editing ? { ...out, display: f.display, edit: editing.id } : { ...out, position: f.position };
+      return editing ? { ...out, display: f.display, edit: editing.id, place: f.place && +f.place !== editing.rank ? f.place : '' } : { ...out, position: f.position };
     };
     form.member.addEventListener('change', () => { memberTouched = true; });
     form.addEventListener('input', e => {
@@ -1064,12 +1067,22 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const showEdit = p => {
       const refs = Object.entries(p.refs || {}), nRefs = refs.reduce((s, [, n]) => s + n, 0);
       const shownAs = v => v ? esc(v) : '<span class="muted">blank</span>';
-      result.innerHTML = (p.changes.length ? `<p>This changes ${p.changes.length === 1 ? 'one thing' : `${p.changes.length} things`} in his row of the Players tab:</p>` : '<p>His row of the Players tab stays as it is.</p>')
+      const pl = p.place, n = pl ? pl.moved.length : 0;
+      const whoMoves = !pl ? '' : n ? ` ${n === 1 ? '1 player moves' : `${n} players move`}: ${esc(pl.moved.slice(0, 6).map(m => `${m.name} #${m.was} → #${m.now}`).join(', '))}${n > 6 ? ` and ${n - 6} more` : ''}.` : ' Nobody else moves.';
+      const placeText = !pl ? '' : pl.how === 'entry'
+        ? `<p><b>#${pl.from} → #${pl.to}</b>, as if he'd gone in there on ${fmtDate(pl.joined)}: his Entry Position ${shownAs(String(pl.entry.was))} → ${pl.entry.now}. Nothing has been played since he joined, so no result changes.${whoMoves}</p>`
+        : `<p><b>#${pl.from} → #${pl.to}</b> from today, with a row on the Adjustments tab (Move to ${pl.to}, “place corrected”). Results have been played since he joined, so where he went in stays as it was, and the ladder's movements show the move.${whoMoves}</p>`;
+      result.innerHTML = placeText + (p.changes.length ? `<p>This changes ${p.changes.length === 1 ? 'one thing' : `${p.changes.length} things`} in his row of the Players tab:</p>` : pl ? '' : '<p>His row of the Players tab stays as it is.</p>')
         + (p.changes.length ? `<ul class="ap-changes">${p.changes.map(c => `<li><span>${esc(c.field)}</span> ${shownAs(c.was)} <span class="muted">→</span> ${shownAs(c.now)}</li>`).join('')}</ul>` : '')
         + (nRefs ? `<p>His name is also changed to <b>${esc(p.name)}</b> in ${nRefs === 1 ? '1 row' : `${nRefs} rows`} that name him: ${refs.map(([t, n]) => `${esc(t)} ${n}`).join(', ')}.</p>` : '')
         + (p.canWrite ? '<p><button type="button" class="btn" id="ap-go">Save changes</button></p>'
           : '<p class="small muted">The site can’t write to this sheet: make these changes in his row by hand.</p>');
-      confirmButton('Save changes', 'Saving…', r => `<b>Saved ${esc(r.name)}.</b> ${r.changes.length ? `Changed ${r.changes.map(c => c.field.toLowerCase()).join(', ')} in his row` : 'His row is unchanged'}${Object.keys(r.refs || {}).length ? ', and his name in the other tabs.' : '.'}`);
+      confirmButton('Save changes', 'Saving…', r => {
+        const fields = [...r.changes.map(c => c.field.toLowerCase()), ...(r.place && r.place.how === 'entry' ? ['Entry Position'] : [])];
+        const place = r.place ? `Now #${r.place.to}${r.place.how === 'adjust' ? ', with a Move to row on the Adjustments tab' : ''}. ` : '';
+        const row = fields.length ? `Changed ${fields.join(', ')} in his row` : r.place ? '' : 'His row is unchanged';
+        return `<b>Saved ${esc(r.name)}.</b> ${place}${row}${Object.keys(r.refs || {}).length ? `${row ? ', and' : 'Changed'} his name in the other tabs.` : row ? '.' : ''}`;
+      });
     };
     form.addEventListener('submit', async e => {
       e.preventDefault();
