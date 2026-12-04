@@ -541,7 +541,7 @@
     const p = P(k);
     if (!me) return `<div class="cbox"><p>Want to play ${esc(p.name)}? Pick yourself and we'll check whether you can challenge them.</p>${mePicker("I'm")}</div>`;
     if (me === k && myPage()) {
-      return `<div class="cbox mine"><p><b>This is you.</b> Challenges, bookings, results and your profile are all on your own page.</p>
+      return `<div class="cbox mine"><p><b>This is you.</b> ${D.online ? 'Challenges, bookings, results and your profile are all' : 'Your match results and your profile are'} on your own page.</p>
         <p class="btns"><a class="btn" href="${myPage()}">Your ladder page</a>
         <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'd like to freeze my ladder spot (${p.name}).
 Reason (holiday / injury / tournament): 
@@ -1275,9 +1275,9 @@ To: `)}">Ask for a freeze</a></p></div>`;
     };
   }
 
-  // The player's own page, opened from their personal link: their profile form and, where the Director has
-  // switched online challenges on for them, their challenges (offer and pick times, enter and confirm results)
-  // and suggested opponents.
+  // The player's own page, opened from their personal link: their scheduled matches (enter and confirm results),
+  // their profile form and, where the Director has switched online challenges on for them, their challenges
+  // (offer and pick times) and suggested opponents.
   async function mePage(r) {
     main.innerHTML = panel({ kicker: 'Your page', title: 'Loading…', body: '<p class="empty">Loading your page…</p>' });
     const res = await fetch(`/api/me/${encodeURIComponent(r.arg)}`);
@@ -1425,15 +1425,18 @@ To: `)}">Ask for a freeze</a></p></div>`;
   }
 
   // One of the player's challenges, with what happens next.
+  const KIND = { league: 'League', tsa: 'TSA', clubchamps: 'Club Champs', clubladder: 'Club ladder' };
   function playCard(c, play) {
     const opp = c.you === 'challenger' ? c.defender : c.challenger, o = P(opp), on = esc(o.name);
+    // An outside match (league, TSA, …) isn't a challenge: it's "League v X", scheduled once it has a date.
+    const who = c.kind ? `${esc(c.event || KIND[c.kind] || 'Match')} v` : c.you === 'challenger' ? 'You challenged' : 'Challenged by';
     const head = `<div class="pl-head">
-        <span class="pl-who">${c.you === 'challenger' ? 'You challenged' : 'Challenged by'} ${link(opp)} <span class="fx-rank">#${o.rank || '–'}</span></span>
-        <span class="st st-${c.status}">${STATUS[c.status] || ''}</span>${c.test ? '<span class="chip new">Test</span>' : ''}${c.placement ? '<span class="chip new">Placement</span>' : ''}
+        <span class="pl-who">${who} ${link(opp)} <span class="fx-rank">#${o.rank || '–'}</span></span>
+        <span class="st st-${c.kind ? 'confirmed' : c.status}">${c.kind ? 'Scheduled' : STATUS[c.status] || ''}</span>${c.test ? '<span class="chip new">Test</span>' : ''}${c.placement ? '<span class="chip new">Placement</span>' : ''}
       </div>`;
     const btn = (act, label, ghost) => `<button type="button" class="btn${ghost ? ' ghost' : ''} small-btn" data-pl="${act}" data-id="${esc(c.id)}">${label}</button>`;
     let body = '';
-    if (c.status === 'confirmed' || (c.status === 'rain' && c.report)) {
+    if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && c.report)) {
       body += `<p class="pl-booked">${c.matchDate ? `<b>${fmtDate(c.matchDate)}</b>${c.time ? ` at ${esc(niceTime(c.time))}` : ''}` : 'Date to be arranged'}${c.venue ? `, ${esc(c.venue)}` : ''}${c.format ? `<br><span class="small muted">3rd set: ${thirdSet(c)}</span>` : ''}</p>`;
       if (c.matchDate && c.matchDate >= play.today) body += `<p class="btns">${icsLink(c, opp)}</p>`;
       const rp = c.report;
@@ -1452,7 +1455,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         const [day, at] = c.resultFrom.split('T');
         body += `<p class="small muted">From ${at === '00:00' ? '' : `${at} on `}${fmtDate(day)}, either of you enters the result here and the other confirms it.</p>`;
       }
-      if (c.resultOnly) body += '<p class="small muted">A real ladder match, not a test: its result counts.</p>';
+      if (c.resultOnly && play.mode === 'test') body += '<p class="small muted">A real ladder match, not a test: its result counts.</p>';
     } else {
       const of = c.offers;
       if (c.deadline) body += `<p class="small muted">To be played by ${fmtDate(c.deadline)}.</p>`;
@@ -1476,11 +1479,13 @@ To: `)}">Ask for a freeze</a></p></div>`;
 
   function playSection(box, d, code, flash) {
     const play = d.play, test = play.mode === 'test';
+    // Without online challenges, the page only has the player's scheduled matches, for their results.
+    const off = play.mode === 'off';
     const mine = play.mine;
     // Suggestions read the public ladder. While testing they're a preview: they leave out your own limits
     // (a match lined up, one challenge a week), and challenges only go to the other testers.
-    const sugg = D.startsOn ? [] : Ladder.suggest(D, play.me, { ignoreOwn: test, limit: 3 });
-    const all = test || D.startsOn ? [] : D.ladder.filter(k => k !== play.me && canChallenge(play.me, k).ok);
+    const sugg = off || D.startsOn ? [] : Ladder.suggest(D, play.me, { ignoreOwn: test, limit: 3 });
+    const all = off || test || D.startsOn ? [] : D.ladder.filter(k => k !== play.me && canChallenge(play.me, k).ok);
     const above = P(play.me).rank > 1 ? D.ladder[P(play.me).rank - 2] : '';
     const blocked = !test && !sugg.length && above ? canChallenge(play.me, above).why : '';
     // Nobody gets a second challenge button for someone they're already playing or arranging with.
@@ -1500,11 +1505,11 @@ To: `)}">Ask for a freeze</a></p></div>`;
       body: `${test ? `<div class="banner new"><b>Testing online challenges.</b> For now only ${testers.length ? `${testers.join(', ')} and you` : 'you'} can use this. Test challenges go into the Fixtures tab as Type “Test”: they don't count, and the rest of the site ignores them.</div>` : ''}
         ${flash ? `<div class="pl-flash" role="status"><p>${esc(String(flash.said || '').replace(/\.\./g, '.'))}</p>${flash.whatsapp ? `<p class="btns"><a class="btn small-btn" target="_blank" rel="noopener" href="${esc(flash.whatsapp)}">Tell ${esc(flash.to || 'them')} on WhatsApp</a></p>` : ''}</div>` : ''}
         ${!play.canWrite ? '<div class="banner frozen">The site can’t write to the ladder sheet just now, so nothing here can be saved.</div>' : ''}
-        <h3 class="sub">Your challenges</h3>
-        ${mine.length ? `<ul class="pl-list">${mine.map(c => playCard(c, play)).join('')}</ul>` : `<p class="empty">${test ? 'No test challenges open.' : 'Nothing lined up.'}</p>`}
-        <h3 class="sub">Suggested challenges</h3>
+        <h3 class="sub">Your matches</h3>
+        ${mine.length ? `<ul class="pl-list">${mine.map(c => playCard(c, play)).join('')}</ul>` : `<p class="empty">${off ? `No matches scheduled. Once ${esc(first())} has one of yours in the fixtures, you'll enter its result here.` : test ? 'No test challenges open.' : 'Nothing lined up.'}</p>`}
+        ${off ? '' : `<h3 class="sub">Suggested challenges</h3>
         ${sugg.length ? `<p class="small muted">${test ? 'A preview of who the site would suggest to you, with your own limits set aside. While testing you can only challenge the testers below.' : sugg.every(x => x.opens) ? 'Nobody you can challenge today. These are the first you can, and when.' : sugg.some(x => x.opens) ? 'Players you can challenge today, best first, then the next you can, and when.' : 'Players you can challenge today, best first.'}</p><ul class="pl-list">${sugg.map(suggCard).join('')}</ul>`
-          : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}
+          : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}`}
         ${test ? `<h3 class="sub">Test a challenge</h3>${play.testers.length ? `<ul class="pl-testers">${play.testers.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank || '–'}</span> ${chBtn(k, 'Test challenge')}</li>`).join('')}</ul>` : '<p class="empty">Nobody else is testing yet.</p>'}` : ''}
         ${all.length > sugg.filter(x => !x.opens).length ? `<details class="pl-more"><summary>Everyone you can challenge (${all.length})</summary><ul class="pl-testers">${all.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank}</span> ${chBtn(k)}</li>`).join('')}</ul></details>` : ''}
         <p class="pf-error" id="pl-error" hidden></p>`,

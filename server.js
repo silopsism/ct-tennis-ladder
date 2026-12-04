@@ -665,10 +665,12 @@ const dayText = iso => {
 };
 const slotLines = slots => slots.map(x => `• ${dayText(x.date)} at ${x.time}, ${x.venue}`).join('\n');
 
-// What a player's own page shows: their challenges with what's being agreed, and who they can test with.
+// What a player's own page shows: their scheduled matches, to enter results (everyone), and where online
+// challenges are on for them, their challenges with what's being agreed and who they can test with.
 function playState(d, p) {
   const md = onlineMode(d);
-  if (!bookings || !Bookings.allowed(md, p.id)) return undefined;
+  if (!bookings) return undefined;
+  const online = Bookings.allowed(md, p.id);
   const k = id => d.model.players.get(id).key;
   const list = Bookings.fixtures(d.tabs, d.model);
   const now = nowLocal();
@@ -680,6 +682,7 @@ function playState(d, p) {
       id: f.id, test: f.test || undefined, challenger: k(f.challenger), defender: k(f.defender), you, status: f.status,
       opened: f.opened, matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format, deadline: deadlineOf(f, d.model.settings),
       placement: f.placement || undefined, resultOnly: resultOnly || undefined,
+      kind: f.outside ? f.kind : undefined, event: f.outside ? f.event || undefined : undefined,
       resultFrom: from, resultOpen: !from || now >= from,
       offers: it.offers ? { byYou: it.offers.by === p.id, slots: it.offers.slots, format: it.offers.format } : undefined,
       report: it.report ? { byYou: it.report.by === p.id, winner: k(it.report.winner), score: it.report.score, date: it.report.date } : undefined,
@@ -688,9 +691,9 @@ function playState(d, p) {
   });
   const venues = [...new Set([d.model.settings.homeClub, ...list.map(f => f.venue)].map(v => String(v || '').trim()).filter(Boolean))].slice(0, 12);
   return {
-    mode: md.test ? 'test' : 'on', me: p.key, mine, venues, formats: Bookings.FORMATS, today: d.day,
+    mode: !online ? 'off' : md.test ? 'test' : 'on', me: p.key, mine, venues, formats: Bookings.FORMATS, today: d.day,
     newDeadline: Ladder.addDays(d.day, d.model.settings.matchWindowDays), // the last day for a challenge made today
-    testers: md.test ? [...md.testers].filter(id => id !== p.id && d.model.players.get(id)).map(k) : undefined,
+    testers: online && md.test ? [...md.testers].filter(id => id !== p.id && d.model.players.get(id)).map(k) : undefined,
     canWrite: canAddPlayers,
   };
 }
@@ -707,7 +710,8 @@ async function playAction(req, res, code, action) {
   const p = id && [...d.model.players.values()].find(x => x.id.toLowerCase() === id);
   if (!p) return send(res, 404, { error: "This link isn't valid any more. Ask the Ladder Director for a new one." });
   const md = onlineMode(d);
-  if (!Bookings.allowed(md, p.id)) return send(res, 403, { error: "Online challenges aren't switched on for you yet." });
+  // Results are for everyone; challenging and booking only where online challenges are on for this player.
+  if (!Bookings.allowed(md, p.id) && !['report', 'confirm', 'dispute'].includes(action)) return send(res, 403, { error: "Online challenges aren't switched on for you yet." });
   const s = d.model.settings, nm = x => d.model.players.get(x).name, firstOf = x => tidy(d.model.players.get(x).first);
   const director = String(s.director || 'the Ladder Director').split(' ')[0];
   const cols = Bookings.columns((d.tabs.Fixtures || [])[0]);
@@ -726,7 +730,7 @@ async function playAction(req, res, code, action) {
   if (action === 'challenge') {
     const them = byKey(d.model, String(body.opponent || ''));
     if (!them || them.id === p.id) return fail('Pick who to challenge.');
-    const open = list.find(f => OPEN.includes(f.status) && f.test === md.test && [f.challenger, f.defender].sort().join('|') === [p.id, them.id].sort().join('|'));
+    const open = list.find(f => !f.outside && OPEN.includes(f.status) && f.test === md.test && [f.challenger, f.defender].sort().join('|') === [p.id, them.id].sort().join('|'));
     if (open) return fail(`You and ${them.name} already have a challenge open (ID ${open.id}).`);
     let type = 'Challenge';
     if (md.test) {
@@ -760,7 +764,7 @@ async function playAction(req, res, code, action) {
   if (!sh) return fail('That challenge isn’t yours, or it has gone. Refresh the page.');
   const f = sh.f;
   // A real match shown while testing is there for its result only.
-  if (sh.resultOnly && !['report', 'confirm', 'dispute'].includes(action)) return fail(`While online challenges are being tested, ask ${director} to change a real match.`);
+  if (sh.resultOnly && !['report', 'confirm', 'dispute'].includes(action)) return fail(`Ask ${director} to change this match.`);
   const other = f.challenger === p.id ? f.defender : f.challenger;
   const otherP = d.model.players.get(other);
   const it = bookings.get(f.id) || {};
@@ -800,7 +804,7 @@ async function playAction(req, res, code, action) {
   }
 
   if (action === 'report') {
-    if (!['confirmed', 'rain'].includes(f.status)) return fail('A result can be entered once the match is booked.');
+    if (!Bookings.scheduled(f) && f.status !== 'rain') return fail('A result can be entered once the match is booked.');
     const from = Bookings.resultFrom(f);
     if (from && nowLocal() < from) return fail(`The result can be entered from ${from.slice(11)} on ${dayText(from.slice(0, 10))}, an hour before the match.`);
     const winner = byKey(d.model, String(body.winner || ''));
@@ -822,7 +826,7 @@ async function playAction(req, res, code, action) {
     await writeCells(cellsFor(f, { winner: Bookings.fullName(w), score: rp.score, status: 'Played', date: rp.date }));
     bookings.settle(f.id);
     bookings.log(f.id, p.id, 'confirmed the result');
-    return done('', `Result confirmed: ${w.name} won ${rp.score}.${md.test ? '' : ' The ladder is updated.'}`);
+    return done('', `Result confirmed: ${w.name} won ${rp.score}.${f.test ? '' : ' The ladder is updated.'}`);
   }
 
   if (action === 'dispute') {
@@ -892,7 +896,7 @@ async function profileRoutes(req, res, url) {
       const online = bookings && Bookings.allowed(onlineMode(d), p.id);
       const text = online
         ? `Hi ${p.first.trim()}, here's your private ${d.model.settings.ladderName} link. Use it to challenge players, book your matches, enter results and update your profile:\n${link}\nPlease don't share it: anyone with it can act as you. Open it once on your phone and the site will remember it there.`
-        : `Hi ${p.first.trim()}, here's your private link to set up your ${d.model.settings.ladderName} profile:\n${link}\nPlease don't share it: it's yours. You can use it any time to update your profile.`;
+        : `Hi ${p.first.trim()}, here's your private ${d.model.settings.ladderName} link. Use it to enter your match results and set up your profile:\n${link}\nPlease don't share it: anyone with it can act as you. Open it once on your phone and the site will remember it there.`;
       return send(res, 200, { link, whatsapp: `https://wa.me/${number}?text=${encodeURIComponent(text)}` });
     }
   }

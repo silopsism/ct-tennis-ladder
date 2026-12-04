@@ -3,8 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
-  { date: '2026-12-04', title: 'Results for every booked match, from an hour before',
-    text: 'A player’s ladder page now offers “Enter the result” for any booked match, including ones you type into the Fixtures tab yourself, from an hour before the start time in the Time column (from the start of the day if there’s no time). The other player confirms it, and only then does it go into the sheet. While online challenges are being tested, this works for testers’ real matches against each other too, and the result counts.' },
+  { date: '2026-12-04', title: 'Every player enters results on his own page',
+    text: 'Every match in the Fixtures tab that’s booked now shows on both players’ own pages (their personal links), however it got there, including the ones you type in yourself: challenges with Status Confirmed, and league, TSA, club champs and club ladder matches with a date and no result yet. From an hour before the start time in the Time column (from the start of the day if there’s no time), either player enters the result and the other confirms it; only then does it go into the sheet. This works for every player with a link, whether or not online challenges are on for him. Players without online challenges only see their matches there, not challenges. Each row needs an ID.' },
   { date: '2026-12-04', title: 'Dates the site writes are real dates',
     text: 'When the site adds or changes a row in the sheet (a challenge, a booking, a new player), its dates now go in as proper dates, shown 2026-12-04 like yours, instead of as text. A new row also takes the formatting of the row above it.' },
   { date: '2026-12-04', title: 'Suggested challenges: always up to three',

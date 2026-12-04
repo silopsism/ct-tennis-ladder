@@ -58,8 +58,12 @@ function statusOf(s, winner) {
   return 'requested';
 }
 
-// Every challenge row on the Fixtures tab, test ones included, with the players found:
-// [{ row, id, opened, challenger, defender, status, matchDate, time, venue, format, winner, score, test }].
+// The match types played outside the ladder (league, TSA, club champs, club ladder) whose results still count.
+const OUTSIDE = ['league', 'tsa', 'clubchamps', 'clubladder'];
+
+// Every challenge row on the Fixtures tab, test ones included, and every outside match between two ladder
+// players (outside: true, with its kind and event), with the players found:
+// [{ row, id, opened, challenger, defender, status, matchDate, time, venue, format, winner, score, test, outside, kind, event }].
 function fixtures(tabs, model) {
   const rows = tabs.Fixtures || [];
   const c = columns(rows[0]);
@@ -71,7 +75,8 @@ function fixtures(tabs, model) {
   const out = [];
   rows.slice(1).forEach((r, i) => {
     const type = Ladder.matchType(cell(r, 'type'));
-    if (!['challenge', 'placement', 'forfeit', 'test'].includes(type)) return; // outside matches aren't challenges
+    const outside = OUTSIDE.includes(type);
+    if (!outside && !['challenge', 'placement', 'forfeit', 'test'].includes(type)) return; // friendlies, rain-outs
     const challenger = who(cell(r, 'p1')), defender = who(cell(r, 'p2'));
     const id = cell(r, 'id');
     if (!id || !challenger || !defender) return;
@@ -80,6 +85,7 @@ function fixtures(tabs, model) {
       status: statusOf(cell(r, 'status'), cell(r, 'winner')), matchDate: Ladder.parseDate(cell(r, 'date')),
       time: cell(r, 'time'), venue: cell(r, 'venue'), format: cell(r, 'format'), winner: who(cell(r, 'winner')),
       score: cell(r, 'score'), test: type === 'test', placement: type === 'placement',
+      outside, kind: type, event: cell(r, 'event'),
     });
   });
   return out;
@@ -194,17 +200,22 @@ function checks(store, list, nm, today) {
   return out;
 }
 
-// Which challenges a player's page shows: their open ones of the kind being run (Test rows while testing, real
-// ones when it's on), and, while testing, their real booked matches against another tester too, so results can
-// be entered for those however they were booked. { f, resultOnly } for each.
+// A match in the Fixtures tab waiting to be played: a booked challenge (Confirmed), or an outside match with a
+// date and no result yet.
+const scheduled = f => f.status === 'confirmed' || (f.outside && !!f.matchDate && f.status === 'requested');
+
+// Which matches a player's page shows. Everyone with a link sees every scheduled real match of theirs, however it
+// was booked (on the site or typed into the sheet), to enter its result. Where online challenges are switched on
+// for them, they also see their challenges being arranged (Test rows while testing, real ones when it's on).
+// { f, resultOnly } for each.
 function shown(list, md, id) {
-  const out = [];
+  const on = allowed(md, id), out = [];
   for (const f of list) {
     if (f.challenger !== id && f.defender !== id) continue;
-    if (f.test === md.test) { if (['requested', 'finalising', 'confirmed', 'rain'].includes(f.status)) out.push({ f, resultOnly: false }); }
-    else if (md.test && !f.test && f.status === 'confirmed' && allowed(md, f.challenger) && allowed(md, f.defender)) out.push({ f, resultOnly: true });
+    if (on && !f.outside && f.test === md.test && ['requested', 'finalising', 'confirmed', 'rain'].includes(f.status)) out.push({ f, resultOnly: false });
+    else if (!f.test && scheduled(f)) out.push({ f, resultOnly: true });
   }
   return out;
 }
 
-module.exports = { mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, minutesOf, resultFrom, shown, makeStore, checks, FORMATS, fullName };
+module.exports = { mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, minutesOf, resultFrom, scheduled, shown, makeStore, checks, FORMATS, fullName };

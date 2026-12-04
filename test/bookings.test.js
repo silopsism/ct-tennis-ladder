@@ -44,7 +44,7 @@ test('Test rows are left out of the ladder, but the bookings see them', () => {
   assert.deepStrictEqual(f.map(x => [x.id, x.challenger, x.defender, x.status, x.test]), [['1', 'P6', 'P2', 'played', true], ['2', 'P9', 'P7', 'requested', true]]);
 });
 
-test('challenge rows: real ones found by name, outside matches left out, next ID after the biggest', () => {
+test('challenge rows: real ones found by name, outside matches marked, next ID after the biggest', () => {
   const rows = [
     ['7', '2026-11-01', 'First6 Last6', 'First2 Last2', 'Confirmed', '2026-11-12', '17:00', 'Claremont', 'Full 3rd set'],
     ['12', '2026-11-02', 'First8 Last8', 'First5 Last5', 'Finalising'],
@@ -52,7 +52,7 @@ test('challenge rows: real ones found by name, outside matches left out, next ID
   ];
   const t = tabs(rows), m = L.build(t, TODAY);
   const f = B.fixtures(t, m);
-  assert.deepStrictEqual(f.map(x => [x.id, x.status, x.matchDate, x.test]), [['7', 'confirmed', '2026-11-12', false], ['12', 'finalising', '', false]]);
+  assert.deepStrictEqual(f.map(x => [x.id, x.status, x.matchDate, x.test, x.outside]), [['7', 'confirmed', '2026-11-12', false, false], ['12', 'finalising', '', false, false], ['13', 'played', '2026-11-04', false, true]]);
   assert.strictEqual(f[0].row, 2);
   assert.strictEqual(B.nextId(t), '14');
   assert.strictEqual(B.nextId(tabs()), '1');
@@ -77,17 +77,24 @@ test('results open an hour before the match, whichever way the time is typed', (
   assert.strictEqual(B.resultFrom({ matchDate: '', time: '16:00' }), '');
 });
 
-test('a page shows the challenges of the kind being run, and while testing, real booked ones between testers', () => {
+test('every scheduled match shows on both players’ pages for its result, whatever online challenges are set to', () => {
   const rows = [
-    ['1', '2026-11-01', 'First2 Last2', 'First5 Last5', 'Confirmed', '2026-11-12', '16:00', 'C', '', '', '', 'Challenge'], // two testers, real, booked (Fin typed it in)
-    ['2', '2026-11-01', 'First2 Last2', 'First7 Last7', 'Confirmed', '2026-11-12', '16:00', 'C', '', '', '', 'Challenge'], // a tester v a non-tester
-    ['3', '2026-11-01', 'First2 Last2', 'First5 Last5', 'Requested', '', '', '', '', '', '', 'Challenge'], // real, not booked yet
+    ['1', '2026-11-01', 'First2 Last2', 'First5 Last5', 'Confirmed', '2026-11-12', '16:00', 'C', '', '', '', 'Challenge'], // booked (Fin typed it in)
+    ['2', '2026-11-01', 'First2 Last2', 'First7 Last7', 'Confirmed', '2026-11-12', '16:00', 'C', '', '', '', 'Challenge'],
+    ['3', '2026-11-01', 'First2 Last2', 'First5 Last5', 'Requested', '', '', '', '', '', '', 'Challenge'], // not booked yet
     ['4', '2026-11-08', 'First5 Last5', 'First2 Last2', 'Finalising', '', '', '', '', '', '', 'Test'],
+    ['5', '', 'First2 Last2', 'First9 Last9', '', '2026-11-14', '10:00', 'Kelvin Grove', '', '', '', 'League', 'WP League'], // an outside match with a date
+    ['6', '', 'First2 Last2', 'First9 Last9', '', '2026-11-01', '', '', '', 'First2 Last2', '6-1 6-1', 'League'], // already played
+    ['7', '', 'First2 Last2', 'Someone Else', '', '2026-11-14', '', '', '', '', '', 'TSA'], // not a ladder player: nobody to confirm it
+    ['8', '', 'First2 Last2', 'First9 Last9', '', '', '', '', '', '', '', 'League'], // no date yet
   ];
   const t = tabs(rows), m = L.build(t, TODAY), list = B.fixtures(t, m);
   const ids = (md, id) => B.shown(list, md, id).map(x => [x.f.id, x.resultOnly]);
-  assert.deepStrictEqual(ids(B.mode('Test: First2 Last2, First5 Last5', m), 'P2'), [['1', true], ['4', false]]);
-  assert.deepStrictEqual(ids(B.mode('On', m), 'P2'), [['1', false], ['2', false], ['3', false]]);
+  assert.deepStrictEqual(ids(B.mode('Off', m), 'P2'), [['1', true], ['2', true], ['5', true]]);
+  assert.deepStrictEqual(ids(B.mode('Off', m), 'P9'), [['5', true]]);
+  assert.deepStrictEqual(ids(B.mode('Test: First2 Last2, First5 Last5', m), 'P2'), [['1', true], ['2', true], ['4', false], ['5', true]]);
+  assert.deepStrictEqual(ids(B.mode('On', m), 'P2'), [['1', false], ['2', false], ['3', false], ['5', true]]);
+  assert.strictEqual(list.find(f => f.id === '5').event, 'WP League');
 });
 
 test('scores are written from the winner’s side', () => {
