@@ -10,6 +10,7 @@ const Profiles = require('./profiles.js');
 const Rules = require('./rules.js');
 const Ask = require('./ask.js');
 const Awards = require('./awards.js');
+const Bookings = require('./bookings.js');
 const vm = require('vm');
 
 const PORT = +process.env.PORT || 8419;
@@ -183,9 +184,9 @@ async function formulaColumns(title) {
   const r = await sheetsCall(`/values/${encodeURIComponent(`'${title.replace(/'/g, "''")}'!1:1`)}?valueRenderOption=FORMULA`);
   return new Set(((r.values || [])[0] || []).map((v, i) => String(v).startsWith('=') ? i : -1).filter(i => i >= 0));
 }
-async function appendPlayerRow(values) {
+async function appendRow(tabName, values) {
   if (source === 'local') {
-    const file = path.join(DATA_DIR, 'Players.csv'), text = fs.readFileSync(file, 'utf8');
+    const file = path.join(DATA_DIR, `${tabName}.csv`), text = fs.readFileSync(file, 'utf8');
     fs.appendFileSync(file, (text.endsWith('\n') ? '' : '\n') + values.map(csvCell).join(',') + '\n');
     return;
   }
@@ -194,8 +195,8 @@ async function appendPlayerRow(values) {
   // tab first if it's full), then reads it back.
   const api = '', call = sheetsCall;
   const meta = await call(`${api}?fields=sheets.properties(sheetId,title,gridProperties.rowCount)`);
-  const tab = meta.sheets.map(x => x.properties).find(x => x.title.trim().toLowerCase() === 'players');
-  if (!tab) throw new Error('The sheet has no Players tab.');
+  const tab = meta.sheets.map(x => x.properties).find(x => x.title.trim().toLowerCase() === tabName.toLowerCase());
+  if (!tab) throw new Error(`The sheet has no ${tabName} tab.`);
   const a1 = r => encodeURIComponent(`'${tab.title.replace(/'/g, "''")}'!${r}`);
   const row = Ladder.nextFreeRow((await call(`${api}/values/${a1('A1:ZZ')}`)).values || []);
   const have = tab.gridProperties.rowCount;
@@ -207,9 +208,11 @@ async function appendPlayerRow(values) {
   await call(`${api}/values/${a1(`A${row}`)}?valueInputOption=RAW`, { method: 'PUT', body: JSON.stringify({ values: [send] }) });
   const back = ((await call(`${api}/values/${a1(`A${row}:ZZ${row}`)}`)).values || [[]])[0] || [];
   if (send.some((v, i) => v !== null && String(v) !== '' && String(back[i] ?? '').trim() !== String(v).trim())) {
-    throw new Error(`The new row (row ${row} of the Players tab) didn't read back as written: check it in the sheet.`);
+    throw new Error(`The new row (row ${row} of the ${tab.title} tab) didn't read back as written: check it in the sheet.`);
   }
+  return row;
 }
+const appendPlayerRow = values => appendRow('Players', values);
 // What adding this player would do, without doing it: { error } or { values, name, rank, moved, joined }.
 function planPlayer(d, f) {
   const clean = v => String(v ?? '').replace(/\s+/g, ' ').trim();
@@ -613,19 +616,194 @@ const waNumber = phone => {
 // The site's own address, for the links Fin sends (behind Cloudflare and Coolify the original is forwarded).
 const siteURL = req => `${String(req.headers['x-forwarded-proto'] || '').split(',')[0] || (/^localhost|^127\.|^192\.168\./.test(req.headers.host || '') ? 'http' : 'https')}://${req.headers.host}`;
 
+// ---------- online challenges (bookings.js) ----------
+// Players challenge, offer and pick times, and enter results on their own page (#/me/<code>). The sheet's
+// Settings row "Online Challenges" switches it on: Off, "Test: <names>" (only those players, with each other,
+// as Type "Test" rows the ladder ignores) or On.
+
+const bookings = PROFILE_DIR ? Bookings.makeStore(path.join(PROFILE_DIR, 'bookings.json')) : null;
+const onlineMode = d => Bookings.mode(settingOf(d.tabs, 'Online Challenges'), d.model);
+const OPEN = ['requested', 'finalising', 'confirmed', 'rain'];
+// The last day a challenge can be played: its window from the day it was made, or after a rain-out its replay window.
+const deadlineOf = (f, s) => f.status === 'rain' && f.matchDate ? Ladder.addDays(f.matchDate, s.rainWindowDays) : f.opened ? Ladder.addDays(f.opened, s.matchWindowDays) : '';
+// A WhatsApp message to a player: to their number when the Players tab has one, else WhatsApp asks which chat.
+const waTo = (p, text) => `https://wa.me/${waNumber(TEST_WHATSAPP || (p && p.phone) || '')}?text=${encodeURIComponent(text)}`;
+
+// What a player's own page shows: their challenges with what's being agreed, and who they can test with.
+function playState(d, p) {
+  const md = onlineMode(d);
+  if (!bookings || !Bookings.allowed(md, p.id)) return undefined;
+  const k = id => d.model.players.get(id).key;
+  const list = Bookings.fixtures(d.tabs, d.model);
+  const mine = list.filter(f => (f.challenger === p.id || f.defender === p.id) && f.test === md.test && OPEN.includes(f.status)).map(f => {
+    const it = bookings.get(f.id) || {};
+    const you = f.challenger === p.id ? 'challenger' : 'defender';
+    return {
+      id: f.id, test: f.test || undefined, challenger: k(f.challenger), defender: k(f.defender), you, status: f.status,
+      opened: f.opened, matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format, deadline: deadlineOf(f, d.model.settings),
+      placement: f.placement || undefined,
+      offers: it.offers ? { byYou: it.offers.by === p.id, slots: it.offers.slots, format: it.offers.format } : undefined,
+      report: it.report ? { byYou: it.report.by === p.id, winner: k(it.report.winner), score: it.report.score, date: it.report.date } : undefined,
+      dispute: it.dispute ? { byYou: it.dispute.by === p.id, why: it.dispute.why } : undefined,
+    };
+  });
+  const venues = [...new Set([d.model.settings.homeClub, ...list.map(f => f.venue)].map(v => String(v || '').trim()).filter(Boolean))].slice(0, 12);
+  return {
+    mode: md.test ? 'test' : 'on', me: p.key, mine, venues, formats: Bookings.FORMATS, today: d.day,
+    testers: md.test ? [...md.testers].filter(id => id !== p.id && d.model.players.get(id)).map(k) : undefined,
+    canWrite: canAddPlayers,
+  };
+}
+
+// One step from a player's page: challenge, offer, accept, withdraw, report, confirm or dispute. Each is checked
+// against the sheet as it is this second, then written to it (or, for what's still being agreed, kept here).
+async function playAction(req, res, code, action) {
+  if (!bookings) return send(res, 404, { error: 'Online challenges are switched off on this site.' });
+  if (tooMany(`play:${clientIP(req)}`, 40)) return send(res, 429, { error: 'Too many changes from here just now. Try again in an hour.' });
+  const body = await readJSON(req, 16 * 1024);
+  if (!canAddPlayers) return send(res, 400, { error: "The site can't write to the sheet, so this has to go through the Ladder Director for now." });
+  const d = await data('now');
+  const id = profiles.whoseLink(code);
+  const p = id && [...d.model.players.values()].find(x => x.id.toLowerCase() === id);
+  if (!p) return send(res, 404, { error: "This link isn't valid any more. Ask the Ladder Director for a new one." });
+  const md = onlineMode(d);
+  if (!Bookings.allowed(md, p.id)) return send(res, 403, { error: "Online challenges aren't switched on for you yet." });
+  const s = d.model.settings, nm = x => d.model.players.get(x).name, firstOf = x => tidy(d.model.players.get(x).first);
+  const director = String(s.director || 'the Ladder Director').split(' ')[0];
+  const cols = Bookings.columns((d.tabs.Fixtures || [])[0]);
+  const list = Bookings.fixtures(d.tabs, d.model);
+  const site = `${siteURL(req)}/#/fixtures`;
+  const linkNote = `Reply with your own ladder link (ask ${director} if you haven't got it).`;
+  const fail = msg => send(res, 400, { error: msg });
+  const cellsFor = (f, vals) => Object.entries(vals).filter(([c]) => cols[c] >= 0).map(([c, value]) => ({ tab: 'Fixtures', row: f.row, col: cols[c], value }));
+  // whatsapp: a message ready to send (to: whose chat it's for, as the button says).
+  const done = async (whatsapp, said, to) => {
+    const fresh = await data('now');
+    return send(res, 200, { ok: true, said, whatsapp, to, play: playState(fresh, p) });
+  };
+
+  if (action === 'challenge') {
+    const them = byKey(d.model, String(body.opponent || ''));
+    if (!them || them.id === p.id) return fail('Pick who to challenge.');
+    const open = list.find(f => OPEN.includes(f.status) && f.test === md.test && [f.challenger, f.defender].sort().join('|') === [p.id, them.id].sort().join('|'));
+    if (open) return fail(`You and ${them.name} already have a challenge open (ID ${open.id}).`);
+    let type = 'Challenge';
+    if (md.test) {
+      if (!md.testers.has(them.id)) return fail(`While online challenges are being tested, you can only challenge the other testers. ${them.name} isn't one.`);
+      type = 'Test';
+    } else {
+      const c = Ladder.canChallenge(d.view, p.key, them.key);
+      if (!c.ok) return fail(`You can't challenge ${them.name}: ${c.why}.`);
+      if (c.placement) type = 'Placement';
+    }
+    const fid = Bookings.nextId(d.tabs);
+    const head = (d.tabs.Fixtures || [])[0] || [];
+    const row = head.map(() => '');
+    const put = (c, v) => { if (cols[c] >= 0) row[cols[c]] = v; };
+    put('id', fid); put('opened', d.day); put('p1', Bookings.fullName(p)); put('p2', Bookings.fullName(them)); put('status', 'Requested');
+    put('type', type); put('notes', md.test ? 'Test of online challenges: not a ladder match' : 'Made on the site');
+    await appendRow('Fixtures', row);
+    bookings.log(fid, p.id, `challenged ${them.id}`);
+    return done(waTo(them, `Hi ${tidy(them.first)}, I've challenged you on the ${s.ladderName}${md.test ? ' (a test of online challenges, not a real match)' : ''}. Please offer me a few times to play. ${linkNote}\n${site}`), `You've challenged ${them.name}.`, them.name);
+  }
+
+  const f = list.find(x => x.id === String(body.id || ''));
+  if (!f || ![f.challenger, f.defender].includes(p.id) || f.test !== md.test) return fail('That challenge isn’t yours, or it has gone. Refresh the page.');
+  const other = f.challenger === p.id ? f.defender : f.challenger;
+  const otherP = d.model.players.get(other);
+  const it = bookings.get(f.id) || {};
+
+  if (action === 'offer') {
+    if (!['requested', 'finalising', 'rain'].includes(f.status)) return fail('Times can only be offered before the match is booked.');
+    const deadline = deadlineOf(f, s);
+    const r = Bookings.checkSlots(body.slots, d.day, deadline);
+    if (r.error) return fail(r.error);
+    const format = String(body.format || '');
+    if (!Bookings.FORMATS.includes(format)) return fail('Pick the 3rd-set format.');
+    bookings.offer(f.id, p.id, r.slots, format);
+    bookings.log(f.id, p.id, `offered ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')} (${format})`);
+    if (f.status === 'requested') await writeCells(cellsFor(f, { status: 'Finalising' }));
+    const when = r.slots.map(x => `• ${x.date} at ${x.time}, ${x.venue}`).join('\n');
+    return done(waTo(otherP, `Hi ${firstOf(other)}, here are some times for our ladder match (3rd set: ${format}):\n${when}\nPick one with your ladder link (ask ${director} if you haven't got it).\n${site}`), `Times sent to ${nm(other)}.`, nm(other));
+  }
+
+  if (action === 'accept') {
+    const of = it.offers;
+    if (!of || of.by === p.id) return fail('There are no times from the other player to pick from.');
+    const slot = of.slots[+body.slot];
+    if (!slot) return fail('Pick one of the times.');
+    if (slot.date < d.day) return fail('That time has gone. Ask for new times.');
+    await writeCells(cellsFor(f, { status: 'Confirmed', date: slot.date, time: slot.time, venue: slot.venue, format: of.format }));
+    bookings.clearOffers(f.id);
+    bookings.log(f.id, p.id, `booked ${slot.date} ${slot.time} ${slot.venue}`);
+    return done(waTo(otherP, `Hi ${firstOf(other)}, booked: our ladder match is on ${slot.date} at ${slot.time}, ${slot.venue} (3rd set: ${of.format}). See you there!`), `Booked: ${slot.date} at ${slot.time}, ${slot.venue}.`, nm(other));
+  }
+
+  if (action === 'withdraw') {
+    if (f.challenger !== p.id) return fail('Only the player who made the challenge can withdraw it.');
+    if (!['requested', 'finalising'].includes(f.status)) return fail(`A booked match can't be withdrawn here: ask ${director}.`);
+    await writeCells(cellsFor(f, { status: 'Cancelled' }));
+    bookings.settle(f.id);
+    bookings.log(f.id, p.id, 'withdrew');
+    return done(waTo(otherP, `Hi ${firstOf(other)}, I've withdrawn my ladder challenge. Sorry!`), 'Challenge withdrawn.', nm(other));
+  }
+
+  if (action === 'report') {
+    if (!['confirmed', 'rain'].includes(f.status)) return fail('A result can be entered once the match is booked.');
+    const winner = byKey(d.model, String(body.winner || ''));
+    if (!winner || ![f.challenger, f.defender].includes(winner.id)) return fail('Pick who won.');
+    const date = String(body.date || f.matchDate || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail('Pick the day you played.');
+    if (date > d.day) return fail("That day hasn't come yet: enter the result after the match.");
+    const sc = Bookings.checkScore(body.score);
+    if (sc.error) return fail(sc.error);
+    bookings.report(f.id, p.id, winner.id, sc.score, date);
+    bookings.log(f.id, p.id, `entered ${winner.id} won ${sc.score} on ${date}`);
+    return done(waTo(otherP, `Hi ${firstOf(other)}, I've entered our ladder result: ${winner.name} won ${sc.score}. Please confirm it with your ladder link (ask ${director} if you haven't got it).\n${site}`), `Result sent to ${nm(other)} to confirm.`, nm(other));
+  }
+
+  if (action === 'confirm') {
+    const rp = it.report;
+    if (!rp || rp.by === p.id) return fail('There is no result from the other player to confirm.');
+    const w = d.model.players.get(rp.winner);
+    await writeCells(cellsFor(f, { winner: Bookings.fullName(w), score: rp.score, status: 'Played', date: rp.date }));
+    bookings.settle(f.id);
+    bookings.log(f.id, p.id, 'confirmed the result');
+    return done('', `Result confirmed: ${w.name} won ${rp.score}.${md.test ? '' : ' The ladder is updated.'}`);
+  }
+
+  if (action === 'dispute') {
+    if (!it.report || it.report.by === p.id) return fail('There is no result from the other player to dispute.');
+    const why = String(body.why || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    bookings.dispute(f.id, p.id, why);
+    bookings.log(f.id, p.id, `disputed the result${why ? `: ${why}` : ''}`);
+    const dirP = { phone: s.directorWhatsApp };
+    return done(waTo(dirP, `Hi ${director}, ${nm(it.report.by)} entered our ladder result (${nm(f.challenger)} v ${nm(f.defender)}) as ${nm(it.report.winner)} winning ${it.report.score}, but that's not right${why ? `: ${why}` : ''}.`), `${director} will sort it out. Send him a message to explain.`, director);
+  }
+
+  return send(res, 404, { error: 'Not found' });
+}
+
 async function profileRoutes(req, res, url) {
   if (!profiles) return send(res, 404, { error: 'Profiles are switched off on this site' });
   const parts = url.pathname.split('/').filter(Boolean); // api, me|admin, …
   const d = await data();
   // A player's own form: read what's there, or send a new version for Fin to approve.
   if (parts[1] === 'me') {
+    if (parts[3] && req.method === 'POST') {
+      try { return await playAction(req, res, parts[2], parts[3]); } catch (e) {
+        if (e.status) throw e;
+        console.error('Online challenges:', e);
+        return send(res, 500, { error: `That didn't go through: ${e.message}` });
+      }
+    }
     const id = profiles.whoseLink(parts[2]);
     const p = id && [...d.model.players.values()].find(x => x.id.toLowerCase() === id);
     if (!p) return send(res, 404, { error: 'This profile link isn\'t valid any more. Ask the Ladder Director for a new one.' });
     if (req.method === 'GET') {
       const pend = profiles.pending(id), live = profiles.live(id);
       const shown = pend || live || {};
-      return send(res, 200, { name: p.name, fields: Profiles.FIELDS, answers: Object.fromEntries(Profiles.FIELDS.map(f => [f.key, shown[f.key] || ''])), hasPhoto: !!shown.photo, photo: (live && live.photo && !pend) ? `/photos/${live.photo}` : '', waiting: !!pend });
+      return send(res, 200, { name: p.name, key: p.key, play: playState(d, p), fields: Profiles.FIELDS, answers: Object.fromEntries(Profiles.FIELDS.map(f => [f.key, shown[f.key] || ''])), hasPhoto: !!shown.photo, photo: (live && live.photo && !pend) ? `/photos/${live.photo}` : '', waiting: !!pend });
     }
     if (req.method === 'POST') {
       if (tooMany(clientIP(req))) return send(res, 429, { error: 'Too many saves from here just now. Try again in an hour.' });
@@ -658,7 +836,10 @@ async function profileRoutes(req, res, url) {
       // message ready and the Director picks the chat himself.
       const number = waNumber(TEST_WHATSAPP || p.phone);
       const link = `${siteURL(req)}/#/me/${profiles.newLink(p.id)}`;
-      const text = `Hi ${p.first.trim()}, here's your private link to set up your ${d.model.settings.ladderName} profile:\n${link}\nPlease don't share it: it's yours. You can use it any time to update your profile.`;
+      const online = bookings && Bookings.allowed(onlineMode(d), p.id);
+      const text = online
+        ? `Hi ${p.first.trim()}, here's your private ${d.model.settings.ladderName} link. Use it to challenge players, book your matches, enter results and update your profile:\n${link}\nPlease don't share it: anyone with it can act as you. Open it once on your phone and the site will remember it there.`
+        : `Hi ${p.first.trim()}, here's your private link to set up your ${d.model.settings.ladderName} profile:\n${link}\nPlease don't share it: it's yours. You can use it any time to update your profile.`;
       return send(res, 200, { link, whatsapp: `https://wa.me/${number}?text=${encodeURIComponent(text)}` });
     }
   }
@@ -703,7 +884,7 @@ const server = http.createServer(async (req, res) => {
         plan = planEdit(d.tabs, d.model, f);
         if (plan.error) return send(res, 400, { error: plan.error });
         await writeCells(plan.cells);
-        if (plan.from !== plan.to) { if (profiles) profiles.rename(plan.from, plan.to); playersSeen.rename(plan.from, plan.to); playersPlaced.rename(plan.from, plan.to); }
+        if (plan.from !== plan.to) { if (profiles) profiles.rename(plan.from, plan.to); if (bookings) bookings.rename(plan.from, plan.to); playersSeen.rename(plan.from, plan.to); playersPlaced.rename(plan.from, plan.to); }
         await data('now');
         return send(res, 200, { ...out, changes: plan.changes, refs: plan.refs, saved: true });
       }
@@ -744,7 +925,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Read only' });
     if (url.pathname === '/api/ladder') {
       const d = await data(url.searchParams.has('fresh'));
-      return send(res, 200, { ...d.view, players: withProfiles(d), badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined });
+      const md = onlineMode(d);
+      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on && !md.test) || undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined });
     }
     // The full rules from the Director's doc (fetched by the Rules page only, as they're long).
     if (url.pathname === '/api/rules') return rulesDoc ? send(res, 200, { html: rulesDoc.html, at: rulesDoc.at }) : send(res, 404, { error: 'No rules doc read yet' });
@@ -752,7 +934,12 @@ const server = http.createServer(async (req, res) => {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
       const d = await data(url.searchParams.has('fresh'));
       const off = (d.model.offNow || []).map(o => ({ name: o.name, from: o.from, until: o.until, at: o.at }));
-      return send(res, 200, { source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined, warnings: d.model.warnings, off, rules: { ...rulesStatus(), linked: !!Rules.docId(process.env.RULES_DOC || d.rulesDoc) } });
+      const md = onlineMode(d);
+      const online = [
+        ...md.unknown.map(n => ({ date: d.day, text: `The Settings row "Online Challenges" names ${n}, who isn't on the Players tab, so he can't test it.`, where: 'Settings tab' })),
+        ...(bookings ? Bookings.checks(bookings, Bookings.fixtures(d.tabs, d.model), x => d.model.players.get(x).name, d.day) : []),
+      ];
+      return send(res, 200, { source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined, warnings: [...online, ...d.model.warnings], off, rules: { ...rulesStatus(), linked: !!Rules.docId(process.env.RULES_DOC || d.rulesDoc) } });
     }
     // The owner's page of every badge: secret, so not even the Director's key opens it.
     if (url.pathname === '/api/badges') {

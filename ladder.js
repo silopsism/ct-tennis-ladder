@@ -121,6 +121,8 @@ function splitFixtures(rows) {
   if (!fx.length) return null;
   const challenges = [], matches = [];
   for (const r of fx) {
+    // Type "Test": made by the players testing online challenges. Not part of the ladder at all.
+    if (matchType(r.type) === 'test') continue;
     const p1 = r.player1challenger || r.challenger || r.player1 || '';
     const p2 = r.player2defender || r.defender || r.player2 || '';
     const date = r.matchdate || r.date || '';
@@ -141,6 +143,7 @@ function splitFixtures(rows) {
 function matchType(v) {
   const s = clean(v).toLowerCase();
   if (!s) return 'challenge';
+  if (/^test/.test(s)) return 'test';
   if (/friend|practi|social/.test(s)) return 'friendly';
   if (/incomplete|rain|abandon/.test(s)) return 'incomplete';
   if (/forfeit|walk ?over|w\/o|default/.test(s)) return 'forfeit';
@@ -377,6 +380,7 @@ function build(tabs, today, opts = {}) {
     if (a === b) { warn(date, 'A player is down as playing themself', where); continue; }
     if (w !== a && w !== b) { warn(date, `Winner ${players.get(w).name} isn't one of the two players`, where); continue; }
     const type = matchType(r.type);
+    if (type === 'test') continue;
     const m = {
       row: r._row, date, w, l: w === a ? b : a, type, counts: MATCH_TYPES[type].counts,
       score: parseScore(r.score), scoreRaw: r.score || '', event: r.event || '', time: r.time || '', venue: r.venue || '',
@@ -806,6 +810,72 @@ function canChallenge(state, me, them) {
   return { ok: true, why: `${b.name} is within your ${s.challengeRange}-spot range` };
 }
 
+// When a player says they're free (their profile's "Ladder availability", free text): the days and times of day
+// it mentions, for matching two players up.
+function timeTags(text) {
+  const s = ` ${String(text || '').toLowerCase()} `;
+  const tags = new Set();
+  if (/week ?days?|\b(mon|tue|wed|thu|fri)/.test(s)) tags.add('weekday');
+  if (/week ?ends?|\b(sat|sun)/.test(s)) tags.add('weekend');
+  if (/morn|early|before work/.test(s)) tags.add('morning');
+  if (/afternoon|lunch|midday/.test(s)) tags.add('afternoon');
+  if (/evening|night|after work|after [4-8]\b/.test(s)) tags.add('evening');
+  return tags;
+}
+const DAY_WORDS = { weekday: 'weekdays', weekend: 'weekends' };
+const TIME_WORDS = { morning: 'mornings', afternoon: 'afternoons', evening: 'evenings' };
+function bothFree(a, b) {
+  const x = timeTags(a), y = timeTags(b);
+  const day = Object.keys(DAY_WORDS).find(t => x.has(t) && y.has(t));
+  const time = Object.keys(TIME_WORDS).find(t => x.has(t) && y.has(t));
+  if (day && time) return `You're both free ${day === 'weekday' ? 'weekday' : 'weekend'} ${TIME_WORDS[time]}`;
+  if (day) return `You're both free on ${DAY_WORDS[day]}`;
+  if (time) return `You're both free in the ${time === 'morning' ? 'mornings' : time === 'afternoon' ? 'afternoons' : 'evenings'}`;
+  return '';
+}
+
+// Who `me` might challenge next: everyone they can challenge today, best first, each with the reasons. Used by the
+// page (it reads only the public state). opts.limit: how many (default 3). opts.ignoreOwn: leave out the checks
+// on `me` themself (their own match lined up, one challenge a week), to preview suggestions while testing.
+// The order: the places a win gains count most, then someone who hasn't played for a while (likely keen), then
+// a weak run of form, a time you're both free, and a first meeting or a rematch to settle. Someone already
+// arranging another challenge goes down the list.
+function suggest(state, me, opts = {}) {
+  const a = state.players[me];
+  if (!a || !a.rank) return [];
+  const st = opts.ignoreOwn ? { ...state, pending: { ...state.pending, [me]: undefined }, lastIssued: { ...state.lastIssued, [me]: undefined }, players: { ...state.players, [me]: { ...a, frozen: null } } } : state;
+  const out = [];
+  for (const k of state.ladder) {
+    if (k === me) continue;
+    const c = canChallenge(st, me, k);
+    if (!c.ok) continue;
+    const b = state.players[k];
+    const why = [];
+    const climb = a.rank - b.rank;
+    let score = climb * 2;
+    if (c.title) { score += 10; why.push('Your Title Shot'); }
+    const last = b.stats && b.stats.lastPlayed;
+    if (!last) { score += 3; why.push("Hasn't played a ladder match yet"); }
+    else {
+      const idle = daysBetween(last, state.today);
+      if (idle >= 14) { score += 3; why.push(`Hasn't played since ${last}`); }
+    }
+    const form = (b.stats && b.stats.form) || [];
+    const lost = form.filter(r => r === 'L').length;
+    if (form.length >= 3 && lost >= 3) { score += 2; why.push(`Lost ${lost} of their last ${form.length}`); }
+    const free = bothFree(a.profile && a.profile.times, b.profile && b.profile.times);
+    if (free) { score += 2; why.push(free); }
+    const met = (state.matches || []).filter(m => m.counts && [m.w, m.l].includes(me) && [m.w, m.l].includes(k));
+    if (!met.length) { score += 1; why.push("You haven't played each other"); }
+    else if (met[0].w === k) { score += 1; why.push(`A rematch: they beat you on ${met[0].date}`); }
+    const busy = ((state.awaiting || {})[k] || []).length;
+    if (busy) { score -= 4; why.push('Already arranging another challenge'); }
+    out.push({ key: k, rank: b.rank, climb, score, why, placement: !!c.placement, title: !!c.title });
+  }
+  out.sort((x, y) => y.score - x.score || y.climb - x.climb);
+  return out.slice(0, opts.limit || 3);
+}
+
 // What the browser gets: display names and public keys only (no surnames, contact details or birth years).
 function publicView(model, extra = {}) {
   const { players, ladder, stats, frozenNow, settings } = model;
@@ -891,6 +961,6 @@ function nextFreeRow(rows) {
   return last + 1;
 }
 
-const api = { build, publicView, placementChanges, nextFreeRow, canChallenge, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+const api = { build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, timeTags, matchType, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);

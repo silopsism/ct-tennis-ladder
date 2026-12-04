@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-04', title: 'Try online challenges (only you and David for now)', link: ['#/admin/profiles', 'Open Profiles'],
+    text: 'Your personal link now opens your own ladder page. From it you can challenge, offer times and pick one, enter a result and confirm the other player’s, and see suggested opponents with the reasons. While it’s being tested only you and David can use it, and only with each other: your test challenges go into the Fixtures tab as Type “Test”, and nothing else on the site counts or shows them. If you haven’t got your link, send yourself one from Profiles. When you’re happy, change the Settings tab’s “Online Challenges” to On and every player can use their link.' },
   { date: '2026-12-03', title: 'Club tags after the names', link: ['#/', 'Open the ladder'],
     text: 'The small club tag (CLA, CB and so on) now comes after each player’s name, on the ladder, Fixtures, Stats and profiles. Names line up in a neat column, even for a player with no club.' },
   { date: '2026-12-02', title: 'How it works is just your words', link: ['#/rules/how-it-works', 'Open How it works'],

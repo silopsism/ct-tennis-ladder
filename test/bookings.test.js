@@ -1,0 +1,123 @@
+// node --test test/bookings.test.js
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const L = require('../ladder.js');
+const B = require('../bookings.js');
+
+const P = n => `P${n}`;
+const HEAD = ['ID', 'OpenedDate', 'Player 1 (Challenger)', 'Player 2 (Defender)', 'Status', 'Match Date', 'Time', 'Venue', 'Format', 'Winner', 'Score', 'Type', 'Event', 'Notes'];
+function tabs(fixtures = [], settings = []) {
+  const players = [['ID', 'First Name', 'Last Name', 'Club', 'Joined', 'Entry Position']];
+  for (let i = 1; i <= 10; i++) players.push([P(i), `First${i}`, `Last${i}`, 'Claremont', '2026-10-01', i]);
+  return { Players: players, Fixtures: [HEAD, ...fixtures], Settings: [['Setting', 'Value'], ['Launch Date', '2026-10-01'], ...settings] };
+}
+const TODAY = '2026-11-10';
+
+test('the Settings value decides who can use online challenges', () => {
+  const m = L.build(tabs(), TODAY);
+  assert.deepStrictEqual(B.mode('', m).on, false);
+  assert.deepStrictEqual(B.mode('Off', m).on, false);
+  const on = B.mode('On', m);
+  assert.ok(on.on && !on.test && B.allowed(on, 'P3'));
+  const t = B.mode('Test: First2 Last2, first5 last5; Nobody Here', m);
+  assert.ok(t.on && t.test);
+  assert.deepStrictEqual([...t.testers].sort(), ['P2', 'P5']);
+  assert.deepStrictEqual(t.unknown, ['Nobody Here']);
+  assert.ok(B.allowed(t, 'P2') && !B.allowed(t, 'P3'));
+  assert.strictEqual(B.mode('Test:', m).on, false); // no names, nobody
+});
+
+test('Test rows are left out of the ladder, but the bookings see them', () => {
+  const rows = [
+    ['1', '2026-11-01', 'First6 Last6', 'First2 Last2', 'Played', '2026-11-05', '', '', '', 'First6 Last6', '6-1 6-1', 'Test'],
+    ['2', '2026-11-08', 'First9 Last9', 'First7 Last7', 'Requested', '', '', '', '', '', '', 'Test', '', 'Test of online challenges'],
+  ];
+  const m = L.build(tabs(rows), TODAY);
+  assert.deepStrictEqual(m.ladder, ['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'P7', 'P8', 'P9', 'P10']); // #6 beating #2 in a test moves nobody
+  assert.strictEqual(m.challenges.length, 0);
+  assert.strictEqual(m.matches.length, 0);
+  assert.strictEqual(m.warnings.length, 0);
+  const f = B.fixtures(tabs(rows), m);
+  assert.deepStrictEqual(f.map(x => [x.id, x.challenger, x.defender, x.status, x.test]), [['1', 'P6', 'P2', 'played', true], ['2', 'P9', 'P7', 'requested', true]]);
+});
+
+test('challenge rows: real ones found by name, outside matches left out, next ID after the biggest', () => {
+  const rows = [
+    ['7', '2026-11-01', 'First6 Last6', 'First2 Last2', 'Confirmed', '2026-11-12', '17:00', 'Claremont', 'Full 3rd set'],
+    ['12', '2026-11-02', 'First8 Last8', 'First5 Last5', 'Finalising'],
+    ['13', '2026-11-03', 'First9 Last9', 'First1 Last1', 'Played', '2026-11-04', '', '', '', 'First1 Last1', '6-0 6-0', 'League'],
+  ];
+  const t = tabs(rows), m = L.build(t, TODAY);
+  const f = B.fixtures(t, m);
+  assert.deepStrictEqual(f.map(x => [x.id, x.status, x.matchDate, x.test]), [['7', 'confirmed', '2026-11-12', false], ['12', 'finalising', '', false]]);
+  assert.strictEqual(f[0].row, 2);
+  assert.strictEqual(B.nextId(t), '14');
+  assert.strictEqual(B.nextId(tabs()), '1');
+});
+
+test('times offered: dated from today to the deadline, with a time and a venue', () => {
+  const ok = B.checkSlots([{ date: '2026-11-12', time: '17:30', venue: 'Claremont' }, { date: '2026-11-13', time: '9:00', venue: 'Kelvin Grove' }], TODAY, '2026-11-15');
+  assert.strictEqual(ok.slots.length, 2);
+  assert.match(B.checkSlots([], TODAY, '').error, /at least one/);
+  assert.match(B.checkSlots([{ date: '2026-11-09', time: '17:30', venue: 'C' }], TODAY, '').error, /already gone/);
+  assert.match(B.checkSlots([{ date: '2026-11-20', time: '17:30', venue: 'C' }], TODAY, '2026-11-15').error, /by 2026-11-15/);
+  assert.match(B.checkSlots([{ date: '2026-11-12', time: '', venue: 'C' }], TODAY, '').error, /time/);
+  assert.match(B.checkSlots([{ date: '2026-11-12', time: '17:00', venue: '' }], TODAY, '').error, /venue/);
+  assert.match(B.checkSlots(Array(4).fill({ date: '2026-11-12', time: '17:00', venue: 'C' }), TODAY, '').error, /up to three/);
+});
+
+test('scores are written from the winner’s side', () => {
+  assert.deepStrictEqual(B.checkScore('6-4 3-6 10-7'), { score: '6-4 3-6 10-7' });
+  assert.deepStrictEqual(B.checkScore('4-6 6-3 7-10'), { score: '6-4 3-6 10-7' });
+  assert.deepStrictEqual(B.checkScore('6-3 6-2'), { score: '6-3 6-2' });
+  assert.ok(B.checkScore('won easily').error);
+  assert.ok(B.checkScore('6-4 4-6').error);
+});
+
+test('the store keeps offers, a result and a dispute, and settles them', () => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bookings-')), 'bookings.json');
+  const s = B.makeStore(file);
+  s.offer('7', 'P6', [{ date: '2026-11-12', time: '17:00', venue: 'Claremont' }], 'Full 3rd set');
+  s.report('7', 'P2', 'P2', '6-4 6-4', '2026-11-12');
+  s.dispute('7', 'P6', 'I won');
+  const again = B.makeStore(file); // read back from disk
+  assert.strictEqual(again.get('7').offers.by, 'P6');
+  assert.strictEqual(again.get('7').report.winner, 'P2');
+  assert.strictEqual(again.get('7').dispute.why, 'I won');
+  again.rename('P6', 'P66');
+  assert.strictEqual(again.get('7').offers.by, 'P66');
+  again.settle('7');
+  assert.ok(!again.get('7').report && !again.get('7').offers && !again.get('7').dispute);
+});
+
+test('suggestions: only players you can challenge, best first, with reasons', () => {
+  const m = L.build(tabs(), TODAY);
+  const view = L.publicView(m);
+  const me = view.ladder[7]; // #8
+  const s = L.suggest(view, me, { limit: 5 });
+  assert.deepStrictEqual(s.map(x => x.rank), [4, 5, 6, 7]); // the 4 above, the biggest climb first when all else is equal
+  assert.ok(s[0].why.includes("Hasn't played a ladder match yet"));
+  assert.ok(s[0].why.includes("You haven't played each other"));
+  assert.strictEqual(L.suggest(view, me, { limit: 2 }).length, 2);
+  // Someone already arranging another challenge goes down the list.
+  const busy = { ...view, awaiting: { [view.ladder[3]]: ['9'] } };
+  assert.notStrictEqual(L.suggest(busy, me)[0].key, view.ladder[3]);
+  // With a match of your own lined up there's nobody, unless the preview leaves your own limits out.
+  const lined = { ...view, pending: { [me]: '5' } };
+  assert.strictEqual(L.suggest(lined, me).length, 0);
+  assert.strictEqual(L.suggest(lined, me, { ignoreOwn: true }).length, 3);
+});
+
+test('suggestions notice when two players are free at the same times', () => {
+  const m = L.build(tabs(), TODAY);
+  const view = L.publicView(m);
+  const me = view.ladder[7], them = view.ladder[6];
+  view.players[me] = { ...view.players[me], profile: { times: 'Weekday evenings after 6' } };
+  view.players[them] = { ...view.players[them], profile: { times: 'Tues and Thurs evenings, Saturday mornings' } };
+  const s = L.suggest(view, me, { limit: 5 }).find(x => x.key === them);
+  assert.ok(s.why.includes("You're both free weekday evenings"), s.why.join('; '));
+  assert.deepStrictEqual([...L.timeTags('Saturday mornings')].sort(), ['morning', 'weekend']);
+});

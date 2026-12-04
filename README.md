@@ -129,6 +129,19 @@ Players fill in their own profile (playing since, nationality, plays and backhan
 - **Storage:** `profiles.json` and `photos/` in `PROFILE_DIR` (default `./profiles`, git-ignored). **On the server this must be a persistent folder:** in Coolify, add Persistent Storage mounted at `/app/profiles`, or a redeploy loses every profile. Back that folder up with the server. `PROFILE_DIR=off` switches profiles off.
 - **Testing locally:** set `TEST_WHATSAPP` to your own number (e.g. `27821234567`) and every Send link goes there instead of to the player.
 
+## Online challenges
+
+The same personal link opens the player's own ladder page, where they challenge, book and report results themselves (bookings.js, and the play routes in server.js). The sheet stays the record: each agreed step is written to the **Fixtures** tab by the service account (so it must be an Editor of the sheet).
+
+- **Switch:** the Settings tab's **Online Challenges** row. `Off` (or no row): nothing changes. `Test: Fin Manjoo, David Alexander`: only those players, and only with each other; their challenges go in as Type **Test**, which the ladder, Fixtures, Results and checks all ignore. `On`: everyone with a link.
+- **Challenge:** checked against the rules (`Ladder.canChallenge`, as the site already shows them), then a new Fixtures row: the next ID, today's OpenedDate, both full names, Status Requested, Type Challenge (or Placement, or Test), Notes "Made on the site".
+- **Booking:** either player offers up to three times (date up to the challenge's deadline, time, venue) and the 3rd-set format; Status goes to Finalising. The other picks one: Match Date, Time, Venue, Format and Status Confirmed are written. The challenger can withdraw before then (Status Cancelled). Booked players get an "Add to my calendar" file.
+- **Results:** either player enters the winner and score (written from the winner's side); the other confirms it, and only then are Winner, Score, Match Date and Status Played written, so the ladder moves. "No, it's wrong" flags it for the Director on the admin page's checks (and opens WhatsApp to him); a result not confirmed within two days is flagged too.
+- **What's being agreed** (offered times, a result waiting to be confirmed, a dispute) and a log of every step are kept in `PROFILE_DIR/bookings.json`, never in the sheet.
+- **Messages:** after each step the player gets a WhatsApp button with a ready-written message for the other player. It points to the site, never to anyone's personal link.
+- **Suggested challenges** (`Ladder.suggest`): everyone the player can challenge today, best first: places a win gains, then someone who hasn't played for two weeks or more, a poor run of form, times both say they're free (their profiles' Ladder availability), a first meeting or a rematch; someone already arranging another challenge goes down the list. While testing it's a preview, with the player's own limits set aside.
+- **On this device:** opening the link remembers it on that phone, so the ladder shows a **Your ladder page** button for that player.
+
 ## Badges
 
 Players earn achievement badges, shown on their profile as medals in four tiers: **Club**, **Challenger**, **Masters** and **Grand Slam** (each frame grander than the last). **Which badges exist, and how each is earned, is secret**: a profile only ever shows the badges that player has earned, with what it was for and how many players have it, plus a "?" for the rest. Nothing in this repo names one.
@@ -161,7 +174,7 @@ The sheet is read at most once a minute (`CACHE_SECONDS`). The page checks every
 ## What players can do (v1)
 
 - **Viewing as:** pick yourself on the ladder (remembered on the phone). It isn't a login, just a convenience. Challengeable players get a Challenge tag, and every profile says whether you can challenge them and why not.
-- **Challenge:** a profile lists the four steps: arrange it with the other player (Fin can give their number), both send Fin the agreed day, time, balls and 3rd-set format (a button writes the message), Fin checks it against the rules, and it goes live on Fixtures.
+- **Challenge:** with online challenges on (see above), from their own ladder page. Otherwise a profile lists the four steps: arrange it with the other player (Fin can give their number), both send Fin the agreed day, time, balls and 3rd-set format (a button writes the message), Fin checks it against the rules, and it goes live on Fixtures.
 - **Report a result, ask for a freeze:** WhatsApp buttons that open a ready-written message to Fin. Fin adds the row to the sheet.
 
 ## Hosting

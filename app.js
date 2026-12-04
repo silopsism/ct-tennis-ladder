@@ -62,6 +62,12 @@
     : Ladder.canChallenge(D, a, b);
   const frozenText = f => f ? `${f.label}${f.until ? ` until ${shortDate(f.until)}` : ''}` : '';
   const wa = text => window.Pages.wa(D.settings, text);
+  // The player's own page on this device (remembered when they opened their link), if it's the player picked.
+  const myPage = () => {
+    let l = null;
+    try { l = JSON.parse(store.get('ladder-link') || 'null'); } catch { /* old value */ }
+    return l && l.code && l.key === me ? `#/me/${encodeURIComponent(l.code)}` : '';
+  };
 
   function panel({ kicker = '', title, tools = '', body, cls = '' }) {
     return `<section class="panel ${cls}">
@@ -241,7 +247,7 @@
     main.innerHTML = ribbon + panel({
       title: 'The Ladder',
       cls: 'board-ladder',
-      tools: `<div class="me-row">${mePicker()}${myBit ? `<p class="me-note">${myBit}</p>` : ''}</div>
+      tools: `<div class="me-row">${mePicker()}${myBit ? `<p class="me-note">${myBit}</p>` : ''}${myPage() ? `<p class="me-note"><a class="btn small-btn" href="${myPage()}">Your ladder page</a></p>` : ''}</div>
         <div class="seg" role="group" aria-label="Ladder view"><button type="button" data-view="detail" class="${view === 'detail' ? 'on' : ''}">Detailed</button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">Full list</button></div>`,
       body: notice + (!D.ladder.length ? '' : view === 'list'
         ? `<ol class="ladder-list">${items}</ol>`
@@ -534,6 +540,14 @@
   function challengeBox(k) {
     const p = P(k);
     if (!me) return `<div class="cbox"><p>Want to play ${esc(p.name)}? Pick yourself and we'll check whether you can challenge them.</p>${mePicker("I'm")}</div>`;
+    if (me === k && myPage()) {
+      return `<div class="cbox mine"><p><b>This is you.</b> Challenges, bookings, results and your profile are all on your own page.</p>
+        <p class="btns"><a class="btn" href="${myPage()}">Your ladder page</a>
+        <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'd like to freeze my ladder spot (${p.name}).
+Reason (holiday / injury / tournament): 
+From: 
+To: `)}">Ask for a freeze</a></p></div>`;
+    }
     if (me === k) {
       return `<div class="cbox mine"><p><b>This is you.</b> Send results and freeze requests to ${esc(first())}:</p>
         <p class="btns"><a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, ladder result:\n${p.name} v \nWinner: \nScore: \nDate: \nType (challenge / league / TSA / club champs): `)}">Report a result</a>
@@ -543,6 +557,11 @@
     const c = canChallenge(me, k);
     const mine = P(me);
     if (!c.ok) return `<div class="cbox no"><p><b>You can't challenge ${esc(p.name)} right now</b><br>${esc(c.why)}.</p><p class="small">Viewing as ${esc(mine.name)} · <a href="#/" >change</a></p></div>`;
+    // With online challenges on, the challenge is made on the player's own page.
+    if (D.online && myPage()) {
+      return `<div class="cbox yes"><p><b>You can challenge ${esc(p.name)}</b><br>${esc(c.why)}.</p>
+        <p class="btns"><a class="btn" href="${myPage()}">Challenge from your ladder page</a></p></div>`;
+    }
     // How a challenge happens: the players arrange it between themselves, then the Director checks and lists it.
     const number = `Hi ${first()}, could I have ${p.name}'s number? I'd like to challenge them on the ladder.`;
     const details = `Hi ${first()}, ladder challenge agreed${c.placement ? ' (my placement match)' : ''}:\n${mine.name} (#${mine.rank}) v ${p.name} (#${p.rank})\nDay: \nTime: \nVenue: \nBalls (who brings them): \n3rd set (full set / 4-game short set / 10-point tiebreak): `;
@@ -1256,12 +1275,27 @@
     };
   }
 
-  // The player's own form, opened from their personal link.
+  // The player's own page, opened from their personal link: their profile form and, where the Director has
+  // switched online challenges on for them, their challenges (offer and pick times, enter and confirm results)
+  // and suggested opponents.
   async function mePage(r) {
-    main.innerHTML = panel({ kicker: 'Your profile', title: 'Loading…', body: '<p class="empty">Loading your profile…</p>' });
+    main.innerHTML = panel({ kicker: 'Your page', title: 'Loading…', body: '<p class="empty">Loading your page…</p>' });
     const res = await fetch(`/api/me/${encodeURIComponent(r.arg)}`);
     const d = await res.json();
-    if (!res.ok) { main.innerHTML = panel({ kicker: 'Your profile', title: 'Link not working', body: `<p class="empty">${esc(d.error)}</p>` }); return; }
+    if (!res.ok) { main.innerHTML = panel({ kicker: 'Your page', title: 'Link not working', body: `<p class="empty">${esc(d.error)}</p>` }); return; }
+    if (d.play) {
+      // Suggestions and challenge checks read the public ladder: make sure it's this minute's.
+      try { const lr = await fetch('/api/ladder?fresh', { cache: 'no-store' }); if (lr.ok) D = await lr.json(); } catch { /* keep the one we have */ }
+      // This device remembers the link, so the ladder can offer "Your ladder page" without the WhatsApp message.
+      store.set('ladder-link', JSON.stringify({ code: r.arg, key: d.key }));
+      if (D.players[d.key] && me !== d.key) { me = d.key; store.set('ladder-me', me); }
+    }
+    main.innerHTML = `${d.play ? '<div id="play"></div>' : ''}<div id="pf-wrap"></div>`;
+    if (d.play) playSection($('#play'), d, r.arg);
+    profileSection($('#pf-wrap'), d, r.arg);
+  }
+
+  function profileSection(box, d, code) {
     const field = f => {
       const v = d.answers[f.key] || '';
       const input = f.choices ? `<select name="${f.key}"><option value="">–</option>${f.choices.map(c => `<option${c === v ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>`
@@ -1269,7 +1303,7 @@
         : `<input name="${f.key}" value="${esc(v)}" maxlength="${f.max}" ${f.year ? 'inputmode="numeric" pattern="[0-9]{4}"' : ''} placeholder="${esc(f.hint || '')}">`;
       return `<label class="pf-field${f.long ? ' wide' : ''}"><span>${esc(f.label)}</span>${input}</label>`;
     };
-    main.innerHTML = panel({
+    box.innerHTML = panel({
       kicker: 'Your profile', title: esc(d.name), cls: 'paper',
       body: `<form class="pform" id="pform">
         ${d.waiting ? `<div class="banner new">Your last changes are waiting for ${esc(first())} to approve. Saving again replaces them.</div>` : ''}
@@ -1305,15 +1339,196 @@
       if ($('#pf-remove') && $('#pf-remove').checked) body.removePhoto = true;
       const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Saving…';
       try {
-        const res2 = await fetch(`/api/me/${encodeURIComponent(r.arg)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const res2 = await fetch(`/api/me/${encodeURIComponent(code)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const out = await res2.json();
         if (!res2.ok) throw new Error(out.error);
-        main.innerHTML = panel({ kicker: 'Your profile', title: 'Saved, thank you', cls: 'paper', body: `<p>${esc(first())} will check it and it will appear on your profile once he approves it.</p><p>You can use your link again any time to make changes. <a href="#/">Back to the ladder</a></p>` });
+        box.innerHTML = panel({ kicker: 'Your profile', title: 'Saved, thank you', cls: 'paper', body: `<p>${esc(first())} will check it and it will appear on your profile once he approves it.</p><p>You can use your link again any time to make changes. <a href="#/">Back to the ladder</a></p>` });
+        box.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (err) {
         showErr(err instanceof TypeError ? "That didn't save: check your connection and try again." : err.message || "That didn't save. Try again.");
         btn.disabled = false; btn.textContent = 'Save for approval';
       }
     });
+  }
+
+  // ---------- online challenges (on the player's own page) ----------
+
+  const isoText = t => String(t).replace(/\d{4}-\d{2}-\d{2}/g, m => shortDate(m));
+  const slotText = s => `${fmtDate(s.date)} at ${esc(niceTime(s.time))}, ${esc(s.venue)}`;
+  // A calendar entry for a booked match (two hours, Cape Town time), as a file the phone opens in its calendar.
+  function icsLink(c, opp) {
+    const t = niceTime(c.time);
+    if (!c.matchDate || !/^\d{2}:\d{2}$/.test(t)) return '';
+    const day = c.matchDate.replace(/-/g, '');
+    const start = `${day}T${t.replace(':', '')}00`;
+    const end = `${day}T${String(Math.min(23, +t.slice(0, 2) + 2)).padStart(2, '0')}${t.slice(3)}00`;
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Challengers Ladder//EN', 'BEGIN:VEVENT', `UID:ladder-${c.id}-${start}@challengersladder.co.za`,
+      `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;TZID=Africa/Johannesburg:${start}`, `DTEND;TZID=Africa/Johannesburg:${end}`,
+      `SUMMARY:Ladder match v ${P(opp).name}`, `LOCATION:${c.venue || ''}`, `DESCRIPTION:3rd set: ${c.format || 'to agree'}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    return `<a class="btn ghost small-btn" download="ladder-match.ics" href="data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}">Add to my calendar</a>`;
+  }
+
+  function offerForm(c, play) {
+    const venues = `<datalist id="pl-venues-${esc(c.id)}">${play.venues.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
+    const row = i => `<div class="pl-slot">
+        <label class="pf-field"><span>Day ${i + 1}</span><input type="date" name="date${i}" min="${play.today}"${c.deadline ? ` max="${c.deadline}"` : ''}></label>
+        <label class="pf-field"><span>Time</span><input type="time" name="time${i}" step="900"></label>
+        <label class="pf-field"><span>Venue</span><input name="venue${i}" list="pl-venues-${esc(c.id)}" maxlength="60" value="${i === 0 ? esc(c.venue || D.settings.homeClub || '') : ''}"></label>
+      </div>`;
+    return `<form class="pl-form" data-pl-form="offer" data-id="${esc(c.id)}">
+      <p class="small muted">Offer up to three times${c.deadline ? `, up to ${fmtDate(c.deadline)}` : ''}. ${esc(P(c.you === 'challenger' ? c.defender : c.challenger).name)} picks one. A venue left blank is the same as the one above.</p>
+      ${[0, 1, 2].map(row).join('')}${venues}
+      <label class="pf-field pl-format"><span>3rd set</span><select name="format"><option value="">Pick…</option>${play.formats.map(f => `<option${f === c.format ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+      <p><button class="btn" type="submit">Send these times</button></p>
+    </form>`;
+  }
+
+  function resultForm(c, play) {
+    const opp = c.you === 'challenger' ? c.defender : c.challenger;
+    const day = c.matchDate && c.matchDate <= play.today ? c.matchDate : play.today;
+    return `<form class="pl-form" data-pl-form="report" data-id="${esc(c.id)}">
+      <fieldset class="pl-winner"><legend>Who won?</legend>
+        <label><input type="radio" name="winner" value="${esc(play.me)}"> I did</label>
+        <label><input type="radio" name="winner" value="${esc(opp)}"> ${esc(P(opp).name)}</label>
+      </fieldset>
+      <div class="pl-slot">
+        <label class="pf-field"><span>Score, the winner's side first</span><input name="score" placeholder="6-4 3-6 10-7" maxlength="40" autocomplete="off"></label>
+        <label class="pf-field"><span>Played on</span><input type="date" name="date" value="${day}" max="${play.today}"></label>
+      </div>
+      <p><button class="btn" type="submit">Send the result</button></p>
+    </form>`;
+  }
+
+  // One of the player's challenges, with what happens next.
+  function playCard(c, play) {
+    const opp = c.you === 'challenger' ? c.defender : c.challenger, o = P(opp), on = esc(o.name);
+    const head = `<div class="pl-head">
+        <span class="pl-who">${c.you === 'challenger' ? 'You challenged' : 'Challenged by'} ${link(opp)} <span class="fx-rank">#${o.rank || '–'}</span></span>
+        <span class="st st-${c.status}">${STATUS[c.status] || ''}</span>${c.test ? '<span class="chip new">Test</span>' : ''}${c.placement ? '<span class="chip new">Placement</span>' : ''}
+      </div>`;
+    const btn = (act, label, ghost) => `<button type="button" class="btn${ghost ? ' ghost' : ''} small-btn" data-pl="${act}" data-id="${esc(c.id)}">${label}</button>`;
+    let body = '';
+    if (c.status === 'confirmed' || (c.status === 'rain' && c.report)) {
+      body += `<p class="pl-booked">${c.matchDate ? `<b>${fmtDate(c.matchDate)}</b>${c.time ? ` at ${esc(niceTime(c.time))}` : ''}` : 'Date to be arranged'}${c.venue ? `, ${esc(c.venue)}` : ''}${c.format ? `<br><span class="small muted">3rd set: ${thirdSet(c)}</span>` : ''}</p>`;
+      if (c.matchDate && c.matchDate >= play.today) body += `<p class="btns">${icsLink(c, opp)}</p>`;
+      const rp = c.report;
+      if (rp && !rp.byYou) {
+        if (c.dispute && c.dispute.byYou) body += `<p class="small muted">You said ${esc(P(rp.winner).name)} winning ${esc(rp.score)} is wrong. ${esc(first())} will sort it out. You can also enter the right result:</p>${resultForm(c, play)}`;
+        else body += `<div class="pl-ask"><p><b>${on} entered the result:</b> ${esc(P(rp.winner).name)} won ${esc(rp.score)} (${shortDate(rp.date)}). Is that right?</p>
+          <p class="btns">${btn('confirm', 'Yes, confirm it')} ${btn('dispute', "No, it's wrong", true)}</p></div>`;
+      } else if (rp) {
+        body += `<p>You entered: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).${c.dispute ? '' : ` Waiting for ${on} to confirm it.`}</p>`;
+        if (c.dispute) body += `<div class="banner new">${on} says that's wrong${c.dispute.why ? `: “${esc(c.dispute.why)}”` : ''}. ${esc(first())} will sort it out.</div>`;
+        body += `<details class="pl-more"><summary>Change the result</summary>${resultForm(c, play)}</details>`;
+      } else if (!c.matchDate || c.matchDate <= play.today) {
+        body += `<h4 class="pl-sub">Enter the result</h4>${resultForm(c, play)}`;
+      } else {
+        body += '<p class="small muted">After the match, either of you enters the result here and the other confirms it.</p>';
+      }
+    } else {
+      const of = c.offers;
+      if (c.deadline) body += `<p class="small muted">To be played by ${fmtDate(c.deadline)}.</p>`;
+      if (of && !of.byYou) {
+        body += `<form class="pl-form" data-pl-form="accept" data-id="${esc(c.id)}"><p><b>${on} offered these times</b> (3rd set: ${esc(of.format)}). Pick one to book it:</p>
+          <div class="pl-picks">${of.slots.map((s, i) => `<label class="pl-pick"><input type="radio" name="slot" value="${i}"${s.date < play.today ? ' disabled' : ''}> ${slotText(s)}</label>`).join('')}</div>
+          <p><button class="btn" type="submit">Book this time</button></p></form>
+          <details class="pl-more"><summary>None of these work? Offer other times</summary>${offerForm(c, play)}</details>`;
+      } else if (of) {
+        body += `<p>You offered:</p><ul class="pl-offered">${of.slots.map(s => `<li>${slotText(s)}</li>`).join('')}</ul><p class="small muted">3rd set: ${esc(of.format)}. Waiting for ${on} to pick one.</p>
+          <details class="pl-more"><summary>Offer different times</summary>${offerForm(c, play)}</details>`;
+      } else if (c.you === 'defender') {
+        body += `<p><b>${on} has challenged you.</b> Offer up to three times that suit you.</p>${offerForm(c, play)}`;
+      } else {
+        body += `<p>Waiting for ${on} to offer some times.</p><details class="pl-more"><summary>Offer times yourself</summary>${offerForm(c, play)}</details>`;
+      }
+      if (c.you === 'challenger' && ['requested', 'finalising'].includes(c.status)) body += `<p class="pl-withdraw">${btn('withdraw', 'Withdraw this challenge', true)}</p>`;
+    }
+    return `<li class="pl-card">${head}${body}</li>`;
+  }
+
+  function playSection(box, d, code, flash) {
+    const play = d.play, test = play.mode === 'test';
+    const mine = play.mine;
+    // Suggestions read the public ladder. While testing they're a preview: they leave out your own limits
+    // (a match lined up, one challenge a week), and challenges only go to the other testers.
+    const sugg = D.startsOn ? [] : Ladder.suggest(D, play.me, { ignoreOwn: test, limit: 3 });
+    const all = test || D.startsOn ? [] : D.ladder.filter(k => k !== play.me && canChallenge(play.me, k).ok);
+    const above = P(play.me).rank > 1 ? D.ladder[P(play.me).rank - 2] : '';
+    const blocked = !test && !sugg.length && above ? canChallenge(play.me, above).why : '';
+    const chBtn = (k, label = 'Challenge') => `<button type="button" class="btn small-btn" data-pl="challenge" data-opp="${esc(k)}" data-name="${esc(P(k).name)}">${label}</button>`;
+    const suggCard = s => `<li class="pl-sugg">
+        <div class="pl-head"><span class="pl-who">${link(s.key)} <span class="fx-rank">#${s.rank}</span>${badge(P(s.key).club)}</span>
+          <span class="pl-climb">${s.title ? 'Title Match' : `Win: up ${plural(s.climb, 'place')} to #${s.rank}`}</span></div>
+        ${s.why.length ? `<ul class="pl-why">${s.why.map(w => `<li>${esc(isoText(w))}</li>`).join('')}</ul>` : ''}
+        ${test ? '' : `<p class="btns">${chBtn(s.key)}</p>`}
+      </li>`;
+    const testers = (play.testers || []).map(k => esc(P(k).name));
+    box.innerHTML = panel({
+      kicker: 'Your ladder page', title: `${esc(P(play.me).name)} <span class="fx-rank">#${P(play.me).rank || '–'}</span>`, cls: 'paper play',
+      body: `${test ? `<div class="banner new"><b>Testing online challenges.</b> For now only ${testers.length ? `${testers.join(', ')} and you` : 'you'} can use this. Test challenges go into the Fixtures tab as Type “Test”: they don't count, and the rest of the site ignores them.</div>` : ''}
+        ${flash ? `<div class="pl-flash" role="status"><p>${esc(String(flash.said || '').replace(/\.\./g, '.'))}</p>${flash.whatsapp ? `<p class="btns"><a class="btn small-btn" target="_blank" rel="noopener" href="${esc(flash.whatsapp)}">Tell ${esc(flash.to || 'them')} on WhatsApp</a></p>` : ''}</div>` : ''}
+        ${!play.canWrite ? '<div class="banner frozen">The site can’t write to the ladder sheet just now, so nothing here can be saved.</div>' : ''}
+        <h3 class="sub">Your challenges</h3>
+        ${mine.length ? `<ul class="pl-list">${mine.map(c => playCard(c, play)).join('')}</ul>` : `<p class="empty">${test ? 'No test challenges open.' : 'Nothing lined up.'}</p>`}
+        <h3 class="sub">Suggested challenges</h3>
+        ${sugg.length ? `<p class="small muted">${test ? 'A preview of who the site would suggest to you, with your own limits set aside. While testing you can only challenge the testers below.' : 'Players you can challenge today, best first.'}</p><ul class="pl-list">${sugg.map(suggCard).join('')}</ul>`
+          : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}
+        ${test ? `<h3 class="sub">Test a challenge</h3>${play.testers.length ? `<ul class="pl-testers">${play.testers.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank || '–'}</span> ${chBtn(k, 'Test challenge')}</li>`).join('')}</ul>` : '<p class="empty">Nobody else is testing yet.</p>'}` : ''}
+        ${all.length > sugg.length ? `<details class="pl-more"><summary>Everyone you can challenge (${all.length})</summary><ul class="pl-testers">${all.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank}</span> ${chBtn(k)}</li>`).join('')}</ul></details>` : ''}
+        <p class="pf-error" id="pl-error" hidden></p>`,
+    });
+    const showErr = t => { const el = $('#pl-error'); el.textContent = t; el.hidden = !t; if (t) el.scrollIntoView({ block: 'nearest' }); };
+    const act = async (action, payload, btn) => {
+      showErr('');
+      const was = btn && btn.textContent;
+      if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+      try {
+        const res = await fetch(`/api/me/${encodeURIComponent(code)}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+        const out = await res.json();
+        if (!res.ok) throw new Error(out.error);
+        load(true); // the public ladder and fixtures change too
+        playSection(box, { ...d, play: out.play }, code, out);
+        box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } catch (err) {
+        showErr(err instanceof TypeError ? "That didn't go through: check your connection and try again." : err.message || "That didn't work. Try again.");
+        if (btn) { btn.disabled = false; btn.textContent = was; }
+      }
+    };
+    box.onclick = e => {
+      const b = e.target.closest('[data-pl]');
+      if (!b) return;
+      const a = b.dataset.pl;
+      if (a === 'challenge') {
+        if (!confirm(`Challenge ${b.dataset.name}${test ? ' (a test: it won’t count)' : ''}? It goes into the Fixtures tab straight away, and you'll get a WhatsApp message to send them.`)) return;
+        act('challenge', { opponent: b.dataset.opp }, b);
+      } else if (a === 'withdraw') {
+        if (confirm('Withdraw this challenge? It will be marked Cancelled.')) act('withdraw', { id: b.dataset.id }, b);
+      } else if (a === 'confirm') {
+        if (confirm('Confirm this result? It goes into the sheet and the ladder updates.')) act('confirm', { id: b.dataset.id }, b);
+      } else if (a === 'dispute') {
+        const why = prompt(`What's wrong with it? ${first()} will see this.`);
+        if (why !== null) act('dispute', { id: b.dataset.id, why }, b);
+      }
+    };
+    box.onsubmit = e => {
+      const f = e.target.closest('[data-pl-form]');
+      if (!f) return;
+      e.preventDefault();
+      const v = new FormData(f), id = f.dataset.id, btn = f.querySelector('button[type=submit]');
+      const kind = f.dataset.plForm;
+      if (kind === 'offer') {
+        const slots = [0, 1, 2].map(i => ({ date: v.get(`date${i}`), time: v.get(`time${i}`), venue: String(v.get(`venue${i}`) || '').trim() })).filter(s => s.date || s.time);
+        // A venue left blank on a later time is the same as the one above it.
+        slots.forEach((s, i) => { if (!s.venue && i) s.venue = slots[i - 1].venue; });
+        act('offer', { id, slots, format: v.get('format') }, btn);
+      } else if (kind === 'accept') {
+        if (v.get('slot') === null) { showErr('Pick one of the times.'); return; }
+        act('accept', { id, slot: +v.get('slot') }, btn);
+      } else if (kind === 'report') {
+        if (!v.get('winner')) { showErr('Pick who won.'); return; }
+        act('report', { id, winner: v.get('winner'), score: v.get('score'), date: v.get('date') }, btn);
+      }
+    };
   }
 
   // On the Director's admin page: profiles waiting for approval, and the players' link buttons.
