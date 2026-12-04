@@ -223,6 +223,7 @@ a.can-tag.ball:hover, .ladder-list a:hover .can-tag.ball { transform: rotate(-25
 select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); max-width: 100%; }
 .me-note { margin: 0; font-size: 13px; color: var(--muted); text-align: right; }
 .me-note a { color: var(--gold); }
+.me-note a.btn { color: var(--accent-ink); } /* a button keeps its own ink, not the gold link colour (gold on gold) */
 
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
 .duo .panel { margin-bottom: 22px; }
