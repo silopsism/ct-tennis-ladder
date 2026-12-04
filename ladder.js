@@ -930,7 +930,8 @@ function publicView(model, extra = {}) {
     players: {},
     matches: [],
     fixtures: [],
-    movements: model.movements.slice(-40).reverse().map(m => ({ date: m.date, kind: m.kind, p: k(m.id), other: m.other ? k(m.other) : undefined, text: m.text })),
+    // Someone off the ladder is off quietly: his own lines (joined, climbed…) leave the feed until he's back.
+    movements: model.movements.filter(m => !(model.offNow || []).some(o => o.id === m.id)).slice(-40).reverse().map(m => ({ date: m.date, kind: m.kind, p: k(m.id), other: m.other ? k(m.other) : undefined, text: m.text })),
     pending: {}, awaiting: {}, lastIssued: {}, lastMet: {},
   };
   for (const p of players.values()) {

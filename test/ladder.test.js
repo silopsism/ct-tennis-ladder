@@ -187,6 +187,10 @@ test('Off ladder: quietly off from the From date, back at the same place on the 
   assert.strictEqual(m.record.get(P(8)).length, 0);
   assert.strictEqual(m.stats.get(P(8)).wins, 1);
   assert.deepStrictEqual(m.offNow.map(o => [o.id, o.at, o.until]), [[P(8), 6, '2026-12-21']]);
+  // The public feed leaves out his own lines while he's off; they're back once he is.
+  const mine = model => L.publicView(model).movements.filter(x => x.p === model.players.get(P(8)).key).length;
+  assert.strictEqual(mine(m), 0);
+  assert.strictEqual(mine(L.build(tabs({ matches, freezes: off('2026-12-21') }), '2026-12-22')), 1);
   const v = L.publicView(m);
   assert.ok(!v.players['first8-l'].rank);
   assert.strictEqual(v.ladder.includes('first8-l'), false);

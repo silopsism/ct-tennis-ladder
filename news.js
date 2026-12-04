@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-04', title: 'Off the ladder means out of the recent movements too', link: ['#/', 'Open the ladder'],
+    text: 'While a player is off the ladder (an Off ladder row on the Freezes tab), his own lines, like “joined at #27”, no longer show in the ladder page’s recent movements. They come back if he does.' },
   { date: '2026-12-04', title: 'Take a player off the ladder, or delete him', link: ['#/admin/players', 'Open Players'],
     text: 'Pick him in “Whose details”: under the form, “Take him off the ladder” has three buttons, each with a Check first. Off the ladder for now adds an Off ladder row to the Freezes tab: quiet, nothing in public, and Bring him back puts him straight back where he was. Left the ladder adds a Leave row to the Adjustments tab, which the ladder’s movements show. Delete him removes his row from the Players tab, and is only there for someone added by mistake, with nothing else in the sheet naming him. You can add a private reason.' },
   { date: '2026-12-04', title: 'Change a player’s place from the Players tab', link: ['#/admin/players', 'Open Players'],

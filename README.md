@@ -78,7 +78,7 @@ One Google Sheet (the Director's copy has a Guide tab explaining each tab to Fin
 **Freezes**
 | Column | Notes |
 |---|---|
-| Player, Reason | Holiday, Injury, Illness, Singles League, TSA tournament, Club Champs, Festive break, Off ladder, Other. The festive break is optional: only players who take it get a row, and blank dates mean the whole break (Festive From / To in Settings). It doesn't use up the holiday allowance. **Off ladder** quietly takes a player off: from the From date they're not on the ladder (everyone below moves up one), with nothing in the public movements or on their record; on the To date they go back in at the place they left (blank To: until further notice; a Move to that day overrides it). Their results and profile stay, and the admin page lists who is off. |
+| Player, Reason | Holiday, Injury, Illness, Singles League, TSA tournament, Club Champs, Festive break, Off ladder, Other. The festive break is optional: only players who take it get a row, and blank dates mean the whole break (Festive From / To in Settings). It doesn't use up the holiday allowance. **Off ladder** quietly takes a player off: from the From date they're not on the ladder (everyone below moves up one), with nothing in the public movements or on their record (while they're off, even their earlier lines, like joining, leave the recent movements); on the To date they go back in at the place they left (blank To: until further notice; a Move to that day overrides it). Their results and profile stay, and the admin page lists who is off. |
 | From, To | Blank To means open-ended (e.g. injured until fit). |
 | Approved | A checkbox. Only ticked rows count, since only the Director signs off. |
 
