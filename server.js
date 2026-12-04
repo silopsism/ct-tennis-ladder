@@ -227,7 +227,7 @@ async function appendRow(tabName, values) {
   if (fmt.length) await call(`${api}:batchUpdate`, { method: 'POST', body: JSON.stringify({ requests: fmt }) });
   await call(`${api}/values/${a1(`A${row}`)}?valueInputOption=RAW`, { method: 'PUT', body: JSON.stringify({ values: [send.map(v => v === null ? null : sheetDay(v))] }) });
   const back = ((await call(`${api}/values/${a1(`A${row}:ZZ${row}`)}`)).values || [[]])[0] || [];
-  if (send.some((v, i) => v !== null && String(v) !== '' && String(back[i] ?? '').trim() !== String(v).trim())) {
+  if (send.some((v, i) => v !== null && String(v) !== '' && String(back[i] ?? '').trim().toLowerCase() !== String(v).trim().toLowerCase())) { // a tick reads back as TRUE
     throw new Error(`The new row (row ${row} of the ${tab.title} tab) didn't read back as written: check it in the sheet.`);
   }
   return row;
@@ -276,9 +276,11 @@ const yes = v => /^(y|yes|true|1)$/i.test(tidy(v));
 // Every player for the picker, in ladder order, with what the edit form shows.
 function playerList(d) {
   const rank = new Map(d.model.ladder.map((id, i) => [id, i + 1]));
+  const off = new Map((d.model.offNow || []).map(x => [x.id, x.from]));
   return [...d.model.players.values()].map(p => ({
     id: p.id, first: tidy(p.first), last: tidy(p.last), name: p.name, display: p.displayOverride, club: p.club,
     member: p.member, phone: p.phone, passUntil: p.passUntil, rank: rank.get(p.id) || 0,
+    off: off.get(p.id) || undefined, canDelete: !rowsNaming(d.tabs, p).length, // off the ladder since; named nowhere else
   })).sort((a, b) => (a.rank || 1e6) - (b.rank || 1e6) || a.name.localeCompare(b.name));
 }
 // Moving him to another place on the ladder, without doing it: null (no change), { error }, or
@@ -394,6 +396,94 @@ function planEdit(tabs, model, f, opts) {
     append: place ? place.append : null, id: p.id,
   };
 }
+// Taking a player off the ladder, or putting him back, from the edit form, without doing it: { error } or
+// { what, name, moved, note, cells, append, remove }. what:
+//   off     quietly, until the Director brings him back: a Freezes row (Off ladder, from today, no end, approved)
+//   leave   for good, in the ladder's movements: an Adjustments row (Leave, today)
+//   back    after off: today goes in as the To date of his open Off ladder row, so he's back where he was
+//   delete  his Players row is deleted, only when no row on any other tab names him (added by mistake)
+// Everyone below him moves up one (back: down one).
+const sameName = (q, v) => [`${tidy(q.first)} ${tidy(q.last)}`, q.name, q.displayOverride, q.id].some(n => n && tidy(n).toLowerCase() === tidy(v).toLowerCase());
+function rowsNaming(tabs, p) {
+  const out = [];
+  for (const t of REF_TABS) {
+    const rows = tabs[t] || [], h = (rows[0] || []).map(headKey);
+    rows.slice(1).forEach((r, i) => { if (h.some((hk, c) => isRefColumn(hk) && sameName(p, r[c]))) out.push({ tab: t, row: i + 2 }); });
+  }
+  return out;
+}
+function planRemove(d, f) {
+  const { tabs, model } = d, day = model.today;
+  const p = model.players.get(f.edit);
+  if (!p) return { error: "That player isn't on the Players tab any more. Refresh the page." };
+  const full = `${tidy(p.first)} ${tidy(p.last)}`, reason = tidy(f.reason).slice(0, 120);
+  const rank = model.ladder.indexOf(p.id) + 1;
+  const off = (model.offNow || []).find(x => x.id === p.id);
+  const was = new Map(model.ladder.map((id, i) => [id, i + 1]));
+  const after = t => {
+    const m = Ladder.build(t, day, d.opts);
+    return { rank: m.ladder.indexOf(p.id) + 1, moved: m.ladder.map((id, i) => ({ id, now: i + 1 })).filter(x => x.id !== p.id && was.has(x.id) && was.get(x.id) !== x.now).length };
+  };
+  const row = (tab, vals) => { const h = ((tabs[tab] || [])[0] || []).map(headKey); return h.length ? h.map(k => vals[k] ?? '') : null; };
+  const open = (model.pending && model.pending[p.id] ? 1 : 0) + ((model.awaiting && model.awaiting[p.id]) || []).length;
+  const openNote = open ? ` He has ${open === 1 ? 'a challenge' : `${open} challenges`} still open on the Fixtures tab: cancel ${open === 1 ? 'it' : 'them'} or enter the result.` : '';
+
+  if (f.remove === 'off' || f.remove === 'leave') {
+    if (!rank) return { error: `${p.name} isn't on the ladder today, so there's nothing to take him off.` };
+    const tab = f.remove === 'off' ? 'Freezes' : 'Adjustments';
+    const values = f.remove === 'off'
+      ? row('Freezes', { player: full, reason: 'Off ladder', from: day, to: '', approved: true, notes: reason })
+      : row('Adjustments', { date: day, player: full, action: 'Leave', spots: '', reason });
+    if (!values) return { error: `The sheet has no ${tab} tab.` };
+    const a = after({ ...tabs, [tab]: [...tabs[tab], values] });
+    if (a.rank) return { error: `Taking him off didn't come out right, so nothing was changed. Add the ${tab} row by hand.` };
+    return { what: f.remove, name: full, from: rank, moved: a.moved, append: { tab, values }, cells: [], note: openNote };
+  }
+  if (f.remove === 'back') {
+    const fr = off && (model.freezes || []).find(x => x.approved && x.id === p.id && Ladder.FREEZES[x.reason].off && x.from <= day && (!x.to || x.to > day));
+    if (!fr) return { error: `${p.name} isn't off the ladder through a Freezes row, so there's nothing to end. If he left, put him back with a Move to row on the Adjustments tab.` };
+    const h = (tabs.Freezes[0] || []).map(headKey), col = h.indexOf('to');
+    if (col < 0) return { error: 'The Freezes tab has no To column.' };
+    const cells = [{ tab: 'Freezes', row: fr.row, col, value: day }];
+    const t = JSON.parse(JSON.stringify(tabs)); t.Freezes[fr.row - 1][col] = day;
+    const a = after(t);
+    if (!a.rank) return { error: `Bringing him back didn't come out right, so nothing was changed. Put today in the To column of Freezes row ${fr.row}.` };
+    return { what: 'back', name: full, to: a.rank, moved: a.moved, cells, append: null, note: '' };
+  }
+  if (f.remove === 'delete') {
+    const refs = rowsNaming(tabs, p);
+    if (refs.length) {
+      const by = {}; for (const r of refs) by[r.tab] = (by[r.tab] || 0) + 1;
+      return { error: `${full} can't be deleted: ${Object.entries(by).map(([t, n]) => `${n} ${t} row${n === 1 ? '' : 's'}`).join(', ')} name${refs.length === 1 ? 's' : ''} him. Take him off the ladder instead.` };
+    }
+    const t = { ...tabs, Players: tabs.Players.filter((_, i) => i !== p.row - 1) };
+    const a = after(t);
+    return { what: 'delete', name: full, from: rank, moved: a.moved, cells: [], append: null, remove: { row: p.row, first: tidy(p.first), last: tidy(p.last) }, note: '' };
+  }
+  return { error: 'Pick what to do.' };
+}
+// Deletes one row of the Players tab, after checking it's still the same player's.
+async function deletePlayerRow({ row, first, last }) {
+  const same = r => tidy(r && r[head.indexOf('firstname')]) === first && tidy(r && r[head.indexOf('lastname')]) === last;
+  let head;
+  if (source === 'local') {
+    const file = path.join(DATA_DIR, 'Players.csv'), rows = parseCSV(fs.readFileSync(file, 'utf8'));
+    head = (rows[0] || []).map(headKey);
+    if (!same(rows[row - 1])) throw new Error('The Players tab changed while you were editing. Refresh the page and try again.');
+    rows.splice(row - 1, 1);
+    fs.writeFileSync(file, rows.map(r => r.map(v => csvCell(v ?? '')).join(',')).join('\n') + '\n');
+    return;
+  }
+  const meta = await sheetsCall('?fields=sheets.properties(sheetId,title)');
+  const tab = meta.sheets.map(x => x.properties).find(x => x.title.trim().toLowerCase() === 'players');
+  if (!tab) throw new Error('The sheet has no Players tab.');
+  const a1 = r => encodeURIComponent(`'${tab.title.replace(/'/g, "''")}'!${r}`);
+  head = (((await sheetsCall(`/values/${a1('1:1')}`)).values || [[]])[0] || []).map(headKey);
+  const now = (((await sheetsCall(`/values/${a1(`A${row}:ZZ${row}`)}`)).values || [[]])[0]) || [];
+  if (!same(now)) throw new Error('The Players tab changed while you were editing. Refresh the page and try again.');
+  await sheetsCall(':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: [{ deleteDimension: { range: { sheetId: tab.sheetId, dimension: 'ROWS', startIndex: row - 1, endIndex: row } } }] }) });
+}
+
 const colLetter = n => { let s = ''; for (n += 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
 async function writeCells(cells) {
   if (source === 'local') {
@@ -986,6 +1076,22 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/admin/player' && req.method === 'POST') {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
       const f = await readJSON(req, 20 * 1024);
+      if (f.edit && f.remove) {
+        let d = await data();
+        let plan = planRemove(d, f);
+        if (plan.error) return send(res, 400, { error: plan.error });
+        const out = { what: plan.what, name: plan.name, from: plan.from, to: plan.to, moved: plan.moved, note: plan.note, canWrite: canAddPlayers };
+        if (!f.confirm) return send(res, 200, out);
+        if (!canAddPlayers) return send(res, 400, { error: "The site reads the sheet by its share link, so it can't write to it. Make the change in the sheet by hand." });
+        d = await data('now');
+        plan = planRemove(d, f);
+        if (plan.error) return send(res, 400, { error: plan.error });
+        if (plan.cells.length) await writeCells(plan.cells);
+        if (plan.append) await appendRow(plan.append.tab, plan.append.values);
+        if (plan.remove) await deletePlayerRow(plan.remove);
+        await data('now');
+        return send(res, 200, { ...out, saved: true });
+      }
       if (f.edit) {
         let d = await data();
         let plan = planEdit(d.tabs, d.model, f, d.opts);

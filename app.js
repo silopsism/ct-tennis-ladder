@@ -960,6 +960,12 @@ To: `)}">Ask for a freeze</a></p></div>`;
         <label class="pf-consent"><input type="checkbox" name="member"> Claremont member</label>
         <p class="small muted" data-only="edit" hidden>A new place: if nothing has been played since he joined, his Entry Position is corrected, as if he'd gone in there. Otherwise he's moved from today with a row on the Adjustments tab. Check says which, and who moves.</p>
         <div class="btns"><button type="submit" class="btn">Check</button><button type="button" class="btn ghost" id="ap-clear">Clear</button></div>
+        <div class="ap-remove" data-only="edit" hidden>
+          <h4 class="pl-sub">Take him off the ladder</h4>
+          <p class="small muted" id="ap-rm-state"></p>
+          <label class="pf-field"><span>Reason (optional, private)</span><input name="rmReason" maxlength="120" autocomplete="off"></label>
+          <p class="btns" id="ap-rm-btns"></p>
+        </div>
         <div id="ap-result" aria-live="polite"></div>
       </form></section>`;
   }
@@ -987,6 +993,13 @@ To: `)}">Ask for a freeze</a></p></div>`;
         form.phone.value = p.phone || ''; form.passUntil.value = p.passUntil || ''; form.member.checked = !!p.member;
         form.place.value = p.rank || ''; form.place.disabled = !p.rank; // not on the ladder today: nothing to move
         form.display.placeholder = `Blank: shown as ${p.name}`;
+        // Taking him off: quietly for now, for good, or (named nowhere else in the sheet) deleting him; or back.
+        const b = (what, label) => `<button type="button" class="btn ghost small-btn" data-rm="${what}">${label}</button>`;
+        $('#ap-rm-state').textContent = p.off ? `Off the ladder since ${shortDate(p.off)}.`
+          : p.rank ? (p.canDelete ? 'Nothing in the sheet names him yet, so he can also be deleted.' : '')
+          : 'Not on the ladder today: he has left, or hasn’t joined yet.';
+        $('#ap-rm-btns').innerHTML = p.off ? b('back', 'Bring him back')
+          : [p.rank ? b('off', 'Off the ladder for now') + ' ' + b('leave', 'Left the ladder') : '', p.canDelete ? b('delete', 'Delete him') : ''].join(' ');
       }
     };
 
@@ -1084,6 +1097,30 @@ To: `)}">Ask for a freeze</a></p></div>`;
         return `<b>Saved ${esc(r.name)}.</b> ${place}${row}${Object.keys(r.refs || {}).length ? `${row ? ', and' : 'Changed'} his name in the other tabs.` : row ? '.' : ''}`;
       });
     };
+    // Taking him off the ladder (or back): Check first, as with every other change.
+    const showRemove = p => {
+      const n = p.moved || 0, ones = x => `${x === 1 ? '1 player' : `${x} players`}`;
+      const up = n ? ` ${ones(n)} below him move up one.` : '';
+      const text = {
+        off: `<b>${esc(p.name)}</b> comes off the ladder today, quietly: a row on the Freezes tab (Off ladder, from today, no end date). He was #${p.from}.${up} Nothing shows in public, and his results and profile stay. To bring him back, pick him here and press Bring him back: he goes back in at #${p.from}.`,
+        leave: `<b>${esc(p.name)}</b> leaves the ladder today, for good: a row on the Adjustments tab (Leave). He was #${p.from}.${up} The ladder's movements show “left the ladder (was #${p.from})”. His results and profile stay.`,
+        back: `<b>${esc(p.name)}</b> comes back today at <b>#${p.to}</b>, where he was: today goes in as the To date of his Off ladder row on the Freezes tab.${n ? ` ${ones(n)} move down one.` : ''}`,
+        delete: `<b>${esc(p.name)}</b>'s row is deleted from the Players tab, as if he'd never been added: nothing else in the sheet names him.${p.from ? ` He's #${p.from} now.${up}` : ''} His personal link stops working. To undo it, add him again.`,
+      }[p.what];
+      const go = { off: 'Take him off', leave: 'He has left', back: 'Bring him back', delete: 'Delete him' }[p.what];
+      result.innerHTML = `<p>${text}</p>${p.note ? `<p class="small">${esc(p.note.trim())}</p>` : ''}`
+        + (p.canWrite ? `<p><button type="button" class="btn" id="ap-go">${go}</button></p>` : '<p class="small muted">The site can’t write to this sheet: make this change by hand.</p>');
+      confirmButton(go, 'Saving…', r => `<b>${esc(r.name)}</b>: ${{ off: 'off the ladder', leave: 'has left the ladder', back: `back at #${r.to}`, delete: 'deleted from the Players tab' }[r.what]}.`);
+    };
+    $('#ap-rm-btns').addEventListener('click', async e => {
+      const b = e.target.closest('[data-rm]');
+      if (!b || !editing) return;
+      const f = { edit: editing.id, remove: b.dataset.rm, reason: form.rmReason.value };
+      result.innerHTML = '<p class="small muted">Checking…</p>';
+      try { const p = await api('/api/admin/player', f); planned = f; showRemove(p); }
+      catch (err) { planned = null; result.innerHTML = `<p class="pf-error">${esc(err.message)}</p>`; }
+    });
+
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const f = fields();

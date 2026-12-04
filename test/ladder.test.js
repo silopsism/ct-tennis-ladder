@@ -266,6 +266,7 @@ test('a new row goes after the last row with anything in it, whatever stray spac
   assert.strictEqual(L.nextFreeRow([head, ['A', 'B'], ['', '', ' ']]), 3);            // a row of spaces is free
   assert.strictEqual(L.nextFreeRow([head, ['A', 'B'], [], ['C', 'D'], ['  ']]), 5);   // a gap mid-list: after the last real row
   assert.strictEqual(L.nextFreeRow([head]), 2);
+  assert.strictEqual(L.nextFreeRow([head, ['A', 'B', 'TRUE'], ['', '', 'FALSE'], ['', '', 'FALSE']]), 3); // unticked checkboxes are free
 });
 
 test('▲▼ counts only places won or lost in your own matches, over 30 days', () => {

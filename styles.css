@@ -649,6 +649,8 @@ h3.stage-finalising, h3.stage-requested { color: var(--ink); }
 .ap-changes { margin: 8px 0 0; padding-left: 18px; }
 .ap-changes li { margin: 2px 0; }
 .ap-changes li > span:first-child { font-weight: 600; }
+.ap-remove { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--line); }
+.ap-remove .pf-field { max-width: 420px; }
 .desk-form [hidden] { display: none; }
 
 /* Admin page, Updates tab: one block per thing the site reads. */

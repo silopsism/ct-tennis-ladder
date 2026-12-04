@@ -991,11 +991,12 @@ function placementChanges(before, tabs, today, opts, model) {
   return { changes, moved };
 }
 
-// Where a new row goes on a tab: the row after the last one with anything in it (a row of only spaces doesn't
-// count). Numbered from 1, as the sheet numbers rows.
+// Where a new row goes on a tab: the row after the last one with anything in it (a row of only spaces, or of
+// unticked checkboxes, like the Freezes tab's ready-made rows, doesn't count). Numbered from 1, as the sheet
+// numbers rows.
 function nextFreeRow(rows) {
   let last = 0;
-  (rows || []).forEach((r, i) => { if ((r || []).some(c => String(c ?? '').trim())) last = i + 1; });
+  (rows || []).forEach((r, i) => { if ((r || []).some(c => { const v = String(c ?? '').trim(); return v && v.toUpperCase() !== 'FALSE'; })) last = i + 1; });
   return last + 1;
 }
 
