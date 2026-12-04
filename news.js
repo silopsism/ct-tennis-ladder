@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-04', title: 'Sets won and Win rate tables list everyone', link: ['#/stats/sets', 'Open Stats'],
+    text: 'These two tables only rank players with at least 6 sets (Sets won) or 3 results (Win rate), so early on they were empty. Players who have played but aren’t there yet now show below a line, unranked, until they reach it.' },
   { date: '2026-12-04', title: 'Form on phones held upright', link: ['#/', 'Open the ladder'],
     text: 'On a phone held upright, the ladder had no room for the Form column, so form only showed in landscape. Each player’s last results now show as small dots under his name instead.' },
   { date: '2026-12-04', title: 'Off the ladder means out of the recent movements too', link: ['#/', 'Open the ladder'],

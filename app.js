@@ -629,13 +629,13 @@ To: `)}">Ask for a freeze</a></p></div>`;
 
   const TABLES = [
     { key: 'wins', label: 'Most wins', note: 'Ladder wins, walkovers included.', min: s => s.wins + s.fw > 0, value: s => s.wins + s.fw, show: s => s.wins + s.fw, sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
-    { key: 'win-rate', label: 'Win rate', note: 'At least 3 results.', min: s => s.wins + s.losses + s.fw + s.fl >= 3, value: s => s.winRate, show: s => pct(s.winRate), sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
+    { key: 'win-rate', label: 'Win rate', note: 'At least 3 results.', min: s => s.wins + s.losses + s.fw + s.fl >= 3, any: s => s.wins + s.losses + s.fw + s.fl > 0, below: 'Fewer than 3 results so far', value: s => s.winRate, show: s => pct(s.winRate), sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
     { key: 'form', label: 'Form', note: 'Last five results, the most recent weighted most.', min: s => s.form.length > 0, value: s => s.form.reduce((t, r, i) => t + (r === 'W' ? i + 1 : 0), 0) + s.form.length / 100, show: s => formDots(s.form), sub: () => '' },
     { key: 'climbers', label: 'Climbers', note: 'Places won in their own matches over the last 30 days.', min: (s, p) => p.mv30 > 0, value: (s, p) => p.mv30, show: (s, p) => moveTag(p.mv30), sub: () => "" },
     { key: 'giant-killers', label: 'Giant-killers', note: 'Places taken by beating higher-ranked players.', min: s => s.spotsGained > 0, value: s => s.spotsGained, show: s => `+${s.spotsGained}`, sub: s => plural(s.upsets, 'upset') },
     { key: 'active', label: 'Most active', note: 'Matches played in the last 30 days.', min: s => s.recent > 0, value: s => s.recent, show: s => s.recent, sub: s => s.lastPlayed ? `last ${shortDate(s.lastPlayed)}` : '' },
     { key: 'streaks', label: 'Win streaks', note: 'Longest run of wins.', min: s => s.bestStreak > 0, value: s => s.bestStreak + (s.streak > 0 ? 0.5 : 0), show: s => `W${s.bestStreak}`, sub: s => s.streak > 0 ? `on W${s.streak} now` : '' },
-    { key: 'sets', label: 'Sets won', note: 'Share of sets won, at least 6 sets.', min: s => s.setsW + s.setsL >= 6, value: s => s.setsW / (s.setsW + s.setsL), show: s => pct(s.setsW / (s.setsW + s.setsL)), sub: s => `${s.setsW}–${s.setsL}` },
+    { key: 'sets', label: 'Sets won', note: 'Share of sets won, at least 6 sets.', min: s => s.setsW + s.setsL >= 6, any: s => s.setsW + s.setsL > 0, below: 'Fewer than 6 sets so far', value: s => s.setsW / (s.setsW + s.setsL), show: s => pct(s.setsW / (s.setsW + s.setsL)), sub: s => `${s.setsW}–${s.setsL}` },
   ];
   function stats(r) {
     const t = TABLES.find(x => x.key === r.arg) || TABLES[0];
@@ -643,22 +643,26 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const clubs = [...new Set(ranked.map(([, p]) => p.club).filter(Boolean))].sort();
     const keep = ([, p]) => (!filters.club || p.club === filters.club) &&
       (!filters.member || (filters.member === 'member') === p.member);
-    const rows = ranked.filter(keep).filter(([, p]) => !t.min || t.min(p.stats, p))
-      .sort((a, b) => t.value(b[1].stats, b[1]) - t.value(a[1].stats, a[1]) || a[1].rank - b[1].rank);
-    let pos = 0, prev = null;
-    const body = rows.map(([k, p], i) => {
-      const v = t.value(p.stats, p);
-      if (v !== prev) { pos = i + 1; prev = v; }
-      return `<tr data-href="#/p/${k}"><td class="rank">${pos}</td><td><div class="who"><div>${link(k)}${badge(p.club)}</div></div></td>
+    const order = (a, b) => t.value(b[1].stats, b[1]) - t.value(a[1].stats, a[1]) || a[1].rank - b[1].rank;
+    const rows = ranked.filter(keep).filter(([, p]) => !t.min || t.min(p.stats, p)).sort(order);
+    // A table with a minimum (win rate, sets) still lists everyone else who has played, below the line and unranked,
+    // so it isn't empty early in the season.
+    const others = t.any ? ranked.filter(keep).filter(([, p]) => !t.min(p.stats, p) && t.any(p.stats, p)).sort(order) : [];
+    const row = ([k, p], pos) => `<tr data-href="#/p/${k}"${pos ? '' : ' class="unranked"'}><td class="rank">${pos || '–'}</td><td><div class="who"><div>${link(k)}${badge(p.club)}</div></div></td>
         <td class="num big">${t.show(p.stats, p)}</td><td class="num sub hide-sm">${t.sub(p.stats, p)}</td><td class="num">#${p.rank}</td></tr>`;
-    }).join('');
+    let pos = 0, prev = null;
+    const body = rows.map((r, i) => {
+      const v = t.value(r[1].stats, r[1]);
+      if (v !== prev) { pos = i + 1; prev = v; }
+      return row(r, pos);
+    }).join('') + (others.length ? `<tr class="below-line"><td colspan="5">${t.below}: not ranked yet</td></tr>${others.map(r => row(r, 0)).join('')}` : '');
     const sel = (id, label, opts, val) => `<label class="flt"><span>${label}</span><select id="${id}"><option value="">All</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
     main.innerHTML = panel({
       title: t.label,
       tools: `<nav class="tabs">${TABLES.map(x => `<a href="#/stats/${x.key}" class="${x === t ? 'on' : ''}">${x.label}</a>`).join('')}</nav>
         <div class="filters">${sel('f-club', 'Club', clubs.map(c => [c, c]), filters.club)}${sel('f-member', 'Players', [['member', 'Claremont members'], ['visitor', 'Visitors']], filters.member)}</div>`,
       body: !D.matches.some(m => m.counts) ? '<p class="empty">The tables fill up once the first ladder results are in.</p>'
-        : rows.length ? `<table class="ladder stats"><thead><tr><th>#</th><th>Player</th><th class="num">${t.label}</th><th class="num hide-sm"></th><th class="num">Ladder</th></tr></thead><tbody>${body}</tbody></table><p class="foot-note">${t.note}</p>`
+        : rows.length || others.length ? `<table class="ladder stats"><thead><tr><th>#</th><th>Player</th><th class="num">${t.label}</th><th class="num hide-sm"></th><th class="num">Ladder</th></tr></thead><tbody>${body}</tbody></table><p class="foot-note">${t.note}</p>`
         : '<p class="empty">Nobody qualifies for this table yet with these filters.</p>',
     });
     for (const [id, f] of [['f-club', 'club'], ['f-member', 'member']]) {
