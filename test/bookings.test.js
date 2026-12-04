@@ -69,6 +69,27 @@ test('times offered: dated from today to the deadline, with a time and a venue',
   assert.match(B.checkSlots(Array(4).fill({ date: '2026-11-12', time: '17:00', venue: 'C' }), TODAY, '').error, /up to three/);
 });
 
+test('results open an hour before the match, whichever way the time is typed', () => {
+  assert.deepStrictEqual(['10:30am', '17:00pm', '16:00', '5pm', '12:00pm', '12am', '', 'after work', '25:00'].map(B.minutesOf), [630, 1020, 960, 1020, 720, 0, null, null, null]);
+  assert.strictEqual(B.resultFrom({ matchDate: '2026-12-06', time: '16:00' }), '2026-12-06T15:00');
+  assert.strictEqual(B.resultFrom({ matchDate: '2026-12-06', time: '12:30am' }), '2026-12-05T23:30');
+  assert.strictEqual(B.resultFrom({ matchDate: '2026-12-06', time: '' }), '2026-12-06T00:00');
+  assert.strictEqual(B.resultFrom({ matchDate: '', time: '16:00' }), '');
+});
+
+test('a page shows the challenges of the kind being run, and while testing, real booked ones between testers', () => {
+  const rows = [
+    ['1', '2026-11-01', 'First2 Last2', 'First5 Last5', 'Confirmed', '2026-11-12', '16:00', 'C', '', '', '', 'Challenge'], // two testers, real, booked (Fin typed it in)
+    ['2', '2026-11-01', 'First2 Last2', 'First7 Last7', 'Confirmed', '2026-11-12', '16:00', 'C', '', '', '', 'Challenge'], // a tester v a non-tester
+    ['3', '2026-11-01', 'First2 Last2', 'First5 Last5', 'Requested', '', '', '', '', '', '', 'Challenge'], // real, not booked yet
+    ['4', '2026-11-08', 'First5 Last5', 'First2 Last2', 'Finalising', '', '', '', '', '', '', 'Test'],
+  ];
+  const t = tabs(rows), m = L.build(t, TODAY), list = B.fixtures(t, m);
+  const ids = (md, id) => B.shown(list, md, id).map(x => [x.f.id, x.resultOnly]);
+  assert.deepStrictEqual(ids(B.mode('Test: First2 Last2, First5 Last5', m), 'P2'), [['1', true], ['4', false]]);
+  assert.deepStrictEqual(ids(B.mode('On', m), 'P2'), [['1', false], ['2', false], ['3', false]]);
+});
+
 test('scores are written from the winner’s side', () => {
   assert.deepStrictEqual(B.checkScore('6-4 3-6 10-7'), { score: '6-4 3-6 10-7' });
   assert.deepStrictEqual(B.checkScore('4-6 6-3 7-10'), { score: '6-4 3-6 10-7' });

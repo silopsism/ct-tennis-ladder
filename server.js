@@ -382,6 +382,11 @@ function pagesOf(tabs) {
 }
 
 const today = () => TODAY || new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+// The local time now, as "YYYY-MM-DDTHH:MM" (on the TODAY day when that's set, for testing).
+const nowLocal = () => {
+  const t = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
+  return `${TODAY || `${t.year}-${t.month}-${t.day}`}T${t.hour}:${t.minute}`;
+};
 
 let secret = null;
 try { secret = Awards.loadSecret(ROOT, process.env.BADGE_SECRET); } catch (e) { console.error('Badges: the secret rules could not be loaded:', e.message); }
@@ -666,13 +671,16 @@ function playState(d, p) {
   if (!bookings || !Bookings.allowed(md, p.id)) return undefined;
   const k = id => d.model.players.get(id).key;
   const list = Bookings.fixtures(d.tabs, d.model);
-  const mine = list.filter(f => (f.challenger === p.id || f.defender === p.id) && f.test === md.test && OPEN.includes(f.status)).map(f => {
+  const now = nowLocal();
+  const mine = Bookings.shown(list, md, p.id).map(({ f, resultOnly }) => {
     const it = bookings.get(f.id) || {};
+    const from = Bookings.resultFrom(f);
     const you = f.challenger === p.id ? 'challenger' : 'defender';
     return {
       id: f.id, test: f.test || undefined, challenger: k(f.challenger), defender: k(f.defender), you, status: f.status,
       opened: f.opened, matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format, deadline: deadlineOf(f, d.model.settings),
-      placement: f.placement || undefined,
+      placement: f.placement || undefined, resultOnly: resultOnly || undefined,
+      resultFrom: from, resultOpen: !from || now >= from,
       offers: it.offers ? { byYou: it.offers.by === p.id, slots: it.offers.slots, format: it.offers.format } : undefined,
       report: it.report ? { byYou: it.report.by === p.id, winner: k(it.report.winner), score: it.report.score, date: it.report.date } : undefined,
       dispute: it.dispute ? { byYou: it.dispute.by === p.id, why: it.dispute.why } : undefined,
@@ -748,8 +756,11 @@ async function playAction(req, res, code, action) {
       `You've challenged ${them.name} and offered ${r.slots.length === 1 ? 'a time' : `${r.slots.length} times`}.`, them.name);
   }
 
-  const f = list.find(x => x.id === String(body.id || ''));
-  if (!f || ![f.challenger, f.defender].includes(p.id) || f.test !== md.test) return fail('That challenge isn’t yours, or it has gone. Refresh the page.');
+  const sh = Bookings.shown(list, md, p.id).find(x => x.f.id === String(body.id || ''));
+  if (!sh) return fail('That challenge isn’t yours, or it has gone. Refresh the page.');
+  const f = sh.f;
+  // A real match shown while testing is there for its result only.
+  if (sh.resultOnly && !['report', 'confirm', 'dispute'].includes(action)) return fail(`While online challenges are being tested, ask ${director} to change a real match.`);
   const other = f.challenger === p.id ? f.defender : f.challenger;
   const otherP = d.model.players.get(other);
   const it = bookings.get(f.id) || {};
@@ -790,6 +801,8 @@ async function playAction(req, res, code, action) {
 
   if (action === 'report') {
     if (!['confirmed', 'rain'].includes(f.status)) return fail('A result can be entered once the match is booked.');
+    const from = Bookings.resultFrom(f);
+    if (from && nowLocal() < from) return fail(`The result can be entered from ${from.slice(11)} on ${dayText(from.slice(0, 10))}, an hour before the match.`);
     const winner = byKey(d.model, String(body.winner || ''));
     if (!winner || ![f.challenger, f.defender].includes(winner.id)) return fail('Pick who won.');
     const date = String(body.date || f.matchDate || '');

@@ -124,6 +124,27 @@ function checkScore(text) {
   return { score: s.text.replace(/\[(\d+)-(\d+)\]/, '$1-$2') };
 }
 
+// A time as typed in the sheet, in minutes after midnight: "10:30am" → 630, "5pm" → 1020, "17:00pm" → 1020
+// (a slip), "16:00" → 960. Null for anything else ("", "after work").
+function minutesOf(t) {
+  const m = tidy(t).match(/^(\d{1,2})(?:[:h.](\d{2}))?\s*(am|pm)?$/i);
+  if (!m || (!m[2] && !m[3])) return null;
+  let h = +m[1];
+  const ap = (m[3] || '').toLowerCase();
+  if (ap === 'pm' && h < 12) h += 12;
+  if (ap === 'am' && h === 12) h = 0;
+  return h > 23 || +(m[2] || 0) > 59 ? null : h * 60 + +(m[2] || 0);
+}
+
+// When the result of a booked match can be entered, as local "YYYY-MM-DDTHH:MM": an hour before it starts,
+// from the start of the match day when the sheet has no usable time, and '' (straight away) with no date.
+function resultFrom(f) {
+  if (!f.matchDate) return '';
+  const m = minutesOf(f.time);
+  if (m === null) return `${f.matchDate}T00:00`;
+  return new Date(Date.parse(`${f.matchDate}T00:00:00Z`) + (m - 60) * 60000).toISOString().slice(0, 16);
+}
+
 // What's being agreed, by challenge ID: offers (times offered and by whom), a result waiting to be confirmed,
 // a dispute, and a log of every step (who, what, when) for the Director.
 function makeStore(file) {
@@ -173,4 +194,17 @@ function checks(store, list, nm, today) {
   return out;
 }
 
-module.exports = { mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, makeStore, checks, FORMATS, fullName };
+// Which challenges a player's page shows: their open ones of the kind being run (Test rows while testing, real
+// ones when it's on), and, while testing, their real booked matches against another tester too, so results can
+// be entered for those however they were booked. { f, resultOnly } for each.
+function shown(list, md, id) {
+  const out = [];
+  for (const f of list) {
+    if (f.challenger !== id && f.defender !== id) continue;
+    if (f.test === md.test) { if (['requested', 'finalising', 'confirmed', 'rain'].includes(f.status)) out.push({ f, resultOnly: false }); }
+    else if (md.test && !f.test && f.status === 'confirmed' && allowed(md, f.challenger) && allowed(md, f.defender)) out.push({ f, resultOnly: true });
+  }
+  return out;
+}
+
+module.exports = { mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, minutesOf, resultFrom, shown, makeStore, checks, FORMATS, fullName };

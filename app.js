@@ -1445,11 +1445,14 @@ To: `)}">Ask for a freeze</a></p></div>`;
         body += `<p>You entered: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).${c.dispute ? '' : ` Waiting for ${on} to confirm it.`}</p>`;
         if (c.dispute) body += `<div class="banner new">${on} says that's wrong${c.dispute.why ? `: “${esc(c.dispute.why)}”` : ''}. ${esc(first())} will sort it out.</div>`;
         body += `<details class="pl-more"><summary>Change the result</summary>${resultForm(c, play)}</details>`;
-      } else if (!c.matchDate || c.matchDate <= play.today) {
+      } else if (c.resultOpen) {
         body += `<h4 class="pl-sub">Enter the result</h4>${resultForm(c, play)}`;
       } else {
-        body += '<p class="small muted">After the match, either of you enters the result here and the other confirms it.</p>';
+        // From an hour before the start (from the start of the day when the sheet has no time).
+        const [day, at] = c.resultFrom.split('T');
+        body += `<p class="small muted">From ${at === '00:00' ? '' : `${at} on `}${fmtDate(day)}, either of you enters the result here and the other confirms it.</p>`;
       }
+      if (c.resultOnly) body += '<p class="small muted">A real ladder match, not a test: its result counts.</p>';
     } else {
       const of = c.offers;
       if (c.deadline) body += `<p class="small muted">To be played by ${fmtDate(c.deadline)}.</p>`;
