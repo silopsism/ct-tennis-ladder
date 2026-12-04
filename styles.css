@@ -680,6 +680,7 @@ h3.stage-finalising, h3.stage-requested { color: var(--ink); }
 .pl-who { font-weight: 600; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pl-head .chip { margin-left: 2px; }
 .pl-climb { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--accent); }
+.pl-opens { margin: 6px 0 2px; font-size: 14px; line-height: 1.45; }
 .pl-why li { position: relative; padding-left: 16px; font-size: 13.5px; color: var(--muted); line-height: 1.5; }
 .pl-why li::before { content: ''; position: absolute; left: 3px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--ball); box-shadow: 0 0 0 1px #8e9c14; }
 .pl-offered li { padding: 2px 0; }

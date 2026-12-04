@@ -111,6 +111,32 @@ test('suggestions: only players you can challenge, best first, with reasons', ()
   assert.strictEqual(L.suggest(lined, me, { ignoreOwn: true }).length, 3);
 });
 
+test('suggestions fill up to three with players locked out for now, and the day each opens up', () => {
+  const m = L.build(tabs(), TODAY);
+  const view = L.publicView(m);
+  const me = view.ladder[7]; // #8: #4 to #7 are in range
+  const every = view.settings.challengeEveryDays;
+  // Fewer than three free today: rematch cooldowns fill the gap, soonest first, from the day each one ends.
+  const cool = view.settings.rematchCooldownDays, pair = i => [me, view.ladder[i]].sort().join('|');
+  const met = { ...view, lastMet: { [pair(3)]: L.addDays(TODAY, -5), [pair(4)]: L.addDays(TODAY, -1), [pair(5)]: L.addDays(TODAY, -3) } };
+  const s = L.suggest(met, me);
+  assert.deepStrictEqual(s.map(x => [x.rank, x.opens || '']), [[7, ''], [4, L.addDays(TODAY, cool - 5)], [6, L.addDays(TODAY, cool - 3)]]);
+  assert.match(s[1].lock, /rematch cooldown/);
+  // A frozen player with an end date opens up the day after it.
+  const until = L.addDays(TODAY, 10);
+  const frozen = { ...view, players: { ...view.players, [view.ladder[6]]: { ...view.players[view.ladder[6]], frozen: { label: 'Injury', until, canIssue: true } } } };
+  assert.strictEqual(L.opensOn(frozen, me, view.ladder[6]).date, L.addDays(until, 1));
+  // Nobody free today because of your own one-a-week: all three open on the same day, with the reason.
+  const issued = { ...view, lastIssued: { ...view.lastIssued, [me]: TODAY } };
+  const t = L.suggest(issued, me);
+  assert.strictEqual(t.length, 3);
+  assert.ok(t.every(x => x.opens === L.addDays(TODAY, every) && /One challenge a week/.test(x.lock)));
+  // A freeze with no end date, or a rule that never lifts (below you), isn't suggested.
+  const open = { ...view, players: { ...view.players, [view.ladder[6]]: { ...view.players[view.ladder[6]], frozen: { label: 'Injury', canIssue: true } } } };
+  assert.ok(!L.suggest(open, me, { limit: 9 }).some(x => x.key === view.ladder[6]));
+  assert.strictEqual(L.opensOn(view, me, view.ladder[9]), null);
+});
+
 test('suggestions notice when two players are free at the same times', () => {
   const m = L.build(tabs(), TODAY);
   const view = L.publicView(m);

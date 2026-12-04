@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-04', title: 'Suggested challenges: always up to three',
+    text: 'A player’s ladder page suggests up to three opponents, best first. If fewer than three can be challenged today, the rest are the next players he can challenge, soonest first, each with the date (“You can challenge from Fri 11 Dec”) and what’s stopping it today: a freeze, a match already lined up, one challenge a week or the rematch cooldown. Players he’s already arranging a challenge with aren’t suggested.' },
   { date: '2026-12-04', title: 'A challenge comes with times',
     text: 'On a player’s ladder page, Challenge now opens a short form right there: up to three days, times and venues, and the 3rd-set format. One tap sends the challenge with those times, and the WhatsApp message lists them, so the other player just picks one to book it (or offers others). Someone you already have a challenge with no longer shows a Challenge button.' },
   { date: '2026-12-04', title: 'Challenge messages open the player’s own page',

@@ -1487,8 +1487,9 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const suggCard = s => `<li class="pl-sugg">
         <div class="pl-head"><span class="pl-who">${link(s.key)} <span class="fx-rank">#${s.rank}</span>${badge(P(s.key).club)}</span>
           <span class="pl-climb">${s.title ? 'Title Match' : `Win: up ${plural(s.climb, 'place')} to #${s.rank}`}</span></div>
+        ${s.opens ? `<p class="pl-opens"><b>You can challenge from ${fmtDate(s.opens)}</b><br><span class="small muted">Not yet: ${esc(isoText(s.lock))}.</span></p>` : ''}
         ${s.why.length ? `<ul class="pl-why">${s.why.map(w => `<li>${esc(isoText(w))}</li>`).join('')}</ul>` : ''}
-        ${test ? '' : `<p class="btns">${chBtn(s.key)}</p>`}
+        ${test || s.opens ? '' : `<p class="btns">${chBtn(s.key)}</p>`}
       </li>`;
     const testers = (play.testers || []).map(k => esc(P(k).name));
     box.innerHTML = panel({
@@ -1499,10 +1500,10 @@ To: `)}">Ask for a freeze</a></p></div>`;
         <h3 class="sub">Your challenges</h3>
         ${mine.length ? `<ul class="pl-list">${mine.map(c => playCard(c, play)).join('')}</ul>` : `<p class="empty">${test ? 'No test challenges open.' : 'Nothing lined up.'}</p>`}
         <h3 class="sub">Suggested challenges</h3>
-        ${sugg.length ? `<p class="small muted">${test ? 'A preview of who the site would suggest to you, with your own limits set aside. While testing you can only challenge the testers below.' : 'Players you can challenge today, best first.'}</p><ul class="pl-list">${sugg.map(suggCard).join('')}</ul>`
+        ${sugg.length ? `<p class="small muted">${test ? 'A preview of who the site would suggest to you, with your own limits set aside. While testing you can only challenge the testers below.' : sugg.every(x => x.opens) ? 'Nobody you can challenge today. These are the first you can, and when.' : sugg.some(x => x.opens) ? 'Players you can challenge today, best first, then the next you can, and when.' : 'Players you can challenge today, best first.'}</p><ul class="pl-list">${sugg.map(suggCard).join('')}</ul>`
           : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}
         ${test ? `<h3 class="sub">Test a challenge</h3>${play.testers.length ? `<ul class="pl-testers">${play.testers.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank || '–'}</span> ${chBtn(k, 'Test challenge')}</li>`).join('')}</ul>` : '<p class="empty">Nobody else is testing yet.</p>'}` : ''}
-        ${all.length > sugg.length ? `<details class="pl-more"><summary>Everyone you can challenge (${all.length})</summary><ul class="pl-testers">${all.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank}</span> ${chBtn(k)}</li>`).join('')}</ul></details>` : ''}
+        ${all.length > sugg.filter(x => !x.opens).length ? `<details class="pl-more"><summary>Everyone you can challenge (${all.length})</summary><ul class="pl-testers">${all.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank}</span> ${chBtn(k)}</li>`).join('')}</ul></details>` : ''}
         <p class="pf-error" id="pl-error" hidden></p>`,
     });
     // An error shows under the button that caused it (else at the bottom), so it's seen where the player is looking.

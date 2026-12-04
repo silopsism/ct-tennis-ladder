@@ -834,21 +834,50 @@ function bothFree(a, b) {
   return '';
 }
 
-// Who `me` might challenge next: everyone they can challenge today, best first, each with the reasons. Used by the
-// page (it reads only the public state). opts.limit: how many (default 3). opts.ignoreOwn: leave out the checks
-// on `me` themself (their own match lined up, one challenge a week), to preview suggestions while testing.
+// When `me` could challenge `them`, who is locked out today, if nothing else changes: the day the last of the
+// time-limited locks ends (a freeze with an end date, either player's match lined up, one challenge a week, the
+// rematch cooldown). Null when one of those has no end date, or the rules rule them out anyway (below you, out of
+// range, #1 without a Title Shot). { date, c }: c is what canChallenge would say on that day.
+function opensOn(state, me, them) {
+  const a = state.players[me], b = state.players[them];
+  if (!a || !b || !a.rank || !b.rank || me === them) return null;
+  const s = state.settings, ends = [];
+  const players = { ...state.players }, pending = { ...state.pending }, lastIssued = { ...state.lastIssued }, lastMet = { ...state.lastMet };
+  if (pending[me] && pending[me] === pending[them]) return null; // they're already playing each other
+  if (a.frozen && !a.frozen.canIssue) { if (!a.frozen.until) return null; ends.push(addDays(a.frozen.until, 1)); players[me] = { ...a, frozen: null }; }
+  if (b.frozen) { if (!b.frozen.until) return null; ends.push(addDays(b.frozen.until, 1)); players[them] = { ...b, frozen: null }; }
+  for (const id of [me, them]) {
+    if (!pending[id]) continue;
+    const f = (state.fixtures || []).find(x => x.id === pending[id]);
+    const d = f && (f.matchDate || f.deadline);
+    if (!d) return null;
+    ends.push(addDays(d < state.today ? state.today : d, 1));
+    pending[id] = undefined;
+  }
+  const li = lastIssued[me];
+  if (li && daysBetween(li, state.today) < s.challengeEveryDays) { ends.push(addDays(li, s.challengeEveryDays)); lastIssued[me] = undefined; }
+  const pair = [me, them].sort().join('|'), lm = lastMet[pair];
+  if (lm && daysBetween(lm, state.today) < s.rematchCooldownDays) { ends.push(addDays(lm, s.rematchCooldownDays)); lastMet[pair] = undefined; }
+  if (!ends.length) return null;
+  const c = canChallenge({ ...state, players, pending, lastIssued, lastMet }, me, them);
+  return c.ok ? { date: ends.sort().pop(), c } : null;
+}
+
+// Who `me` might challenge next: everyone they can challenge today, best first, each with the reasons. When that's
+// fewer than opts.limit (default 3), the rest are players locked out for now, soonest first, each with the day they
+// open up (opens) and what's stopping it today (lock). Used by the page (it reads only the public state).
+// opts.ignoreOwn: leave out the checks on `me` themself (their own match lined up, one challenge a week), to
+// preview suggestions while testing.
 // The order: the places a win gains count most, then someone who hasn't played for a while (likely keen), then
 // a weak run of form, a time you're both free, and a first meeting or a rematch to settle. Someone already
-// arranging another challenge goes down the list.
+// arranging another challenge goes down the list. Anyone you're already arranging a challenge with is left out.
 function suggest(state, me, opts = {}) {
   const a = state.players[me];
   if (!a || !a.rank) return [];
+  const limit = opts.limit || 3;
   const st = opts.ignoreOwn ? { ...state, pending: { ...state.pending, [me]: undefined }, lastIssued: { ...state.lastIssued, [me]: undefined }, players: { ...state.players, [me]: { ...a, frozen: null } } } : state;
-  const out = [];
-  for (const k of state.ladder) {
-    if (k === me) continue;
-    const c = canChallenge(st, me, k);
-    if (!c.ok) continue;
+  const mine = new Set((state.awaiting || {})[me] || []);
+  const scored = (k, c) => {
     const b = state.players[k];
     const why = [];
     const climb = a.rank - b.rank;
@@ -870,10 +899,19 @@ function suggest(state, me, opts = {}) {
     else if (met[0].w === k) { score += 1; why.push(`A rematch: they beat you on ${met[0].date}`); }
     const busy = ((state.awaiting || {})[k] || []).length;
     if (busy) { score -= 4; why.push('Already arranging another challenge'); }
-    out.push({ key: k, rank: b.rank, climb, score, why, placement: !!c.placement, title: !!c.title });
+    return { key: k, rank: b.rank, climb, score, why, placement: !!c.placement, title: !!c.title };
+  };
+  const now = [], later = [];
+  for (const k of state.ladder) {
+    if (k === me || ((state.awaiting || {})[k] || []).some(id => mine.has(id))) continue;
+    const c = canChallenge(st, me, k);
+    if (c.ok) { now.push(scored(k, c)); continue; }
+    const o = opensOn(st, me, k);
+    if (o) later.push({ ...scored(k, o.c), opens: o.date, lock: c.why });
   }
-  out.sort((x, y) => y.score - x.score || y.climb - x.climb);
-  return out.slice(0, opts.limit || 3);
+  now.sort((x, y) => y.score - x.score || y.climb - x.climb);
+  later.sort((x, y) => x.opens.localeCompare(y.opens) || y.score - x.score || y.climb - x.climb);
+  return [...now, ...later].slice(0, limit);
 }
 
 // What the browser gets: display names and public keys only (no surnames, contact details or birth years).
@@ -961,6 +999,6 @@ function nextFreeRow(rows) {
   return last + 1;
 }
 
-const api = { build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, timeTags, matchType, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+const api = { build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, timeTags, matchType, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);
