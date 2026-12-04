@@ -13,3 +13,6 @@ secret/
 
 # The Gemini key, for trying the rules assistant locally. Never committed.
 .gemini-key
+
+# Coolify API access, if ever kept here instead of the shared C:\Code\.coolify.env. Never committed.
+.coolify.env

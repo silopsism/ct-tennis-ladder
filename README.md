@@ -169,7 +169,20 @@ The sheet is read at most once a minute (`CACHE_SECONDS`). The page checks every
 Same as ct-tennis: a Coolify app (build pack `dockerfile`, Node on port 80), behind a Cloudflare Tunnel route (e.g. `ladder.salwood.co.za`).
 
 - Environment: `SHEET_ID`, `GOOGLE_SERVICE_ACCOUNT` (optional), `ADMIN_KEY`, `BADGE_SECRET` and `BADGE_PAGE_KEY` (badges).
-- No volume needed: nothing is stored.
+- Persistent Storage at `/app/profiles` for player profiles (see Player profiles above).
 - Phones pick up a deploy without a refresh (fingerprinted CSS/JS links, page served `no-store`).
+
+### Deploying
+
+A push doesn't deploy: Coolify is on the home network, so GitHub can't reach it. After pushing `main`, run
+
+    node tools/deploy.js
+
+It asks Coolify to redeploy, follows the deployment until it finishes, then checks the site answers `/health`. The Coolify address and API token come from the shared `C:\Code\.coolify.env` (one folder above this repo, used by every repo that deploys to Coolify, never committed):
+
+    COOLIFY_URL=http://192.168.3.60:8000
+    COOLIFY_TOKEN=<api token with read + deploy>
+
+The ladder's Coolify app ID is in the script.
 
 For the club site (WordPress, Digifox theme), ask the admin for a CNAME `ladder.claremonttennis.co.za` pointing at the tunnel, plus a "Ladder" menu link.
