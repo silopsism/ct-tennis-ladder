@@ -1065,7 +1065,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         <div class="pf-grid">
           <label class="pf-field"><span>First name</span><input name="first" autocomplete="off" required></label>
           <label class="pf-field"><span>Last name</span><input name="last" autocomplete="off" required></label>
-          <label class="pf-field" data-only="edit" hidden><span>Display name</span><input name="display" autocomplete="off"></label>
+          <label class="pf-field"><span>Display name</span><input name="display" autocomplete="off" placeholder="Blank: like Sam T."></label>
           <label class="pf-field"><span>Club</span><input name="club" autocomplete="off"></label>
           <label class="pf-field" data-only="add"><span>Goes in at</span><input name="position" type="number" min="1" inputmode="numeric" placeholder="Blank for the bottom"></label>
           <label class="pf-field" data-only="edit" hidden><span>Place on the ladder</span><input name="place" type="number" min="1" inputmode="numeric"></label>
@@ -1103,6 +1103,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       title.textContent = p ? `Editing ${p.first} ${p.last}${p.rank ? ` (#${p.rank})` : ''}` : 'Add a player';
       clear.textContent = p ? 'Back to a new player' : 'Clear';
       input.value = label(p);
+      form.display.placeholder = 'Blank: like Sam T.';
       if (p) {
         form.first.value = p.first; form.last.value = p.last; form.display.value = p.display || ''; form.club.value = p.club || '';
         form.phone.value = p.phone || ''; form.passUntil.value = p.passUntil || ''; form.member.checked = !!p.member;
@@ -1166,8 +1167,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
 
     const fields = () => {
       const f = Object.fromEntries(new FormData(form));
-      const out = { first: f.first, last: f.last, club: f.club, phone: f.phone, passUntil: f.passUntil, member: form.member.checked };
-      return editing ? { ...out, display: f.display, edit: editing.id, place: f.place && +f.place !== editing.rank ? f.place : '' } : { ...out, position: f.position };
+      const out = { first: f.first, last: f.last, display: f.display, club: f.club, phone: f.phone, passUntil: f.passUntil, member: form.member.checked };
+      return editing ? { ...out, edit: editing.id, place: f.place && +f.place !== editing.rank ? f.place : '' } : { ...out, position: f.position };
     };
     form.member.addEventListener('change', () => { memberTouched = true; });
     form.addEventListener('input', e => {
@@ -1187,9 +1188,9 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const showAdd = p => {
       const n = p.moved.length;
       const who = n ? `${n === 1 ? '1 player moves' : `${n} players move`} down one: ${esc(p.moved.slice(0, 6).join(', '))}${n > 6 ? ` and ${n - 6} more` : ''}.` : 'Nobody else moves.';
-      result.innerHTML = `<p><b>${esc(p.name)}</b> goes in at <b>#${p.rank}</b> on ${fmtDate(p.joined)}. ${who}</p>`
+      result.innerHTML = `<p><b>${esc(p.name)}</b>${p.shown ? ` (shown as ${esc(p.shown)})` : ''} goes in at <b>#${p.rank}</b> on ${fmtDate(p.joined)}. ${who}</p>`
         + (p.canWrite ? '<p><button type="button" class="btn" id="ap-go">Add him to the sheet</button></p>'
-          : `<p class="small muted">The site can't write to this sheet: add his row by hand: Joined ${p.joined}, Entry Position ${p.rank}.</p>`);
+          : `<p class="small muted">The site can't write to this sheet: add his row by hand: Joined ${p.joined}, Entry Position ${p.rank}${form.display.value.trim() ? `, Display name ${esc(form.display.value.trim())}` : ''}.</p>`);
       confirmButton('Add him to the sheet', 'Adding…', r => `<b>Added ${esc(r.name)}</b> at #${r.rank}: a new row at the end of the sheet's Players tab.`);
     };
     const showEdit = p => {

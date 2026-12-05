@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-05', title: 'Display name when adding a player', link: ['#/admin/players', 'Open Players'],
+    text: 'Admin → Players: the Add a player form now has a Display name box, so you can set how a new player is shown on the site when you add him. Leave it blank and he’s shown as first name and initial. Check shows the name he’ll appear as.' },
   { date: '2026-12-05', title: 'Stats menu stays put on a phone', link: ['#/stats', 'Open Stats'],
     text: 'On a phone, the row of Stats tables (Climbers, Giant-killers, Sets won…) scrolls sideways. Picking one used to jump the row back to the start; now it stays where you scrolled it.' },
   { date: '2026-12-05', title: 'A proper Giant-killers page', link: ['#/stats/giant-killers', 'Open Giant-killers'],

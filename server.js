@@ -236,7 +236,7 @@ const appendPlayerRow = values => appendRow('Players', values);
 // What adding this player would do, without doing it: { error } or { values, name, rank, moved, joined }.
 function planPlayer(d, f) {
   const clean = v => String(v ?? '').replace(/\s+/g, ' ').trim();
-  const first = clean(f.first), last = clean(f.last), club = clean(f.club), phone = clean(f.phone), pass = clean(f.passUntil);
+  const first = clean(f.first), last = clean(f.last), display = clean(f.display), club = clean(f.club), phone = clean(f.phone), pass = clean(f.passUntil);
   if (!first || !last) return { error: 'Fill in his first and last name.' };
   const same = [...d.model.players.values()].find(p => `${p.first} ${p.last}`.replace(/\s+/g, ' ').trim().toLowerCase() === `${first} ${last}`.toLowerCase());
   if (same) return { error: `${first} ${last} is already on the Players tab (row ${same.row}).`, existing: same.id };
@@ -250,7 +250,7 @@ function planPlayer(d, f) {
   const ids = d.tabs.Players.slice(1).map(r => String(r[head.indexOf('id')] || '')).filter(x => /^P\d+$/.test(x)).map(x => +x.slice(1));
   const id = head.includes('id') ? `P${String(Math.max(0, ...ids) + 1).padStart(2, '0')}` : '';
   const cell = {
-    id, fullname: `${first} ${last}`, firstname: first, lastname: last, club,
+    id, fullname: `${first} ${last}`, firstname: first, lastname: last, displayname: display, club,
     member: f.member === undefined ? (/claremont/i.test(club) ? 'Y' : 'N') : f.member ? 'Y' : 'N',
     joined, entryposition: at || '', visitorpassuntil: pass, passuntil: pass, phone, mobile: phone, cell: phone,
   };
@@ -260,7 +260,9 @@ function planPlayer(d, f) {
   const rank = after.ladder.indexOf(newId) + 1;
   const was = new Map(d.model.ladder.map((pid, i) => [pid, i + 1]));
   const moved = after.ladder.map((pid, i) => ({ pid, now: i + 1 })).filter(x => was.has(x.pid) && was.get(x.pid) !== x.now).map(x => d.model.players.get(x.pid).name);
-  return { values, name: `${first} ${last}`, rank, moved, joined, size };
+  if (display && !head.includes('displayname')) return { error: 'The Players tab has no Display name column, so leave Display name blank, or add the column to the sheet first.' };
+  const shown = after.players.get(newId)?.name || '';
+  return { values, name: `${first} ${last}`, shown, rank, moved, joined, size };
 }
 // Editing a player from the Director's Players tab. Only his own row changes, and only the cells that differ. A new
 // name is also written into every cell of the other tabs that names him, so his fixtures, freezes and badges stay
@@ -1114,7 +1116,7 @@ const server = http.createServer(async (req, res) => {
       const d = await data();
       const plan = planPlayer(d, f);
       if (plan.error) return send(res, 400, { error: plan.error, existing: plan.existing });
-      const out = { name: plan.name, rank: plan.rank, moved: plan.moved, joined: plan.joined, canWrite: canAddPlayers };
+      const out = { name: plan.name, shown: plan.shown, rank: plan.rank, moved: plan.moved, joined: plan.joined, canWrite: canAddPlayers };
       if (!f.confirm) return send(res, 200, out);
       if (!canAddPlayers) return send(res, 400, { error: "The site reads the sheet by its share link, so it can't write to it. Add the row in the sheet by hand." });
       await appendPlayerRow(plan.values);
