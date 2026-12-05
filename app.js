@@ -355,21 +355,84 @@
     const list = lined().filter(f => f !== skip);
     return list.length ? `<ul class="fixtures">${list.slice(0, limit || 99).map(f => fixtureCard(f)).join('')}</ul>` : `<p class="empty">No ${skip ? 'other ' : ''}challenges lined up.</p>`;
   }
-  // The Fixtures page: the challenges under a heading for each stage, the firmest first, so a status mark on
-  // every row isn't needed. Each stage keeps the date order.
-  const STAGES = [
-    ['confirmed', 'Confirmed'],
-    ['rain', 'Rained out: to be replayed'],
-    ['finalising', 'Finalising the details'],
-    ['requested', 'Requested: waiting on a reply'],
-  ];
-  function byStage(skip) {
-    const list = lined().filter(f => f !== skip);
-    if (!list.length) return `<p class="empty">No ${skip ? 'other ' : ''}challenges lined up.</p>`;
-    return STAGES.map(([st, label]) => {
-      const fs = list.filter(f => f.status === st);
-      return fs.length ? `<h3 class="sub stage stage-${st}">${label} <span>${fs.length}</span></h3><ul class="fixtures">${fs.map(f => fixtureCard(f, true)).join('')}</ul>` : '';
+  // The Fixtures page: a banner for each match with a date, under a heading for its day, soonest first. The
+  // names are the banner; when, where and the 3rd set go small underneath. A date still being agreed is a
+  // dashed "pencilled in" banner on its day; challenges with no date yet (and rained-out ones) wait in a short
+  // list at the bottom. The feature match is a gold banner that opens into its poster.
+  const weekday = iso => dt(iso).toLocaleDateString('en-ZA', { weekday: 'long', timeZone: 'UTC' });
+  const ICON = {
+    pencil: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 2.6l2.8 2.8-7.8 7.8H2.8v-2.8z M9.2 4l2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
+    rain: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 10.5a3 3 0 0 1 .3-6 4 4 0 0 1 7.5 1.4 2.3 2.3 0 0 1-.3 4.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.5 12.5l-.7 1.6M8.3 12.5l-.7 1.6M11.1 12.5l-.7 1.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+  };
+  const dated = f => !!f.matchDate && f.status !== 'rain';
+  function banner(f, feature, past) {
+    const c = P(f.challenger), d = P(f.defender);
+    const pen = arranging(f);
+    const info = [
+      past ? fmtDate(f.matchDate) : '',
+      pen ? (f.status === 'requested' ? `${waiting(d.name)} Waiting for ${esc(d.name)} to reply` : `<span class="bn-ic">${ICON.pencil}</span> Pencilled in`) : '',
+      f.venue ? esc(f.venue) : '',
+      f.format ? `3rd set: ${thirdSet(f)}` : '',
+      f.placement ? 'Placement' : '',
+    ].filter(Boolean).join(' · ');
+    const title = feature && (f.dRank || d.rank) === 1;
+    const body = `<span class="bn-time">${f.time ? esc(niceTime(f.time)) : '–'}</span>
+      <span class="bn-main">
+        ${feature ? `<span class="bn-tag">★ ${title ? 'Title match' : 'Feature match'}</span>` : ''}
+        <span class="bn-p"><span class="bn-rank">#${c.rank || '–'}</span>${link(f.challenger)}</span>
+        <span class="bn-p"><span class="bn-rank">#${d.rank || '–'}</span>${link(f.defender)}</span>
+        ${info ? `<span class="bn-info">${info}</span>` : ''}
+        ${feature ? '<span class="bn-more">Tale of the tape</span>' : ''}
+      </span>`;
+    if (!feature) return `<li class="bn${pen ? ' pen' : ''}${past ? ' past' : ''}">${body}</li>`;
+    return `<li class="bn-feature${title ? ' tm' : ''}"><details${title ? ' open' : ''}>
+      <summary class="bn ft">${body}</summary>
+      ${poster(f)}
+    </details></li>`;
+  }
+  // The next day with confirmed matches, summed up in one line at the top of the page.
+  function nextUp(list) {
+    const ahead = list.filter(f => confirmed(f) && f.matchDate && f.matchDate >= D.today);
+    if (!ahead.length) return '';
+    const day = ahead[0].matchDate, fs = ahead.filter(f => f.matchDate === day);
+    const n = days(D.today, day), when = n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${plural(n, 'day')}`;
+    const venues = [...new Set(fs.map(f => f.venue).filter(Boolean))];
+    const what = fs.length === 1 ? `${esc(P(fs[0].challenger).name)} v ${esc(P(fs[0].defender).name)}`
+      : `${plural(fs.length, 'match')}${venues.length === 1 ? ` at ${esc(venues[0])}` : ''}`;
+    const times = fs.map(f => f.time && niceTime(f.time)).filter(t => /^\d\d:\d\d$/.test(t)).sort();
+    return `<div class="next-up">
+      <span class="nu-k">Next up · ${when}</span>
+      <span class="nu-what">${what}</span>
+      <span class="nu-when">${times.length ? `${fs.length > 1 ? 'First at ' : ''}${times[0]} · ` : ''}${fmtDate(day)}${fs.length === 1 && venues[0] ? ` · ${esc(venues[0])}` : ''}</span>
+    </div>`;
+  }
+  function byDay(list, top) {
+    if (!list.length) return '<p class="empty">No challenges lined up.</p>';
+    const past = list.filter(f => dated(f) && f.matchDate < D.today);
+    const ahead = list.filter(f => dated(f) && f.matchDate >= D.today);
+    const open = list.filter(f => !dated(f));
+    const group = (head, fs, wasPast) => `<h3 class="day-head">${head}</h3><ul class="banners">${fs.map(f => banner(f, f === top, wasPast)).join('')}</ul>`;
+    const dayHead = iso => {
+      const n = days(D.today, iso);
+      const name = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 7 ? weekday(iso) : fmtDate(iso);
+      const small = n <= 1 ? fmtDate(iso) : n < 7 ? `${shortDate(iso)} · in ${plural(n, 'day')}` : `in ${plural(n, 'day')}`;
+      return `${name} <small>${small}</small>`;
+    };
+    const daysList = [...new Set(ahead.map(f => f.matchDate))];
+    const byTime = (a, b) => (niceTime(a.time) || '99').localeCompare(niceTime(b.time) || '99');
+    const tray = open.map(f => {
+      const c = P(f.challenger), d = P(f.defender);
+      const [icon, note] = f.status === 'rain' ? [`<span class="bn-ic rain">${ICON.rain}</span>`, `Rained out · replay by ${fmtDate(f.deadline)}`]
+        : f.status === 'requested' ? [waiting(d.name), 'Waiting for a reply']
+        : [`<span class="bn-ic">${ICON.pencil}</span>`, 'Date to be agreed'];
+      return `<li>${icon}<span><span class="bn-rank">#${c.rank || '–'}</span>${link(f.challenger)} challenged <span class="bn-rank">#${d.rank || '–'}</span>${link(f.defender)} <small>· ${note}</small></span></li>`;
     }).join('');
+    const pens = list.some(f => dated(f) && arranging(f));
+    const key = pens || open.length ? `<p class="bn-key"><span><i class="k-solid"></i>Confirmed</span>${pens ? '<span><i class="k-pen"></i>Pencilled in</span>' : ''}${list.some(f => f.status === 'requested') ? `<span>${waiting('the other player')} Waiting for a reply</span>` : ''}</p>` : '';
+    return daysList.map(day => group(dayHead(day), ahead.filter(f => f.matchDate === day).sort(byTime))).join('')
+      + (past.length ? group('Played, awaiting the result', past, true) : '')
+      + (open.length ? `<h3 class="day-head">Still to be arranged</h3><ul class="tray">${tray}</ul>` : '')
+      + key;
   }
 
   // The feature match: the biggest challenge lined up, billed like a tournament headliner with a mini profile of
@@ -378,7 +441,7 @@
   function featureMatch() {
     const ranks = f => [P(f.challenger).rank || 999, P(f.defender).rank || 999].sort((a, b) => a - b);
     const sum = r => r[0] + r[1];
-    return lined().filter(confirmed).sort((a, b) => { const x = ranks(a), y = ranks(b); return sum(x) - sum(y) || x[0] - y[0]; })[0] || null;
+    return lined().filter(f => confirmed(f) && !(f.matchDate && f.matchDate < D.today)).sort((a, b) => { const x = ranks(a), y = ranks(b); return sum(x) - sum(y) || x[0] - y[0]; })[0] || null;
   }
   // A poster's photo: the player's approved profile photo; if only the other player has one, a disc with
   // their initials keeps the two sides matched.
@@ -503,10 +566,10 @@
     return `<nav class="pager">${page > 1 ? `<a href="${base}/${page - 1}">← Newer</a>` : '<span></span>'}<span>Page ${page} of ${pages}</span>${page < pages ? `<a href="${base}/${page + 1}">Older →</a>` : '<span></span>'}</nav>`;
   }
   function fixtures() {
-    const top = featureMatch();
-    main.innerHTML = (top ? poster(top) : '') + panel({
-      title: top ? 'Also lined up' : 'Fixtures',
-      body: byStage(top) + `<p class="foot-note">To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
+    const list = lined();
+    main.innerHTML = panel({
+      title: 'Fixtures',
+      body: nextUp(list) + byDay(list, featureMatch()) + `<p class="foot-note">To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
     });
   }
   function results(r) {
