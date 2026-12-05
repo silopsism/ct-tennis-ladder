@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-05', title: 'Stats menu stays put on a phone', link: ['#/stats', 'Open Stats'],
+    text: 'On a phone, the row of Stats tables (Climbers, Giant-killers, Sets won…) scrolls sideways. Picking one used to jump the row back to the start; now it stays where you scrolled it.' },
   { date: '2026-12-05', title: 'A proper Giant-killers page', link: ['#/stats/giant-killers', 'Open Giant-killers'],
     text: 'Stats → Giant-killers now shows the biggest single jump up the ladder, totals for the season, a table where you tap a player to see each of his upsets, every upset newest first, and who’s been beaten from below most often.' },
   { date: '2026-12-04', title: 'Sets won and Win rate tables list everyone', link: ['#/stats/sets', 'Open Stats'],

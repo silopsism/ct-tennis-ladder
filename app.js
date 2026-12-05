@@ -126,7 +126,11 @@
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
     const real = D;
     if (ex) D = D.example;
+    // A page's own tab row (Stats, Admin) is rebuilt on every pick; keep it where it was scrolled to, not back at the start.
+    const tabsWas = lastRoute?.split('/')[0] === r.page ? main.querySelector('.tabs')?.scrollLeft : 0;
     try { (pages[r.page] || ladder)(r); } finally { D = real; }
+    const tabs = main.querySelector('.tabs');
+    if (tabs) { tabs.scrollLeft = tabsWas || 0; inView(tabs); }
     if (ex) main.insertAdjacentHTML('afterbegin', `<p class="example-note"><b>Example results, not real ones.</b> Until the first ladder match is lined up, these fixtures, results and stats are made up, to show how the site will work. They'll be cleared when the ladder starts. The <a href="#/">ladder</a> itself is the real one.</p>`);
     const key = `${r.page}/${r.arg}`;
     if (navigated && key !== lastRoute) {
@@ -145,12 +149,16 @@
     navBar.classList.toggle('more-l', navBar.scrollLeft > 4);
     navBar.classList.toggle('more-r', navBar.scrollLeft < max - 4);
   }
-  function showNavItem() {
-    const a = navBar.querySelector('a.on');
-    if (a && navBar.scrollWidth > navBar.clientWidth) {
-      const left = a.offsetLeft - navBar.offsetLeft, right = left + a.offsetWidth;
-      if (left < navBar.scrollLeft + 24 || right > navBar.scrollLeft + navBar.clientWidth - 24) navBar.scrollLeft = left - (navBar.clientWidth - a.offsetWidth) / 2;
+  // Scroll a sideways bar only if its current item is off (or nearly off) the edge.
+  function inView(bar) {
+    const a = bar.querySelector('a.on');
+    if (a && bar.scrollWidth > bar.clientWidth) {
+      const left = a.getBoundingClientRect().left - bar.getBoundingClientRect().left + bar.scrollLeft, right = left + a.offsetWidth;
+      if (left < bar.scrollLeft + 24 || right > bar.scrollLeft + bar.clientWidth - 24) bar.scrollLeft = left - (bar.clientWidth - a.offsetWidth) / 2;
     }
+  }
+  function showNavItem() {
+    inView(navBar);
     navEdges();
   }
   navBar.addEventListener('scroll', navEdges, { passive: true });
