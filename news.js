@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-05', title: 'Results moved next to Fixtures in the menu', link: ['#/results', 'Open Results'],
+    text: 'The menu along the top now reads Ladder, Fixtures, Results, How it works, Rules, About, Stats, so what’s coming up and what’s been played sit side by side.' },
   { date: '2026-12-05', title: 'Results page: a scoreboard per match, by day', link: ['#/results', 'Open Results'],
     text: 'Results are now grouped under their day (Today, Yesterday, then the weekday or date), newest first. Each result is a small scoreboard: the winner on top, the loser below, the sets in columns with the winner of each set lit. Underneath, only what matters: a climb (“▲3 Climbs to #16”), the kind of match if it isn’t a ladder challenge, a retirement, or “doesn’t count”. A result that moved someone up has a green edge, a title match a gold one, and a forfeit shows W/O.' },
   { date: '2026-12-05', title: 'Fixtures page: a banner per match, by day', link: ['#/fixtures', 'Open Fixtures'],
