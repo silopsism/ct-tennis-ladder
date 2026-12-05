@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-05', title: 'Results page: a scoreboard per match, by day', link: ['#/results', 'Open Results'],
+    text: 'Results are now grouped under their day (Today, Yesterday, then the weekday or date), newest first. Each result is a small scoreboard: the winner on top, the loser below, the sets in columns with the winner of each set lit. Underneath, only what matters: a climb (“▲3 Climbs to #16”), the kind of match if it isn’t a ladder challenge, a retirement, or “doesn’t count”. A result that moved someone up has a green edge, a title match a gold one, and a forfeit shows W/O.' },
   { date: '2026-12-05', title: 'Fixtures page: a banner per match, by day', link: ['#/fixtures', 'Open Fixtures'],
     text: 'Fixtures now starts with “Next up”: the next day with confirmed matches, how many and where. Below it, each match is a banner under its day (Today, Tomorrow, Monday…), soonest first, with the two names big and the time, venue and 3rd set small underneath. A match still being finalised shows as a dashed “Pencilled in” banner on its proposed day. The feature match is a gold banner; tap it and it turns into the full poster with the tale of the tape, and × or Close turns it back (a Title Match starts as the poster). Matches whose date has passed wait under “Played, awaiting the result”, and challenges without a date yet, or rained out, are listed under “Still to be arranged”.' },
   { date: '2026-12-05', title: 'Display name when adding a player', link: ['#/admin/players', 'Open Players'],

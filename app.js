@@ -552,7 +552,7 @@
     const players = from
       ? `${m.w === from ? 'beat' : 'lost to'} ${link(m.w === from ? m.l : m.w)} <span class="at">#${m.w === from ? m.lRank || '–' : m.wRank || '–'}</span>`
       : `${link(m.w)} <span class="at">#${m.wRank || '–'}</span> <span class="beat">${m.type === 'forfeit' ? 'w/o' : 'beat'}</span> ${link(m.l)} <span class="at">#${m.lRank || '–'}</span>`;
-    const what = m.event && m.event.toLowerCase().includes(m.label.toLowerCase().split(' ').pop()) ? m.event : [m.label, m.event].filter(Boolean).join(' · ');
+    const what = matchWhat(m);
     const tag = !m.counts ? `<span class="chip dim">${esc(m.label)} · doesn't count</span>` : m.type !== 'challenge' ? `<span class="chip">${esc(what)}</span>` : '';
     // On a profile, show the move from that player's side: the winner's climb, or the loser's one-place slide.
     const moved = !m.moved ? '' : from && from === m.l
@@ -583,6 +583,59 @@
       s.focus({ preventScroll: true });
     }));
   }
+  // The Results page: each result a small scoreboard under its day, newest first. Winner on top, the sets in
+  // columns beside the names, the set winner's games lit. What else matters (a climb, the kind of match, a
+  // retirement) goes small underneath.
+  // A score as the ladder tidies it, winner's games first ("6-4 3-6 [10-7]", "6-3 ret."), as sets; null when it
+  // can't be read, and then it's shown as written.
+  function readScore(score) {
+    const sets = [], notes = [];
+    for (const t of String(score || '').trim().split(/\s+/).filter(Boolean)) {
+      const m = t.match(/^\[?(\d{1,2})[-–](\d{1,2})\]?(?:\((\d{1,2})\))?$/);
+      if (m) sets.push({ w: +m[1], l: +m[2], tb: m[3] || '' });
+      else if (sets.length && /^(ret|rtd|retired)\.?$/i.test(t)) notes.push('Retired');
+      else return null;
+    }
+    return sets.length ? { sets, notes } : null;
+  }
+  const matchWhat = m => m.event && m.event.toLowerCase().includes(m.label.toLowerCase().split(' ').pop()) ? m.event : [m.label, m.event].filter(Boolean).join(' · ');
+  function resultBanner(m) {
+    const read = m.type === 'forfeit' ? null : readScore(m.score);
+    const sets = read ? read.sets : [];
+    const title = m.counts && m.type === 'challenge' && (m.lRank === 1 || m.wRank === 1);
+    // Tiebreak points go with the set's loser, as written: 7-6(4) means the tiebreak was lost with 4.
+    const cell = (s, side) => {
+      const mine = side === 'w' ? s.w : s.l, theirs = side === 'w' ? s.l : s.w;
+      return `<span class="sb-s${mine > theirs ? ' won' : ''}">${mine}${s.tb && mine < theirs ? `<sup>${esc(s.tb)}</sup>` : ''}</span>`;
+    };
+    const row = side => {
+      const k = side === 'w' ? m.w : m.l, rank = side === 'w' ? m.wRank : m.lRank;
+      const wo = side === 'w' && m.type === 'forfeit' ? '<span class="sb-s sb-wo" title="Walkover">W/O</span>' : '';
+      return `<span class="sb-p ${side}"><span class="bn-rank">#${rank || '–'}</span>${link(k)}${side === 'w' ? '<span class="sb-tick" aria-label="won"></span>' : ''}</span>${sets.map(s => cell(s, side)).join('')}${wo}`;
+    };
+    const info = [
+      title ? '<span class="bn-tag">★ Title match</span>' : '',
+      m.moved ? `<span class="mv up">▲${m.moved}</span> ${m.lRank === 1 ? `${esc(P(m.w).name)} is the new #1` : `Climbs to #${m.lRank}`}` : '',
+      m.type === 'forfeit' ? 'Won by forfeit' : '',
+      ...(read ? read.notes : []),
+      !read && m.type !== 'forfeit' && m.score ? esc(m.score) : '',
+      !m.counts ? `${esc(m.label)} · doesn't count` : m.type !== 'challenge' && m.type !== 'forfeit' ? esc(matchWhat(m)) : '',
+    ].filter(Boolean).join(' · ');
+    return `<li class="bn rb${m.counts ? '' : ' nc'}${m.moved ? ' up' : ''}${title ? ' tm' : ''}">
+      <div class="sb" style="--sets:${sets.length || (m.type === 'forfeit' ? 1 : 0)}">${row('w')}${row('l')}</div>
+      ${info ? `<span class="bn-info">${info}</span>` : ''}
+    </li>`;
+  }
+  function resultsByDay(list) {
+    const head = iso => {
+      const n = days(iso, D.today);
+      const name = n === 0 ? 'Today' : n === 1 ? 'Yesterday' : n < 7 ? weekday(iso) : fmtDate(iso);
+      const small = n <= 1 ? fmtDate(iso) : n < 7 ? `${shortDate(iso)} · ${n} days ago` : '';
+      return `${name}${small ? ` <small>${small}</small>` : ''}`;
+    };
+    return [...new Set(list.map(m => m.date))].map(d =>
+      `<h3 class="day-head">${head(d)}</h3><ul class="banners">${list.filter(m => m.date === d).map(resultBanner).join('')}</ul>`).join('');
+  }
   function results(r) {
     const per = 15;
     const hasIncomplete = D.matches.some(m => !m.counts);
@@ -593,7 +646,7 @@
       kicker: `${plural(D.matches.filter(m => m.counts).length, 'ladder result')}`,
       title: 'Results',
       tools: hasIncomplete ? `<label class="check"><input type="checkbox" id="all-results"${showAll.results ? ' checked' : ''}> Include incomplete matches</label>` : '',
-      body: list.length ? `<ul class="results">${list.slice((page - 1) * per, page * per).map(m => resultRow(m)).join('')}</ul>${pager('#/results', page, pages)}` : '<p class="empty">No results yet.</p>',
+      body: list.length ? `${resultsByDay(list.slice((page - 1) * per, page * per))}${pager('#/results', page, pages)}` : '<p class="empty">No results yet.</p>',
     });
     $('#all-results')?.addEventListener('change', e => { showAll.results = e.target.checked; store.set('ladder-results-all', e.target.checked ? '' : 'no'); render(false); });
   }
