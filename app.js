@@ -358,7 +358,7 @@
   // The Fixtures page: a banner for each match with a date, under a heading for its day, soonest first. The
   // names are the banner; when, where and the 3rd set go small underneath. A date still being agreed is a
   // dashed "pencilled in" banner on its day; challenges with no date yet (and rained-out ones) wait in a short
-  // list at the bottom. The feature match is a gold banner that opens into its poster.
+  // list at the bottom. The feature match is a gold banner that turns into its poster when tapped.
   const weekday = iso => dt(iso).toLocaleDateString('en-ZA', { weekday: 'long', timeZone: 'UTC' });
   const ICON = {
     pencil: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 2.6l2.8 2.8-7.8 7.8H2.8v-2.8z M9.2 4l2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
@@ -523,7 +523,7 @@
       ? `Reigning #1 for ${plural(r.days, 'day')}${r.defences ? ` · ${plural(r.defences, 'defence')}` : ''}`
       : 'Reigning #1';
     return `<section class="feature title-match" aria-label="Title match">
-      <div class="tm-glow" aria-hidden="true"></div>
+      <div class="tm-glow" aria-hidden="true"></div>${POSTER_X}
       <div class="tm-head">
         ${CUP}
         <p class="tm-kicker"><span>★</span> Title Match <span>★</span></p>
@@ -535,10 +535,13 @@
     </section>`;
   }
   // Under the poster: head to head and the agreed 3rd set.
-  const posterFoot = f => `<p class="feature-h2h">${headToHead(f)}${f.format ? ` · 3rd set: ${thirdSet(f)}` : ''}</p>`;
+  const posterFoot = f => `<p class="feature-h2h">${headToHead(f)}${f.format ? ` · 3rd set: ${thirdSet(f)}` : ''}</p>`
+    + '<button type="button" class="poster-close">Close <span aria-hidden="true">▴</span></button>';
+  // The poster opens in place of its banner on Fixtures; × (top) and Close (bottom) fold it back.
+  const POSTER_X = '<button type="button" class="poster-close poster-x" aria-label="Close the poster">×</button>';
   function poster(f) {
     if ((f.dRank || P(f.defender).rank) === 1) return titlePoster(f);
-    return `<section class="feature" aria-label="Feature match">
+    return `<section class="feature" aria-label="Feature match">${POSTER_X}
       <p class="feature-kicker"><span>★</span> Feature match <span>★</span></p>
       ${posterCard(f, ['Challenger', 'Defender'], ['', ''])}
       ${posterFoot(f)}
@@ -571,6 +574,14 @@
       title: 'Fixtures',
       body: nextUp(list) + byDay(list, featureMatch()) + `<p class="foot-note">To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
     });
+    // Closing the poster brings its banner back; if the page was scrolled down the poster, the banner comes into view.
+    main.querySelectorAll('.poster-close').forEach(b => b.addEventListener('click', () => {
+      const d = b.closest('details');
+      d.open = false;
+      const s = d.querySelector('summary');
+      if (s.getBoundingClientRect().top < 80) s.scrollIntoView({ block: 'center' }); // clear of the sticky menu
+      s.focus({ preventScroll: true });
+    }));
   }
   function results(r) {
     const per = 15;
