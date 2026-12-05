@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-05', title: 'A proper Giant-killers page', link: ['#/stats/giant-killers', 'Open Giant-killers'],
+    text: 'Stats → Giant-killers now shows the biggest single jump up the ladder, totals for the season, a table where you tap a player to see each of his upsets, every upset newest first, and who’s been beaten from below most often.' },
   { date: '2026-12-04', title: 'Sets won and Win rate tables list everyone', link: ['#/stats/sets', 'Open Stats'],
     text: 'These two tables only rank players with at least 6 sets (Sets won) or 3 results (Win rate), so early on they were empty. Players who have played but aren’t there yet now show below a line, unranked, until they reach it.' },
   { date: '2026-12-04', title: 'Form on phones held upright', link: ['#/', 'Open the ladder'],

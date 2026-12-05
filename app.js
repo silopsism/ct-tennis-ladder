@@ -263,6 +263,14 @@
   main.addEventListener('click', e => {
     const v = e.target.closest('[data-view]');
     if (v) { view = v.dataset.view; store.set('ladder-view', view === 'detail' ? '' : view); render(false); return; }
+    // Giant-killers: tapping a player's row (or its ▶) opens his list of upsets.
+    const gk = e.target.closest('tr.gk-row');
+    if (gk && !e.target.closest('a')) {
+      const open = gk.classList.toggle('open');
+      gk.nextElementSibling.hidden = !open;
+      gk.querySelector('.gk-more').setAttribute('aria-expanded', open);
+      return;
+    }
     const tr = e.target.closest('tr[data-href]');
     if (tr && !e.target.closest('a,button,select')) location.hash = tr.dataset.href;
   });
@@ -637,6 +645,100 @@ To: `)}">Ask for a freeze</a></p></div>`;
     { key: 'streaks', label: 'Win streaks', note: 'Longest run of wins.', min: s => s.bestStreak > 0, value: s => s.bestStreak + (s.streak > 0 ? 0.5 : 0), show: s => `W${s.bestStreak}`, sub: s => s.streak > 0 ? `on W${s.streak} now` : '' },
     { key: 'sets', label: 'Sets won', note: 'Share of sets won, at least 6 sets.', min: s => s.setsW + s.setsL >= 6, any: s => s.setsW + s.setsL > 0, below: 'Fewer than 6 sets so far', value: s => s.setsW / (s.setsW + s.setsL), show: s => pct(s.setsW / (s.setsW + s.setsL)), sub: s => `${s.setsW}–${s.setsL}` },
   ];
+  // Giant-killers: places taken by beating someone ranked above you (a lower-ranked winner takes the loser's spot).
+  // The biggest single jump, four totals, the table (tap a row for that player's upsets), every upset, and the
+  // other side: who's been beaten from below. Ranks are the ones on the day of each match.
+  function giantKillers(keep) {
+    const ms = D.matches.filter(m => m.counts && m.wRank && m.lRank);
+    const upsets = ms.filter(m => m.moved > 0).sort((a, b) => b.date.localeCompare(a.date));
+    if (!upsets.length) return '<p class="empty">No upsets yet: nobody has beaten a higher-ranked player.</p>';
+    const by = new Map();
+    const get = k => by.get(k) || by.set(k, { k, ups: [], tries: 0, toppled: [] }).get(k);
+    for (const m of ms) get(m.wRank > m.lRank ? m.w : m.l).tries++; // a match played against someone ranked above
+    for (const m of upsets) { get(m.w).ups.push(m); get(m.l).toppled.push(m); }
+    const kept = k => keep([k, P(k)]);
+    const byRank = (a, b) => (P(a.k).rank || 999) - (P(b.k).rank || 999);
+    const killers = [...by.values()].filter(s => s.ups.length && kept(s.k)).map(s => ({
+      ...s, places: s.ups.reduce((t, m) => t + m.moved, 0),
+      scalp: s.ups.reduce((b, m) => !b || m.lRank < b.lRank ? m : b, null),
+    })).sort((a, b) => b.places - a.places || b.ups.length - a.ups.length || byRank(a, b));
+    const giants = [...by.values()].filter(s => s.toppled.length && kept(s.k))
+      .sort((a, b) => b.toppled.length - a.toppled.length || byRank(a, b));
+    const shown = upsets.filter(m => kept(m.w) || kept(m.l));
+    const big = upsets.reduce((b, m) => !b || m.moved > b.moved ? m : b, null);
+    const total = upsets.reduce((t, m) => t + m.moved, 0);
+    const size = Math.max(D.ladder.length, ...upsets.map(m => m.wRank), 2);
+    const maxJump = Math.max(...upsets.map(m => m.moved));
+    const tag = m => m.type !== 'challenge' ? ` <span class="chip">${esc(m.label)}</span>` : '';
+    const score = m => esc(m.score || 'walkover');
+
+    // The ladder as a rail from #1 (left) to the bottom; the jump drawn from where he started to where he landed.
+    const arc = m => {
+      const W = 460, x0 = 20, x1 = W - 20, y = 92, x = r => x0 + (x1 - x0) * (r - 1) / (size - 1);
+      const a = x(m.wRank), b = x(m.lRank), h = Math.min(70, 18 + (a - b) * .45);
+      const ticks = [1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50].filter(r => r <= size);
+      return `<svg viewBox="0 0 ${W} 120" role="img" aria-label="From #${m.wRank} to #${m.lRank}">
+        <line class="rail" x1="${x0}" y1="${y}" x2="${x1}" y2="${y}"/>
+        ${ticks.map(r => `<text class="tick" x="${x(r)}" y="${y + 22}" text-anchor="middle">${r}</text>`).join('')}
+        <path class="path" d="M${a} ${y} C ${a} ${y - h}, ${b} ${y - h}, ${b} ${y}"/>
+        <circle class="from" cx="${a}" cy="${y}" r="6"/><circle class="to" cx="${b}" cy="${y}" r="8"/>
+        <text class="lbl" x="${a + 12}" y="${y - 10}">#${m.wRank}</text>
+        <text class="lbl gold" x="${b - 14}" y="${y - 10}" text-anchor="end">#${m.lRank}</text>
+      </svg>`;
+    };
+    const tile = (l, v, s) => `<div class="tile"><span class="tl">${l}</span><span class="tv">${v}</span><span class="ts">${s}</span></div>`;
+
+    let pos = 0, prev = null;
+    const rows = killers.map((s, i) => {
+      if (s.places !== prev) { pos = i + 1; prev = s.places; }
+      return `<tr class="gk-row">
+          <td class="rank">${pos}</td>
+          <td><div class="who"><button class="gk-more" type="button" aria-expanded="false" aria-label="Show ${esc(P(s.k).name)}'s upsets">▶</button><div>${link(s.k)}${badge(P(s.k).club)}</div></div></td>
+          <td class="num big">+${s.places}</td>
+          <td class="num">${s.ups.length}</td>
+          <td class="hide-sm"><div class="gk-rate"><b>${s.ups.length} of ${s.tries}</b><span class="meter"><i style="width:${Math.round(100 * s.ups.length / s.tries)}%"></i></span></div></td>
+          <td class="hide-sm"><span class="gk-scalp"><span class="r">#${s.scalp.lRank}</span>${esc(P(s.scalp.l).name)}</span></td>
+          <td class="hide-sm"><div class="gk-bars">${[...s.ups].reverse().map(m => `<i style="height:${Math.max(4, Math.round(26 * m.moved / maxJump))}px" title="+${m.moved} v ${esc(P(m.l).name)}"></i>`).join('')}</div></td>
+        </tr>
+        <tr class="gk-detail" hidden><td colspan="7"><ul class="gk-mini">${s.ups.map(m => `<li><span class="d">${shortDate(m.date)}</span><span class="mv">+${m.moved}</span><span>beat ${esc(P(m.l).name)}, #${m.wRank} → #${m.lRank}${tag(m)}</span><span class="sc">${score(m)}</span></li>`).join('')}</ul></td></tr>`;
+    }).join('');
+
+    const log = shown.map(m => {
+      const l = 100 * (m.lRank - 1) / (size - 1), r = 100 * (m.wRank - 1) / (size - 1);
+      return `<li><span class="d">${shortDate(m.date)}</span>
+        <span class="what">${link(m.w)}${badge(P(m.w).club)} <span class="muted">beat</span> ${esc(P(m.l).name)}${tag(m)}
+          <span class="sc">#${m.wRank} → #${m.lRank} · ${score(m)}</span></span>
+        <span class="scale" title="Up ${m.moved} places"><span class="span" style="left:${l}%;width:${Math.max(r - l, 2)}%"></span><span class="lab" style="left:${(l + r) / 2}%">+${m.moved}</span></span></li>`;
+    }).join('');
+
+    const tops = giants.slice(0, 6).map(s => `<div class="card"><div class="top">${link(s.k)}${badge(P(s.k).club)}<span class="n">${s.toppled.length}</span></div>
+      <p>Beaten from below by ${s.toppled.map(m => `${esc(P(m.w).name)} (#${m.wRank})`).join(', ')}</p></div>`).join('');
+
+    return `<p class="gk-intro">Beat someone ranked above you and you take his place. This is who's climbed furthest that way, and who they brought down.</p>
+      <div class="gk-hero">
+        <div><p class="kicker">Biggest giant-killing</p>
+          <h3>${esc(P(big.w).name)}${badge(P(big.w).club)}</h3>
+          <p>Beat ${esc(P(big.l).name)} ${big.score ? esc(big.score) : 'by walkover'} on ${shortDate(big.date)}, and went from #${big.wRank} to #${big.lRank}.</p>
+          <div class="jump">+${big.moved}<small>places in one match</small></div></div>
+        <div class="gk-arc">${arc(big)}</div>
+      </div>
+      <div class="tiles">
+        ${tile('Upsets', upsets.length, `of ${ms.length} results`)}
+        ${tile('Upset rate', pct(upsets.length / ms.length), 'the lower-ranked player won')}
+        ${tile('Places taken', total, 'by beating someone higher')}
+        ${tile('Average jump', `+${(total / upsets.length).toFixed(1)}`, 'places per upset')}
+      </div>
+      <h3 class="sub">The table</h3>
+      <p class="gk-n">Most places taken first. Tap a player's row for each of his upsets.</p>
+      ${killers.length ? `<table class="ladder stats gk-table"><thead><tr><th>#</th><th>Player</th><th class="num">Places</th><th class="num">Upsets</th><th class="hide-sm">v higher-ranked</th><th class="hide-sm">Biggest scalp</th><th class="hide-sm">Jumps</th></tr></thead><tbody>${rows}</tbody></table>`
+        : '<p class="empty">Nobody with these filters has an upset yet.</p>'}
+      ${log ? `<h3 class="sub">Every upset</h3>
+      <p class="gk-n">Newest first. The bar is the climb, on a ladder from #1 (left) to #${size}.</p>
+      <ul class="gk-log">${log}</ul>` : ''}
+      ${tops ? `<h3 class="sub">Giants toppled</h3>
+      <p class="gk-n">The other side: who's been beaten from below most often. Each time costs him a place.</p>
+      <div class="gk-toppled">${tops}</div>` : ''}`;
+  }
   function stats(r) {
     const t = TABLES.find(x => x.key === r.arg) || TABLES[0];
     const ranked = D.ladder.map(k => [k, P(k)]);
@@ -662,6 +764,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       tools: `<nav class="tabs">${TABLES.map(x => `<a href="#/stats/${x.key}" class="${x === t ? 'on' : ''}">${x.label}</a>`).join('')}</nav>
         <div class="filters">${sel('f-club', 'Club', clubs.map(c => [c, c]), filters.club)}${sel('f-member', 'Players', [['member', 'Claremont members'], ['visitor', 'Visitors']], filters.member)}</div>`,
       body: !D.matches.some(m => m.counts) ? '<p class="empty">The tables fill up once the first ladder results are in.</p>'
+        : t.key === 'giant-killers' ? giantKillers(keep)
         : rows.length || others.length ? `<table class="ladder stats"><thead><tr><th>#</th><th>Player</th><th class="num">${t.label}</th><th class="num hide-sm"></th><th class="num">Ladder</th></tr></thead><tbody>${body}</tbody></table><p class="foot-note">${t.note}</p>`
         : '<p class="empty">Nobody qualifies for this table yet with these filters.</p>',
     });
