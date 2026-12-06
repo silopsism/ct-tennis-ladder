@@ -455,7 +455,7 @@
   // An ordinary match opened on Fixtures: a small panel, not a poster. Record, win rate and form side by side,
   // then head to head and what the result would do to the ladder.
   function matchPanel(f) {
-    const c = P(f.challenger), d = P(f.defender), cr = f.cRank || c.rank, dr = f.dRank || d.rank;
+    const c = P(f.challenger), d = P(f.defender), cr = c.rank || f.cRank, dr = d.rank || f.dRank;
     const first = p => esc(p.name);
     const stakes = f.placement ? 'Placement match: the Ladder Director places the winner'
       : cr && dr && cr > dr ? `A win for ${first(c)} takes #${dr}; a win for ${first(d)} keeps the order`
