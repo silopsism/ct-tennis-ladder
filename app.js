@@ -3,7 +3,6 @@
 //   #/fixtures        challenges lined up                  #/results[/<n>]  results, newest first
 //   #/stats[/<table>] alternate tables                     #/rules[/<part>]  full rules   #/rules/how-it-works  short version
 //   #/about  #/join  #/credits                             #/admin   the Director's admin page (needs the key)
-//   #/badges  every badge, for the site's owner only (its own key)
 (() => {
   const $ = s => document.querySelector(s);
   const main = $('#main');
@@ -1000,7 +999,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
   }
 
   // Site feedback (footer link, foot of the Guide). It goes to the site's builder, not the Ladder Director: saved on
-  // the server and read on #/feedback/inbox with the owner key. The page they came from and phone/PC go with it.
+  // the server and read only with a private key. The page they came from and phone/PC go with it.
   let feedbackFrom = '';
   function feedbackPage(r) {
     if (r.arg === 'inbox') { feedbackInbox(); return; }
@@ -1031,7 +1030,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       $('.join').innerHTML = `<div class="join-done"><p class="join-tick" aria-hidden="true">✓</p><p class="join-k">Thanks, we've got it</p><p>Every message is read.${f.contact.trim() ? ' We\'ll get back to you if it needs a reply.' : ''}</p><p><a href="${feedbackFrom || '#/'}">Back to where you were</a></p></div>`;
     });
   }
-  // The owner's inbox: newest first, with Done / Not done. The same key as the owner's other private page.
+  // The private inbox: newest first, with Done / Not done.
   async function feedbackInbox() {
     const saved = (() => { try { return sessionStorage.getItem('badges-key') || ''; } catch { return ''; } })();
     main.innerHTML = panel({ kicker: 'Private', title: 'Site feedback', body: `<form class="keyform" id="fb-keyform"><label>Key <input type="password" id="fb-key" value="${esc(saved)}" autocomplete="current-password"></label> <button class="btn" type="submit">Show</button></form><div id="fb-list"></div>` });
@@ -1806,8 +1805,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     if (!same) { btn.classList.add('on'); box.innerHTML = badgeDetail(b); }
   });
 
-  // The owner's page (#/badges): every badge, who has it, and the ones nobody has yet. Its own password,
-  // which the Ladder Director doesn't have.
+  // A private page: every badge, who has it, and the ones nobody has yet. Its own password.
   async function badgesPage() {
     const key = (() => { try { return sessionStorage.getItem('badges-key') || ''; } catch { return ''; } })();
     main.innerHTML = panel({ kicker: 'Private', title: 'All badges', body: `<form class="keyform" id="badge-keyform"><label>Key <input type="password" id="badge-key" value="${esc(key)}" autocomplete="current-password"></label> <button class="btn" type="submit">Show</button></form><div id="all-badges"></div>` });
