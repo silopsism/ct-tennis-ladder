@@ -1103,7 +1103,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     if (short && r.arg2 !== 'full') { howPage(); return; }
     // Every page of the Guide says so above its heading, as a way back to it.
     const toGuide = '<a href="#/guide">Guide</a>';
-    const titles = { rules: short ? [toGuide, 'How it works, in full'] : [toGuide, 'Rules'], about: [toGuide, 'About'], join: [r.arg ? toGuide : 'Men\'s singles, all clubs', 'Join the ladder'], credits: [toGuide, 'Credits'] };
+    const titles = { rules: short ? [toGuide, 'How it works, in full'] : [toGuide, 'Rules'], about: [toGuide, 'Mission'], join: r.arg === 'more' ? [toGuide, 'Who can join'] : [r.arg ? toGuide : 'Men\'s singles, all clubs', 'Join the ladder'], credits: [toGuide, 'Credits'] };
     let [kicker, title] = titles[r.page];
     const tools = ''; // How it works and Rules each have their own menu item now
     // About, Join and How it works come from the Director's tabs in the sheet when they're there.
@@ -1112,7 +1112,11 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const own = D.pages && D.pages[key];
     if (own) {
       const pg = window.Pages.fromSheet(key, own, D.settings);
-      main.innerHTML = panel({ kicker: toGuide, title: esc(pg.title || title), tools, cls: 'paper', body: pg.body });
+      // Mission and Who can join keep the site's own titles (as on the Guide); the tab's first line, if it's a
+      // title, becomes the page's first heading instead.
+      const fixed = key === 'about' || key === 'join';
+      const body = fixed && pg.title ? pg.body.replace(/^(<article[^>]*>)/, `$1\n<h3>${esc(pg.title)}</h3>`) : pg.body;
+      main.innerHTML = panel({ kicker: toGuide, title: fixed ? title : esc(pg.title || title), tools, cls: 'paper', body });
       sectionise(main.querySelector('.prose'));
       if (r.page === 'rules' && !short) addAskBox();
       return;
