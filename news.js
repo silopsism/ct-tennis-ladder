@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'Freeze banner: just the reason and the date',
+    text: 'A frozen player’s profile now says only the freeze and its end date, like “❄ TSA tournament until Sat, 19 Dec.”, without the line about who can challenge whom. Injury and illness freezes still add that breaks over 2 weeks cost places.' },
   { date: '2026-12-06', title: 'Online challenges: no dead ends', link: ['#/admin/approvals', 'Open Approvals'],
     text: 'For when online challenges are on. Every match on a player’s page now ends with “Message the Ladder Director”: a WhatsApp to you with the match already filled in, for anything the steps don’t cover (no reply, rain, injury, a move, a no-show). While a player waits for his opponent to pick a time or confirm a result, a Remind button WhatsApps the opponent again. If a challenger withdraws after a time was agreed, he’s offered a WhatsApp to you too, in case you’ve booked the court. A player can now challenge someone who isn’t on the site yet: he fills in the same form, and “Confirm challenge to Ladder Director” sends you the challenge with his times (“please check and activate my challenge”); you put it on Fixtures as usual. Once it’s there, his card says you arrange it, and a result he enters comes straight to Approvals, marked that only one player entered it, for you to check with the other player before approving.' },
   { date: '2026-12-06', title: '“The Ladder Director” instead of your name in most places', link: ['#/guide', 'Open the Guide'],
