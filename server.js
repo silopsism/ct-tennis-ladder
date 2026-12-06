@@ -293,8 +293,10 @@ function playerList(d) {
 }
 // Moving him to another place on the ladder, without doing it: null (no change), { error }, or
 // { how, from, to, entry, cells, append, moved }.
-// - Nothing has moved the ladder since the day he went in (no result that counts, no Director's move or drop, no
-//   injury drop): his Entry Position is corrected, as if he'd gone in there. No result or record changes.
+// - If correcting where he went in changes nothing for anyone else (every result, the ranks it was played at and
+//   every other player's movements come out the same, and no new warnings), his Entry Position is corrected, as if
+//   he'd gone in there: nothing public says he was moved. Results between other players that moved nobody don't
+//   stand in the way. An earlier Move to for him today (a first try at this) is cleared.
 // - Otherwise his start stays as it was, and he's moved from today by an Adjustments row (Move to), which the
 //   ladder's movements show. An existing Move to for him today is changed rather than adding a second.
 function planPlace(tabs, model, p, target, opts) {
@@ -310,21 +312,33 @@ function planPlace(tabs, model, p, target, opts) {
     for (const c of cells) { const r = t[c.tab][c.row - 1] || (t[c.tab][c.row - 1] = []); r[c.col] = c.value; }
     return t;
   };
-  const since = model.matches.some(m => m.counts && m.date >= p.joined) || model.movements.some(x => x.date >= p.joined && x.kind !== 'join');
   const head = (tabs.Players[0] || []).map(headKey), entryCol = head.indexOf('entryposition');
-  if (!since && p.joined && entryCol >= 0) {
-    // The Entry Position that puts him there: usually the place itself, unless others went in after him.
+  const rows = tabs.Adjustments || [], ah = (rows[0] || []).map(headKey), col = k => ah.indexOf(k);
+  const names = new Set([`${tidy(p.first)} ${tidy(p.last)}`, p.name, p.id, p.displayOverride].map(n => tidy(n).toLowerCase()).filter(Boolean));
+  // His Move to row from today, if there is one (an earlier correction).
+  const at = col('date') < 0 || col('player') < 0 ? -1
+    : rows.findIndex((r, i) => i > 0 && Ladder.parseDate(r[col('date')]) === day && names.has(tidy(r[col('player')]).toLowerCase()) && /move|place|set|rejoin/i.test(String(r[col('action')] || '')));
+  if (p.joined && entryCol >= 0) {
+    // Everything public about the others: each result (who, whether and how far it moved anyone, the ranks it was
+    // played at, his own rank aside), the other players' movements, and the warnings.
+    const others = m => JSON.stringify([
+      m.matches.map(x => [x.row, x.w, x.l, x.counts, x.moved || 0, x.penalty || 0, x.w === p.id ? 0 : x.wRank, x.l === p.id ? 0 : x.lRank]),
+      m.movements.filter(x => x.id !== p.id).map(x => [x.date, x.kind, x.id, x.text]),
+      m.warnings.map(w => w.text).sort(),
+    ]);
+    const now = others(model);
+    const clear = at > 0 ? ah.map((h, c) => ({ tab: 'Adjustments', row: at + 1, col: c, value: '' })) : [];
+    // The Entry Position that puts him there: usually the place itself, unless others went in above him since.
     const tries = [...Array(size + 1).keys()].map(i => i + 1).sort((a, b) => Math.abs(a - target) - Math.abs(b - target));
     for (const e of tries) {
-      const cells = [{ tab: 'Players', row: p.row, col: entryCol, value: e }];
+      const cells = [{ tab: 'Players', row: p.row, col: entryCol, value: e }, ...clear];
       const after = Ladder.build(withCells(cells), day, opts);
-      if (after.ladder.indexOf(p.id) + 1 === target) return { how: 'entry', from, to: target, entry: { was: p.entry || '', now: e }, cells, moved: moved(after) };
+      if (after.ladder.indexOf(p.id) + 1 !== target) continue;
+      if (others(after) === now) return { how: 'entry', from, to: target, entry: { was: p.entry || '', now: e }, cells, moved: moved(after), cleared: at > 0 || undefined };
+      break; // the start that puts him there changes something for someone else: move him from today instead
     }
   }
-  const rows = tabs.Adjustments || [], ah = (rows[0] || []).map(headKey), col = k => ah.indexOf(k);
-  if (['date', 'player', 'action', 'spots'].some(k => col(k) < 0)) return { error: 'Results have been played since he joined, so this needs a row on the Adjustments tab, and that tab needs Date, Player, Action and Spots columns.' };
-  const names = new Set([`${tidy(p.first)} ${tidy(p.last)}`, p.name, p.id, p.displayOverride].map(n => tidy(n).toLowerCase()).filter(Boolean));
-  const at = rows.findIndex((r, i) => i > 0 && Ladder.parseDate(r[col('date')]) === day && names.has(tidy(r[col('player')]).toLowerCase()) && /move|place|set|rejoin/i.test(String(r[col('action')])));
+  if (['date', 'player', 'action', 'spots'].some(k => col(k) < 0)) return { error: 'Changing where he went in would change other results, so this needs a row on the Adjustments tab, and that tab needs Date, Player, Action and Spots columns.' };
   let cells = [], append = null, t;
   if (at > 0) {
     cells = [{ tab: 'Adjustments', row: at + 1, col: col('spots'), value: target }];
@@ -400,7 +414,7 @@ function planEdit(tabs, model, f, opts) {
   for (const r of refs) if (!seenRows.has(`${r.tab}|${r.row}`)) { seenRows.add(`${r.tab}|${r.row}`); byTab[r.tab] = (byTab[r.tab] || 0) + 1; } // rows, not cells
   return {
     name: full, was: `${tidy(p.first)} ${tidy(p.last)}`, changes, cells: [...cells, ...refs, ...(place ? place.cells : [])], refs: byTab, from: p.id, to: head.includes('id') ? p.id : full,
-    place: place ? { how: place.how, from: place.from, to: place.to, entry: place.entry, moved: place.moved, joined: p.joined } : undefined,
+    place: place ? { how: place.how, from: place.from, to: place.to, entry: place.entry, moved: place.moved, joined: p.joined, cleared: place.cleared } : undefined,
     append: place ? place.append : null, id: p.id,
   };
 }
