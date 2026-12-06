@@ -108,6 +108,15 @@
     if (e.target.id === 'refresh') { $('#status').textContent = 'Refreshing…'; load(true); }
   });
   setInterval(() => { if (!document.hidden) load(); }, 5 * 60 * 1000);
+  // A match goes on court (and off it) as the clock ticks, not when the data changes: check each minute and redraw
+  // the pages that show it (Fixtures, and the ladder's ribbon and poster) when that changes.
+  let liveSig = null;
+  setInterval(() => {
+    if (document.hidden || !D) return;
+    const sig = D.fixtures.map(f => f.id + courtState(f)).join();
+    if (liveSig !== null && sig !== liveSig && ['fixtures', 'ladder'].includes(route().page)) render(false);
+    liveSig = sig;
+  }, 60 * 1000);
 
   // ---------- routing ----------
 
@@ -280,7 +289,7 @@
     const tm = D.fixtures.find(f => confirmed(f) && (f.dRank || P(f.defender).rank) === 1);
     const ribbon = tm ? `<a class="tm-ribbon" href="#/fixtures"><span class="tm-ribbon-k">★ Title Match</span>
       <span>${esc(P(tm.challenger).name)} <small>#${P(tm.challenger).rank || '–'}</small> v ${esc(P(tm.defender).name)} <small>#1</small></span>
-      <span class="tm-ribbon-when">${tm.matchDate ? fmtDate(tm.matchDate) : 'Date to be confirmed'} →</span></a>` : '';
+      <span class="tm-ribbon-when">${courtState(tm) === 'live' ? '<span class="live-dot"></span>On court now' : tm.matchDate ? fmtDate(tm.matchDate) : 'Date to be confirmed'} →</span></a>` : '';
     main.innerHTML = ribbon + panel({
       title: 'The Ladder',
       cls: 'board-ladder',
@@ -329,7 +338,25 @@
   const STATUS = { requested: 'Requested', finalising: 'Finalising', approval: 'Awaiting approval', confirmed: 'Confirmed', rain: 'Rained out' };
   const arranging = f => !!f && ['requested', 'finalising'].includes(f.status); // not confirmed yet
   const thirdSet = f => f.format ? esc(f.format.replace(/^3rd set:?\s*/i, '')) : '';
+  // On court now: a confirmed match from its start time for 2½ hours (a full three-setter), Cape Town time. After
+  // that, with no result yet, it waits with the played ones. A match with no time in the sheet never lights up.
+  const LIVE_MINS = 150;
+  const saNow = () => {
+    const s = new Date().toLocaleString('sv-SE', { timeZone: 'Africa/Johannesburg' }); // "2026-12-06 16:05:00"
+    return { day: s.slice(0, 10), mins: +s.slice(11, 13) * 60 + +s.slice(14, 16) };
+  };
+  // 'live' while it's being played, 'done' once its time is up (still no result), '' otherwise.
+  const courtState = f => {
+    if (!f || f.status !== 'confirmed' || !f.matchDate) return '';
+    const t = niceTime(f.time), now = saNow();
+    if (f.matchDate !== now.day || !/^\d\d:\d\d$/.test(t)) return '';
+    const start = +t.slice(0, 2) * 60 + +t.slice(3);
+    return now.mins < start ? '' : now.mins < start + LIVE_MINS ? 'live' : 'done';
+  };
+  const liveChip = f => `<span class="bn-live"><span class="live-dot"></span>Playing now · started ${esc(niceTime(f.time))}</span>`;
   const soonText = f => {
+    const cs = courtState(f);
+    if (cs) return cs === 'live' ? ['live', 'On court now'] : ['over', 'Awaiting the result'];
     const n = f.matchDate ? days(D.today, f.matchDate) : null;
     return n === null ? null : n < 0 ? ['over', 'Awaiting the result'] : n === 0 ? ['soon', 'Today'] : n === 1 ? ['soon', 'Tomorrow'] : ['', `In ${plural(n, 'day')}`];
   };
@@ -340,7 +367,7 @@
       : f.matchDate ? `${arranging(f) ? 'Proposed: ' : ''}<b>${fmtDate(f.matchDate)}</b>${f.time ? `, ${esc(niceTime(f.time))}` : ''}${f.venue ? ` · ${esc(f.venue)}` : ''}`
       : `${f.status === 'requested' ? 'Waiting on other player' : 'Date to be arranged'}${f.venue ? ` · ${esc(f.venue)}` : ''}`;
     const s = f.status === 'confirmed' ? soonText(f) : null; // no countdown to a date that isn't fixed
-    const soon = s ? `<span class="due ${s[0]}">${s[1]}</span>` : '';
+    const soon = s ? `<span class="due ${s[0]}">${s[0] === 'live' ? '<span class="live-dot"></span>' : ''}${s[1]}</span>` : '';
     const third = f.format ? `<span class="fx-format">3rd set: ${thirdSet(f)}</span>` : '';
     return `${grouped ? '' : `<span class="st st-${f.status}">${STATUS[f.status] || ''}</span>`}${f.placement ? '<span class="chip new">Placement</span>' : ''}<span>${when}</span>${third}${soon}`;
   }
@@ -349,7 +376,7 @@
     const s = soonText(f);
     if (!f.matchDate) return '<p class="poster-when"><span class="pw-day">Date to be confirmed</span></p>';
     return `<p class="poster-when">
-      ${s ? `<span class="pw-soon ${s[0]}">${s[1]}</span>` : ''}
+      ${s ? `<span class="pw-soon ${s[0]}">${s[0] === 'live' ? '<span class="live-dot"></span>' : ''}${s[1]}</span>` : ''}
       <span class="pw-main"><span class="pw-day">${fmtDate(f.matchDate)}</span>${f.time ? `<span class="pw-time">${esc(niceTime(f.time))}</span>` : ''}</span>
       ${f.venue ? `<span class="pw-venue">${esc(f.venue)}</span>` : ''}
     </p>`;
@@ -395,7 +422,7 @@
     rain: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 10.5a3 3 0 0 1 .3-6 4 4 0 0 1 7.5 1.4 2.3 2.3 0 0 1-.3 4.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.5 12.5l-.7 1.6M8.3 12.5l-.7 1.6M11.1 12.5l-.7 1.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
   };
   const dated = f => !!f.matchDate && f.status !== 'rain';
-  function banner(f, feature, past) {
+  function banner(f, feature, past, live) {
     const c = P(f.challenger), d = P(f.defender);
     const pen = arranging(f);
     const info = [
@@ -411,18 +438,19 @@
         ${feature ? `<span class="bn-tag">★ ${title ? 'Title match' : 'Feature match'}</span>` : ''}
         <span class="bn-p"><span class="bn-rank">#${c.rank || '–'}</span>${link(f.challenger)}</span>
         <span class="bn-p"><span class="bn-rank">#${d.rank || '–'}</span>${link(f.defender)}</span>
+        ${live ? liveChip(f) : ''}
         ${info ? `<span class="bn-info">${info}</span>` : ''}
         ${feature ? '<span class="bn-more">Tale of the tape</span>' : ''}
       </span>`;
-    if (!feature) return `<li class="bn${pen ? ' pen' : ''}${past ? ' past' : ''}">${body}</li>`;
+    if (!feature) return `<li class="bn${pen ? ' pen' : ''}${past ? ' past' : ''}${live ? ' live' : ''}">${body}</li>`;
     return `<li class="bn-feature${title ? ' tm' : ''}"><details${title ? ' open' : ''}>
-      <summary class="bn ft">${body}</summary>
+      <summary class="bn ft${live ? ' live' : ''}">${body}</summary>
       ${poster(f)}
     </details></li>`;
   }
   // The next day with confirmed matches, summed up in one line at the top of the page.
   function nextUp(list) {
-    const ahead = list.filter(f => confirmed(f) && f.matchDate && f.matchDate >= D.today);
+    const ahead = list.filter(f => confirmed(f) && f.matchDate && f.matchDate >= D.today && !courtState(f)); // not one on court, or just played
     if (!ahead.length) return '';
     const day = ahead[0].matchDate, fs = ahead.filter(f => f.matchDate === day);
     const n = days(D.today, day), when = n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${plural(n, 'day')}`;
@@ -438,10 +466,12 @@
   }
   function byDay(list, top) {
     if (!list.length) return '<p class="empty">No challenges lined up.</p>';
-    const past = list.filter(f => dated(f) && f.matchDate < D.today);
-    const ahead = list.filter(f => dated(f) && f.matchDate >= D.today);
+    // On court now goes first, in a group of its own; once its time is up it waits with the played ones.
+    const live = list.filter(f => courtState(f) === 'live');
+    const past = list.filter(f => dated(f) && (f.matchDate < D.today || courtState(f) === 'done'));
+    const ahead = list.filter(f => dated(f) && f.matchDate >= D.today && !courtState(f));
     const open = list.filter(f => !dated(f));
-    const group = (head, fs, wasPast) => `<h3 class="day-head">${head}</h3><ul class="banners">${fs.map(f => banner(f, f === top, wasPast)).join('')}</ul>`;
+    const group = (head, fs, wasPast, isLive) => `<h3 class="day-head${isLive ? ' live' : ''}">${head}</h3><ul class="banners">${fs.map(f => banner(f, f === top, wasPast, isLive)).join('')}</ul>`;
     const dayHead = iso => {
       const n = days(D.today, iso);
       const name = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 7 ? weekday(iso) : fmtDate(iso);
@@ -459,7 +489,8 @@
     }).join('');
     const pens = list.some(f => dated(f) && arranging(f));
     const key = pens || open.length ? `<p class="bn-key"><span><i class="k-solid"></i>Confirmed</span>${pens ? '<span><i class="k-pen"></i>Pencilled in</span>' : ''}${list.some(f => f.status === 'requested') ? `<span>${waiting('the other player')} Waiting for a reply</span>` : ''}</p>` : '';
-    return daysList.map(day => group(dayHead(day), ahead.filter(f => f.matchDate === day).sort(byTime))).join('')
+    return (live.length ? group('<span><span class="live-dot"></span>On court now</span>', live.sort(byTime), false, true) : '')
+      + daysList.map(day => group(dayHead(day), ahead.filter(f => f.matchDate === day).sort(byTime))).join('')
       + (past.length ? group('Played, awaiting the result', past, true) : '')
       + (open.length ? `<h3 class="day-head">Still to be arranged</h3><ul class="tray">${tray}</ul>` : '')
       + key;

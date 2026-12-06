@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'On court now', link: ['#/fixtures', 'Open Fixtures'],
+    text: 'A confirmed match lights up while it’s being played: from its start time for 2½ hours, Cape Town time. Fixtures puts it at the top under On court now, with a tennis-ball yellow edge and a “Playing now · started 16:00” tag, and the feature poster and the Title Match ribbon on the ladder say On court now. After the 2½ hours, with no result yet, it moves to Played, awaiting the result. A match needs a Time in the sheet to light up. The Fixtures Status dropdown in the sheet now also has Awaiting approval.' },
   { date: '2026-12-06', title: 'Two open challenges at a time', link: ['#/', 'Open the ladder'],
     text: 'For now, ahead of your official wording: a player can be in up to two open challenges at once (made or received, being arranged or confirmed). So once his match is booked he can line up his next challenge instead of waiting for it to be played. One challenge issued a week still applies, and anyone with a confirmed match still can’t be challenged, nor can anyone already in two. The limit is the new Settings row Open Challenges Max (2). Your admin checks now flag a player in more than two, instead of “double-booked”. Your rules doc and How it works tab still say one at a time.' },
   { date: '2026-12-06', title: 'Online challenges are on for everyone',

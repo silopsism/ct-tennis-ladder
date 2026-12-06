@@ -398,6 +398,16 @@ details[open] .bn-more::after { transform: translateY(0) rotate(-135deg); }
 .pw-soon { font-size: 11px; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); }
 .pw-soon.soon { color: var(--ball); }
 .pw-soon.over { color: var(--loss); }
+.pw-soon.live { color: var(--ball); }
+/* On court now: a confirmed match from its start time for 2½ hours */
+.live-dot { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--ball); vertical-align: 1px; }
+@media (prefers-reduced-motion: no-preference) { .live-dot { animation: live-pulse 1.6s ease-in-out infinite; } }
+@keyframes live-pulse { 50% { opacity: .3; } }
+h3.day-head.live { color: var(--ball); }
+.bn.live:not(.ft) { border: 1px solid var(--ball); border-left-width: 4px; background: color-mix(in srgb, var(--ball) 7%, var(--raised)); }
+.bn-live { align-self: flex-start; margin: 5px 0 2px; padding: 2px 9px; border-radius: 10px; background: var(--ball); color: #17301f; font-size: 12px; font-weight: 700; }
+.bn-live .live-dot { background: #17301f; }
+.due.live { color: var(--ball); font-weight: 700; }
 .pw-main { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 14px; }
 .pw-day, .pw-time { font: italic 800 clamp(22px, 4vw, 30px)/1.1 var(--font); text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 #0b1d13; }
 .pw-time { color: var(--ball); }
