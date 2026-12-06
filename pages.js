@@ -177,7 +177,7 @@ window.Pages = (() => {
 
       <h3 id="freezes">8. Freezes</h3>
       <ul>
-        <li><b>Event freezes</b> (no drop): official CT Singles League fixtures, TSA tournaments, and club champs at any Cape Town club. These only stop incoming challenges, and others can still pass you by beating someone above you.</li>
+        <li><b>Event freezes</b> (no drop): official CT Singles League fixtures, TSA tournaments, and club champs at any Cape Town club. You can't challenge or be challenged until it ends, but the event's own matches against other ladder players still count (see below). Others can still pass you by beating someone above you.</li>
         <li><b>Injury:</b> tell the Ladder Director before accepting or confirming a match. Injured players can't be challenged or play. Nothing changes for the first 2 weeks. Then you drop 2 places at 4 weeks, 2 more at 6, 8 and 10 weeks (8 in all), then 1 more every 2 weeks until you're fit.</li>
         <li><b>Holiday:</b> up to 14 days, once every 6 months, if you tell the Ladder Director in advance (before being challenged, with no open challenge). If you didn't, and you're challenged and can't play in the window, it's a forfeit.</li>
         <li><b>Festive break</b> (19 Dec 2026 to 3 Jan 2027): an optional freeze that doesn't use up your holiday allowance. Matches carry on for everyone else. December is holiday season, so be patient about availability: if you're away you can freeze or hold challenges until the new year without penalty.</li>

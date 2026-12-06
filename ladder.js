@@ -43,15 +43,17 @@ const MATCH_TYPES = {
   friendly: { label: 'Friendly', counts: false },
 };
 
-// What a freeze reason allows. Event freezes only stop incoming challenges (rules section 6).
+// What a freeze reason allows. No frozen player can challenge or be challenged. During an event freeze (rules
+// section 6) the official event's own matches against other ladder players still count (section 7): those are
+// outside matches, never challenges, so nothing here stops them (the Director confirmed this, 6 Dec 2026).
 const FREEZES = {
   holiday: { label: 'Holiday', canIssue: false },
   festive: { label: 'Festive break', canIssue: false },
   injury: { label: 'Injury', canIssue: false, decays: true },
   illness: { label: 'Illness', canIssue: false, decays: true },
-  league: { label: 'Singles League', canIssue: true },
-  tsa: { label: 'TSA tournament', canIssue: true },
-  clubchamps: { label: 'Club Champs', canIssue: true },
+  league: { label: 'Singles League', canIssue: false },
+  tsa: { label: 'TSA tournament', canIssue: false },
+  clubchamps: { label: 'Club Champs', canIssue: false },
   other: { label: 'Unavailable', canIssue: false },
   // Off ladder: the Director takes a player off, quietly, for any reason. From the From date they're not on
   // the ladder (everyone below moves up one); on the To date they're back at the place they left. Their

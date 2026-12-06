@@ -50,6 +50,15 @@ test('three forfeits in a row add a 5-spot drop', () => {
   assert.deepStrictEqual(order(m), [1, 2, 4, 6, 7, 5, 8, 9, 10, 3]);
 });
 
+test('an event freeze (TSA) blocks challenging too, but the event\'s own match against a ladder player still counts', () => {
+  const t = tabs({ freezes: [[P(8), 'TSA', '2026-10-01', '2026-10-20', 'TRUE']], matches: [['2026-10-06', P(8), P(4), P(8), '6-4 6-4', 'TSA']] });
+  const view = L.publicView(L.build(t, '2026-10-10'));
+  const k = n => `first${n}-l`;
+  assert.strictEqual(L.canChallenge(view, k(8), k(7)).ok, false); // can't challenge while frozen
+  assert.strictEqual(L.canChallenge(view, k(9), k(8)).ok, false); // nor be challenged
+  assert.strictEqual(view.ladder.indexOf(k(8)) + 1, 4);           // the TSA win over #4 counted
+});
+
 test('injury decay: 0 at 2 weeks, 2 a fortnight to 8 at 10 weeks, then 1 a fortnight', () => {
   const t = tabs({ players: 20, freezes: [[P(2), 'Injury', '2026-10-01', '', 'TRUE']] });
   const rank = day => L.build(t, day).ladder.indexOf(P(2)) + 1;

@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'Event freezes now stop a player challenging too', link: ['#/rules/how-it-works', 'Open the short rules'],
+    text: 'As you confirmed: a player on a Singles League, TSA or Club Champs freeze can no longer challenge anyone on the site, just as he can’t be challenged. His matches at that event against other ladder players still count when you enter them (Type League, TSA or Club Champs). The short rules now say so.' },
   { date: '2026-12-06', title: 'A Feedback link for the site', link: ['#/feedback', 'Open Feedback'],
     text: 'The footer now ends with Feedback, and the Guide has a line at the bottom for it too. Players can say something isn’t working or suggest an idea in a short form. It goes to David, who builds the site, not to you, so site problems don’t land in your WhatsApps.' },
   { date: '2026-12-06', title: 'Freeze banner: just the reason and the date',
