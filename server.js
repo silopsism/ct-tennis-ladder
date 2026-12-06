@@ -1029,8 +1029,16 @@ function approvals(d) {
       matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format };
     const when = st => ((it.log || []).filter(l => st.test(l.what)).pop() || {}).at || '';
     if (f.status === 'approval') out.push({ ...base, stage: 'booking', at: when(/^agreed/) });
-    else if (f.status !== 'played' && it.report && it.report.agreed) out.push({ ...base, stage: 'result', at: it.report.agreed, winner: it.report.winner ? nm(it.report.winner) : '', score: it.report.score, played: it.report.date,
-      solo: it.report.solo ? nm(it.report.by === f.challenger ? f.defender : f.challenger) : undefined });
+    else if (f.status !== 'played' && it.report) {
+      // Every result entered on the site, from the moment it's entered: who has confirmed it (the one who entered
+      // it; the other once he agrees), so the Director can finalise it without waiting for a player who never looks.
+      const rp = it.report, other = rp.by === f.challenger ? f.defender : f.challenger;
+      const sides = rp.winner ? [rp.winner, rp.winner === f.challenger ? f.defender : f.challenger] : [f.challenger, f.defender];
+      const yes = id => id === rp.by || (id === other && !!rp.agreed && !rp.solo);
+      out.push({ ...base, stage: 'result', at: rp.at, winner: rp.winner ? nm(rp.winner) : '', score: rp.score, played: rp.date,
+        players: sides.map((id, i) => ({ name: nm(id), wl: rp.winner ? (i ? 'L' : 'W') : '', confirmed: yes(id), entered: id === rp.by, onSite: profiles.hasLink(id) })),
+        enteredAt: rp.at, dispute: it.dispute ? { by: nm(it.dispute.by), why: it.dispute.why || '' } : undefined });
+    }
   }
   return out.sort((a, b) => a.at.localeCompare(b.at));
 }

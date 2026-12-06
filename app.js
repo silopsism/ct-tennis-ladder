@@ -1409,9 +1409,10 @@ To: `)}">Ask for a freeze</a></p></div>`;
   }
 
   // ---------- approvals (admin) ----------
-  // Times and results the players have agreed on their pages, oldest first. A time: Approve (Confirmed) or Not
-  // approved (back to them to agree another). A result: Approve (into the sheet, the ladder moves) or Not approved
-  // (back to them to enter again). Then a WhatsApp to each player.
+  // Results entered on the players' pages (from the moment one player enters it, with a tick for each player who
+  // has confirmed it), then match times they've agreed, oldest first. A result: Finalise (into the sheet, the
+  // ladder moves) or Not approved (back to them to enter again). A time: Approve (Confirmed) or Not approved (back
+  // to them to agree another). Then a WhatsApp to each player.
   async function approvalAdmin(box, k, approvalCount) {
     const api = (path, body) => fetch(path, body ? { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { 'x-admin-key': k } })
       .then(async x => { const b = await x.json().catch(() => ({})); if (!x.ok) throw new Error(b.error || x.status); return b; });
@@ -1423,23 +1424,32 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const what = a.stage === 'booking'
         ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}${a.format ? ` <span class="muted">· 3rd set: ${esc(a.format)}</span>` : ''}</p>
            ${/claremont/i.test(a.venue || '') ? '<p class="jr-phone">At Claremont: book the court, then approve.</p>' : ''}`
-        : `<p class="jr-tennis"><b>${a.winner ? `${esc(a.winner)} won ${esc(a.score)}` : `No result at ${esc(a.score)}`}</b>${a.winner ? '' : ` <span class="muted">(${esc(a.challenger)}'s games first; nobody moves)</span>`} <span class="muted">· played ${shortDate(a.played)}</span></p><p class="jr-phone">${a.solo ? `Only one player has entered this: ${esc(a.solo)} isn't on the site. Check it with him, then approve.` : 'Both players have agreed this result.'}</p>`;
+        : `<p class="jr-tennis"><b>${a.winner ? `${esc(a.winner)} won ${esc(a.score)}` : `No result at ${esc(a.score)}`}</b>${a.winner ? '' : ` <span class="muted">(${esc(a.challenger)}'s games first; nobody moves)</span>`} <span class="muted">· played ${shortDate(a.played)}</span></p>
+           <ul class="jr-cfs">${a.players.map(p => `<li class="jr-cf${p.confirmed ? ' yes' : ''}"><span class="jr-box" aria-hidden="true">${p.confirmed ? '✓' : ''}</span>${p.wl ? `<b class="jr-wl">${p.wl}</b>` : ''}<span class="jr-who">${esc(p.name)}</span>
+             <span class="muted">${p.entered ? `entered it ${enteredWhen(a.enteredAt)}` : p.confirmed ? 'confirmed it' : a.dispute ? `says it's wrong${a.dispute.why ? `: “${esc(a.dispute.why)}”` : ''}` : p.onSite ? "hasn't confirmed yet" : "isn't on the site"}</span><span class="sr-only">${p.confirmed ? ' (confirmed)' : ' (not confirmed)'}</span></li>`).join('')}</ul>
+           <p class="jr-phone">${a.players.every(p => p.confirmed) ? 'Both players have confirmed it.'
+             : a.dispute ? 'Sort it out with them, then finalise it or send it back.'
+             : `Waiting for ${esc((a.players.find(p => !p.confirmed) || {}).name || '')} to confirm. Once you've checked it with him, you can finalise it now.`}</p>`;
       return `<li class="jr">
           <div class="jr-top"><b>${esc(a.challenger)} v ${esc(a.defender)}</b> <span class="chip">${a.stage === 'booking' ? 'Match time' : 'Result'}</span>${a.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${a.row}</span></div>
           ${what}
-          ${canWrite ? `<div class="btns"><button type="button" class="btn btn-small" data-ok="1" data-i="${i}">Approve</button>
+          ${canWrite ? `<div class="btns"><button type="button" class="btn btn-small" data-ok="1" data-i="${i}">${a.stage === 'result' ? 'Finalise: send to the sheet' : 'Approve'}</button>
             <button type="button" class="btn ghost btn-small" data-ok="0" data-i="${i}">Not approved</button></div>` : ''}
         </li>`;
     };
+    const enteredWhen = iso => iso ? new Date(iso).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    const section = (title, items, empty) => `<section class="desk-section">
+          <h3 class="desk-count">${title}${items.length ? ` · ${items.length} waiting` : ''}</h3>
+          ${items.length ? `<ul class="jr-list">${items.map(a => card(a, list.indexOf(a))).join('')}</ul>` : `<p class="empty">${empty}</p>`}
+        </section>`;
     const draw = () => {
       approvalCount(list.length);
+      const results = list.filter(a => a.stage === 'result'), times = list.filter(a => a.stage !== 'result');
       box.innerHTML = `
         ${done.map(x => `<div class="pl-flash" role="status"><p>${esc(x.said)}</p><p class="btns">${x.messages.map(m => `<a class="btn small-btn" target="_blank" rel="noopener" href="${esc(m.whatsapp)}">Tell ${esc(m.to)} on WhatsApp</a>`).join(' ')}</p></div>`).join('')}
-        <section class="desk-section">
-          <h3 class="desk-count">${list.length ? `${list.length} to approve` : 'Nothing to approve'}</h3>
-          ${list.length ? `<ul class="jr-list">${list.map(card).join('')}</ul>` : '<p class="empty">When two players agree a match time or a result on their pages, it shows up here.</p>'}
-          <p class="small muted">${canWrite ? 'Approving writes the Fixtures tab: a match time becomes Confirmed, a result goes in and the ladder moves.' : "The site can't write to the sheet just now, so change the Fixtures tab by hand."}</p>
-        </section>`;
+        ${section('Results', results, 'When a player enters a result on his page, it shows up here straight away, with a tick for each player who has confirmed it.')}
+        ${section('Match times', times, 'When two players agree a match time on their pages, it shows up here.')}
+        <p class="small muted">${canWrite ? 'Finalising a result writes it into its Fixtures row (Winner, Score, Status Played) and the ladder moves. Approving a match time sets it to Confirmed.' : "The site can't write to the sheet just now, so change the Fixtures tab by hand."}</p>`;
     };
     draw();
     box.addEventListener('click', async e => {
