@@ -415,7 +415,8 @@
   // The Fixtures page: a banner for each match with a date, under a heading for its day, soonest first. The
   // names are the banner; when, where and the 3rd set go small underneath. A date still being agreed is a
   // dashed "pencilled in" banner on its day; challenges with no date yet (and rained-out ones) wait in a short
-  // list at the bottom. The feature match is a gold banner that turns into its poster when tapped.
+  // list at the bottom. The feature match is a gold banner that turns into its poster when tapped; every other
+  // banner opens a small panel underneath (the players side by side, head to head, what's at stake).
   const weekday = iso => dt(iso).toLocaleDateString('en-ZA', { weekday: 'long', timeZone: 'UTC' });
   const ICON = {
     pencil: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 2.6l2.8 2.8-7.8 7.8H2.8v-2.8z M9.2 4l2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
@@ -441,28 +442,28 @@
         ${live ? liveChip(f) : ''}
         ${info ? `<span class="bn-info">${info}</span>` : ''}
         ${feature ? '<span class="bn-more">Tale of the tape</span>' : ''}
-      </span>`;
-    if (!feature) return `<li class="bn${pen ? ' pen' : ''}${past ? ' past' : ''}${live ? ' live' : ''}">${body}</li>`;
+      </span>${feature ? '' : '<span class="bn-chev" aria-hidden="true"></span>'}`;
+    if (!feature) return `<li class="bn-x"><details>
+      <summary class="bn${pen ? ' pen' : ''}${past ? ' past' : ''}${live ? ' live' : ''}">${body}</summary>
+      ${matchPanel(f)}
+    </details></li>`;
     return `<li class="bn-feature${title ? ' tm' : ''}"><details${title ? ' open' : ''}>
       <summary class="bn ft${live ? ' live' : ''}">${body}</summary>
       ${poster(f)}
     </details></li>`;
   }
-  // The next day with confirmed matches, summed up in one line at the top of the page.
-  function nextUp(list) {
-    const ahead = list.filter(f => confirmed(f) && f.matchDate && f.matchDate >= D.today && !courtState(f)); // not one on court, or just played
-    if (!ahead.length) return '';
-    const day = ahead[0].matchDate, fs = ahead.filter(f => f.matchDate === day);
-    const n = days(D.today, day), when = n === 0 ? 'today' : n === 1 ? 'tomorrow' : `in ${plural(n, 'day')}`;
-    const venues = [...new Set(fs.map(f => f.venue).filter(Boolean))];
-    const what = fs.length === 1 ? `${esc(P(fs[0].challenger).name)} v ${esc(P(fs[0].defender).name)}`
-      : `${plural(fs.length, 'match')}${venues.length === 1 ? ` at ${esc(venues[0])}` : ''}`;
-    const times = fs.map(f => f.time && niceTime(f.time)).filter(t => /^\d\d:\d\d$/.test(t)).sort();
-    return `<div class="next-up">
-      <span class="nu-k">Next up · ${when}</span>
-      <span class="nu-what">${what}</span>
-      <span class="nu-when">${times.length ? `${fs.length > 1 ? 'First at ' : ''}${times[0]} · ` : ''}${fmtDate(day)}${fs.length === 1 && venues[0] ? ` · ${esc(venues[0])}` : ''}</span>
-    </div>`;
+  // An ordinary match opened on Fixtures: a small panel, not a poster. Record, win rate and form side by side,
+  // then head to head and what the result would do to the ladder.
+  function matchPanel(f) {
+    const c = P(f.challenger), d = P(f.defender), cr = f.cRank || c.rank, dr = f.dRank || d.rank;
+    const first = p => esc(p.name);
+    const stakes = f.placement ? 'Placement match: the Ladder Director places the winner'
+      : cr && dr && cr > dr ? `A win for ${first(c)} takes #${dr}; a win for ${first(d)} keeps the order`
+      : '';
+    return `<div class="bn-det">
+        ${tape(f.challenger, f.defender, ['Record', 'Win rate', 'Form'])}
+        <p class="bn-det-line">${headToHead(f)}${stakes ? ` · ${stakes}` : ''}</p>
+      </div>`;
   }
   function byDay(list, top) {
     if (!list.length) return '<p class="empty">No challenges lined up.</p>';
@@ -524,7 +525,7 @@
   }
   // The tale of the tape: both players' numbers on one row each, what they are down the middle, and the better
   // figure lit (where there is a better one).
-  function tape(a, b) {
+  function tape(a, b, only) {
     const played = s => s.wins + s.losses + s.fw + s.fl;
     const rows = [
       ['Record', (s) => `${s.wins + s.fw}–${s.losses + s.fl}`, (s) => played(s) ? s.wins + s.fw - s.losses - s.fl : null],
@@ -533,8 +534,8 @@
       ['Streak', (s) => s.streak > 0 ? `W${s.streak}` : s.streak < 0 ? `L${-s.streak}` : '–', (s) => s.streak || null],
       ['Form', (s) => s.form && s.form.length ? formDots(s.form) : '–', () => null],
     ];
-    const A = P(a), B = P(b);
-    return `<table class="tape"><caption class="sr">${esc(A.name)} and ${esc(B.name)} compared</caption><tbody>${rows.map(([label, show, score]) => {
+    const A = P(a), B = P(b), shown = only ? rows.filter(r => only.includes(r[0])) : rows;
+    return `<table class="tape${only ? ' mini' : ''}"><caption class="sr">${esc(A.name)} and ${esc(B.name)} compared</caption><tbody>${shown.map(([label, show, score]) => {
       const x = score(A.stats, A), y = score(B.stats, B), both = x != null && y != null && x !== y;
       return `<tr><td${both && x > y ? ' class="lead"' : ''}>${show(A.stats, A)}</td><th scope="row">${label}</th><td${both && y > x ? ' class="lead"' : ''}>${show(B.stats, B)}</td></tr>`;
     }).join('')}</tbody></table>`;
@@ -636,7 +637,7 @@
     const list = lined();
     main.innerHTML = panel({
       title: 'Fixtures',
-      body: nextUp(list) + byDay(list, featureMatch()) + `<p class="foot-note">To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
+      body: byDay(list, featureMatch()) + `<p class="foot-note">To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
     });
     // Closing the poster brings its banner back; if the page was scrolled down the poster, the banner comes into view.
     main.querySelectorAll('.poster-close').forEach(b => b.addEventListener('click', () => {

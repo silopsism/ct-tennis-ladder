@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'Fixtures: tap any match for its details', link: ['#/fixtures', 'Open Fixtures'],
+    text: 'Every match on Fixtures now opens when tapped. The feature match still turns into its full poster; any other match opens a small panel under its banner: the two players’ record, win rate and form side by side, their head to head, and what a win would do (e.g. “A win for Paul C takes #16; a win for Kevin R keeps the order”). The Next up line at the top is gone: it only repeated the first day’s matches shown right under it.' },
   { date: '2026-12-06', title: 'Correcting a new player’s place no longer shows as a move', link: ['#/admin/players', 'Open Players'],
     text: 'When you change a player’s place on the Players tab, the site now corrects where he went in (his Entry Position) whenever that changes nothing for anyone else: no result, no rank a match was played at, nobody else’s history. Results between other players that moved nobody no longer stand in the way. So nothing on the site says he was moved, and his profile simply shows him going in at that place. Only when correcting his start would change someone else’s history does it still add a Move to row on the Adjustments tab. Luke’s correction today is tidied this way: Entry Position 22 (a new player went in at #4 on 5 Dec, so that puts him at #23 today) and the Move to row is gone, so his profile no longer shows a drop.' },
   { date: '2026-12-06', title: 'Results come to you straight away, with a tick for each player', link: ['#/admin/approvals', 'Open Approvals'],

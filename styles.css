@@ -279,10 +279,6 @@ h3.stage-finalising, h3.stage-requested { color: var(--ink); }
 
 /* The Fixtures page: the next day summed up, then a banner per match under its day. Names first and big;
    when, where and the 3rd set small underneath. Dashed = pencilled in; gold = the feature match. */
-.next-up { display: grid; gap: 2px; margin: 4px 0 6px; padding: 12px 14px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line); }
-.nu-k { font-size: 12px; font-weight: 700; color: var(--ball); }
-.nu-what { font: 700 18px/1.25 var(--serif); color: var(--ink); }
-.nu-when { font-size: 13px; color: var(--muted); }
 h3.day-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin: 20px 2px 8px; font: 700 17px/1.2 var(--serif); color: var(--ink); }
 h3.day-head small { font: 600 12px var(--font); color: var(--gold); text-align: right; }
 .banners { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 8px; }
@@ -304,6 +300,21 @@ h3.day-head small { font: 600 12px var(--font); color: var(--gold); text-align: 
 .bn.past .bn-time { color: var(--muted); }
 /* The feature match: a gold banner that opens into its poster (a Title Match starts open). */
 .bn-feature { grid-column: 1 / -1; }
+/* An ordinary match: tap the banner for a small panel underneath */
+.bn-x { align-self: start; }
+.bn-x summary { list-style: none; cursor: pointer; }
+.bn-x summary::-webkit-details-marker { display: none; }
+.bn-chev { flex: none; align-self: center; width: 7px; height: 7px; margin: 0 2px 0 -4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.bn-x details[open] .bn-chev { transform: translateY(2px) rotate(-135deg); }
+.bn-x summary:hover .bn-chev { border-color: var(--ink); }
+.bn-x details[open] > summary.bn { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.bn-det { margin-top: -1px; padding: 4px 12px 10px; border: 1px solid var(--line); border-top-style: dashed; border-radius: 0 0 10px 10px; background: var(--raised); }
+.tape.mini { margin: 0; max-width: none; }
+.tape.mini th, .tape.mini td { padding: 4px 0; font-size: 14px; }
+.tape.mini tr:first-child th, .tape.mini tr:first-child td { border-top: 0; }
+.tape.mini td:first-child { padding-right: 12px; }
+.tape.mini td:last-child { padding-left: 12px; }
+.bn-det-line { margin: 6px 0 0; font-size: 12px; line-height: 1.45; color: var(--muted); text-align: center; }
 .bn-feature summary { list-style: none; cursor: pointer; }
 .bn-feature summary::-webkit-details-marker { display: none; }
 .bn.ft { border: 2px solid #e9c55e; background: color-mix(in srgb, #e9c55e 9%, var(--raised)); }
