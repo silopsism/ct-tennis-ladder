@@ -232,6 +232,11 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .me-note { margin: 0; font-size: 13px; color: var(--muted); text-align: right; }
 .me-note a { color: var(--gold); }
 .me-note a.btn { color: var(--accent-ink); } /* a button keeps its own ink, not the gold link colour (gold on gold) */
+.me-line { display: flex; align-items: center; gap: 8px; }
+.me-cal { display: inline-flex; width: 30px; height: 30px; padding: 4px; border-radius: 6px; color: var(--gold); border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); }
+.me-cal svg { width: 100%; height: 100%; }
+.me-cal.arranging { color: var(--muted); border-style: dashed; border-color: var(--line); }
+.me-cal:hover { background: color-mix(in srgb, var(--gold) 15%, transparent); }
 
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
 .duo .panel { margin-bottom: 22px; }
@@ -556,6 +561,12 @@ details[open] .bn-more::after { transform: translateY(0) rotate(-135deg); }
   .tiles { grid-template-columns: repeat(2, 1fr); }
   .me-row { align-items: flex-start; }
   .me-note { text-align: left; }
+  /* The ladder's header: Your ladder page sits on the right, on the line with Detailed / Full list. */
+  .board-ladder .panel-head { display: grid; grid-template-columns: auto 1fr; grid-auto-flow: dense; align-items: center; }
+  .board-ladder .panel-head > .title, .board-ladder .me-row > * { grid-column: 1 / -1; }
+  .board-ladder .me-row { display: contents; }
+  .board-ladder .me-row > .me-btn { grid-column: 2; justify-self: end; }
+  .board-ladder .panel-head > .seg { grid-column: 1; align-self: center; }
 }
 @media (max-width: 560px) {
   .panel { margin-left: -8px; margin-right: -8px; }

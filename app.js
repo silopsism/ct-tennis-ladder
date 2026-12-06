@@ -173,6 +173,17 @@
     return `<label class="me-pick"><span>${label}</span>
       <select data-me><option value="">Pick yourself…</option>${opts}</select></label>`;
   }
+  // A calendar by "Viewing as" when the player picked has a match lined up or being arranged: to Fixtures, with what
+  // it is in its label. Gold once it's confirmed, quieter while it's still being arranged.
+  const CAL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="7" y="13" width="4" height="4" rx="1" fill="currentColor"/></svg>';
+  function meFixture() {
+    const f = me && shownFixture(me);
+    if (!f) return '';
+    const opp = P(f.challenger === me ? f.defender : f.challenger).name;
+    const what = !arranging(f) ? `Match lined up v ${opp}${f.matchDate ? `, ${shortDate(f.matchDate)}` : ''}`
+      : f.status === 'finalising' ? `Finalising your match v ${opp}` : f.challenger === me ? `You've challenged ${opp}: waiting for a reply` : `${opp} has challenged you`;
+    return `<a class="me-cal${arranging(f) ? ' arranging' : ''}" href="#/fixtures" title="${esc(what)}" aria-label="${esc(what)}. See fixtures">${CAL_ICON}</a>`;
+  }
   document.addEventListener('change', e => {
     if (e.target.matches('[data-me]')) { me = e.target.value; store.set('ladder-me', me); render(false); }
   });
@@ -249,14 +260,7 @@
     const myBit = D.startsOn ? `The ladder starts on ${fmtDate(D.startsOn)}. Challenges open then.` : me ? (() => {
       const targets = D.ladder.filter(k => k !== me && canChallenge(me, k).ok);
       const mine = P(me);
-      const mf = shownFixture(me);
-      if (mf && arranging(mf)) {
-        const opp = mf.challenger === me ? mf.defender : mf.challenger;
-        const said = mf.status === 'finalising' ? `You and ${esc(P(opp).name)} are finalising the details of your match.`
-          : mf.challenger === me ? `You've challenged ${esc(P(opp).name)}: waiting for them to reply.` : `${esc(P(opp).name)} has challenged you.`;
-        return `${said} <a href="#/fixtures">See fixtures</a>.`;
-      }
-      if (mf) return `You have a fixture lined up. <a href="#/fixtures">See fixtures</a>.`;
+      if (shownFixture(me)) return ''; // the calendar by the picker says it
       if (D.pending[me]) return `Your challenge is with ${esc(first())} to confirm.`;
       if (mine.frozen && !mine.frozen.canIssue) return `You're frozen (${esc(frozenText(mine.frozen))}).`;
       // Who you can challenge is shown by the tennis balls on the ladder itself, so nothing is said here.
@@ -274,8 +278,8 @@
     main.innerHTML = ribbon + panel({
       title: 'The Ladder',
       cls: 'board-ladder',
-      tools: `<div class="me-row">${mePicker()}${myBit ? `<p class="me-note">${myBit}</p>` : ''}${myPage() ? `<p class="me-note"><a class="btn small-btn" href="${myPage()}">Your ladder page</a></p>`
-        : me && P(me) ? `<p class="me-note"><a class="btn small-btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, it's ${P(me).name.replace(/\.$/, '')}. I'd like to activate my ladder profile. Please could you send me my link?`)}">Activate your profile</a></p>` : ''}</div>
+      tools: `<div class="me-row"><div class="me-line">${mePicker()}${meFixture()}</div>${myBit ? `<p class="me-note">${myBit}</p>` : ''}${myPage() ? `<p class="me-note me-btn"><a class="btn small-btn" href="${myPage()}">Your ladder page</a></p>`
+        : me && P(me) ? `<p class="me-note me-btn"><a class="btn small-btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, it's ${P(me).name.replace(/\.$/, '')}. I'd like to activate my ladder profile. Please could you send me my link?`)}">Activate your profile</a></p>` : ''}</div>
         <div class="seg" role="group" aria-label="Ladder view"><button type="button" data-view="detail" class="${view === 'detail' ? 'on' : ''}">Detailed</button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">Full list</button></div>`,
       body: notice + (!D.ladder.length ? '' : view === 'list'
         ? `<ol class="ladder-list">${items}</ol>`

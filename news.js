@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'A calendar by Viewing as, instead of the fixture line', link: ['#/', 'Open the ladder'],
+    text: 'The ladder no longer says “You have a fixture lined up. See fixtures.” under Viewing as. Instead, a small calendar sits next to the name picked: gold when his match is confirmed, grey and dashed while it’s still being arranged. Tap it for Fixtures; hold or hover for what it is. On a phone, Your ladder page (or Activate your profile) now sits on the right, on the same line as Detailed / Full list.' },
   { date: '2026-12-06', title: 'Activate your profile button on the ladder', link: ['#/', 'Open the ladder'],
     text: 'A player who has picked himself on the ladder but hasn’t opened his personal link on that phone now sees an Activate your profile button where Your ladder page would be. It opens a WhatsApp to you asking for his link; send it from Admin → Profiles.' },
   { date: '2026-12-06', title: 'Challenge straight from the ladder', link: ['#/', 'Open the ladder'],
