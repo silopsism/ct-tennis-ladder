@@ -971,15 +971,15 @@ details[open] .bn-more::after { transform: translateY(0) rotate(-135deg); }
 /* Who books the court. */
 .bk { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .bk-c { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); font-size: 14px; line-height: 1.4; }
-.bk-c span:last-child { color: var(--muted); }
-.bk-ps { display: flex; gap: 4px; margin-bottom: 6px; }
-.bk-p { display: inline-block; width: 22px; height: 22px; border-radius: 50%; vertical-align: middle; }
+.bk-c > span:last-child { color: var(--muted); }
+.bk-ps { display: flex; flex: none; gap: 4px; margin-bottom: 6px; }
+.bk-p { display: inline-block; flex: none; width: 22px; height: 22px; aspect-ratio: 1; border-radius: 50%; vertical-align: middle; }
 .bk-p.m { background: var(--ball); }
 .bk-p.v { border: 2px dashed var(--ball); box-sizing: border-box; }
 .bk-key { margin: 10px 0 0; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .bk-key .bk-p { width: 14px; height: 14px; }
 .bk-key .bk-p.v { margin-left: 10px; }
-@media (max-width: 640px) { .bk { grid-template-columns: 1fr; } .bk-c { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 10px; } .bk-ps { margin: 0; } .bk-c span:last-child { flex-basis: 100%; } }
+@media (max-width: 640px) { .bk { grid-template-columns: 1fr; } .bk-c { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 10px; } .bk-ps { margin: 0; } .bk-c > span:last-child { flex-basis: 100%; } }
 
 /* Rules at a glance. */
 .glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 4px 0 18px; }
