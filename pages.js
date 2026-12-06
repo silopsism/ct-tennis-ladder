@@ -447,7 +447,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
       <ol class="g-steps">
         <li><span><b>Challenge anyone up to ${range(s)} places above you.</b></span></li>
         <li><span><b>Win and you take his place.</b> Everyone in between drops one.</span></li>
-        <li><span><b>Best of three sets,</b> usually at ${esc(s.homeClub || 'Claremont')}.</span></li>
+        <li><span><b>Best of three sets,</b> at ${esc(s.homeClub || 'Claremont')} or an agreed alternate location.</span></li>
         <li><span><b>Agree a time with him,</b> then tell ${esc(first(s))} so it goes on Fixtures.</span></li>
         <li><span><b>Both send ${esc(first(s))} the score.</b> The ladder moves.</span></li>
       </ol>
