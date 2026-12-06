@@ -188,13 +188,14 @@ function parseScore(score) {
   const won = sets.filter(([a, b]) => a > b).length, lost = sets.filter(([a, b]) => b > a).length;
   const flip = lost > won;
   const s = flip ? sets.map(([a, b]) => [b, a]) : sets;
-  const isTb = ([a, b]) => Math.max(a, b) >= 10 && Math.abs(a - b) >= 2 && s.length === 3;
+  // A match tiebreak (10 points by two) can only be the deciding set: the 3rd of three, or the 5th of a best of five.
+  const isTb = ([a, b], i) => Math.max(a, b) >= 10 && Math.abs(a - b) >= 2 && (s.length === 3 || s.length === 5) && i === s.length - 1;
   const out = { sets: s, setsW: 0, setsL: 0, gamesW: 0, gamesL: 0, retired: /ret|inj/i.test(score), flipped: flip };
   s.forEach((set, i) => {
     if (set[0] > set[1]) out.setsW++; else if (set[1] > set[0]) out.setsL++;
-    if (!(i === 2 && isTb(set))) { out.gamesW += set[0]; out.gamesL += set[1]; } // a match tiebreak isn't games
+    if (!isTb(set, i)) { out.gamesW += set[0]; out.gamesL += set[1]; } // a match tiebreak isn't games
   });
-  out.text = s.map(([a, b], i) => (i === 2 && isTb([a, b]) ? `[${a}-${b}]` : `${a}-${b}`)).join(' ') + (out.retired ? ' ret.' : '');
+  out.text = s.map(([a, b], i) => (isTb([a, b], i) ? `[${a}-${b}]` : `${a}-${b}`)).join(' ') + (out.retired ? ' ret.' : '');
   return out;
 }
 

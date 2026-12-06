@@ -113,6 +113,20 @@ test('no result: play stopped, nobody wins or moves, the finished sets and the g
   assert.deepStrictEqual([b2.setsW, b2.setsL, b2.gamesW, b2.gamesL], [0, 1, 5, 10]);
 });
 
+test('a no-result match finished later: the same row gets a Winner and a best-of-five score, and counts', () => {
+  const Players = [['ID', 'First Name', 'Last Name', 'Club', 'Joined', 'Entry Position'],
+    ['P1', 'Ann', 'A', 'Claremont', '2026-11-01', 1], ['P2', 'Ben', 'B', 'Claremont', '2026-11-01', 2], ['P3', 'Cat', 'C', 'Claremont', '2026-11-01', 3]];
+  const Settings = [['Setting', 'Value'], ['Launch Date', '2026-11-01']];
+  const H = ['ID', 'OpenedDate', 'Player 1 (Challenger)', 'Player 2 (Defender)', 'Status', 'Match Date', 'Winner', 'Score', 'Type'];
+  const m = L.build({ Players, Settings, Fixtures: [H, ['1', '2026-11-10', 'P3', 'P2', 'Played', '2026-11-18', 'P3', '3-6 7-6 6-4 4-6 10-8', 'Challenge']] }, '2026-11-20');
+  const v = L.publicView(m);
+  const key = first => v.ladder.find(k => v.players[k].name.startsWith(first));
+  assert.deepStrictEqual(v.ladder.map(k => v.players[k].name[0]), ['A', 'C', 'B'], 'Cat climbs');
+  assert.strictEqual(v.matches[0].score, '3-6 7-6 6-4 4-6 [10-8]', 'a 5th-set match tiebreak');
+  const c = v.players[key('Cat')].stats;
+  assert.deepStrictEqual([c.wins, c.setsW, c.setsL, c.gamesW, c.gamesL], [1, 3, 2, 20, 22]);
+});
+
 test('a confirmed match holds its players from being challenged, but not from challenging; two open at most', () => {
   const Players = [['ID', 'First Name', 'Last Name', 'Club', 'Joined', 'Entry Position'],
     ...['A', 'B', 'C', 'D', 'E'].map((x, i) => [`P${i + 1}`, x + 'nn', x, 'Claremont', '2026-11-01', i + 1])];
