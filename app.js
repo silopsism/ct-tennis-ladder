@@ -187,7 +187,25 @@
       <path d="M11 13.5c11.5 8 11.5 29 0 37M53 13.5c-11.5 8-11.5 29 0 37" fill="none" stroke="#fffdf0" stroke-width="3.2" stroke-linecap="round"/>
       <ellipse cx="23" cy="17" rx="9" ry="5" fill="#fff" opacity=".28" transform="rotate(-28 23 17)"/>
     </svg>`;
-  const challengeBall = (k, why, tag = 'span') => `<${tag}${tag === 'a' ? ` href="#/p/${k}"` : ''} class="can-tag ball" title="${esc(why)}" aria-label="Challenge ${esc(P(k).name)}">${BALL_ICON}</${tag}>`;
+  // The ball by each player you can challenge. With online challenges on and your own link on this phone, it opens
+  // your page with the challenge form for that player ready; otherwise it's their profile. Inside a row that's
+  // already a link (the compact ladder) it can't be a link itself, so a click on it is caught below.
+  const challengeTo = k => D.online && myPage() ? `${myPage()}/${encodeURIComponent(k)}` : '';
+  const challengeBall = (k, why, tag = 'span') => {
+    const go = challengeTo(k);
+    const attrs = tag === 'a' ? ` href="${go || `#/p/${k}`}"` : go ? ` data-go="${go}" role="link" tabindex="0"` : '';
+    return `<${tag}${attrs} class="can-tag ball${go ? ' go' : ''}" title="${esc(go ? `Challenge ${P(k).name}` : why)}" aria-label="Challenge ${esc(P(k).name)}">${BALL_ICON}</${tag}>`;
+  };
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-go]');
+    if (!b) return;
+    e.preventDefault();
+    location.hash = b.dataset.go;
+  });
+  document.addEventListener('keydown', e => {
+    const b = e.key === 'Enter' && e.target.closest && e.target.closest('[data-go]');
+    if (b) { e.preventDefault(); location.hash = b.dataset.go; }
+  });
 
   function ladder() {
     // Compact: the whole ladder at a glance, in columns on a wide screen.
@@ -1857,6 +1875,21 @@ To: `)}">Ask for a freeze</a></p></div>`;
     main.innerHTML = `${d.play ? '<div id="play"></div>' : ''}<div id="pf-wrap"></div>`;
     if (d.play) playSection($('#play'), d, r.arg);
     profileSection($('#pf-wrap'), d, r.arg);
+    // #/me/<code>/<player>: from a ball on the ladder. Open the challenge form for that player (or, if there's no
+    // button for him, show him in the list), and drop the player from the address so a reload doesn't do it again.
+    if (r.arg2 && d.play) {
+      history.replaceState(null, '', `#/me/${encodeURIComponent(r.arg)}`);
+      const box = $('#play'), btn = box.querySelector(`[data-pl="challenge"][data-opp="${CSS.escape(r.arg2)}"]`);
+      if (btn) {
+        const more = btn.closest('details'); if (more) more.open = true;
+        btn.click();
+        const form = box.querySelector('[data-pl-form="challenge"]');
+        (form || btn).scrollIntoView({ block: 'center' });
+      } else {
+        const li = [...box.querySelectorAll(`a[href="#/p/${CSS.escape(r.arg2)}"]`)].map(a => a.closest('li')).find(Boolean);
+        if (li) { const more = li.closest('details'); if (more) more.open = true; li.scrollIntoView({ block: 'center' }); li.classList.add('pl-flag'); }
+      }
+    }
   }
 
   // #/my: the player's own page, on a phone where they've opened their personal link before. It's the address the

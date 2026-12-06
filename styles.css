@@ -194,6 +194,9 @@ h3.sub { font: 700 17px/1.2 var(--serif); color: var(--gold); margin: 26px 0 8px
   box-shadow: 0 2px 0 rgb(6 20 12 / .55), 0 3px 8px rgb(0 0 0 / .35); transition: transform .15s ease; }
 .can-tag.ball .ball-ic { display: block; width: 100%; height: 100%; }
 a.can-tag.ball:hover, .ladder-list a:hover .can-tag.ball { transform: rotate(-25deg) scale(1.1); }
+.can-tag.ball.go { cursor: pointer; }
+.pl-flag { outline: 2px solid var(--ball); outline-offset: 2px; }
+.btn[hidden] { display: none !important; } /* a button's own display (.btn, .play .small-btn) would otherwise beat the hidden attribute */
 .can-tag.ball.static { width: 18px; height: 18px; padding: 0; margin: 0 2px; vertical-align: -4px; box-shadow: 0 1px 0 rgb(6 20 12 / .55); }
 .ladder.stats .big { font: 700 18px/1 var(--serif); color: var(--gold); }
 .ladder.stats .sub { color: var(--muted); font-size: 13px; }

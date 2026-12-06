@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'Challenge straight from the ladder', link: ['#/', 'Open the ladder'],
+    text: 'Once online challenges are on, a player who has opened his link on his phone can tap the tennis ball next to anyone he can challenge on the ladder: it opens his own page with the challenge form for that player ready to fill in. Without his link on that phone, the ball still opens the player’s profile.' },
   { date: '2026-12-06', title: 'Online challenges: you approve each match and result', link: ['#/admin/approvals', 'Open Approvals'],
     text: 'Admin has a new Approvals tab. When two players agree a match time on their pages, the Fixtures row reads “Awaiting approval” and it shows there (at Claremont, book the court first); Approve makes it Confirmed. When both agree the result, it waits there too, and nothing goes into the sheet until you approve it: then the result is written and the ladder moves. Not approved sends it back to the players (you can say why). After each, buttons WhatsApp both players. The site also WhatsApps you when something is waiting, and Checks says how many. Players can only challenge someone who has his own link from you.' },
   { date: '2026-12-06', title: 'How it works and About in the footer',
