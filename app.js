@@ -135,7 +135,8 @@
     const key = `${r.page}/${r.arg}`;
     if (navigated && key !== lastRoute) {
       if (r.page === 'rules' && r.arg && r.arg !== 'how-it-works') openSection(r.arg, true);
-      else if (lastRoute) window.scrollTo({ top: Math.min(window.scrollY, document.querySelector('.nav').offsetTop) });
+      // A new page starts at its own top, just under the header (the menu bar is sticky, so its offsetTop moves as you scroll: measure the header).
+      else if (lastRoute) window.scrollTo({ top: Math.min(window.scrollY, document.querySelector('.hero').offsetHeight) });
     }
     lastRoute = key;
   }
@@ -999,7 +1000,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
   // ---------- the Guide ----------
   // One page with everything in short (#/guide), each part one tap from its full version.
   function guidePage() {
-    main.innerHTML = panel({ kicker: 'Everything in two minutes', title: 'Guide', body: window.Pages.guide(D.settings) });
+    main.innerHTML = panel({ title: 'Guide', body: window.Pages.guide(D.settings) });
   }
   function howPage() {
     main.innerHTML = panel({ kicker: '<a href="#/guide">Guide</a>', title: 'How it works', body: window.Pages.howPictures(D.settings) });
