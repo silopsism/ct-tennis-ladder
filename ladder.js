@@ -40,7 +40,7 @@ const MATCH_TYPES = {
   tsa: { label: 'TSA tournament', counts: true, external: true },
   clubchamps: { label: 'Club Champs', counts: true, external: true },
   clubladder: { label: 'Club ladder', counts: true, external: true },
-  incomplete: { label: 'Incomplete', counts: false },
+  incomplete: { label: 'Incomplete', counts: false }, // play stopped: nobody moves, but the sets and games go into the stats
   friendly: { label: 'Friendly', counts: false },
 };
 
@@ -130,17 +130,26 @@ function splitFixtures(rows) {
     const p2 = r.player2defender || r.defender || r.player2 || '';
     const date = r.matchdate || r.date || '';
     const ladder = LADDER_TYPES.includes(matchType(r.type));
+    // No result: play was stopped and the Director let the score stand (Status "No result", or Type Incomplete
+    // with no Winner). Nobody wins or moves; the score, from Player 1's side, still goes into the stats.
+    const noResult = isNoResult(r.status) || (matchType(r.type) === 'incomplete' && !r.winner);
     const isChallenge = ladder && (r.openeddate || r.opened || r.issued || !r.winner);
     if (isChallenge) {
       challenges.push({ _row: r._row, id: r.id || '', openeddate: r.openeddate || r.opened || r.issued || '', challenger: p1, defender: p2,
         status: r.status || '', matchdate: date, time: r.time || '', venue: r.venue || '', raindate: r.raindate || '', format: r.format || '' });
     }
-    if (r.winner) {
-      matches.push({ _row: r._row, _sameRow: !!isChallenge, date, player1: p1, player2: p2, winner: r.winner, score: r.score || '',
+    if (noResult ? r.score : r.winner) {
+      matches.push({ _row: r._row, _sameRow: !!isChallenge, noResult, date, player1: p1, player2: p2, winner: noResult ? '' : r.winner, score: r.score || '',
         type: r.type || '', event: r.event || '', notes: r.notes || '', time: r.time || '', venue: r.venue || '' });
     }
   }
   return { challenges, matches };
+}
+
+// A Status saying the match ended with no result: "No result", "Drawn", "Incomplete", "Abandoned", "Unfinished".
+// ("Withdrawn" has "draw" in it, so draw only counts on its own.)
+function isNoResult(v) {
+  return /noresult|^drawn?$|incomplete|abandon|unfinished/.test(clean(v).toLowerCase().replace(/[^a-z]/g, ''));
 }
 
 function matchType(v) {
@@ -148,7 +157,7 @@ function matchType(v) {
   if (!s) return 'challenge';
   if (/^test/.test(s)) return 'test';
   if (/friend|practi|social/.test(s)) return 'friendly';
-  if (/incomplete|rain|abandon/.test(s)) return 'incomplete';
+  if (/incomplete|rain|abandon|no ?result/.test(s)) return 'incomplete';
   if (/forfeit|walk ?over|w\/o|default/.test(s)) return 'forfeit';
   if (/place/.test(s)) return 'placement';
   if (/club ?ladder|internal/.test(s)) return 'clubladder';
@@ -180,13 +189,22 @@ function parseScore(score) {
   const flip = lost > won;
   const s = flip ? sets.map(([a, b]) => [b, a]) : sets;
   const isTb = ([a, b]) => Math.max(a, b) >= 10 && Math.abs(a - b) >= 2 && s.length === 3;
-  const out = { sets: s, setsW: 0, setsL: 0, gamesW: 0, gamesL: 0, retired: /ret|inj/i.test(score) };
+  const out = { sets: s, setsW: 0, setsL: 0, gamesW: 0, gamesL: 0, retired: /ret|inj/i.test(score), flipped: flip };
   s.forEach((set, i) => {
     if (set[0] > set[1]) out.setsW++; else if (set[1] > set[0]) out.setsL++;
     if (!(i === 2 && isTb(set))) { out.gamesW += set[0]; out.gamesL += set[1]; } // a match tiebreak isn't games
   });
   out.text = s.map(([a, b], i) => (i === 2 && isTb([a, b]) ? `[${a}-${b}]` : `${a}-${b}`)).join(' ') + (out.retired ? ' ret.' : '');
   return out;
+}
+
+// Whether a set was played to the end: 6 games with a 2-game lead, or 7 (7-5, 7-6). As the third set, also a
+// match tiebreak (10 points by two) or a 4-game short set (4 by two, or 5-4 after the tiebreak at 4-4). A set
+// stopped part-way isn't.
+function setDone([a, b], i) {
+  const hi = Math.max(a, b), lead = Math.abs(a - b);
+  if (hi >= 6 && (lead >= 2 || hi === 7)) return true;
+  return i === 2 && ((hi >= 10 && lead >= 2) || (hi === 4 && lead >= 2) || (hi === 5 && Math.min(a, b) === 4));
 }
 
 // ---------- names ----------
@@ -361,6 +379,7 @@ function build(tabs, today, opts = {}) {
     if (/forfeit|walk/.test(c.status)) c.status = 'forfeit';
     if (/confirm|accept|booked|agreed/.test(c.status)) c.status = 'confirmed';
     if (/rain/.test(c.status)) c.status = 'rain';
+    if (isNoResult(c.status)) { c.status = 'played'; c.noResult = true; } // over, with no result: see splitFixtures
     if (/final/.test(c.status)) c.status = 'finalising'; // Finalising or Finalizing
     if (/approv/.test(c.status)) c.status = 'finalising'; // Awaiting approval: a time agreed on the site, not approved yet
     if (!['requested', 'finalising', 'confirmed', 'rain', 'played', 'cancelled', 'forfeit'].includes(c.status)) c.status = 'requested'; // Requested, Open, anything else
@@ -379,17 +398,19 @@ function build(tabs, today, opts = {}) {
     const where = `${MT} row ${r._row}`;
     const date = parseDate(r.date);
     if (!date) { warn('', 'Match has no date', where); continue; }
-    const a = resolve(r.player1, where, date), b = resolve(r.player2, where, date), w = resolve(r.winner, where, date);
+    const a = resolve(r.player1, where, date), b = resolve(r.player2, where, date), w = r.noResult ? a : resolve(r.winner, where, date);
     if (!a || !b || !w) continue;
     if (a === b) { warn(date, 'A player is down as playing themself', where); continue; }
     if (w !== a && w !== b) { warn(date, `Winner ${players.get(w).name} isn't one of the two players`, where); continue; }
-    const type = matchType(r.type);
+    const type = r.noResult ? 'incomplete' : matchType(r.type);
     if (type === 'test') continue;
     const m = {
       row: r._row, date, w, l: w === a ? b : a, type, counts: MATCH_TYPES[type].counts,
       score: parseScore(r.score), scoreRaw: r.score || '', event: r.event || '', time: r.time || '', venue: r.venue || '',
       challenge: r._sameRow ? challengeByRow.get(r._row) || null : r.challenge ? challengeById.get(r.challenge.toLowerCase()) || null : null,
     };
+    // No result: no winner. w and l are just its two sides, the one whose games the score lists first on top.
+    if (r.noResult) { m.drawn = true; if (m.score && m.score.flipped) [m.w, m.l] = [m.l, m.w]; }
     if (r.challenge && !m.challenge) warn(date, `Match refers to challenge "${r.challenge}", which isn't in the Challenges tab`, where);
     if (type !== 'forfeit' && type !== 'incomplete' && m.counts && !m.score) warn(date, 'Counted match has no readable score', where);
     matches.push(m);
@@ -626,7 +647,8 @@ function build(tabs, today, opts = {}) {
       const lm = lastMet.get(pair(c.challenger, c.defender));
       if (lm && daysBetween(lm, d) < settings.rematchCooldownDays) warn(d, `${nm(c.challenger)} v ${nm(c.defender)} again within ${settings.rematchCooldownDays / 7} weeks`, where);
       lastIssued.set(c.challenger, d);
-      lastMet.set(pair(c.challenger, c.defender), d);
+      // A challenge that ended with no result doesn't start the rematch wait: they can play it again when they like.
+      if (!c.noResult) lastMet.set(pair(c.challenger, c.defender), d);
       c.cRank = cr; c.dRank = dr; c.placement = !!isPlacement;
     } else if (e.kind === 'match') {
       const m = e.m, where = `${MT} row ${m.row}`;
@@ -757,6 +779,17 @@ function playerStats(players, matches, history, ladder, today) {
     // takes the loser's spot (the loser slides one); a forfeit penalty counts too. Places moved because of
     // others (someone joining above, other players' matches, the Director's moves) don't.
     if (m.date >= month) { w.mv30 += m.moved || 0; l.mv30 -= (m.moved ? 1 : 0) + (m.penalty || 0); }
+  }
+  // An incomplete match (play stopped, no result) is no win or loss and moves nobody, but its finished sets and
+  // all its games go into the stats.
+  for (const m of matches) {
+    if (m.type !== 'incomplete' || !m.score) continue;
+    const a = out.get(m.w), b = out.get(m.l);
+    m.score.sets.forEach((set, i) => {
+      if (!setDone(set, i) || set[0] === set[1]) return;
+      if (set[0] > set[1]) { a.setsW++; b.setsL++; } else { b.setsW++; a.setsL++; }
+    });
+    a.gamesW += m.score.gamesW; a.gamesL += m.score.gamesL; b.gamesW += m.score.gamesL; b.gamesL += m.score.gamesW;
   }
   const rankAt = (id, date) => {
     let r = 0;
@@ -972,7 +1005,7 @@ function publicView(model, extra = {}) {
   out.matches = model.matches
     .slice().sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row)
     .map(m => ({
-      date: m.date, w: k(m.w), l: k(m.l), type: m.type, label: MATCH_TYPES[m.type].label, counts: m.counts,
+      date: m.date, w: k(m.w), l: k(m.l), type: m.type, label: m.drawn ? 'No result' : MATCH_TYPES[m.type].label, counts: m.counts, drawn: m.drawn || undefined,
       score: m.score ? m.score.text : m.scoreRaw, event: m.event, wRank: m.wRank, lRank: m.lRank, moved: m.moved || 0,
     }));
   out.fixtures = model.challenges
@@ -1023,6 +1056,6 @@ function nextFreeRow(rows) {
   return last + 1;
 }
 
-const api = { build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, timeTags, matchType, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+const api = { build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);

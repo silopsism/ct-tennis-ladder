@@ -83,6 +83,36 @@ test('rained out: the replay window is 7 days from the Match Date', () => {
   assert.strictEqual(m.challenges[0].deadline, '2026-11-21');
 });
 
+test('no result: play stopped, nobody wins or moves, the finished sets and the games go into the stats', () => {
+  const Players = [['ID', 'First Name', 'Last Name', 'Club', 'Joined', 'Entry Position'],
+    ['P1', 'Ann', 'A', 'Claremont', '2026-11-01', 1], ['P2', 'Ben', 'B', 'Claremont', '2026-11-01', 2], ['P3', 'Cat', 'C', 'Claremont', '2026-11-01', 3]];
+  const Settings = [['Setting', 'Value'], ['Launch Date', '2026-11-01']];
+  const H = ['ID', 'OpenedDate', 'Player 1 (Challenger)', 'Player 2 (Defender)', 'Status', 'Match Date', 'Winner', 'Score', 'Type'];
+  // P3 challenged P2; stopped at a set all (and 2-1 in the third, which isn't a finished set).
+  const m = L.build({ Players, Settings, Fixtures: [H, ['1', '2026-11-10', 'P3', 'P2', 'No result', '2026-11-14', '', '4-6 6-3 2-1', 'Challenge']] }, '2026-11-20');
+  assert.deepStrictEqual(m.warnings, []);
+  assert.strictEqual(m.challenges[0].status, 'played');
+  const v = L.publicView(m);
+  const key = first => v.ladder.find(k => v.players[k].name.startsWith(first));
+  assert.deepStrictEqual(v.ladder.map(k => v.players[k].name[0]), ['A', 'B', 'C'], 'nobody moves');
+  const r = v.matches[0];
+  assert.ok(r.drawn && !r.counts && r.label === 'No result');
+  assert.strictEqual(r.score, '4-6 6-3 2-1');
+  assert.strictEqual(r.w, key('Cat'), 'the score is from Player 1’s side');
+  const b = v.players[key('Cat')].stats, a = v.players[key('Ben')].stats;
+  assert.deepStrictEqual([b.wins, b.losses, b.setsW, b.setsL, b.gamesW, b.gamesL], [0, 0, 1, 1, 12, 10]);
+  assert.deepStrictEqual([a.wins, a.losses, a.setsW, a.setsL, a.gamesW, a.gamesL], [0, 0, 1, 1, 10, 12]);
+  // They can play it again when they like: no 4-week rematch wait (only one a week).
+  const later = L.publicView(L.build({ Players, Settings, Fixtures: [H, ['1', '2026-11-10', 'P3', 'P2', 'No result', '2026-11-14', '', '4-6 6-3', 'Challenge']] }, '2026-11-20'));
+  assert.ok(L.canChallenge(later, key('Cat'), key('Ben')).ok, JSON.stringify(L.canChallenge(later, key('Cat'), key('Ben'))));
+  // A score with Player 1 behind is kept from Player 1's side too; Type Incomplete with no Winner reads the same.
+  const m2 = L.build({ Players, Settings, Fixtures: [H, ['1', '2026-11-10', 'P3', 'P2', 'Played', '2026-11-14', '', '2-6 3-4', 'Incomplete']] }, '2026-11-20');
+  const v2 = L.publicView(m2);
+  assert.ok(v2.matches[0].drawn);
+  const b2 = v2.players[key('Cat')].stats;
+  assert.deepStrictEqual([b2.setsW, b2.setsL, b2.gamesW, b2.gamesL], [0, 1, 5, 10]);
+});
+
 test('a confirmed match holds its players from being challenged, but not from challenging; two open at most', () => {
   const Players = [['ID', 'First Name', 'Last Name', 'Club', 'Joined', 'Entry Position'],
     ...['A', 'B', 'C', 'D', 'E'].map((x, i) => [`P${i + 1}`, x + 'nn', x, 'Claremont', '2026-11-01', i + 1])];

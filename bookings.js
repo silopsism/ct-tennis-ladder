@@ -34,7 +34,7 @@ function columns(header) {
 
 function statusOf(s, winner) {
   const t = tidy(s).toLowerCase().replace(/[^a-z]/g, '');
-  if (winner || /played|done|complete/.test(t)) return 'played';
+  if (winner || /played|done|complete/.test(t) || Ladder.isNoResult(s)) return 'played'; // No result: over too
   if (/cancel|void|drop/.test(t)) return 'cancelled';
   if (/forfeit|walk/.test(t)) return 'forfeit';
   if (/rain/.test(t)) return 'rain';
@@ -116,6 +116,16 @@ function checkScore(text) {
   return { score: s.text.replace(/\[(\d+)-(\d+)\]/, '$1-$2') };
 }
 
+// A score with no result (play stopped, and the Director lets it stand): set by set as far as they got, the
+// reporter's games first. flip turns it round, so the sheet always has it from Player 1's (the challenger's) side.
+function checkNoResult(text, flip) {
+  const sets = [...tidy(text).slice(0, 40).matchAll(/(\d{1,2})\s*[-–:\/]\s*(\d{1,2})/g)].map(m => [+m[1], +m[2]]);
+  if (!sets.length) return { error: 'Type the score as far as you got, set by set, like 6-4 4-6.' };
+  const won = side => sets.filter((st, i) => Ladder.setDone(st, i) && st[side] > st[1 - side]).length;
+  if (won(0) >= 2 || won(1) >= 2) return { error: 'Someone won two sets, so that match has a winner: pick who won.' };
+  return { score: sets.map(([a, b]) => (flip ? `${b}-${a}` : `${a}-${b}`)).join(' ') };
+}
+
 // A time as typed in the sheet, in minutes after midnight: "10:30am" → 630, "5pm" → 1020, "17:00pm" → 1020
 // (a slip), "16:00" → 960. Null for anything else ("", "after work").
 function minutesOf(t) {
@@ -178,13 +188,14 @@ function makeStore(file) {
 // For the Director's checks: results waiting to be confirmed for more than two days, and disputed ones.
 function checks(store, list, nm, today) {
   const out = [];
+  const won = r => r.winner ? `${nm(r.winner)} won ${r.score}` : `no result at ${r.score}`;
   for (const f of list) {
     const it = store.get(f.id);
     if (!it || f.status === 'played' || (it.report && it.report.agreed)) continue;
-    if (it.dispute) out.push({ date: it.dispute.at.slice(0, 10), text: `${nm(it.dispute.by)} says the result ${nm(it.report.by)} entered for ${nm(f.challenger)} v ${nm(f.defender)} (${nm(it.report.winner)} won ${it.report.score}) is wrong${it.dispute.why ? `: “${it.dispute.why}”` : ''}. Enter the right result in the sheet.`, where: `Fixtures row ${f.row}` });
+    if (it.dispute) out.push({ date: it.dispute.at.slice(0, 10), text: `${nm(it.dispute.by)} says the result ${nm(it.report.by)} entered for ${nm(f.challenger)} v ${nm(f.defender)} (${won(it.report)}) is wrong${it.dispute.why ? `: “${it.dispute.why}”` : ''}. Enter the right result in the sheet.`, where: `Fixtures row ${f.row}` });
     else if (it.report && Ladder.daysBetween(it.report.at.slice(0, 10), today) >= 2) {
       const other = it.report.by === f.challenger ? f.defender : f.challenger;
-      out.push({ date: it.report.at.slice(0, 10), text: `${nm(it.report.by)} entered ${nm(f.challenger)} v ${nm(f.defender)} as ${nm(it.report.winner)} winning ${it.report.score}, and ${nm(other)} hasn't confirmed it yet. If it's right, enter it in the sheet.`, where: `Fixtures row ${f.row}` });
+      out.push({ date: it.report.at.slice(0, 10), text: `${nm(it.report.by)} entered ${nm(f.challenger)} v ${nm(f.defender)} as ${won(it.report)}, and ${nm(other)} hasn't confirmed it yet. If it's right, enter it in the sheet.`, where: `Fixtures row ${f.row}` });
     }
   }
   return out;
@@ -208,4 +219,4 @@ function shown(list, md, id) {
   return out;
 }
 
-module.exports = { mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, minutesOf, resultFrom, scheduled, shown, makeStore, checks, FORMATS, fullName };
+module.exports = { mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, minutesOf, resultFrom, scheduled, shown, makeStore, checks, FORMATS, fullName };

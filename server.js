@@ -844,7 +844,7 @@ function playState(d, p) {
       kind: f.outside ? f.kind : undefined, event: f.outside ? f.event || undefined : undefined,
       resultFrom: from, resultOpen: !from || now >= from,
       offers: it.offers ? { byYou: it.offers.by === p.id, slots: it.offers.slots, format: it.offers.format } : undefined,
-      report: it.report ? { byYou: it.report.by === p.id, winner: k(it.report.winner), score: it.report.score, date: it.report.date, agreed: !!it.report.agreed || undefined, solo: it.report.solo || undefined } : undefined,
+      report: it.report ? { byYou: it.report.by === p.id, winner: it.report.winner ? k(it.report.winner) : '', score: it.report.score, date: it.report.date, agreed: !!it.report.agreed || undefined, solo: it.report.solo || undefined } : undefined,
       dispute: it.dispute ? { byYou: it.dispute.by === p.id, why: it.dispute.why } : undefined,
     };
   });
@@ -919,6 +919,8 @@ async function playAction(req, res, code, action) {
   const sh = Bookings.shown(list, md, p.id).find(x => x.f.id === String(body.id || ''));
   if (!sh) return fail('That challenge isn’t yours, or it has gone. Refresh the page.');
   const f = sh.f;
+  // A result in words: "Jean Claude won 6-4 6-3", or "no result at 6-4 4-6 (Jean Claude's games first)".
+  const resText = rp => rp.winner ? `${nm(rp.winner)} won ${rp.score}` : `no result at ${rp.score} (${nm(f.challenger)}'s games first)`;
   // A match shown for its result only (online challenges off, or an outside match) can only get a result here.
   if (sh.resultOnly && !['report', 'confirm', 'dispute'].includes(action)) return fail(`Ask the Ladder Director to change this match.`);
   const other = f.challenger === p.id ? f.defender : f.challenger;
@@ -971,33 +973,36 @@ async function playAction(req, res, code, action) {
     if (it.report && it.report.agreed) return fail(`You've both agreed the result: it's with the Ladder Director to approve.`);
     const from = Bookings.resultFrom(f);
     if (from && nowLocal() < from) return fail(`The result can be entered from ${from.slice(11)} on ${dayText(from.slice(0, 10))}, an hour before the match.`);
-    const winner = byKey(d.model, String(body.winner || ''));
-    if (!winner || ![f.challenger, f.defender].includes(winner.id)) return fail('Pick who won.');
+    // "none": no result (play was stopped and the Director lets the score stand). The score is typed from the
+    // reporter's side and kept from the challenger's.
+    const none = String(body.winner || '') === 'none';
+    const winner = none ? null : byKey(d.model, String(body.winner || ''));
+    if (!none && (!winner || ![f.challenger, f.defender].includes(winner.id))) return fail('Pick who won.');
     const date = String(body.date || f.matchDate || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail('Pick the day you played.');
     if (date > d.day) return fail("That day hasn't come yet: enter the result after the match.");
-    const sc = Bookings.checkScore(body.score);
+    const sc = none ? Bookings.checkNoResult(body.score, p.id !== f.challenger) : Bookings.checkScore(body.score);
     if (sc.error) return fail(sc.error);
-    bookings.report(f.id, p.id, winner.id, sc.score, date);
-    bookings.log(f.id, p.id, `entered ${winner.id} won ${sc.score} on ${date}`);
+    bookings.report(f.id, p.id, none ? '' : winner.id, sc.score, date);
+    bookings.log(f.id, p.id, `entered ${none ? 'no result at' : `${winner.id} won`} ${sc.score} on ${date}`);
+    const res = resText({ winner: none ? '' : winner.id, score: sc.score });
     // The other player isn't on the site to confirm it: it goes straight to the Director, who checks it with him.
     if (!profiles.hasLink(other)) {
       bookings.agree(f.id, true);
       bookings.log(f.id, p.id, `${other} isn't on the site: sent to ${director} to check and approve`);
-      return done(directorWA(s, `Hi ${director}, ladder result: ${nm(f.challenger)} v ${nm(f.defender)}: ${winner.name} won ${sc.score} (${dayText(date)}). ${nm(other)} isn't on the site, so please check it with him and approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
+      return done(directorWA(s, `Hi ${director}, ladder result: ${nm(f.challenger)} v ${nm(f.defender)}: ${res} (${dayText(date)}). ${nm(other)} isn't on the site, so please check it with him and approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
         `Result sent to the Ladder Director: he checks it with ${nm(other)}, then approves it.`, director);
     }
-    return done(waTo(otherP, `Hi ${firstOf(other)}, I've entered our ladder result: ${winner.name} won ${sc.score}. Please confirm it on your ladder page:\n${myPageURL}`), `Result sent to ${nm(other)} to confirm.`, nm(other));
+    return done(waTo(otherP, `Hi ${firstOf(other)}, I've entered our ladder result: ${res}. Please confirm it on your ladder page:\n${myPageURL}`), `Result sent to ${nm(other)} to confirm.`, nm(other));
   }
 
   if (action === 'confirm') {
     const rp = it.report;
     if (!rp || rp.by === p.id || rp.agreed) return fail('There is no result from the other player to confirm.');
-    const w = d.model.players.get(rp.winner);
     bookings.agree(f.id);
     bookings.log(f.id, p.id, `confirmed the result, for ${director} to approve`);
-    return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} v ${nm(f.defender)}: ${w.name} won ${rp.score} (${dayText(rp.date)}), and both have agreed it. Please approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
-      `Result agreed: ${w.name} won ${rp.score}. The ladder updates once the Ladder Director approves it.`, director);
+    return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} v ${nm(f.defender)}: ${resText(rp)} (${dayText(rp.date)}), and both have agreed it. Please approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
+      `Result agreed: ${resText(rp)}. ${rp.winner ? 'The ladder updates' : 'It goes into the stats'} once the Ladder Director approves it.`, director);
   }
 
   if (action === 'dispute') {
@@ -1006,7 +1011,7 @@ async function playAction(req, res, code, action) {
     bookings.dispute(f.id, p.id, why);
     bookings.log(f.id, p.id, `disputed the result${why ? `: ${why}` : ''}`);
     const dirP = { phone: s.directorWhatsApp };
-    return done(waTo(dirP, `Hi ${director}, ${nm(it.report.by)} entered our ladder result (${nm(f.challenger)} v ${nm(f.defender)}) as ${nm(it.report.winner)} winning ${it.report.score}, but that's not right${why ? `: ${why}` : ''}.`), `The Ladder Director will sort it out. Send him a message to explain.`, director);
+    return done(waTo(dirP, `Hi ${director}, ${nm(it.report.by)} entered our ladder result (${nm(f.challenger)} v ${nm(f.defender)}) as ${resText(it.report)}, but that's not right${why ? `: ${why}` : ''}.`), `The Ladder Director will sort it out. Send him a message to explain.`, director);
   }
 
   return send(res, 404, { error: 'Not found' });
@@ -1024,7 +1029,7 @@ function approvals(d) {
       matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format };
     const when = st => ((it.log || []).filter(l => st.test(l.what)).pop() || {}).at || '';
     if (f.status === 'approval') out.push({ ...base, stage: 'booking', at: when(/^agreed/) });
-    else if (f.status !== 'played' && it.report && it.report.agreed) out.push({ ...base, stage: 'result', at: it.report.agreed, winner: nm(it.report.winner), score: it.report.score, played: it.report.date,
+    else if (f.status !== 'played' && it.report && it.report.agreed) out.push({ ...base, stage: 'result', at: it.report.agreed, winner: it.report.winner ? nm(it.report.winner) : '', score: it.report.score, played: it.report.date,
       solo: it.report.solo ? nm(it.report.by === f.challenger ? f.defender : f.challenger) : undefined });
   }
   return out.sort((a, b) => a.at.localeCompare(b.at));
@@ -1056,11 +1061,14 @@ async function approve(d, a, ok, why) {
   } else {
     const rp = { ...bookings.get(f.id).report }; // settle() below clears it
     if (ok) {
-      const w = d.model.players.get(rp.winner);
-      await writeCells(cells({ winner: Bookings.fullName(w), score: rp.score, status: 'Played', date: rp.date }));
+      // No result (no winner): Status "No result", nobody moves, and the score (the challenger's games first) goes into the stats.
+      const w = rp.winner ? d.model.players.get(rp.winner) : null;
+      const res = w ? `${w.name} won ${rp.score}` : `no result at ${rp.score} (${ps[0].name}'s games first)`;
+      await writeCells(cells({ winner: w ? Bookings.fullName(w) : '', score: rp.score, status: w ? 'Played' : 'No result', date: rp.date }));
       bookings.settle(f.id);
-      said = `Approved: ${w.name} won ${rp.score}. The ladder is updated.`;
-      text = (p, o) => `your result against ${o} (${w.name} won ${rp.score}) is in and the ladder is updated.`;
+      said = `Approved: ${res}. ${w ? 'The ladder is updated.' : 'Nobody moves; the sets and games go into the stats.'}`;
+      text = (p, o) => w ? `your result against ${o} (${res}) is in and the ladder is updated.`
+        : `your match against ${o} is in as ${res}. Nobody moves, and you can challenge each other again whenever you're ready.`;
     } else {
       bookings.unreport(f.id);
       said = `Not approved: ${a.challenger} v ${a.defender} goes back to them to enter the result again.`;

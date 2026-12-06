@@ -609,20 +609,23 @@
     </section>`;
   }
   function resultRow(m, from) {
-    const lead = from ? (m.w === from ? '<span class="res w">W</span>' : '<span class="res l">L</span>') : '';
-    const players = from
+    const lead = !from ? '' : m.drawn ? '<span class="res nr" title="No result">–</span>' : m.w === from ? '<span class="res w">W</span>' : '<span class="res l">L</span>';
+    const players = m.drawn
+      ? (from ? `v ${link(m.w === from ? m.l : m.w)} <span class="at">#${(m.w === from ? m.lRank : m.wRank) || '–'}</span>`
+        : `${link(m.w)} <span class="at">#${m.wRank || '–'}</span> <span class="beat">v</span> ${link(m.l)} <span class="at">#${m.lRank || '–'}</span>`)
+      : from
       ? `${m.w === from ? 'beat' : 'lost to'} ${link(m.w === from ? m.l : m.w)} <span class="at">#${m.w === from ? m.lRank || '–' : m.wRank || '–'}</span>`
       : `${link(m.w)} <span class="at">#${m.wRank || '–'}</span> <span class="beat">${m.type === 'forfeit' ? 'w/o' : 'beat'}</span> ${link(m.l)} <span class="at">#${m.lRank || '–'}</span>`;
     const what = matchWhat(m);
-    const tag = !m.counts ? `<span class="chip dim">${esc(m.label)} · doesn't count</span>` : m.type !== 'challenge' ? `<span class="chip">${esc(what)}</span>` : '';
+    const tag = m.drawn ? '<span class="chip dim">No result</span>' : !m.counts ? `<span class="chip dim">${esc(m.label)} · doesn't count</span>` : m.type !== 'challenge' ? `<span class="chip">${esc(what)}</span>` : '';
     // On a profile, show the move from that player's side: the winner's climb, or the loser's one-place slide.
     const moved = !m.moved ? '' : from && from === m.l
       ? `<span class="mv down" title="${esc(P(m.w).name)} took this spot">▼1</span>`
       : `<span class="mv up" title="${esc(P(m.w).name)} moved up ${m.moved}">▲${m.moved}</span>`;
-    return `<li class="result${m.counts ? '' : ' nc'}">
+    return `<li class="result${m.counts || m.drawn ? '' : ' nc'}">
       <span class="when">${shortDate(m.date)}</span>
       <span class="what">${lead}${players} ${tag}</span>
-      <span class="score">${m.type === 'forfeit' ? 'Forfeit' : esc(m.score)} ${moved}</span>
+      <span class="score">${m.type === 'forfeit' ? 'Forfeit' : esc(m.drawn && from === m.l ? String(m.score).replace(/(\d+)-(\d+)/g, '$2-$1') : m.score)} ${moved}</span>
     </li>`;
   }
   function pager(base, page, pages) {
@@ -672,7 +675,7 @@
     const row = side => {
       const k = side === 'w' ? m.w : m.l, rank = side === 'w' ? m.wRank : m.lRank;
       const wo = side === 'w' && m.type === 'forfeit' ? '<span class="sb-s sb-wo" title="Walkover">W/O</span>' : '';
-      return `<span class="sb-p ${side}"><span class="bn-rank">#${rank || '–'}</span>${link(k)}${side === 'w' ? '<span class="sb-tick" aria-label="won"></span>' : ''}</span>${sets.map(s => cell(s, side)).join('')}${wo}`;
+      return `<span class="sb-p ${m.drawn ? 'nr' : side}"><span class="bn-rank">#${rank || '–'}</span>${link(k)}${side === 'w' && !m.drawn ? '<span class="sb-tick" aria-label="won"></span>' : ''}</span>${sets.map(s => cell(s, side)).join('')}${wo}`;
     };
     const info = [
       title ? '<span class="bn-tag">★ Title match</span>' : '',
@@ -680,9 +683,9 @@
       m.type === 'forfeit' ? 'Won by forfeit' : '',
       ...(read ? read.notes : []),
       !read && m.type !== 'forfeit' && m.score ? esc(m.score) : '',
-      !m.counts ? `${esc(m.label)} · doesn't count` : m.type !== 'challenge' && m.type !== 'forfeit' ? esc(matchWhat(m)) : '',
+      m.drawn ? 'No result · play stopped, nobody moves' : !m.counts ? `${esc(m.label)} · doesn't count` : m.type !== 'challenge' && m.type !== 'forfeit' ? esc(matchWhat(m)) : '',
     ].filter(Boolean).join(' · ');
-    return `<li class="bn rb${m.counts ? '' : ' nc'}${m.moved ? ' up' : ''}${title ? ' tm' : ''}">
+    return `<li class="bn rb${m.counts || m.drawn ? '' : ' nc'}${m.moved ? ' up' : ''}${title ? ' tm' : ''}">
       <div class="sb" style="--sets:${sets.length || (m.type === 'forfeit' ? 1 : 0)}">${row('w')}${row('l')}</div>
       ${info ? `<span class="bn-info">${info}</span>` : ''}
     </li>`;
@@ -699,8 +702,9 @@
   }
   function results(r) {
     const per = 15;
-    const hasIncomplete = D.matches.some(m => !m.counts);
-    const list = D.matches.filter(m => showAll.results || m.counts);
+    // A no-result match (play stopped, its sets in the stats) shows with the rest; other non-counting ones on request.
+    const hasIncomplete = D.matches.some(m => !m.counts && !m.drawn);
+    const list = D.matches.filter(m => showAll.results || m.counts || m.drawn);
     const pages = Math.max(1, Math.ceil(list.length / per));
     const page = Math.min(Math.max(+r.arg || 1, 1), pages);
     main.innerHTML = panel({
@@ -1419,7 +1423,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const what = a.stage === 'booking'
         ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}${a.format ? ` <span class="muted">· 3rd set: ${esc(a.format)}</span>` : ''}</p>
            ${/claremont/i.test(a.venue || '') ? '<p class="jr-phone">At Claremont: book the court, then approve.</p>' : ''}`
-        : `<p class="jr-tennis"><b>${esc(a.winner)} won ${esc(a.score)}</b> <span class="muted">· played ${shortDate(a.played)}</span></p><p class="jr-phone">${a.solo ? `Only one player has entered this: ${esc(a.solo)} isn't on the site. Check it with him, then approve.` : 'Both players have agreed this result.'}</p>`;
+        : `<p class="jr-tennis"><b>${a.winner ? `${esc(a.winner)} won ${esc(a.score)}` : `No result at ${esc(a.score)}`}</b>${a.winner ? '' : ` <span class="muted">(${esc(a.challenger)}'s games first; nobody moves)</span>`} <span class="muted">· played ${shortDate(a.played)}</span></p><p class="jr-phone">${a.solo ? `Only one player has entered this: ${esc(a.solo)} isn't on the site. Check it with him, then approve.` : 'Both players have agreed this result.'}</p>`;
       return `<li class="jr">
           <div class="jr-top"><b>${esc(a.challenger)} v ${esc(a.defender)}</b> <span class="chip">${a.stage === 'booking' ? 'Match time' : 'Result'}</span>${a.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${a.row}</span></div>
           ${what}
@@ -2136,6 +2140,10 @@ To: `)}">Ask for a freeze</a></p></div>`;
     `${P(k).name} isn't on the site yet.`,
   ].join('\n'));
 
+  // A result entered on the site, in words: "Jean Claude B. won 6-4 6-3", or no result with the challenger's games first.
+  const rpText = (rp, c) => rp.winner ? `${esc(P(rp.winner).name)} won ${esc(rp.score)}`
+    : `no result at ${esc(rp.score)} <span class="muted">(${esc(P(c.challenger).name)}'s games first)</span>`;
+
   function resultForm(c, play) {
     const opp = c.you === 'challenger' ? c.defender : c.challenger;
     const day = c.matchDate && c.matchDate <= play.today ? c.matchDate : play.today;
@@ -2143,9 +2151,11 @@ To: `)}">Ask for a freeze</a></p></div>`;
       <fieldset class="pl-winner"><legend>Who won?</legend>
         <label><input type="radio" name="winner" value="${esc(play.me)}"> I did</label>
         <label><input type="radio" name="winner" value="${esc(opp)}"> ${esc(P(opp).name)}</label>
+        <label><input type="radio" name="winner" value="none"> No result <span class="muted">(play stopped)</span></label>
       </fieldset>
+      <p class="small muted">No result is only for a match the Ladder Director has agreed won't be finished. Type the score as far as you got, your games first. Nobody moves; the sets and games go into your stats.</p>
       <div class="pl-slot">
-        <label class="pf-field"><span>Score, the winner's side first</span><input name="score" placeholder="6-4 3-6 10-7" maxlength="40" autocomplete="off"></label>
+        <label class="pf-field"><span>Score, the winner's games first</span><input name="score" placeholder="6-4 3-6 10-7" maxlength="40" autocomplete="off"></label>
         <label class="pf-field"><span>Played on</span><input type="date" name="date" value="${day}" max="${play.today}"></label>
       </div>
       <p><button class="btn" type="submit">Send the result</button></p>
@@ -2179,16 +2189,16 @@ To: `)}">Ask for a freeze</a></p></div>`;
       body += whenLine(c, opp, play);
       const rp = c.report;
       if (rp && rp.agreed && rp.solo) {
-        body += `<p>Result sent: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).</p><p class="small muted">The Ladder Director checks it with ${on}, then approves it. The ladder updates then.</p>`;
+        body += `<p>Result sent: <b>${rpText(rp, c)}</b> (${shortDate(rp.date)}).</p><p class="small muted">The Ladder Director checks it with ${on}, then approves it. ${rp.winner ? 'The ladder updates then.' : 'It goes into the stats then. Nobody moves.'}</p>`;
       } else if (rp && rp.agreed) {
-        body += `<p>Result agreed: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).</p><p class="small muted">Waiting for the Ladder Director to approve it. The ladder updates then.</p>`;
+        body += `<p>Result agreed: <b>${rpText(rp, c)}</b> (${shortDate(rp.date)}).</p><p class="small muted">Waiting for the Ladder Director to approve it. ${rp.winner ? 'The ladder updates then.' : 'It goes into the stats then. Nobody moves.'}</p>`;
       } else if (rp && !rp.byYou) {
         if (c.dispute && c.dispute.byYou) body += `<p class="small muted">You said ${esc(P(rp.winner).name)} winning ${esc(rp.score)} is wrong. The Ladder Director will sort it out. You can also enter the right result:</p>${resultForm(c, play)}`;
-        else body += `<div class="pl-ask"><p><b>${on} entered the result:</b> ${esc(P(rp.winner).name)} won ${esc(rp.score)} (${shortDate(rp.date)}). Is that right?</p>
+        else body += `<div class="pl-ask"><p><b>${on} entered the result:</b> ${rpText(rp, c)} (${shortDate(rp.date)}). Is that right?</p>
           <p class="btns">${btn('confirm', 'Yes, confirm it')} ${btn('dispute', "No, it's wrong", true)}</p></div>`;
       } else if (rp) {
-        body += `<p>You entered: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).${c.dispute ? '' : ` Waiting for ${on} to confirm it.`}</p>`;
-        if (!c.dispute && remind('')) body += `<p class="btns">${remind(`a reminder to confirm our ladder result (${P(rp.winner).name} won ${rp.score}) on your ladder page:`).trim()}</p>`;
+        body += `<p>You entered: <b>${rpText(rp, c)}</b> (${shortDate(rp.date)}).${c.dispute ? '' : ` Waiting for ${on} to confirm it.`}</p>`;
+        if (!c.dispute && remind('')) body += `<p class="btns">${remind(`a reminder to confirm our ladder result (${rp.winner ? `${P(rp.winner).name} won ${rp.score}` : `no result at ${rp.score}`}) on your ladder page:`).trim()}</p>`;
         if (c.dispute) body += `<div class="banner new">${on} says that's wrong${c.dispute.why ? `: “${esc(c.dispute.why)}”` : ''}. The Ladder Director will sort it out.</div>`;
         body += `<details class="pl-more"><summary>Change the result</summary>${resultForm(c, play)}</details>`;
       } else if (c.resultOpen) {

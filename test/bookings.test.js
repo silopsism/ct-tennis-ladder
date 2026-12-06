@@ -96,6 +96,14 @@ test('scores are written from the winner’s side', () => {
   assert.ok(B.checkScore('6-4 4-6').error);
 });
 
+test('a no-result score is kept as played, turned to the challenger’s side, and can’t have a winner', () => {
+  assert.deepStrictEqual(B.checkNoResult('6-4 4-6', false), { score: '6-4 4-6' });
+  assert.deepStrictEqual(B.checkNoResult('6-4, 4-6, 2-1', true), { score: '4-6 6-4 1-2' });
+  assert.deepStrictEqual(B.checkNoResult('6-4 5-3', false), { score: '6-4 5-3' }, 'the second set was never finished');
+  assert.match(B.checkNoResult('6-4 6-3', false).error, /winner/);
+  assert.ok(B.checkNoResult('', false).error);
+});
+
 test('the store keeps offers, a result and a dispute, and settles them', () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bookings-')), 'bookings.json');
   const s = B.makeStore(file);

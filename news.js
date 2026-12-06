@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'No result: a stopped match whose sets still count', link: ['#/results', 'Open Results'],
+    text: 'For a match you agree won’t be finished (like Jean Claude v Malcolm, stopped at a set all): in Fixtures set its Status to No result, leave Winner blank, and type the Score as far as they got, Player 1’s games first (e.g. 6-4 4-6). Nobody moves, and it’s no win or loss for either player, but the finished sets and all the games go into both players’ stats. It shows on Results with no winner and “No result · play stopped, nobody moves”. The challenge closes and doesn’t start the 4-week rematch wait, so they can challenge each other again when they’re ready. Players can also enter it on their own page (Who won? → No result); it comes to you to approve like any result, and approving writes the row for you.' },
   { date: '2026-12-06', title: 'On court now', link: ['#/fixtures', 'Open Fixtures'],
     text: 'A confirmed match lights up while it’s being played: from its start time for 2½ hours, Cape Town time. Fixtures puts it at the top under On court now, with a tennis-ball yellow edge and a “Playing now · started 16:00” tag, and the feature poster and the Title Match ribbon on the ladder say On court now. After the 2½ hours, with no result yet, it moves to Played, awaiting the result. A match needs a Time in the sheet to light up. The Fixtures Status dropdown in the sheet now also has Awaiting approval.' },
   { date: '2026-12-06', title: 'Two open challenges at a time', link: ['#/', 'Open the ladder'],
