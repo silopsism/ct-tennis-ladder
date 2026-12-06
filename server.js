@@ -801,7 +801,10 @@ const siteURL = req => `${String(req.headers['x-forwarded-proto'] || '').split('
 
 const bookings = PROFILE_DIR ? Bookings.makeStore(path.join(PROFILE_DIR, 'bookings.json')) : null;
 const onlineMode = d => Bookings.mode(settingOf(d.tabs, 'Online Challenges'), d.model);
-const OPEN = ['requested', 'finalising', 'confirmed', 'rain'];
+const OPEN = ['requested', 'finalising', 'approval', 'confirmed', 'rain'];
+// Fin approves each step that counts: a time the players agree ("Awaiting approval" until he does; he books the
+// court) and a result both have agreed (kept here until he does, so the ladder only moves then).
+const directorWA = (s, text) => waTo({ phone: s.directorWhatsApp }, text);
 // The last day a challenge can be played: its window from the day it was made, or after a rain-out its replay window.
 const deadlineOf = (f, s) => f.status === 'rain' && f.matchDate ? Ladder.addDays(f.matchDate, s.rainWindowDays) : f.opened ? Ladder.addDays(f.opened, s.matchWindowDays) : '';
 // A WhatsApp message to a player: to their number when the Players tab has one, else WhatsApp asks which chat.
@@ -833,7 +836,7 @@ function playState(d, p) {
       kind: f.outside ? f.kind : undefined, event: f.outside ? f.event || undefined : undefined,
       resultFrom: from, resultOpen: !from || now >= from,
       offers: it.offers ? { byYou: it.offers.by === p.id, slots: it.offers.slots, format: it.offers.format } : undefined,
-      report: it.report ? { byYou: it.report.by === p.id, winner: k(it.report.winner), score: it.report.score, date: it.report.date } : undefined,
+      report: it.report ? { byYou: it.report.by === p.id, winner: k(it.report.winner), score: it.report.score, date: it.report.date, agreed: !!it.report.agreed || undefined } : undefined,
       dispute: it.dispute ? { byYou: it.dispute.by === p.id, why: it.dispute.why } : undefined,
     };
   });
@@ -842,6 +845,8 @@ function playState(d, p) {
     mode: !online ? 'off' : md.test ? 'test' : 'on', me: p.key, mine, venues, formats: Bookings.FORMATS, today: d.day,
     newDeadline: Ladder.addDays(d.day, d.model.settings.matchWindowDays), // the last day for a challenge made today
     testers: online && md.test ? [...md.testers].filter(id => id !== p.id && d.model.players.get(id)).map(k) : undefined,
+    // Who can be challenged online: only players with their own link, so they can answer on their page.
+    linked: online ? [...d.model.players.values()].filter(x => x.id !== p.id && profiles.hasLink(x.id)).map(x => x.key) : undefined,
     canWrite: canAddPlayers,
   };
 }
@@ -870,9 +875,10 @@ async function playAction(req, res, code, action) {
   const fail = msg => send(res, 400, { error: msg });
   const cellsFor = (f, vals) => Object.entries(vals).filter(([c]) => cols[c] >= 0).map(([c, value]) => ({ tab: 'Fixtures', row: f.row, col: cols[c], value }));
   // whatsapp: a message ready to send (to: whose chat it's for, as the button says).
-  const done = async (whatsapp, said, to) => {
+  // also: a second message ({ whatsapp, to }), when two people need to hear.
+  const done = async (whatsapp, said, to, also) => {
     const fresh = await data('now');
-    return send(res, 200, { ok: true, said, whatsapp, to, play: playState(fresh, p) });
+    return send(res, 200, { ok: true, said, whatsapp, to, also, play: playState(fresh, p) });
   };
 
   if (action === 'challenge') {
@@ -880,6 +886,7 @@ async function playAction(req, res, code, action) {
     if (!them || them.id === p.id) return fail('Pick who to challenge.');
     const open = list.find(f => !f.outside && OPEN.includes(f.status) && f.test === md.test && [f.challenger, f.defender].sort().join('|') === [p.id, them.id].sort().join('|'));
     if (open) return fail(`You and ${them.name} already have a challenge open (ID ${open.id}).`);
+    if (!profiles.hasLink(them.id)) return fail(`${them.name} hasn't got his ladder link yet, so he can't answer a challenge here. Ask ${director} to send it, or challenge him through ${director}.`);
     let type = 'Challenge';
     if (md.test) {
       if (!md.testers.has(them.id)) return fail(`While online challenges are being tested, you can only challenge the other testers. ${them.name} isn't one.`);
@@ -936,15 +943,18 @@ async function playAction(req, res, code, action) {
     const slot = of.slots[+body.slot];
     if (!slot) return fail('Pick one of the times.');
     if (slot.date < d.day) return fail('That time has gone. Ask for new times.');
-    await writeCells(cellsFor(f, { status: 'Confirmed', date: slot.date, time: slot.time, venue: slot.venue, format: of.format }));
+    await writeCells(cellsFor(f, { status: 'Awaiting approval', date: slot.date, time: slot.time, venue: slot.venue, format: of.format }));
     bookings.clearOffers(f.id);
-    bookings.log(f.id, p.id, `booked ${slot.date} ${slot.time} ${slot.venue}`);
-    return done(waTo(otherP, `Hi ${firstOf(other)}, booked: our ladder match is on ${dayText(slot.date)} at ${slot.time}, ${slot.venue} (3rd set: ${of.format}). See you there!`), `Booked: ${dayText(slot.date)} at ${slot.time}, ${slot.venue}.`, nm(other));
+    bookings.log(f.id, p.id, `agreed ${slot.date} ${slot.time} ${slot.venue}, for ${director} to approve`);
+    const when = `${dayText(slot.date)} at ${slot.time}, ${slot.venue}`;
+    return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} have agreed their ladder match${f.test ? ' (a test)' : ''}: ${when} (3rd set: ${of.format}). Please approve it on the admin page${/claremont/i.test(slot.venue) ? ' and book the court' : ''}:\n${siteURL(req)}/#/admin/approvals`),
+      `Agreed: ${when}. ${director} approves it next, then it's booked.`, director,
+      { whatsapp: waTo(otherP, `Hi ${firstOf(other)}, agreed: our ladder match is on ${when} (3rd set: ${of.format}). ${director} just has to approve it.`), to: nm(other) });
   }
 
   if (action === 'withdraw') {
     if (f.challenger !== p.id) return fail('Only the player who made the challenge can withdraw it.');
-    if (!['requested', 'finalising'].includes(f.status)) return fail(`A booked match can't be withdrawn here: ask ${director}.`);
+    if (!['requested', 'finalising', 'approval'].includes(f.status)) return fail(`A booked match can't be withdrawn here: ask ${director}.`);
     await writeCells(cellsFor(f, { status: 'Cancelled' }));
     bookings.settle(f.id);
     bookings.log(f.id, p.id, 'withdrew');
@@ -952,7 +962,8 @@ async function playAction(req, res, code, action) {
   }
 
   if (action === 'report') {
-    if (!Bookings.scheduled(f) && f.status !== 'rain') return fail('A result can be entered once the match is booked.');
+    if (!Bookings.scheduled(f) && f.status !== 'rain') return fail(f.status === 'approval' ? `A result can be entered once ${director} has approved the booking.` : 'A result can be entered once the match is booked.');
+    if (it.report && it.report.agreed) return fail(`You've both agreed the result: it's with ${director} to approve.`);
     const from = Bookings.resultFrom(f);
     if (from && nowLocal() < from) return fail(`The result can be entered from ${from.slice(11)} on ${dayText(from.slice(0, 10))}, an hour before the match.`);
     const winner = byKey(d.model, String(body.winner || ''));
@@ -969,16 +980,16 @@ async function playAction(req, res, code, action) {
 
   if (action === 'confirm') {
     const rp = it.report;
-    if (!rp || rp.by === p.id) return fail('There is no result from the other player to confirm.');
+    if (!rp || rp.by === p.id || rp.agreed) return fail('There is no result from the other player to confirm.');
     const w = d.model.players.get(rp.winner);
-    await writeCells(cellsFor(f, { winner: Bookings.fullName(w), score: rp.score, status: 'Played', date: rp.date }));
-    bookings.settle(f.id);
-    bookings.log(f.id, p.id, 'confirmed the result');
-    return done('', `Result confirmed: ${w.name} won ${rp.score}.${f.test ? '' : ' The ladder is updated.'}`);
+    bookings.agree(f.id);
+    bookings.log(f.id, p.id, `confirmed the result, for ${director} to approve`);
+    return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} v ${nm(f.defender)}${f.test ? ' (a test)' : ''}: ${w.name} won ${rp.score} (${dayText(rp.date)}), and both have agreed it. Please approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
+      `Result agreed: ${w.name} won ${rp.score}. ${f.test ? `${director} approves it next.` : `The ladder updates once ${director} approves it.`}`, director);
   }
 
   if (action === 'dispute') {
-    if (!it.report || it.report.by === p.id) return fail('There is no result from the other player to dispute.');
+    if (!it.report || it.report.by === p.id || it.report.agreed) return fail('There is no result from the other player to dispute.');
     const why = String(body.why || '').replace(/\s+/g, ' ').trim().slice(0, 300);
     bookings.dispute(f.id, p.id, why);
     bookings.log(f.id, p.id, `disputed the result${why ? `: ${why}` : ''}`);
@@ -987,6 +998,64 @@ async function playAction(req, res, code, action) {
   }
 
   return send(res, 404, { error: 'Not found' });
+}
+
+// What's waiting for the Director: each time agreed on the site (stage 'booking', the Fixtures row is "Awaiting
+// approval") and each result both players have agreed (stage 'result'), oldest first.
+function approvals(d) {
+  if (!bookings) return [];
+  const nm = x => d.model.players.get(x).name;
+  const out = [];
+  for (const f of Bookings.fixtures(d.tabs, d.model)) {
+    const it = bookings.get(f.id) || {};
+    const base = { id: f.id, row: f.row, test: f.test || undefined, placement: f.placement || undefined, challenger: nm(f.challenger), defender: nm(f.defender),
+      matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format };
+    const when = st => ((it.log || []).filter(l => st.test(l.what)).pop() || {}).at || '';
+    if (f.status === 'approval') out.push({ ...base, stage: 'booking', at: when(/^agreed/) });
+    else if (f.status !== 'played' && it.report && it.report.agreed) out.push({ ...base, stage: 'result', at: it.report.agreed, winner: nm(it.report.winner), score: it.report.score, played: it.report.date });
+  }
+  return out.sort((a, b) => a.at.localeCompare(b.at));
+}
+
+// The Director's answer to one of them. A booking: Confirmed, or back to Finalising (the time cleared) for the
+// players to agree another. A result: written to the sheet (the ladder moves), or set aside for them to enter again.
+// Returns what was done, with a message for each player.
+async function approve(d, a, ok, why) {
+  const f = Bookings.fixtures(d.tabs, d.model).find(x => x.id === a.id);
+  const cols = Bookings.columns((d.tabs.Fixtures || [])[0]);
+  const cells = vals => Object.entries(vals).filter(([c]) => cols[c] >= 0).map(([c, value]) => ({ tab: 'Fixtures', row: f.row, col: cols[c], value }));
+  const s = d.model.settings, director = String(s.director || 'the Ladder Director').split(' ')[0];
+  const ps = [f.challenger, f.defender].map(x => d.model.players.get(x));
+  const because = why ? ` (${why})` : '';
+  // text(p, opponent's name): the message to one of the two players.
+  let said, text;
+  if (a.stage === 'booking') {
+    const when = `${dayText(f.matchDate)} at ${f.time}, ${f.venue}`;
+    if (ok) {
+      await writeCells(cells({ status: 'Confirmed' }));
+      said = `Approved: ${a.challenger} v ${a.defender}, ${when}.`;
+      text = (p, o) => `your ladder match against ${o} is confirmed for ${when}. Good luck!`;
+    } else {
+      await writeCells(cells({ status: 'Finalising', date: '', time: '', venue: '' }));
+      said = `Not approved: ${a.challenger} v ${a.defender} goes back to them to agree another time.`;
+      text = (p, o) => `I can't approve ${when} for your ladder match against ${o}${because}. Please agree another time on your ladder page.`;
+    }
+  } else {
+    const rp = { ...bookings.get(f.id).report }; // settle() below clears it
+    if (ok) {
+      const w = d.model.players.get(rp.winner);
+      await writeCells(cells({ winner: Bookings.fullName(w), score: rp.score, status: 'Played', date: rp.date }));
+      bookings.settle(f.id);
+      said = `Approved: ${w.name} won ${rp.score}.${f.test ? '' : ' The ladder is updated.'}`;
+      text = (p, o) => `your result against ${o} (${w.name} won ${rp.score}) is in${f.test ? '' : ' and the ladder is updated'}.`;
+    } else {
+      bookings.unreport(f.id);
+      said = `Not approved: ${a.challenger} v ${a.defender} goes back to them to enter the result again.`;
+      text = (p, o) => `I can't approve the result of your ladder match against ${o}${because}. Please enter it again on your ladder page.`;
+    }
+  }
+  bookings.log(f.id, 'director', `${ok ? 'approved' : 'did not approve'} the ${a.stage}${because}`);
+  return { ok: true, said, messages: ps.map((p, i) => ({ to: p.name, whatsapp: waTo(p, `Hi ${tidy(p.first)}, ${text(p, ps[1 - i].name)}`) })) };
 }
 
 async function profileRoutes(req, res, url) {
@@ -1155,6 +1224,24 @@ const server = http.createServer(async (req, res) => {
       await writeCells([{ tab: JOIN_TAB, row: hit.row, col, value: f.status }]);
       return send(res, 200, { ok: true });
     }
+    // The admin page's Approvals tab: times and results agreed on the site, and its Approve / Not approved buttons
+    // ({ id, stage, ok, why }).
+    if (url.pathname === '/api/admin/approvals' && req.method === 'GET') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      const d = await data('now');
+      return send(res, 200, { approvals: approvals(d), canWrite: canAddPlayers });
+    }
+    if (url.pathname === '/api/admin/approve' && req.method === 'POST') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      const b = await readJSON(req, 4096);
+      if (!canAddPlayers) return send(res, 400, { error: "The site can't write to the sheet, so change the Fixtures tab by hand." });
+      const d = await data('now');
+      const a = approvals(d).find(x => x.id === String(b.id || '') && x.stage === b.stage);
+      if (!a) return send(res, 409, { error: 'That has changed since the page loaded. Reload it and try again.' });
+      const out = await approve(d, a, !!b.ok, String(b.why || '').replace(/\s+/g, ' ').trim().slice(0, 300));
+      await data('now'); // the public ladder and fixtures show it straight away
+      return send(res, 200, out);
+    }
     // The Director's Update button: read the sheet and the rules doc again, now.
     // Adding a player: { first, last, club, member, position, phone, passUntil, confirm }. Without confirm it only
     // says what would happen; with it, the row is written to the sheet.
@@ -1253,7 +1340,7 @@ const server = http.createServer(async (req, res) => {
         ...(bookings ? Bookings.checks(bookings, Bookings.fixtures(d.tabs, d.model), x => d.model.players.get(x).name, d.day) : []),
       ];
       const joins = await joinRequests().then(l => l.filter(x => x.status === 'New').length).catch(() => 0);
-      return send(res, 200, { source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined, warnings: [...online, ...d.model.warnings], off, joins, rules: { ...rulesStatus(), linked: !!Rules.docId(process.env.RULES_DOC || d.rulesDoc) } });
+      return send(res, 200, { approvals: approvals(d).length, source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined, warnings: [...online, ...d.model.warnings], off, joins, rules: { ...rulesStatus(), linked: !!Rules.docId(process.env.RULES_DOC || d.rulesDoc) } });
     }
     // The owner's page of every badge: secret, so not even the Director's key opens it.
     if (url.pathname === '/api/badges') {

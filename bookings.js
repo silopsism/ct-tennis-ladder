@@ -3,6 +3,8 @@
 // Fixtures tab (a new row for a challenge; Status, Match Date, Time, Venue, Format, then Winner and Score). What's
 // still being agreed (times offered, a result waiting for the other player to confirm it) is kept here, in
 // bookings.json next to the profiles, and only shown on the two players' own pages.
+// The Director approves each step that counts: a time both players agree is written as "Awaiting approval" until
+// he approves it (Confirmed), and a result both agree is kept here until he approves it (then it goes in the sheet).
 //
 // Switched on by the Settings tab's "Online Challenges" row:
 //   Off (or no row)            nothing changes
@@ -53,6 +55,7 @@ function statusOf(s, winner) {
   if (/cancel|void|drop/.test(t)) return 'cancelled';
   if (/forfeit|walk/.test(t)) return 'forfeit';
   if (/rain/.test(t)) return 'rain';
+  if (/approv/.test(t)) return 'approval'; // "Awaiting approval": a time agreed on the site, for the Director to approve
   if (/confirm|accept|booked|agreed/.test(t)) return 'confirmed';
   if (/final/.test(t)) return 'finalising';
   return 'requested';
@@ -172,6 +175,9 @@ function makeStore(file) {
     offer(id, by, slots, format) { Object.assign(item(id), { offers: { by, slots, format, at: now() } }); save(); },
     clearOffers(id) { if (db.items[id]) { delete db.items[id].offers; save(); } },
     report(id, by, winner, score, date) { Object.assign(item(id), { report: { by, winner, score, date, at: now() } }); delete item(id).dispute; save(); },
+    // Both players agree the result: it waits for the Director to approve it before it goes into the sheet.
+    agree(id) { if (db.items[id] && db.items[id].report) { db.items[id].report.agreed = now(); save(); } },
+    unreport(id) { if (db.items[id]) { delete db.items[id].report; delete db.items[id].dispute; save(); } },
     dispute(id, by, why) { Object.assign(item(id), { dispute: { by, why, at: now() } }); save(); },
     settle(id) { if (db.items[id]) { delete db.items[id].report; delete db.items[id].dispute; delete db.items[id].offers; save(); } },
     rename(from, to) {
@@ -190,7 +196,7 @@ function checks(store, list, nm, today) {
   const out = [];
   for (const f of list) {
     const it = store.get(f.id);
-    if (!it || f.status === 'played' || f.test) continue;
+    if (!it || f.status === 'played' || f.test || (it.report && it.report.agreed)) continue;
     if (it.dispute) out.push({ date: it.dispute.at.slice(0, 10), text: `${nm(it.dispute.by)} says the result ${nm(it.report.by)} entered for ${nm(f.challenger)} v ${nm(f.defender)} (${nm(it.report.winner)} won ${it.report.score}) is wrong${it.dispute.why ? `: “${it.dispute.why}”` : ''}. Enter the right result in the sheet.`, where: `Fixtures row ${f.row}` });
     else if (it.report && Ladder.daysBetween(it.report.at.slice(0, 10), today) >= 2) {
       const other = it.report.by === f.challenger ? f.defender : f.challenger;
@@ -212,7 +218,7 @@ function shown(list, md, id) {
   const on = allowed(md, id), out = [];
   for (const f of list) {
     if (f.challenger !== id && f.defender !== id) continue;
-    if (on && !f.outside && f.test === md.test && ['requested', 'finalising', 'confirmed', 'rain'].includes(f.status)) out.push({ f, resultOnly: false });
+    if (on && !f.outside && f.test === md.test && ['requested', 'finalising', 'approval', 'confirmed', 'rain'].includes(f.status)) out.push({ f, resultOnly: false });
     else if (!f.test && scheduled(f)) out.push({ f, resultOnly: true });
   }
   return out;

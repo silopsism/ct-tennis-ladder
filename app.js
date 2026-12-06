@@ -114,8 +114,8 @@
   function render(navigated = true) {
     if (!D) return;
     const r = route();
-    // The 5-minute refresh mustn't wipe a profile form someone is filling in.
-    if (!navigated && (r.page === 'me' || (r.page === 'join' && !r.arg)) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
+    // The 5-minute refresh mustn't wipe a profile form someone is filling in, nor the Approvals tab's WhatsApp buttons.
+    if (!navigated && (r.page === 'me' || (r.page === 'join' && !r.arg) || (r.page === 'admin' && r.arg === 'approvals')) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
     const nav = ['rules', 'about', 'credits', 'guide'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', admin: '', checks: '', badges: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
@@ -297,7 +297,7 @@
     if (ap === 'am' && h === 12) h = 0;
     return h > 23 || (!m[2] && !ap) ? String(t).trim() : `${String(h).padStart(2, '0')}:${m[2] || '00'}`;
   }
-  const STATUS = { requested: 'Requested', finalising: 'Finalising', confirmed: 'Confirmed', rain: 'Rained out' };
+  const STATUS = { requested: 'Requested', finalising: 'Finalising', approval: 'Awaiting approval', confirmed: 'Confirmed', rain: 'Rained out' };
   const arranging = f => !!f && ['requested', 'finalising'].includes(f.status); // not confirmed yet
   const thirdSet = f => f.format ? esc(f.format.replace(/^3rd set:?\s*/i, '')) : '';
   const soonText = f => {
@@ -1154,22 +1154,23 @@ To: `)}">Ask for a freeze</a></p></div>`;
   // Locked: one sentence on what the tab is for, the Director key, Unlock. Unlocked: a status line with Lock,
   // then the tab itself.
   async function admin(r) {
-    const TABS = { checks: 'Checks', joins: 'Join requests', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
+    const TABS = { checks: 'Checks', approvals: 'Approvals', joins: 'Join requests', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
     const tab = TABS[r.arg] ? r.arg : 'checks';
     const dot = t => t === 'updates' && unseenNews().length ? '<span class="tab-dot" id="news-dot"><span class="sr-only"> (new)</span></span>' : '';
-    const tabs = `<nav class="tabs">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'checks' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'profiles' ? ' id="tab-profiles"' : t === 'joins' ? ' id="tab-joins"' : ''}>${label}${dot(t)}</a>`).join('')}</nav>`;
+    const tabs = `<nav class="tabs">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'checks' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'profiles' ? ' id="tab-profiles"' : t === 'joins' ? ' id="tab-joins"' : t === 'approvals' ? ' id="tab-approvals"' : ''}>${label}${dot(t)}</a>`).join('')}</nav>`;
     main.innerHTML = panel({ kicker: 'For the Ladder Director', title: 'Admin', tools: tabs, body: '<div id="checks" class="desk"></div>' });
     const out = $('#checks');
     // The Profiles tab shows how many are waiting, from any tab.
     const count = n => { const t = $('#tab-profiles'); if (t) t.textContent = n ? `Profiles · ${n} waiting` : 'Profiles'; };
     const joinCount = n => { const t = $('#tab-joins'); if (t) t.textContent = n ? `Join requests · ${n} new` : 'Join requests'; };
+    const approvalCount = n => { const t = $('#tab-approvals'); if (t) t.textContent = n ? `Approvals · ${n}` : 'Approvals'; };
     const when = iso => iso ? `${shortDate(iso.slice(0, 10))}, ${new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}` : '';
     const time = iso => new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
     const director = (D && D.settings && D.settings.director) || 'the Ladder Director';
 
     const gate = (problem = '') => {
       const what = {
-        checks: 'Everything in the sheet that breaks a rule.', joins: 'Everyone who has asked to join from the Join page.', players: 'Add players to the ladder, and edit their details.',
+        checks: 'Everything in the sheet that breaks a rule.', approvals: 'Approve the matches and results players agree on the site.', joins: 'Everyone who has asked to join from the Join page.', players: 'Add players to the ladder, and edit their details.',
         profiles: "Approve players' profile changes and send them their profile links.", updates: 'Re-read your rules doc, and see when the site last read the sheet.',
       }[tab];
       out.innerHTML = `<form class="gate" id="gate">
@@ -1202,6 +1203,12 @@ To: `)}">Ask for a freeze</a></p></div>`;
         profileAdmin($('#pf-admin'), k, count);
         return;
       }
+      if (tab === 'approvals') {
+        out.innerHTML = lockOnly() + '<div id="ap-admin"><p class="empty">Loading…</p></div>';
+        $('#desk-lock').addEventListener('click', lock);
+        approvalAdmin($('#ap-admin'), k, approvalCount);
+        return;
+      }
       if (tab === 'joins') {
         out.innerHTML = lockOnly() + '<div id="jr-admin"><p class="empty">Loading…</p></div>';
         $('#desk-lock').addEventListener('click', lock);
@@ -1214,6 +1221,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       if (!res.ok) { out.innerHTML = `<p class="pf-error">The admin page couldn't be loaded (${esc(body.error || res.status)}). Try again in a minute.</p>`; return; }
       fetch('/api/admin/profiles', { headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).then(p => p && count(p.waiting.length)).catch(() => {});
       joinCount(body.joins || 0);
+      approvalCount(body.approvals || 0);
       const sheetLine = body.error ? `<span class="pf-error-inline">The sheet couldn't be read just now (${esc(body.error)}).</span>` : `Sheet read at ${time(body.loadedAt)}.`;
 
       if (tab === 'players') {
@@ -1240,6 +1248,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const off = (body.off || []).length ? `<section class="desk-section"><h3 class="sub">Off the ladder</h3><ul class="record checks">${body.off.map(o => `<li><span class="when">${shortDate(o.from)}</span> ${esc(o.name)} <span class="muted">left #${o.at} · ${o.until ? `back on ${fmtDate(o.until)}, at #${o.at}` : 'until further notice'}</span></li>`).join('')}</ul></section>` : '';
       out.innerHTML = `
         ${lockOnly(sheetLine)}
+        ${body.approvals ? `<p class="jr-alert"><a href="#/admin/approvals">${body.approvals} ${body.approvals === 1 ? 'match or result' : 'matches and results'} to approve</a></p>` : ''}
         ${body.joins ? `<p class="jr-alert"><a href="#/admin/joins">${body.joins} new join ${body.joins === 1 ? 'request' : 'requests'}</a></p>` : ''}
         ${off}
         <section class="desk-section">
@@ -1252,6 +1261,56 @@ To: `)}">Ask for a freeze</a></p></div>`;
 
     const k = deskKey.get();
     if (k) open(k); else gate();
+  }
+
+  // ---------- approvals (admin) ----------
+  // Times and results the players have agreed on their pages, oldest first. A time: Approve (Confirmed) or Not
+  // approved (back to them to agree another). A result: Approve (into the sheet, the ladder moves) or Not approved
+  // (back to them to enter again). Then a WhatsApp to each player.
+  async function approvalAdmin(box, k, approvalCount) {
+    const api = (path, body) => fetch(path, body ? { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { 'x-admin-key': k } })
+      .then(async x => { const b = await x.json().catch(() => ({})); if (!x.ok) throw new Error(b.error || x.status); return b; });
+    let list = [], canWrite = false;
+    const done = []; // answered on this visit, with their messages
+    try { ({ approvals: list, canWrite } = await api('/api/admin/approvals')); }
+    catch (e) { box.innerHTML = `<p class="pf-error">The approvals couldn't be loaded (${esc(e.message)}). Try again in a minute.</p>`; return; }
+    const card = (a, i) => {
+      const what = a.stage === 'booking'
+        ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}${a.format ? ` <span class="muted">· 3rd set: ${esc(a.format)}</span>` : ''}</p>
+           ${/claremont/i.test(a.venue || '') ? '<p class="jr-phone">At Claremont: book the court, then approve.</p>' : ''}`
+        : `<p class="jr-tennis"><b>${esc(a.winner)} won ${esc(a.score)}</b> <span class="muted">· played ${shortDate(a.played)}</span></p><p class="jr-phone">Both players have agreed this result.</p>`;
+      return `<li class="jr">
+          <div class="jr-top"><b>${esc(a.challenger)} v ${esc(a.defender)}</b> <span class="chip">${a.stage === 'booking' ? 'Match time' : 'Result'}</span>${a.test ? '<span class="chip new">Test</span>' : ''}${a.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${a.row}</span></div>
+          ${what}
+          ${canWrite ? `<div class="btns"><button type="button" class="btn btn-small" data-ok="1" data-i="${i}">Approve</button>
+            <button type="button" class="btn ghost btn-small" data-ok="0" data-i="${i}">Not approved</button></div>` : ''}
+        </li>`;
+    };
+    const draw = () => {
+      approvalCount(list.length);
+      box.innerHTML = `
+        ${done.map(x => `<div class="pl-flash" role="status"><p>${esc(x.said)}</p><p class="btns">${x.messages.map(m => `<a class="btn small-btn" target="_blank" rel="noopener" href="${esc(m.whatsapp)}">Tell ${esc(m.to)} on WhatsApp</a>`).join(' ')}</p></div>`).join('')}
+        <section class="desk-section">
+          <h3 class="desk-count">${list.length ? `${list.length} to approve` : 'Nothing to approve'}</h3>
+          ${list.length ? `<ul class="jr-list">${list.map(card).join('')}</ul>` : '<p class="empty">When two players agree a match time or a result on their pages, it shows up here.</p>'}
+          <p class="small muted">${canWrite ? 'Approving writes the Fixtures tab: a match time becomes Confirmed, a result goes in and the ladder moves.' : "The site can't write to the sheet just now, so change the Fixtures tab by hand."}</p>
+        </section>`;
+    };
+    draw();
+    box.addEventListener('click', async e => {
+      const b = e.target.closest('[data-ok]');
+      if (!b) return;
+      const a = list[+b.dataset.i], ok = b.dataset.ok === '1';
+      let why = '';
+      if (!ok) { why = prompt(`Why not? This goes in the message to ${a.challenger} and ${a.defender} (you can leave it blank).`); if (why === null) return; }
+      b.disabled = true;
+      try {
+        const r = await api('/api/admin/approve', { id: a.id, stage: a.stage, ok, why });
+        done.unshift(r);
+        list = list.filter(x => x !== a);
+        draw(); // no reload of the ladder here: it would redraw the page and lose the WhatsApp buttons
+      } catch (err) { b.disabled = false; b.insertAdjacentHTML('afterend', ` <span class="pf-error-inline">${esc(err.message)}</span>`); }
+    });
   }
 
   // ---------- join requests (admin) ----------
@@ -1944,7 +2003,9 @@ To: `)}">Ask for a freeze</a></p></div>`;
       body += `<p class="pl-booked">${c.matchDate ? `<b>${fmtDate(c.matchDate)}</b>${c.time ? ` at ${esc(niceTime(c.time))}` : ''}` : 'Date to be arranged'}${c.venue ? `, ${esc(c.venue)}` : ''}${c.format ? `<br><span class="small muted">3rd set: ${thirdSet(c)}</span>` : ''}</p>`;
       if (c.matchDate && c.matchDate >= play.today) body += `<p class="btns">${icsLink(c, opp)}</p>`;
       const rp = c.report;
-      if (rp && !rp.byYou) {
+      if (rp && rp.agreed) {
+        body += `<p>Result agreed: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).</p><p class="small muted">${c.test ? `Waiting for ${esc(first())} to approve it.` : `Waiting for ${esc(first())} to approve it. The ladder updates then.`}</p>`;
+      } else if (rp && !rp.byYou) {
         if (c.dispute && c.dispute.byYou) body += `<p class="small muted">You said ${esc(P(rp.winner).name)} winning ${esc(rp.score)} is wrong. ${esc(first())} will sort it out. You can also enter the right result:</p>${resultForm(c, play)}`;
         else body += `<div class="pl-ask"><p><b>${on} entered the result:</b> ${esc(P(rp.winner).name)} won ${esc(rp.score)} (${shortDate(rp.date)}). Is that right?</p>
           <p class="btns">${btn('confirm', 'Yes, confirm it')} ${btn('dispute', "No, it's wrong", true)}</p></div>`;
@@ -1960,6 +2021,10 @@ To: `)}">Ask for a freeze</a></p></div>`;
         body += `<p class="small muted">From ${at === '00:00' ? '' : `${at} on `}${fmtDate(day)}, either of you enters the result here and the other confirms it.</p>`;
       }
       if (c.resultOnly && play.mode === 'test') body += '<p class="small muted">A real ladder match, not a test: its result counts.</p>';
+    } else if (c.status === 'approval') {
+      body += `<p class="pl-booked"><b>${fmtDate(c.matchDate)}</b>${c.time ? ` at ${esc(niceTime(c.time))}` : ''}${c.venue ? `, ${esc(c.venue)}` : ''}${c.format ? `<br><span class="small muted">3rd set: ${thirdSet(c)}</span>` : ''}</p>
+        <p class="small muted">You've both agreed this time. ${esc(first())} approves it next${/claremont/i.test(c.venue || '') ? ' and books the court' : ''}, then it's confirmed.</p>`;
+      if (c.you === 'challenger') body += `<p class="pl-withdraw">${btn('withdraw', 'Withdraw this challenge', true)}</p>`;
     } else {
       const of = c.offers;
       if (c.deadline) body += `<p class="small muted">To be played by ${fmtDate(c.deadline)}.</p>`;
@@ -1995,6 +2060,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     // Nobody gets a second challenge button for someone they're already playing or arranging with.
     const openWith = new Set(mine.map(c => (c.you === 'challenger' ? c.defender : c.challenger)));
     const chBtn = (k, label = 'Challenge') => openWith.has(k) ? '<span class="small muted">Challenge open, see above</span>'
+      : play.linked && !play.linked.includes(k) ? `<span class="small muted">Not on the site yet: challenge through ${esc(first())}</span>`
       : `<button type="button" class="btn small-btn" data-pl="challenge" data-opp="${esc(k)}">${label}</button>`;
     const suggCard = s => `<li class="pl-sugg">
         <div class="pl-head"><span class="pl-who">${link(s.key)} <span class="fx-rank">#${s.rank}</span>${badge(P(s.key).club)}</span>
@@ -2007,7 +2073,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     box.innerHTML = panel({
       kicker: 'Your ladder page', title: `${esc(P(play.me).name)} <span class="fx-rank">#${P(play.me).rank || '–'}</span>`, cls: 'paper play',
       body: `${test ? `<div class="banner new"><b>Testing online challenges.</b> For now only ${testers.length ? `${testers.join(', ')} and you` : 'you'} can use this. Test challenges go into the Fixtures tab as Type “Test”: they don't count, and the rest of the site ignores them.</div>` : ''}
-        ${flash ? `<div class="pl-flash" role="status"><p>${esc(String(flash.said || '').replace(/\.\./g, '.'))}</p>${flash.whatsapp ? `<p class="btns"><a class="btn small-btn" target="_blank" rel="noopener" href="${esc(flash.whatsapp)}">Tell ${esc(flash.to || 'them')} on WhatsApp</a></p>` : ''}</div>` : ''}
+        ${flash ? `<div class="pl-flash" role="status"><p>${esc(String(flash.said || '').replace(/\.\./g, '.'))}</p>${flash.whatsapp ? `<p class="btns"><a class="btn small-btn" target="_blank" rel="noopener" href="${esc(flash.whatsapp)}">Tell ${esc(flash.to || 'them')} on WhatsApp</a>${flash.also && flash.also.whatsapp ? ` <a class="btn ghost small-btn" target="_blank" rel="noopener" href="${esc(flash.also.whatsapp)}">Tell ${esc(flash.also.to || 'them')} on WhatsApp</a>` : ''}</p>` : ''}</div>` : ''}
         ${!play.canWrite ? '<div class="banner frozen">The site can’t write to the ladder sheet just now, so nothing here can be saved.</div>' : ''}
         <h3 class="sub">Your matches</h3>
         ${mine.length ? `<ul class="pl-list">${mine.map(c => playCard(c, play)).join('')}</ul>` : `<p class="empty">${off ? `No matches scheduled. Once ${esc(first())} has one of yours in the fixtures, you'll enter its result here.` : test ? 'No test challenges open.' : 'Nothing lined up.'}</p>`}

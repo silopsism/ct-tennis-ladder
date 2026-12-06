@@ -259,7 +259,7 @@ h3.stage-finalising, h3.stage-requested { color: var(--ink); }
 .st { font-size: 12px; font-weight: 700; padding: 1px 6px; border-radius: 3px; }
 /* The stages of a challenge, filling in as it firms up: Requested (an outline), Finalising (half filled), Confirmed (solid) */
 .st-requested { background: transparent; color: var(--muted); border: 1px dashed color-mix(in srgb, var(--gold) 60%, transparent); padding: 0 5px; }
-.st-finalising { background: color-mix(in srgb, #e8a33a 22%, transparent); color: #f0b85a; border: 1px solid color-mix(in srgb, #e8a33a 70%, transparent); padding: 0 5px; }
+.st-finalising, .st-approval { background: color-mix(in srgb, #e8a33a 22%, transparent); color: #f0b85a; border: 1px solid color-mix(in srgb, #e8a33a 70%, transparent); padding: 0 5px; }
 .fx-wait { display: inline-flex; margin-left: 2px; filter: drop-shadow(0 0 3px rgb(217 230 74 / .45)); }
 .fx-wait svg { width: 18px; height: 18px; }
 .st-confirmed { background: var(--win); color: #17301f; }
@@ -787,7 +787,7 @@ details[open] .bn-more::after { transform: translateY(0) rotate(-135deg); }
 .pl-flash p { margin: 0; }
 .pl-flash .btns { margin-top: 8px !important; }
 .play .st-requested { color: var(--muted); border-color: #b9a27a; }
-.play .st-finalising { color: #8a5a12; }
+.play .st-finalising, .play .st-approval { color: #8a5a12; }
 .play .st-rain { color: #24617a; }
 .play .small-btn, .me-note .small-btn { display: inline-block; padding: 6px 12px; font-size: 13px; }
 .play .btn[disabled] { opacity: .6; cursor: default; }

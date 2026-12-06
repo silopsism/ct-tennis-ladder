@@ -175,3 +175,22 @@ test('suggestions notice when two players are free at the same times', () => {
   assert.ok(s.why.includes("You're both free weekday evenings"), s.why.join('; '));
   assert.deepStrictEqual([...L.timeTags('Saturday mornings')].sort(), ['morning', 'weekend']);
 });
+
+test('a time awaiting approval is still being arranged; an agreed result waits for the Director, not the checks', () => {
+  const rows = [['7', '2026-11-08', 'First6 Last6', 'First4 Last4', 'Awaiting approval', '2026-11-12', '17:00', 'Claremont', 'Full 3rd set', '', '', 'Challenge']];
+  const t = tabs(rows), m = L.build(t, TODAY);
+  assert.strictEqual(m.challenges[0].status, 'finalising'); // public pages: not confirmed yet, nobody blocked
+  const [f] = B.fixtures(t, m);
+  assert.strictEqual(f.status, 'approval');
+  assert.ok(!B.scheduled(f)); // no result until the time is approved
+  assert.strictEqual(B.shown([f], B.mode('On', m), 'P6').length, 1);
+
+  const s = B.makeStore('');
+  s.report('7', 'P6', 'P6', '6-4 6-4', '2026-11-05');
+  s.agree('7');
+  assert.ok(s.get('7').report.agreed);
+  const done = { ...f, status: 'confirmed' };
+  assert.strictEqual(B.checks(s, [done], x => x, '2026-11-20').length, 0); // with the Director, not stale
+  s.unreport('7');
+  assert.ok(!s.get('7').report);
+});

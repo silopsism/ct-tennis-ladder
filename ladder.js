@@ -359,6 +359,7 @@ function build(tabs, today, opts = {}) {
     if (/confirm|accept|booked|agreed/.test(c.status)) c.status = 'confirmed';
     if (/rain/.test(c.status)) c.status = 'rain';
     if (/final/.test(c.status)) c.status = 'finalising'; // Finalising or Finalizing
+    if (/approv/.test(c.status)) c.status = 'finalising'; // Awaiting approval: a time agreed on the site, not approved yet
     if (!['requested', 'finalising', 'confirmed', 'rain', 'played', 'cancelled', 'forfeit'].includes(c.status)) c.status = 'requested'; // Requested, Open, anything else
     // Rained out: the replay window runs from the day it was rained out, which is its Match Date (an old
     // Challenges tab could give a separate Rain Date).

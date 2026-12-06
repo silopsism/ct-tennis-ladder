@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'Online challenges: you approve each match and result', link: ['#/admin/approvals', 'Open Approvals'],
+    text: 'Admin has a new Approvals tab. When two players agree a match time on their pages, the Fixtures row reads “Awaiting approval” and it shows there (at Claremont, book the court first); Approve makes it Confirmed. When both agree the result, it waits there too, and nothing goes into the sheet until you approve it: then the result is written and the ladder moves. Not approved sends it back to the players (you can say why). After each, buttons WhatsApp both players. The site also WhatsApps you when something is waiting, and Checks says how many. Players can only challenge someone who has his own link from you.' },
   { date: '2026-12-06', title: 'How it works and About in the footer',
     text: 'The links at the bottom of every page now read Credits, Rules, How it works, About, Join.' },
   { date: '2026-12-06', title: 'A Guide page, and How it works in pictures', link: ['#/guide', 'Open the Guide'],
