@@ -40,6 +40,12 @@ const TEST_WHATSAPP = process.env.TEST_WHATSAPP || '';
 // the profiles (persistent storage, so it survives a redeploy). Until it's first used: off on the live site, on
 // locally. While off, badges are still worked out, for the owner's page.
 const BADGE_SETTINGS = PROFILE_DIR ? path.join(PROFILE_DIR, 'badge-settings.json') : '';
+// Site feedback (the footer's Feedback link): kept next to the profiles, never in the sheet, and read only on the
+// owner's page (#/feedback/inbox, the owner key), so it reaches the site's builder without landing on the Director.
+const FEEDBACK_FILE = PROFILE_DIR ? path.join(PROFILE_DIR, 'feedback.json') : '';
+const readFeedback = () => { try { return JSON.parse(fs.readFileSync(FEEDBACK_FILE, 'utf8')).items || []; } catch { return []; } };
+const writeFeedback = items => { const tmp = `${FEEDBACK_FILE}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify({ items }, null, 1)); fs.renameSync(tmp, FEEDBACK_FILE); };
+const FEEDBACK_KINDS = ['Something’s wrong', 'An idea', 'Other'];
 let badgeSettings = {};
 try { if (BADGE_SETTINGS) badgeSettings = JSON.parse(fs.readFileSync(BADGE_SETTINGS, 'utf8')); } catch { /* not set yet */ }
 const badgesPublic = () => typeof badgeSettings.public === 'boolean' ? badgeSettings.public : process.env.NODE_ENV !== 'production';
@@ -1220,6 +1226,37 @@ const server = http.createServer(async (req, res) => {
         console.error('Join request:', e.message);
         return send(res, 502, { error: "Your details couldn't be saved just now. Please WhatsApp Fin instead." });
       }
+      return send(res, 200, { ok: true });
+    }
+    // Site feedback: anyone can send it (the same hidden bot box as Join); only the owner key reads it.
+    if (url.pathname === '/api/feedback' && req.method === 'POST') {
+      const f = await readJSON(req, 8 * 1024);
+      if (f.website) return send(res, 200, { ok: true });
+      if (!FEEDBACK_FILE) return send(res, 503, { error: "Feedback can't be saved on this site." });
+      if (tooMany(`feedback:${clientIP(req)}`, 5)) return send(res, 429, { error: "That's a few messages from here this hour. Please try again later." });
+      const tidy = (v, max) => String(v ?? '').replace(/\r/g, '').trim().slice(0, max);
+      const item = {
+        id: crypto.randomBytes(6).toString('hex'), at: new Date().toISOString(), status: 'New',
+        kind: FEEDBACK_KINDS.includes(f.kind) ? f.kind : 'Other', message: tidy(f.message, 2000),
+        name: tidy(f.name, 80).replace(/\n/g, ' '), contact: tidy(f.contact, 80).replace(/\n/g, ' '),
+        page: tidy(f.page, 120).replace(/\s/g, ''), device: tidy(f.device, 40).replace(/\n/g, ' '),
+      };
+      if (item.message.length < 3) return send(res, 400, { error: 'Please write a few words about it.' });
+      writeFeedback([...readFeedback(), item].slice(-1000));
+      return send(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/feedback' && req.method === 'GET') {
+      if (!isBadgeOwner(req)) return send(res, 403, { error: 'Wrong key' });
+      return send(res, 200, { items: readFeedback().reverse() });
+    }
+    if (url.pathname === '/api/feedback/status' && req.method === 'POST') {
+      if (!isBadgeOwner(req)) return send(res, 403, { error: 'Wrong key' });
+      const f = await readJSON(req, 1024);
+      if (!['New', 'Done'].includes(f.status)) return send(res, 400, { error: 'Unknown status' });
+      const items = readFeedback(), it = items.find(x => x.id === f.id);
+      if (!it) return send(res, 404, { error: 'Not found' });
+      it.status = f.status;
+      writeFeedback(items);
       return send(res, 200, { ok: true });
     }
     // The admin page's Join requests tab, and its Done / Not for us buttons ({ row, name, status }).

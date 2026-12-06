@@ -120,12 +120,14 @@
     if (!D) return;
     const r = route();
     // The 5-minute refresh mustn't wipe a profile form someone is filling in, nor the Approvals tab's WhatsApp buttons.
-    if (!navigated && (r.page === 'me' || (r.page === 'join' && !r.arg) || (r.page === 'admin' && r.arg === 'approvals')) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
+    if (!navigated && (r.page === 'me' || r.page === 'feedback' || (r.page === 'join' && !r.arg) || (r.page === 'admin' && r.arg === 'approvals')) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
-    const nav = ['rules', 'about', 'credits', 'guide'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', admin: '', checks: '', badges: '' }[r.page] ?? r.page;
+    const nav = ['rules', 'about', 'credits', 'guide', 'feedback'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', admin: '', checks: '', badges: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
     showNavItem();
-    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage };
+    // Feedback says which page it came from (a player's own page without its private code).
+    if (r.page === 'feedback' && navigated && lastRoute && !lastRoute.startsWith('feedback')) feedbackFrom = /^(me|my|admin|badges)\//.test(lastRoute) ? `#/${lastRoute.split('/')[0]}` : `#/${lastRoute.replace(/\/$/, '')}`;
+    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
@@ -995,6 +997,70 @@ To: `)}">Ask for a freeze</a></p></div>`;
         </div>`;
       $('.join-done').scrollIntoView({ block: 'center' });
     });
+  }
+
+  // Site feedback (footer link, foot of the Guide). It goes to the site's builder, not the Ladder Director: saved on
+  // the server and read on #/feedback/inbox with the owner key. The page they came from and phone/PC go with it.
+  let feedbackFrom = '';
+  function feedbackPage(r) {
+    if (r.arg === 'inbox') { feedbackInbox(); return; }
+    const kinds = ['Something’s wrong', 'An idea', 'Other'];
+    const field = (label, input) => `<label class="jf-field"><span>${label}</span>${input}</label>`;
+    main.innerHTML = panel({ kicker: '<a href="#/guide">Guide</a>', title: 'Feedback on the site', cls: 'paper', body: `<div class="join">
+      <form class="join-form fb-form" id="fb-form" novalidate>
+        <p class="fb-lead">Something not working, hard to find or confusing? An idea that would make the site better? This goes to the people who build the site.</p>
+        <div class="fb-kinds" role="radiogroup" aria-label="What it's about">${kinds.map((k, i) => `<label class="fb-kind"><input type="radio" name="kind" value="${esc(k)}"${i ? '' : ' checked'}> ${esc(k)}</label>`).join('')}</div>
+        ${field('Your message', '<textarea name="message" rows="5" maxlength="2000" required placeholder="What happened, or what would help? Which page, if it\'s about one."></textarea>')}
+        ${field('Name <span class="muted">(optional)</span>', `<input name="name" autocomplete="name" maxlength="80" value="${me && P(me).name ? esc(P(me).name) : ''}">`)}
+        ${field('Phone or email, if you\'d like a reply <span class="muted">(optional)</span>', '<input name="contact" maxlength="80">')}
+        <label class="jf-hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+        <button class="btn join-send" type="submit">Send feedback</button>
+        <p class="join-problem" id="fb-problem" role="alert"></p>
+      </form></div>` });
+    const form = $('#fb-form'), problem = $('#fb-problem'), btn = form.querySelector('.join-send');
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = Object.fromEntries(new FormData(form));
+      if (f.message.trim().length < 3) { problem.textContent = 'Please write a few words about it.'; form.message.focus(); return; }
+      f.page = feedbackFrom;
+      f.device = `${matchMedia('(max-width: 720px)').matches ? 'Phone' : 'PC'}, ${innerWidth}px wide`;
+      btn.disabled = true; btn.textContent = 'Sending…'; problem.textContent = '';
+      const res = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) }).catch(() => null);
+      const body = res ? await res.json().catch(() => ({})) : {};
+      if (!res || !res.ok) { btn.disabled = false; btn.textContent = 'Send feedback'; problem.textContent = body.error || "It couldn't be sent. Check your connection and try again."; return; }
+      $('.join').innerHTML = `<div class="join-done"><p class="join-tick" aria-hidden="true">✓</p><p class="join-k">Thanks, we've got it</p><p>Every message is read.${f.contact.trim() ? ' We\'ll get back to you if it needs a reply.' : ''}</p><p><a href="${feedbackFrom || '#/'}">Back to where you were</a></p></div>`;
+    });
+  }
+  // The owner's inbox: newest first, with Done / Not done. The same key as the owner's other private page.
+  async function feedbackInbox() {
+    const saved = (() => { try { return sessionStorage.getItem('badges-key') || ''; } catch { return ''; } })();
+    main.innerHTML = panel({ kicker: 'Private', title: 'Site feedback', body: `<form class="keyform" id="fb-keyform"><label>Key <input type="password" id="fb-key" value="${esc(saved)}" autocomplete="current-password"></label> <button class="btn" type="submit">Show</button></form><div id="fb-list"></div>` });
+    const show = async k => {
+      const out = $('#fb-list');
+      out.innerHTML = '<p class="empty">Loading…</p>';
+      const res = await fetch('/api/feedback', { headers: { 'x-badges-key': k } });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) { out.innerHTML = `<p class="empty">${esc(body.error || 'Not available')}</p>`; return; }
+      try { sessionStorage.setItem('badges-key', k); } catch { /* fine */ }
+      $('#fb-keyform').hidden = true;
+      const items = body.items || [];
+      const when = iso => new Date(iso).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+      out.innerHTML = items.length ? `<p class="muted">${items.filter(x => x.status === 'New').length} new of ${items.length}.</p><ul class="fb-list">${items.map(x => `<li class="fb-item${x.status === 'Done' ? ' done' : ''}">
+          <div class="fb-top"><span class="chip">${esc(x.kind)}</span> <b>${esc(x.name || 'No name')}</b>${x.contact ? ` · ${esc(x.contact)}` : ''} <span class="muted small">${esc(when(x.at))}</span></div>
+          <p class="fb-msg">${esc(x.message)}</p>
+          <p class="small muted">${x.page ? `From <a href="${esc(x.page)}">${esc(x.page)}</a> · ` : ''}${esc(x.device || '')}</p>
+          <button type="button" class="btn ghost small-btn" data-fb="${esc(x.id)}" data-to="${x.status === 'Done' ? 'New' : 'Done'}">${x.status === 'Done' ? 'Mark as new' : 'Done'}</button>
+        </li>`).join('')}</ul>` : '<p class="empty">No feedback yet.</p>';
+      out.onclick = async e => {
+        const b = e.target.closest('[data-fb]');
+        if (!b) return;
+        b.disabled = true;
+        const r2 = await fetch('/api/feedback/status', { method: 'POST', headers: { 'x-badges-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.fb, status: b.dataset.to }) });
+        if (r2.ok) show(k); else b.disabled = false;
+      };
+    };
+    $('#fb-keyform').addEventListener('submit', e => { e.preventDefault(); show($('#fb-key').value.trim()); });
+    if (saved) show(saved);
   }
 
   function staticPage(r) {

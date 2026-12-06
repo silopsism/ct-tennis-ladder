@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'A Feedback link for the site', link: ['#/feedback', 'Open Feedback'],
+    text: 'The footer now ends with Feedback, and the Guide has a line at the bottom for it too. Players can say something isn’t working or suggest an idea in a short form. It goes to David, who builds the site, not to you, so site problems don’t land in your WhatsApps.' },
   { date: '2026-12-06', title: 'Freeze banner: just the reason and the date',
     text: 'A frozen player’s profile now says only the freeze and its end date, like “❄ TSA tournament until Sat, 19 Dec.”, without the line about who can challenge whom. Injury and illness freezes still add that breaks over 2 weeks cost places.' },
   { date: '2026-12-06', title: 'Online challenges: no dead ends', link: ['#/admin/approvals', 'Open Approvals'],

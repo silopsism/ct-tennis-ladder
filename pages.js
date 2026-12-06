@@ -514,7 +514,8 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
         <span class="g-desc">Premier League to Division 3 singles players, and strong Division 4 and 5 players. R250 for six months if you're not a Claremont member.</span>
         <span class="g-go">Joining in full</span>
       </a>
-    </div>`;
+    </div>
+    <p class="g-fb">Something not working, or an idea for the site? <a href="#/feedback">Send feedback</a></p>`;
 
   const ICONS = {
     climb: '<svg viewBox="0 0 24 24"><path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 14.5V9.5m-2.2 2.2L12 9.5l2.2 2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',

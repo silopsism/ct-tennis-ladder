@@ -902,6 +902,16 @@ details[open] .bn-more::after { transform: translateY(0) rotate(-135deg); }
 .jf-field span { display: block; margin-bottom: 5px; font: 600 13px/1.2 var(--font); color: var(--muted); }
 .jf-field input, .jf-field textarea { display: block; width: 100%; box-sizing: border-box; font: 400 15px/1.4 var(--font); padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
 .jf-field textarea { resize: vertical; }
+/* Site feedback (#/feedback) and the owner's inbox (#/feedback/inbox). */
+.fb-lead { margin: 0; color: var(--muted); }
+.fb-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+.fb-kind { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; cursor: pointer; }
+.fb-kind:has(input:checked) { border-color: var(--ball); background: color-mix(in srgb, var(--ball) 14%, transparent); }
+.g-fb { margin: 18px 0 0; font-size: 14px; color: var(--muted); text-align: center; }
+.fb-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.fb-item { padding: 14px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
+.fb-item.done { opacity: .6; }
+.fb-msg { margin: 8px 0; white-space: pre-wrap; }
 .jf-field input::placeholder, .jf-field textarea::placeholder { color: var(--faint); }
 .jf-field input:focus, .jf-field textarea:focus { outline: none; border-color: var(--ball); box-shadow: 0 0 0 3px rgb(217 230 74 / .15); }
 .btn.join-send { justify-self: stretch; padding: 12px 28px; font-size: 15px; border-radius: 999px; }
