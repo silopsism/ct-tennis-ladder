@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'Activate your profile button on the ladder', link: ['#/', 'Open the ladder'],
+    text: 'A player who has picked himself on the ladder but hasn’t opened his personal link on that phone now sees an Activate your profile button where Your ladder page would be. It opens a WhatsApp to you asking for his link; send it from Admin → Profiles.' },
   { date: '2026-12-06', title: 'Challenge straight from the ladder', link: ['#/', 'Open the ladder'],
     text: 'Once online challenges are on, a player who has opened his link on his phone can tap the tennis ball next to anyone he can challenge on the ladder: it opens his own page with the challenge form for that player ready to fill in. Without his link on that phone, the ball still opens the player’s profile.' },
   { date: '2026-12-06', title: 'Online challenges: you approve each match and result', link: ['#/admin/approvals', 'Open Approvals'],

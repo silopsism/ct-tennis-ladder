@@ -274,7 +274,8 @@
     main.innerHTML = ribbon + panel({
       title: 'The Ladder',
       cls: 'board-ladder',
-      tools: `<div class="me-row">${mePicker()}${myBit ? `<p class="me-note">${myBit}</p>` : ''}${myPage() ? `<p class="me-note"><a class="btn small-btn" href="${myPage()}">Your ladder page</a></p>` : ''}</div>
+      tools: `<div class="me-row">${mePicker()}${myBit ? `<p class="me-note">${myBit}</p>` : ''}${myPage() ? `<p class="me-note"><a class="btn small-btn" href="${myPage()}">Your ladder page</a></p>`
+        : me && P(me) ? `<p class="me-note"><a class="btn small-btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, it's ${P(me).name.replace(/\.$/, '')}. I'd like to activate my ladder profile. Please could you send me my link?`)}">Activate your profile</a></p>` : ''}</div>
         <div class="seg" role="group" aria-label="Ladder view"><button type="button" data-view="detail" class="${view === 'detail' ? 'on' : ''}">Detailed</button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">Full list</button></div>`,
       body: notice + (!D.ladder.length ? '' : view === 'list'
         ? `<ol class="ladder-list">${items}</ol>`
