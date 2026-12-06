@@ -438,5 +438,132 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
       <p class="muted">Thanks to everyone who plays, reports their scores on time and keeps it friendly.</p>
     </article>`;
 
-  return { about, rules, howItWorks, join, credits, fromSheet, wa, phone, first };
+  // ---------- the Guide: everything in short, each part one tap from its full version ----------
+  // The short versions are the site's own summaries of the Director's pages, not his words: the full pages are.
+  const range = s => s.challengeRange || 4;
+  const guide = s => `
+    <section class="g-quick">
+      <h3 class="g-h">Quick start</h3>
+      <ol class="g-steps">
+        <li><span><b>Challenge anyone up to ${range(s)} places above you.</b></span></li>
+        <li><span><b>Win and you take his place.</b> Everyone in between drops one.</span></li>
+        <li><span><b>Best of three sets,</b> usually at ${esc(s.homeClub || 'Claremont')}.</span></li>
+        <li><span><b>Agree a time with him,</b> then tell ${esc(first(s))} so it goes on Fixtures.</span></li>
+        <li><span><b>Both send ${esc(first(s))} the score.</b> The ladder moves.</span></li>
+      </ol>
+    </section>
+    <div class="g-cards">
+      <a class="g-card" href="#/rules/how-it-works">
+        <span class="g-icon" aria-hidden="true">${ICONS.climb}</span>
+        <span class="g-title">How it works</span>
+        <span class="g-desc">Challenge up, take his place, defend yours. Setting up a match and booking a court, in pictures.</span>
+        <span class="g-go">See how it works</span>
+      </a>
+      <a class="g-card" href="#/rules">
+        <span class="g-icon" aria-hidden="true">${ICONS.book}</span>
+        <span class="g-title">Rules</span>
+        <span class="g-desc">Challenges, the 10-day window, rain, freezes, forfeits and which outside matches count. ${esc(first(s))}'s official rules.</span>
+        <span class="g-go">Rules in full</span>
+      </a>
+      <a class="g-card" href="#/about">
+        <span class="g-icon" aria-hidden="true">${ICONS.heart}</span>
+        <span class="g-title">About</span>
+        <span class="g-desc">Why a year-round singles ladder: more real matches between league seasons, across every club, for players at every level.</span>
+        <span class="g-go">About in full</span>
+      </a>
+      <a class="g-card" href="#/join/more">
+        <span class="g-icon" aria-hidden="true">${ICONS.racket}</span>
+        <span class="g-title">Joining</span>
+        <span class="g-desc">Premier League to Division 3 singles players, and strong Division 4 and 5 players. R250 for six months if you're not a Claremont member.</span>
+        <span class="g-go">Joining in full</span>
+      </a>
+    </div>`;
+
+  const ICONS = {
+    climb: '<svg viewBox="0 0 24 24"><path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 14.5V9.5m-2.2 2.2L12 9.5l2.2 2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    book: '<svg viewBox="0 0 24 24"><path d="M5 4.5h9.5a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8.5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    heart: '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    racket: '<svg viewBox="0 0 24 24"><ellipse cx="10" cy="9" rx="5.5" ry="6.5" transform="rotate(-35 10 9)" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13.6 13.6L20 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="18.5" cy="5.5" r="2" fill="currentColor"/></svg>',
+    msg: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.2" fill="currentColor"/></svg>',
+    cal: '<svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    score: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 5v14M7 10v4M16 10h1.5v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  };
+
+  // How it works, drawn: the climb (animated in app.js), the match, setting one up, and who books the court.
+  const person = (cls, label) => `<span class="bk-p ${cls}" aria-hidden="true"></span>`;
+  const howPictures = s => {
+    const r = Math.min(range(s), 4), fin = esc(first(s)), home = esc(s.homeClub || 'Claremont');
+    const names = ['Sam', 'Lee', 'Max', 'Ben', 'You', 'Tom']; // #5 to #10
+    return `
+    <section class="hw">
+      <h3 class="g-h">Climbing the ladder</h3>
+      <div class="climb" id="climb" data-range="${r}">
+        <div class="climb-board">
+          <ol class="climb-ranks" aria-hidden="true">${names.map((_, i) => `<li>#${i + 5}</li>`).join('')}</ol>
+          <div class="climb-names" aria-hidden="true">${names.map((n, i) => `<span class="cl-n${n === 'You' ? ' cl-you' : ''}" data-at="${i}">${n}</span>`).join('')}</div>
+          <span class="climb-bracket" aria-hidden="true"><span>in range</span></span>
+        </div>
+        <div class="climb-side">
+          <ol class="climb-caps">
+            <li>You're #9. You can challenge anyone up to ${r} places above you: #${9 - r} to #8.</li>
+            <li>You challenge Lee at #6, and you play the match.</li>
+            <li>You win: you take #6. Lee, Max and Ben each drop one place. Tom stays at #10.</li>
+            <li>If Lee wins, nothing moves: he's defended his place. Defending is how you stay up.</li>
+          </ol>
+          <div class="climb-dots" role="group" aria-label="Steps">${[1, 2, 3, 4].map(n => `<button type="button" data-go="${n - 1}" aria-label="Step ${n}">${n}</button>`).join('')}</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="hw">
+      <h3 class="g-h">The match</h3>
+      <div class="fmt">
+        <div class="fmt-board" aria-label="An example score: 6–4, 3–6, and a 10–7 tiebreak for the 3rd set">
+          <div class="fmt-row fmt-head"><span></span><span>Set 1</span><span>Set 2</span><span>3rd set</span></div>
+          <div class="fmt-row w"><span>You</span><b>6</b><span>3</span><b>10</b></div>
+          <div class="fmt-row"><span>Lee</span><span>4</span><b>6</b><span>7</span></div>
+        </div>
+        <ul class="fmt-notes">
+          <li><b>Best of three sets,</b> normal scoring.</li>
+          <li><b>6–6 in a set?</b> A tiebreak to 7.</li>
+          <li><b>The 3rd set</b> is a full set, unless you both agree before you start to play a <b>4-game short set</b> or a <b>10-point tiebreak</b>.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="hw">
+      <h3 class="g-h">Setting up a match</h3>
+      <ol class="tl">
+        <li><span class="tl-i">${ICONS.msg}</span><b>Message him</b><span>The challenger gets in touch. Visitors: ask ${fin} for his number.</span></li>
+        <li><span class="tl-i">${ICONS.pin}</span><b>Pick a venue</b><span>${home} is home. Anywhere else, you settle that club's fees.</span></li>
+        <li><span class="tl-i">${ICONS.cal}</span><b>Tell ${fin}</b><span>Date, time, venue and the 3rd-set format, so it goes on Fixtures.</span></li>
+        <li><span class="tl-i">${ICONS.score}</span><b>Play, then report</b><span>Both players send ${fin} the score.</span></li>
+      </ol>
+    </section>
+
+    <section class="hw">
+      <h3 class="g-h">Who books the court at ${home}</h3>
+      <div class="bk">
+        <div class="bk-c"><span class="bk-ps">${person('v')}${person('v')}</span><b>Two visitors</b><span>${fin} books it for you.</span></div>
+        <div class="bk-c"><span class="bk-ps">${person('m')}${person('v')}</span><b>A member and a visitor</b><span>The member books it and sends ${fin} the booking.</span></div>
+        <div class="bk-c"><span class="bk-ps">${person('m')}${person('m')}</span><b>Two members</b><span>You book it and share the booking with ${fin}.</span></div>
+      </div>
+      <p class="bk-key"><span class="bk-p m"></span> member <span class="bk-p v"></span> visitor</p>
+    </section>
+
+    <p class="g-more"><a class="btn ghost" href="#/rules/how-it-works/full">How it works in full</a> <a class="btn ghost" href="#/rules">Rules in full</a></p>`;
+  };
+
+  // The Rules page opens with the numbers people ask about most; the rules themselves follow, section by section.
+  const rulesGlance = s => `
+    <div class="glance">
+      <div><b>${range(s)} places</b><span>the furthest up you can challenge</span></div>
+      <div><b>${s.matchWindowDays || 10} days</b><span>to play a challenge once it's made</span></div>
+      <div><b>1 a week</b><span>challenges you can make</span></div>
+      <div><b>7 days</b><span>to replay a match that's rained out</span></div>
+      <div><b>New tin</b><span>each player brings one; the winner keeps the spare</span></div>
+    </div>`;
+
+  return { about, rules, howItWorks, join, credits, fromSheet, wa, phone, first, guide, howPictures, rulesGlance };
 })();

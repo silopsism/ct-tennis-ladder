@@ -117,10 +117,10 @@
     // The 5-minute refresh mustn't wipe a profile form someone is filling in.
     if (!navigated && (r.page === 'me' || (r.page === 'join' && !r.arg)) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
-    const nav = r.page === 'rules' && r.arg === 'how-it-works' ? 'how' : { p: 'ladder', admin: '', checks: '', badges: '' }[r.page] ?? r.page;
+    const nav = ['rules', 'about', 'credits', 'guide'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', admin: '', checks: '', badges: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
     showNavItem();
-    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage };
+    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
@@ -134,7 +134,7 @@
     if (ex) main.insertAdjacentHTML('afterbegin', `<p class="example-note"><b>Example results, not real ones.</b> Until the first ladder match is lined up, these fixtures, results and stats are made up, to show how the site will work. They'll be cleared when the ladder starts. The <a href="#/">ladder</a> itself is the real one.</p>`);
     const key = `${r.page}/${r.arg}`;
     if (navigated && key !== lastRoute) {
-      if (r.page === 'rules' && r.arg) document.getElementById(r.arg)?.scrollIntoView({ behavior: 'smooth' });
+      if (r.page === 'rules' && r.arg && r.arg !== 'how-it-works') openSection(r.arg, true);
       else if (lastRoute) window.scrollTo({ top: Math.min(window.scrollY, document.querySelector('.nav').offsetTop) });
     }
     lastRoute = key;
@@ -970,8 +970,10 @@ To: `)}">Ask for a freeze</a></p></div>`;
 
   function staticPage(r) {
     const short = r.page === 'rules' && r.arg === 'how-it-works';
-    // A small line above the heading only where it adds something the heading doesn't say.
-    const titles = { rules: short ? ['The rules, short version', 'How it works'] : ['', 'Rules'], about: ['', 'About'], join: ['Men\'s singles, all clubs', 'Join the ladder'], credits: ['', 'Credits'] };
+    if (short && r.arg2 !== 'full') { howPage(); return; }
+    // Every page of the Guide says so above its heading, as a way back to it.
+    const toGuide = '<a href="#/guide">Guide</a>';
+    const titles = { rules: short ? [toGuide, 'How it works, in full'] : [toGuide, 'Rules'], about: [toGuide, 'About'], join: [r.arg ? toGuide : 'Men\'s singles, all clubs', 'Join the ladder'], credits: [toGuide, 'Credits'] };
     let [kicker, title] = titles[r.page];
     const tools = ''; // How it works and Rules each have their own menu item now
     // About, Join and How it works come from the Director's tabs in the sheet when they're there.
@@ -980,17 +982,94 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const own = D.pages && D.pages[key];
     if (own) {
       const pg = window.Pages.fromSheet(key, own, D.settings);
-      kicker = { about: 'About', join: 'Join the ladder', how: 'How it works' }[key];
-      if (!pg.title || pg.title.toLowerCase() === kicker.toLowerCase()) kicker = ''; // don't say it twice
-      main.innerHTML = panel({ kicker, title: esc(pg.title || title), tools, cls: 'paper', body: pg.body });
+      main.innerHTML = panel({ kicker: toGuide, title: esc(pg.title || title), tools, cls: 'paper', body: pg.body });
+      sectionise(main.querySelector('.prose'));
       if (r.page === 'rules' && !short) addAskBox();
       return;
     }
     // The full rules: from the Director's doc when the server has read it, else the built-in copy.
     const doc = r.page === 'rules' && !short ? docRules() : null;
     if (doc === undefined) { main.innerHTML = panel({ kicker, title, tools, cls: 'paper', body: '<p class="empty">Loading the rules…</p>' }); return; }
-    main.innerHTML = panel({ kicker, title, tools, cls: 'paper', body: window.Pages[short ? 'howItWorks' : r.page](D.settings, doc) });
-    if (r.page === 'rules' && !short) addAskBox(); // the Rules page only, not How it works
+    const glance = r.page === 'rules' && !short ? window.Pages.rulesGlance(D.settings) : '';
+    main.innerHTML = panel({ kicker, title, tools, cls: 'paper', body: glance + window.Pages[short ? 'howItWorks' : r.page](D.settings, doc) });
+    sectionise(main.querySelector('.prose'));
+    if (r.page === 'rules' && !short) { addAskBox(); const d = r.arg && document.getElementById(r.arg)?.closest('details'); if (d) d.open = true; } // the Rules page only, not How it works
+  }
+
+  // ---------- the Guide ----------
+  // One page with everything in short (#/guide), each part one tap from its full version.
+  function guidePage() {
+    main.innerHTML = panel({ kicker: 'Everything in two minutes', title: 'Guide', body: window.Pages.guide(D.settings) });
+  }
+  function howPage() {
+    main.innerHTML = panel({ kicker: '<a href="#/guide">Guide</a>', title: 'How it works', body: window.Pages.howPictures(D.settings) });
+    climb($('#climb'));
+  }
+  // The climb, step by step: who's in range, the challenge, the win (the names slide), and a defended place.
+  // It plays by itself (not for anyone who has asked for less motion); the numbered buttons pick a step.
+  function climb(box) {
+    if (!box) return;
+    const r = +box.dataset.range, names = [...box.querySelectorAll('.cl-n')], caps = [...box.querySelectorAll('.climb-caps li')], dots = [...box.querySelectorAll('[data-go]')];
+    const ROW = 44, bracket = box.querySelector('.climb-bracket');
+    // Where each name (0 Sam … 5 Tom) sits at each step: after the win, You (4) takes #6 and Lee, Max, Ben drop one.
+    const order = [[0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5], [0, 2, 3, 4, 1, 5], [0, 1, 2, 3, 4, 5]];
+    let step = 0, timer = null;
+    const show = n => {
+      step = n;
+      names.forEach((el, i) => {
+        el.style.transform = `translateY(${order[n][i] * ROW}px)`;
+        el.classList.toggle('target', i === 1 && n >= 1);
+        el.classList.toggle('vs', i === 4 && n === 1);
+        el.classList.toggle('won', (i === 4 && n === 2) || (i === 1 && n === 3));
+        el.classList.toggle('down', [1, 2, 3].includes(i) && n === 2);
+      });
+      bracket.style.transform = `translateY(${(4 - r) * ROW}px)`; bracket.style.height = `${r * ROW}px`;
+      bracket.classList.toggle('on', n === 0);
+      caps.forEach((c, i) => c.classList.toggle('on', i === n));
+      dots.forEach((d, i) => d.setAttribute('aria-pressed', String(i === n)));
+    };
+    show(0);
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const tick = () => { if (!document.contains(box)) { clearInterval(timer); return; } show((step + 1) % 4); };
+    if (!still) timer = setInterval(tick, 3600);
+    box.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { clearInterval(timer); show(+b.dataset.go); } });
+  }
+  // A long page in folds: each heading opens its own section, showing its first line until it's opened. The
+  // Director's pages and the rules all fold the same way; "Open all" is there for reading straight through.
+  function sectionise(art) {
+    if (!art) return;
+    let cur = null;
+    for (const el of [...art.children]) {
+      if (el.tagName === 'H3') {
+        cur = document.createElement('details'); cur.className = 'sec';
+        const sum = document.createElement('summary');
+        el.replaceWith(cur); sum.appendChild(el); cur.appendChild(sum);
+      } else if (cur) cur.appendChild(el);
+    }
+    const secs = [...art.querySelectorAll(':scope > details.sec')];
+    if (secs.length < 2) { secs.forEach(d => { d.open = true; }); return; }
+    for (const d of secs) {
+      const first = [...d.children].find(x => x.tagName !== 'SUMMARY');
+      const text = first ? first.textContent.replace(/\s+/g, ' ').trim() : '';
+      if (!text) continue;
+      const cut = text.length > 120 ? `${text.slice(0, 120).replace(/\s+\S*$/, '')}…` : text;
+      d.querySelector('summary').insertAdjacentHTML('beforeend', `<span class="sec-peek">${esc(cut)}</span>`);
+    }
+    const bar = document.createElement('p'); bar.className = 'sec-all';
+    bar.innerHTML = '<button type="button" class="linkish">Open all</button>';
+    secs[0].before(bar);
+    bar.firstChild.addEventListener('click', () => {
+      const open = !secs.every(d => d.open);
+      secs.forEach(d => { d.open = open; });
+      bar.firstChild.textContent = open ? 'Close all' : 'Open all';
+    });
+  }
+  // Open the section holding an id (a rules link like #/rules/seeding), and bring it into view.
+  function openSection(id, smooth) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const d = el.closest('details'); if (d) d.open = true;
+    el.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' });
   }
 
   // ---------- ask about the rules ----------
