@@ -791,6 +791,10 @@ details[open] .bn-more::after { transform: translateY(0) rotate(-135deg); }
 .pl-why li::before { content: ''; position: absolute; left: 3px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--ball); box-shadow: 0 0 0 1px #8e9c14; }
 .pl-offered li { padding: 2px 0; }
 .pl-booked { font-size: 15px; }
+.pl-when { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 8px 0 4px; }
+.pl-when .pl-booked { margin: 0; }
+.pl-fmt { display: block; font-size: 13px; color: var(--muted); }
+.pl-next { margin: 6px 0 0; }
 .pl-sub { font: 700 14px/1.2 var(--font); margin: 12px 0 4px; }
 .pl-form { margin: 8px 0 0; }
 .pl-slot { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 10px; margin: 0 0 8px; }

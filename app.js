@@ -185,7 +185,7 @@
     const opp = P(f.challenger === me ? f.defender : f.challenger).name;
     const what = !arranging(f) ? `Match lined up v ${opp}${f.matchDate ? `, ${shortDate(f.matchDate)}` : ''}`
       : f.status === 'finalising' ? `Finalising your match v ${opp}` : f.challenger === me ? `You've challenged ${opp}: waiting for a reply` : `${opp} has challenged you`;
-    return `<a class="me-cal${arranging(f) ? ' arranging' : ''}" href="#/fixtures" title="${esc(what)}" aria-label="${esc(what)}. See fixtures">${CAL_ICON}</a>`;
+    return `<a class="me-cal${arranging(f) ? ' arranging' : ''}" href="#/fixtures" title="${esc(what)}" aria-label="${esc(what.replace(/\.$/, ''))}. See fixtures">${CAL_ICON}</a>`;
   }
   document.addEventListener('change', e => {
     if (e.target.matches('[data-me]')) { me = e.target.value; store.set('ladder-me', me); render(false); }
@@ -2028,6 +2028,13 @@ To: `)}">Ask for a freeze</a></p></div>`;
     </form>`;
   }
 
+  // A match's day, time and venue in one line, the 3rd set under it, and (for one still to come) Add to calendar on the right.
+  function whenLine(c, opp, play, cal = true) {
+    const when = c.matchDate ? `<b>${fmtDate(c.matchDate)}</b>${c.time ? ` · ${esc(niceTime(c.time))}` : ''}` : 'Date to be arranged';
+    const ics = cal && c.matchDate && c.matchDate >= play.today ? icsLink(c, opp) : '';
+    return `<div class="pl-when"><p class="pl-booked">${when}${c.venue ? ` · ${esc(c.venue)}` : ''}${c.format ? `<span class="pl-fmt">3rd set: ${thirdSet(c)}</span>` : ''}</p>${ics}</div>`;
+  }
+
   // One of the player's challenges, with what happens next.
   const KIND = { league: 'League', tsa: 'TSA', clubchamps: 'Club Champs', clubladder: 'Club ladder' };
   function playCard(c, play) {
@@ -2041,8 +2048,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const btn = (act, label, ghost) => `<button type="button" class="btn${ghost ? ' ghost' : ''} small-btn" data-pl="${act}" data-id="${esc(c.id)}">${label}</button>`;
     let body = '';
     if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && c.report)) {
-      body += `<p class="pl-booked">${c.matchDate ? `<b>${fmtDate(c.matchDate)}</b>${c.time ? ` at ${esc(niceTime(c.time))}` : ''}` : 'Date to be arranged'}${c.venue ? `, ${esc(c.venue)}` : ''}${c.format ? `<br><span class="small muted">3rd set: ${thirdSet(c)}</span>` : ''}</p>`;
-      if (c.matchDate && c.matchDate >= play.today) body += `<p class="btns">${icsLink(c, opp)}</p>`;
+      body += whenLine(c, opp, play);
       const rp = c.report;
       if (rp && rp.agreed) {
         body += `<p>Result agreed: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).</p><p class="small muted">${c.test ? `Waiting for ${esc(first())} to approve it.` : `Waiting for ${esc(first())} to approve it. The ladder updates then.`}</p>`;
@@ -2059,12 +2065,12 @@ To: `)}">Ask for a freeze</a></p></div>`;
       } else {
         // From an hour before the start (from the start of the day when the sheet has no time).
         const [day, at] = c.resultFrom.split('T');
-        body += `<p class="small muted">From ${at === '00:00' ? '' : `${at} on `}${fmtDate(day)}, either of you enters the result here and the other confirms it.</p>`;
+        const from = day === c.matchDate ? (at === '00:00' ? 'on the day' : `from ${at} on the day`) : `from ${at === '00:00' ? '' : `${at} on `}${fmtDate(day)}`;
+        body += `<p class="small muted pl-next">Enter the result here ${from}. ${on} confirms it, then ${esc(first())} approves it.</p>`;
       }
-      if (c.resultOnly && play.mode === 'test') body += '<p class="small muted">A real ladder match, not a test: its result counts.</p>';
     } else if (c.status === 'approval') {
-      body += `<p class="pl-booked"><b>${fmtDate(c.matchDate)}</b>${c.time ? ` at ${esc(niceTime(c.time))}` : ''}${c.venue ? `, ${esc(c.venue)}` : ''}${c.format ? `<br><span class="small muted">3rd set: ${thirdSet(c)}</span>` : ''}</p>
-        <p class="small muted">You've both agreed this time. ${esc(first())} approves it next${/claremont/i.test(c.venue || '') ? ' and books the court' : ''}, then it's confirmed.</p>`;
+      body += `${whenLine(c, opp, play, false)}
+        <p class="small muted pl-next">You've both agreed this time. ${esc(first())} approves it next${/claremont/i.test(c.venue || '') ? ' and books the court' : ''}, then it's confirmed.</p>`;
       if (c.you === 'challenger') body += `<p class="pl-withdraw">${btn('withdraw', 'Withdraw this challenge', true)}</p>`;
     } else {
       const of = c.offers;
@@ -2116,13 +2122,13 @@ To: `)}">Ask for a freeze</a></p></div>`;
       body: `${test ? `<div class="banner new"><b>Testing online challenges.</b> For now only ${testers.length ? `${testers.join(', ')} and you` : 'you'} can use this. Test challenges go into the Fixtures tab as Type “Test”: they don't count, and the rest of the site ignores them.</div>` : ''}
         ${flash ? `<div class="pl-flash" role="status"><p>${esc(String(flash.said || '').replace(/\.\./g, '.'))}</p>${flash.whatsapp ? `<p class="btns"><a class="btn small-btn" target="_blank" rel="noopener" href="${esc(flash.whatsapp)}">Tell ${esc(flash.to || 'them')} on WhatsApp</a>${flash.also && flash.also.whatsapp ? ` <a class="btn ghost small-btn" target="_blank" rel="noopener" href="${esc(flash.also.whatsapp)}">Tell ${esc(flash.also.to || 'them')} on WhatsApp</a>` : ''}</p>` : ''}</div>` : ''}
         ${!play.canWrite ? '<div class="banner frozen">The site can’t write to the ladder sheet just now, so nothing here can be saved.</div>' : ''}
-        <h3 class="sub">Your matches</h3>
-        ${mine.length ? `<ul class="pl-list">${mine.map(c => playCard(c, play)).join('')}</ul>` : `<p class="empty">${off ? `No matches scheduled. Once ${esc(first())} has one of yours in the fixtures, you'll enter its result here.` : test ? 'No test challenges open.' : 'Nothing lined up.'}</p>`}
         ${off ? '' : `<h3 class="sub">Suggested challenges</h3>
         ${sugg.length ? `<p class="small muted">${test ? 'A preview of who the site would suggest to you, with your own limits set aside. While testing you can only challenge the testers below.' : sugg.every(x => x.opens) ? 'Nobody you can challenge today. These are the first you can, and when.' : sugg.some(x => x.opens) ? 'Players you can challenge today, best first, then the next you can, and when.' : 'Players you can challenge today, best first.'}</p><ul class="pl-list">${sugg.map(suggCard).join('')}</ul>`
           : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}`}
         ${test ? `<h3 class="sub">Test a challenge</h3>${play.testers.length ? `<ul class="pl-testers">${play.testers.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank || '–'}</span> ${chBtn(k, 'Test challenge')}</li>`).join('')}</ul>` : '<p class="empty">Nobody else is testing yet.</p>'}` : ''}
         ${all.length > sugg.filter(x => !x.opens).length ? `<details class="pl-more"><summary>Everyone you can challenge (${all.length})</summary><ul class="pl-testers">${all.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank}</span> ${chBtn(k)}</li>`).join('')}</ul></details>` : ''}
+        <h3 class="sub">Your matches</h3>
+        ${mine.length ? `<ul class="pl-list">${mine.map(c => playCard(c, play)).join('')}</ul>` : `<p class="empty">${off ? `No matches scheduled. Once ${esc(first())} has one of yours in the fixtures, you'll enter its result here.` : test ? 'No test challenges open.' : 'Nothing lined up.'}</p>`}
         <p class="pf-error" id="pl-error" hidden></p>`,
     });
     // An error shows under the button that caused it (else at the bottom), so it's seen where the player is looking.
