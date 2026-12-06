@@ -683,7 +683,7 @@
       m.type === 'forfeit' ? 'Won by forfeit' : '',
       ...(read ? read.notes : []),
       !read && m.type !== 'forfeit' && m.score ? esc(m.score) : '',
-      m.drawn ? 'No result · play stopped, nobody moves' : !m.counts ? `${esc(m.label)} · doesn't count` : m.type !== 'challenge' && m.type !== 'forfeit' ? esc(matchWhat(m)) : '',
+      m.drawn ? 'No result – match to be continued' : !m.counts ? `${esc(m.label)} · doesn't count` : m.type !== 'challenge' && m.type !== 'forfeit' ? esc(matchWhat(m)) : '',
     ].filter(Boolean).join(' · ');
     return `<li class="bn rb${m.counts || m.drawn ? '' : ' nc'}${m.moved ? ' up' : ''}${title ? ' tm' : ''}">
       <div class="sb" style="--sets:${sets.length || (m.type === 'forfeit' ? 1 : 0)}">${row('w')}${row('l')}</div>
