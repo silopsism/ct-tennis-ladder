@@ -106,7 +106,7 @@ window.Pages = (() => {
         <li>Beat them and you take their place; everyone in between moves down one.</li>
         <li>Matches are best of three sets, played within ${s.matchWindowDays} days of the challenge, usually at Claremont.</li>
         <li>Results from the Cape Town Singles League, TSA tournaments, club champs and club ladders count too when both players are on the ladder.</li>
-        <li>Going on holiday, injured or playing a tournament? ${first(s)} can freeze your spot.</li>
+        <li>Going on holiday, injured or playing a tournament? The Ladder Director can freeze your spot.</li>
       </ul>
       <h3>Who runs it</h3>
       <p>The ladder is run by ${s.director}, the Ladder Director, who seeds new players, approves freezes and settles disputes. It's hosted by <a href="https://claremonttennis.co.za/" target="_blank" rel="noopener">Claremont Tennis Club</a>, which also runs Sunday Singles.</p>
@@ -147,14 +147,14 @@ window.Pages = (() => {
       <h3 id="venue">4. Venue and visitor fees</h3>
       <ul>
         <li><b>Claremont Tennis Club</b> is the home venue. Play any day, at any agreed time.</li>
-        <li><b>Visitor pass, R250 for six months:</b> covers court fees for ladder matches at Claremont for non-members. Claremont members pay nothing. The pass must be paid before you play, with proof of payment sent to ${first(s)}.${bank}</li>
+        <li><b>Visitor pass, R250 for six months:</b> covers court fees for ladder matches at Claremont for non-members. Claremont members pay nothing. The pass must be paid before you play, with proof of payment sent to the Ladder Director.${bank}</li>
         <li>Another venue is fine if <i>both</i> players agree, but the visitor there pays that club's fees. Proposing another venue isn't a "reasonable option" for walkover purposes. Once agreed, though, a no-show there is a walkover.</li>
         <li><b>Floodlights</b> aren't covered by the pass. Daylight play is advised. Lights you both agree to are split 50/50, and nobody can be forced to pay for them. Turning down a night slot because of the lights isn't refusing a reasonable time, as long as you offer daylight or weekend options.</li>
       </ul>
 
       <h3 id="scheduling">5. Scheduling</h3>
       <ul>
-        <li><b>${s.matchWindowDays}-day window:</b> play within ${s.matchWindowDays} days of the challenge. Confirm the date and time with ${first(s)} beforehand and send him the score afterwards.</li>
+        <li><b>${s.matchWindowDays}-day window:</b> play within ${s.matchWindowDays} days of the challenge. Confirm the date and time with the Ladder Director beforehand and send him the score afterwards.</li>
         <li><b>Proposals:</b> the challenger offers 2 or 3 reasonable times in the window (weekday evenings, weekends). If none work, the defender offers at least 2 more. The Director rules on any dispute about what's reasonable.</li>
         <li>Saturday mornings (up to 1pm) and Sundays are recommended. Ladder matches carry on during the Mixed and Doubles leagues and <b>pause during the Singles League</b>.</li>
         <li><b>No forfeits for busy calendars:</b> if you both act in good faith but can't find a slot, the challenge is cancelled with no penalty. Make it a priority in the next window. Meanwhile, whoever had time free may issue or accept another challenge.</li>
@@ -178,8 +178,8 @@ window.Pages = (() => {
       <h3 id="freezes">8. Freezes</h3>
       <ul>
         <li><b>Event freezes</b> (no drop): official CT Singles League fixtures, TSA tournaments, and club champs at any Cape Town club. These only stop incoming challenges, and others can still pass you by beating someone above you.</li>
-        <li><b>Injury:</b> tell ${first(s)} before accepting or confirming a match. Injured players can't be challenged or play. Nothing changes for the first 2 weeks. Then you drop 2 places at 4 weeks, 2 more at 6, 8 and 10 weeks (8 in all), then 1 more every 2 weeks until you're fit.</li>
-        <li><b>Holiday:</b> up to 14 days, once every 6 months, if you tell ${first(s)} in advance (before being challenged, with no open challenge). If you didn't, and you're challenged and can't play in the window, it's a forfeit.</li>
+        <li><b>Injury:</b> tell the Ladder Director before accepting or confirming a match. Injured players can't be challenged or play. Nothing changes for the first 2 weeks. Then you drop 2 places at 4 weeks, 2 more at 6, 8 and 10 weeks (8 in all), then 1 more every 2 weeks until you're fit.</li>
+        <li><b>Holiday:</b> up to 14 days, once every 6 months, if you tell the Ladder Director in advance (before being challenged, with no open challenge). If you didn't, and you're challenged and can't play in the window, it's a forfeit.</li>
         <li><b>Festive break</b> (19 Dec 2026 to 3 Jan 2027): an optional freeze that doesn't use up your holiday allowance. Matches carry on for everyone else. December is holiday season, so be patient about availability: if you're away you can freeze or hold challenges until the new year without penalty.</li>
         <li>Only the Ladder Director can approve a freeze.</li>
       </ul>
@@ -188,13 +188,13 @@ window.Pages = (() => {
       <ul>
         <li>A completed singles match between two ladder players in the <b>CT Singles League, a TSA tournament, club champs or an official club ladder</b> counts, however far apart they are.</li>
         <li>If the lower-ranked player wins, they leapfrog (and the 4-week cooldown applies). If the higher-ranked player wins, nothing changes. Walkovers and pre-match withdrawals don't count.</li>
-        <li>The winner sends the result to ${first(s)} within 48 hours. Friendlies and practice matches never count.</li>
+        <li>The winner sends the result to the Ladder Director within 48 hours. Friendlies and practice matches never count.</li>
       </ul>
 
       <h3>Sportsmanship</h3>
       <p>Fair line calls, honest scheduling and prompt score reporting. Any dispute is settled by the Ladder Director.</p>
       <h3>The rules on this site are the official ones</h3>
-      <p>The <a href="#/rules">full rules</a> published here replace any earlier PDF, email or message. ${first(s)} can update them at any time, and changes apply as soon as they're published.</p>
+      <p>The <a href="#/rules">full rules</a> published here replace any earlier PDF, email or message. The Ladder Director can update them at any time, and changes apply as soon as they're published.</p>
       <p class="signoff">The official rules, in short. Any question of interpretation is settled by the Ladder Director, ${s.director}.</p>
 
       <div class="contact-card">
@@ -417,7 +417,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
       <h3>What it costs</h3>
       <ul>
         <li><b>Claremont members:</b> free.</li>
-        <li><b>Everyone else:</b> a R250 visitor pass covers ladder court fees at Claremont for six months. Pay it before your first match and send ${first(s)} the proof of payment.${bank}</li>
+        <li><b>Everyone else:</b> a R250 visitor pass covers ladder court fees at Claremont for six months. Pay it before your first match and send the Ladder Director the proof of payment.${bank}</li>
         <li>Each match: one new tin of approved balls (the winner keeps the spare).</li>
       </ul>
       <h3>How to join</h3>
@@ -453,8 +453,8 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
     const body = `<div class="g-act-grid">
         <div>
           <ol class="g-steps">
-            <li><span><b>Tap “Activate your profile”.</b> WhatsApp opens with a message to ${fin}.</span></li>
-            <li><span><b>${fin} sends you your personal link.</b></span></li>
+            <li><span><b>Tap “Activate your profile”.</b> WhatsApp opens with a message to the Ladder Director, ${fin}.</span></li>
+            <li><span><b>He sends you your personal link.</b></span></li>
             <li><span><b>Open it once on your phone.</b> That's it: the button on the ladder becomes “Your ladder page”.</span></li>
           </ol>
           ${o.action ? `<div class="g-act-do">${o.action}</div>` : ''}
@@ -484,8 +484,8 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
         <li><span><b>Challenge anyone up to ${range(s)} places above you.</b></span></li>
         <li><span><b>Win and you take his place.</b> Everyone in between drops one.</span></li>
         <li><span><b>Best of three sets,</b> at ${esc(s.homeClub || 'Claremont')} or an agreed alternate location.</span></li>
-        <li><span><b>Agree a time with him,</b> then tell ${esc(first(s))} so it goes on Fixtures.</span></li>
-        <li><span><b>Both send ${esc(first(s))} the score.</b> The ladder moves.</span></li>
+        <li><span><b>Agree a time with him,</b> then tell the Ladder Director so it goes on Fixtures.</span></li>
+        <li><span><b>Both send the Ladder Director the score.</b> The ladder moves.</span></li>
       </ol>
     </details>
     ${o.activated ? '' : activate(s, { ...o, fold: true })}
@@ -572,19 +572,19 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
     <section class="hw">
       <h3 class="g-h">Setting up a match</h3>
       <ol class="tl">
-        <li><span class="tl-i">${ICONS.msg}</span><b>Message him</b><span>The challenger gets in touch. Visitors: ask ${fin} for his number.</span></li>
+        <li><span class="tl-i">${ICONS.msg}</span><b>Message him</b><span>The challenger gets in touch. Visitors: ask the Ladder Director for the number.</span></li>
         <li><span class="tl-i">${ICONS.pin}</span><b>Pick a venue</b><span>${home} is home. Anywhere else, you settle that club's fees.</span></li>
-        <li><span class="tl-i">${ICONS.cal}</span><b>Tell ${fin}</b><span>Date, time, venue and the 3rd-set format, so it goes on Fixtures.</span></li>
-        <li><span class="tl-i">${ICONS.score}</span><b>Play, then report</b><span>Both players send ${fin} the score.</span></li>
+        <li><span class="tl-i">${ICONS.cal}</span><b>Tell the Ladder Director</b><span>Date, time, venue and the 3rd-set format, so it goes on Fixtures.</span></li>
+        <li><span class="tl-i">${ICONS.score}</span><b>Play, then report</b><span>Both players send the Ladder Director the score.</span></li>
       </ol>
     </section>
 
     <section class="hw">
       <h3 class="g-h">Who books the court at ${home}</h3>
       <div class="bk">
-        <div class="bk-c"><span class="bk-ps">${person('v')}${person('v')}</span><b>Two visitors</b><span>${fin} books it for you.</span></div>
-        <div class="bk-c"><span class="bk-ps">${person('m')}${person('v')}</span><b>A member and a visitor</b><span>The member books it and sends ${fin} the booking.</span></div>
-        <div class="bk-c"><span class="bk-ps">${person('m')}${person('m')}</span><b>Two members</b><span>You book it and share the booking with ${fin}.</span></div>
+        <div class="bk-c"><span class="bk-ps">${person('v')}${person('v')}</span><b>Two visitors</b><span>The Ladder Director books it for you.</span></div>
+        <div class="bk-c"><span class="bk-ps">${person('m')}${person('v')}</span><b>A member and a visitor</b><span>The member books it and sends the Ladder Director the booking.</span></div>
+        <div class="bk-c"><span class="bk-ps">${person('m')}${person('m')}</span><b>Two members</b><span>You book it and share the booking with the Ladder Director.</span></div>
       </div>
       <p class="bk-key"><span class="bk-p m"></span> member <span class="bk-p v"></span> visitor</p>
     </section>

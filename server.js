@@ -886,7 +886,7 @@ async function playAction(req, res, code, action) {
     if (!them || them.id === p.id) return fail('Pick who to challenge.');
     const open = list.find(f => !f.outside && OPEN.includes(f.status) && f.test === md.test && [f.challenger, f.defender].sort().join('|') === [p.id, them.id].sort().join('|'));
     if (open) return fail(`You and ${them.name} already have a challenge open (ID ${open.id}).`);
-    if (!profiles.hasLink(them.id)) return fail(`${them.name} hasn't got his ladder link yet, so he can't answer a challenge here. Ask ${director} to send it, or challenge him through ${director}.`);
+    if (!profiles.hasLink(them.id)) return fail(`${them.name} hasn't got his ladder link yet, so he can't answer a challenge here. Ask the Ladder Director to send it, or challenge him through the Ladder Director.`);
     let type = 'Challenge';
     if (md.test) {
       if (!md.testers.has(them.id)) return fail(`While online challenges are being tested, you can only challenge the other testers. ${them.name} isn't one.`);
@@ -919,7 +919,7 @@ async function playAction(req, res, code, action) {
   if (!sh) return fail('That challenge isn’t yours, or it has gone. Refresh the page.');
   const f = sh.f;
   // A real match shown while testing is there for its result only.
-  if (sh.resultOnly && !['report', 'confirm', 'dispute'].includes(action)) return fail(`Ask ${director} to change this match.`);
+  if (sh.resultOnly && !['report', 'confirm', 'dispute'].includes(action)) return fail(`Ask the Ladder Director to change this match.`);
   const other = f.challenger === p.id ? f.defender : f.challenger;
   const otherP = d.model.players.get(other);
   const it = bookings.get(f.id) || {};
@@ -948,13 +948,13 @@ async function playAction(req, res, code, action) {
     bookings.log(f.id, p.id, `agreed ${slot.date} ${slot.time} ${slot.venue}, for ${director} to approve`);
     const when = `${dayText(slot.date)} at ${slot.time}, ${slot.venue}`;
     return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} have agreed their ladder match${f.test ? ' (a test)' : ''}: ${when} (3rd set: ${of.format}). Please approve it on the admin page${/claremont/i.test(slot.venue) ? ' and book the court' : ''}:\n${siteURL(req)}/#/admin/approvals`),
-      `Agreed: ${when}. ${director} approves it next, then it's booked.`, director,
+      `Agreed: ${when}. The Ladder Director approves it next, then it's booked.`, director,
       { whatsapp: waTo(otherP, `Hi ${firstOf(other)}, agreed: our ladder match is on ${when} (3rd set: ${of.format}). ${director} just has to approve it.`), to: nm(other) });
   }
 
   if (action === 'withdraw') {
     if (f.challenger !== p.id) return fail('Only the player who made the challenge can withdraw it.');
-    if (!['requested', 'finalising', 'approval'].includes(f.status)) return fail(`A booked match can't be withdrawn here: ask ${director}.`);
+    if (!['requested', 'finalising', 'approval'].includes(f.status)) return fail(`A booked match can't be withdrawn here: ask the Ladder Director.`);
     await writeCells(cellsFor(f, { status: 'Cancelled' }));
     bookings.settle(f.id);
     bookings.log(f.id, p.id, 'withdrew');
@@ -962,8 +962,8 @@ async function playAction(req, res, code, action) {
   }
 
   if (action === 'report') {
-    if (!Bookings.scheduled(f) && f.status !== 'rain') return fail(f.status === 'approval' ? `A result can be entered once ${director} has approved the booking.` : 'A result can be entered once the match is booked.');
-    if (it.report && it.report.agreed) return fail(`You've both agreed the result: it's with ${director} to approve.`);
+    if (!Bookings.scheduled(f) && f.status !== 'rain') return fail(f.status === 'approval' ? `A result can be entered once the Ladder Director has approved the booking.` : 'A result can be entered once the match is booked.');
+    if (it.report && it.report.agreed) return fail(`You've both agreed the result: it's with the Ladder Director to approve.`);
     const from = Bookings.resultFrom(f);
     if (from && nowLocal() < from) return fail(`The result can be entered from ${from.slice(11)} on ${dayText(from.slice(0, 10))}, an hour before the match.`);
     const winner = byKey(d.model, String(body.winner || ''));
@@ -985,7 +985,7 @@ async function playAction(req, res, code, action) {
     bookings.agree(f.id);
     bookings.log(f.id, p.id, `confirmed the result, for ${director} to approve`);
     return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} v ${nm(f.defender)}${f.test ? ' (a test)' : ''}: ${w.name} won ${rp.score} (${dayText(rp.date)}), and both have agreed it. Please approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
-      `Result agreed: ${w.name} won ${rp.score}. ${f.test ? `${director} approves it next.` : `The ladder updates once ${director} approves it.`}`, director);
+      `Result agreed: ${w.name} won ${rp.score}. ${f.test ? 'The Ladder Director approves it next.' : 'The ladder updates once the Ladder Director approves it.'}`, director);
   }
 
   if (action === 'dispute') {
@@ -994,7 +994,7 @@ async function playAction(req, res, code, action) {
     bookings.dispute(f.id, p.id, why);
     bookings.log(f.id, p.id, `disputed the result${why ? `: ${why}` : ''}`);
     const dirP = { phone: s.directorWhatsApp };
-    return done(waTo(dirP, `Hi ${director}, ${nm(it.report.by)} entered our ladder result (${nm(f.challenger)} v ${nm(f.defender)}) as ${nm(it.report.winner)} winning ${it.report.score}, but that's not right${why ? `: ${why}` : ''}.`), `${director} will sort it out. Send him a message to explain.`, director);
+    return done(waTo(dirP, `Hi ${director}, ${nm(it.report.by)} entered our ladder result (${nm(f.challenger)} v ${nm(f.defender)}) as ${nm(it.report.winner)} winning ${it.report.score}, but that's not right${why ? `: ${why}` : ''}.`), `The Ladder Director will sort it out. Send him a message to explain.`, director);
   }
 
   return send(res, 404, { error: 'Not found' });
@@ -1153,7 +1153,7 @@ function joinRequest(f) {
   const r = { name: tidy(f.name, 80).replace(/\n/g, ' '), phone: tidy(f.phone, 30).replace(/\n/g, ' '), tennis: tidy(f.tennis, 600), club: tidy(f.club, 120).replace(/\n/g, ' ') };
   if (r.name.length < 2) return { error: 'Please add your name.' };
   const digits = r.phone.replace(/\D/g, '').length;
-  if (digits < 9 || digits > 15 || /[^\d\s+()-]/.test(r.phone)) return { error: 'Please add a phone number Fin can WhatsApp, like 082 123 4567.' };
+  if (digits < 9 || digits > 15 || /[^\d\s+()-]/.test(r.phone)) return { error: 'Please add a phone number the Ladder Director can WhatsApp, like 082 123 4567.' };
   return r;
 }
 async function saveJoinRequest(r) {

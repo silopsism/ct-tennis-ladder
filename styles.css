@@ -887,7 +887,7 @@ details[open] .bn-more::after { transform: translateY(0) rotate(-135deg); }
 .join { max-width: 460px; margin: 10px auto 6px; }
 .join-fast { text-align: center; }
 .join-form .join-k { text-align: center; }
-.join-k { margin: 0 0 12px; font: 700 20px/1.2 var(--serif); color: var(--ink); }
+.join-k { margin: 0 0 12px; font: 700 20px/1.2 var(--serif); color: var(--ink); text-wrap: balance; }
 .btn.join-wa, .btn.join-send { background: var(--ball); border-color: var(--ball); color: #17301f; }
 .btn.join-wa { display: inline-flex; align-items: center; gap: 10px; padding: 12px 24px; border-radius: 999px; font-size: 16px; }
 .btn.join-wa svg { width: 20px; height: 20px; }

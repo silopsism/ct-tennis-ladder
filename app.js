@@ -266,7 +266,7 @@
       const targets = D.ladder.filter(k => k !== me && canChallenge(me, k).ok);
       const mine = P(me);
       if (shownFixture(me)) return ''; // the calendar by the picker says it
-      if (D.pending[me]) return `Your challenge is with ${esc(first())} to confirm.`;
+      if (D.pending[me]) return `Your challenge is with the Ladder Director to confirm.`;
       if (mine.frozen && !mine.frozen.canIssue) return `You're frozen (${esc(frozenText(mine.frozen))}).`;
       // Who you can challenge is shown by the tennis balls on the ladder itself, so nothing is said here.
       return targets.length ? '' : 'Nobody above you can be challenged right now. Tap a player to see why.';
@@ -721,7 +721,7 @@ From:
 To: `)}">Ask for a freeze</a></p></div>`;
     }
     if (me === k) {
-      return `<div class="cbox mine"><p><b>This is you.</b> Send results and freeze requests to ${esc(first())}:</p>
+      return `<div class="cbox mine"><p><b>This is you.</b> Send results and freeze requests to the Ladder Director:</p>
         <p class="btns"><a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, ladder result:\n${p.name} v \nWinner: \nScore: \nDate: \nType (challenge / league / TSA / club champs): `)}">Report a result</a>
         <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'd like to freeze my ladder spot (${p.name}).\nReason (holiday / injury / tournament): \nFrom: \nTo: `)}">Ask for a freeze</a>
         <a class="btn ghost" target="_blank" rel="noopener" href="${activateLink(p)}">Activate your profile</a></p></div>`;
@@ -739,9 +739,9 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const details = `Hi ${first()}, ladder challenge agreed${c.placement ? ' (my placement match)' : ''}:\n${mine.name} (#${mine.rank}) v ${p.name} (#${p.rank})\nDay: \nTime: \nVenue: \nBalls (who brings them): \n3rd set (full set / 4-game short set / 10-point tiebreak): `;
     return `<div class="cbox yes"><p><b>You can challenge ${esc(p.name)}</b><br>${esc(c.why)}.</p>
       <ol class="steps">
-        <li>Contact ${esc(p.name)} and arrange the details of your game <span class="small">(contact details available from ${esc(first())}: <a target="_blank" rel="noopener" href="${wa(number)}">ask for them</a>)</span>.</li>
-        <li>Both of you confirm the day, time, balls and 3rd-set format to ${esc(first())} once agreed. <a class="btn small-btn" target="_blank" rel="noopener" href="${wa(details)}">Send the details to ${esc(first())}</a></li>
-        <li>${esc(first())} confirms that the challenge observes all the rules.</li>
+        <li>Contact ${esc(p.name)} and arrange the details of your game <span class="small">(contact details available from the Ladder Director: <a target="_blank" rel="noopener" href="${wa(number)}">ask for them</a>)</span>.</li>
+        <li>Both of you confirm the day, time, balls and 3rd-set format to the Ladder Director once agreed. <a class="btn small-btn" target="_blank" rel="noopener" href="${wa(details)}">Send the details to ${esc(first())}</a></li>
+        <li>The Ladder Director confirms that the challenge observes all the rules.</li>
         <li>Your fixture goes live on the site.</li>
       </ol></div>`;
   }
@@ -951,7 +951,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const field = (name, label, input) => `<label class="jf-field"><span>${label}</span>${input}</label>`;
     return `<div class="join">
       <div class="join-fast">
-        <p class="join-k">Message ${fin} directly, right now</p>
+        <p class="join-k">Message the Ladder Director directly, right now</p>
         ${joinWA()}
       </div>
       <div class="join-or"><span>or</span></div>
@@ -964,7 +964,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         <label class="jf-hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
         <button class="btn join-send" type="submit">Send</button>
         <p class="join-problem" id="join-problem" role="alert"></p>
-        <p class="join-note">${fin} will get back to you on WhatsApp. Your details stay with him.</p>
+        <p class="join-note">The Ladder Director will get back to you on WhatsApp. Your details stay with him.</p>
       </form>
       <p class="join-more"><a href="#/join/more">Who it's for and what it costs</a></p>
     </div>`;
@@ -989,7 +989,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       $('.join').innerHTML = `<div class="join-done">
           <p class="join-tick" aria-hidden="true">✓</p>
           <p class="join-k">Thanks, ${esc(f.name.trim().split(/\s+/)[0])}</p>
-          <p>${fin} will be in touch on WhatsApp soon.</p>
+          <p>The Ladder Director will be in touch on WhatsApp soon.</p>
           <p class="muted">Can't wait? Message him now.</p>
           ${joinWA()}
         </div>`;
@@ -1132,7 +1132,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       <label class="ask-label" for="ask-q">Ask about the rules</label>
       <div class="ask-row"><input id="ask-q" maxlength="300" autocomplete="off" placeholder="e.g. How long do I have to play a challenge?" value="${esc(lastAsk ? lastAsk.q : '')}"><button class="btn" type="submit">Ask</button></div>
       <div class="ask-out" id="ask-out" aria-live="polite">${lastAsk ? lastAsk.html : ''}</div>
-      <p class="ask-note">Answered from the official rules by an AI assistant (Google Gemini). It can get things wrong: the rules and ${esc(first())} have the final say. Please don't include personal details.</p>
+      <p class="ask-note">Answered from the official rules by an AI assistant (Google Gemini). It can get things wrong: the rules and the Ladder Director have the final say. Please don't include personal details.</p>
     </form>`);
   }
   document.addEventListener('submit', async e => {
@@ -1944,8 +1944,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
     box.innerHTML = panel({
       kicker: 'Your profile', title: esc(d.name), cls: 'paper',
       body: `<form class="pform" id="pform">
-        ${d.waiting ? `<div class="banner new">Your last changes are waiting for ${esc(first())} to approve. Saving again replaces them.</div>` : ''}
-        <p class="muted">Fill in as much or as little as you like. Everything you save is checked by ${esc(first())}, the Ladder Director, before it appears on your profile.</p>
+        ${d.waiting ? `<div class="banner new">Your last changes are waiting for the Ladder Director to approve. Saving again replaces them.</div>` : ''}
+        <p class="muted">Fill in as much or as little as you like. Everything you save is checked by the Ladder Director before it appears on your profile.</p>
         <div class="pf-photo">
           ${d.photo ? `<img class="pf-current" src="${esc(d.photo)}" alt="Your photo">` : d.hasPhoto ? '<p class="muted">Your photo is waiting for approval.</p>' : ''}
           <label class="btn ghost small-btn">${d.hasPhoto ? 'Change photo' : 'Add a photo'}<input type="file" accept="image/*" id="pf-file" hidden></label>
@@ -1980,7 +1980,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         const res2 = await fetch(`/api/me/${encodeURIComponent(code)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const out = await res2.json();
         if (!res2.ok) throw new Error(out.error);
-        box.innerHTML = panel({ kicker: 'Your profile', title: 'Saved, thank you', cls: 'paper', body: `<p>${esc(first())} will check it and it will appear on your profile once he approves it.</p><p>You can use your link again any time to make changes. <a href="#/">Back to the ladder</a></p>` });
+        box.innerHTML = panel({ kicker: 'Your profile', title: 'Saved, thank you', cls: 'paper', body: `<p>The Ladder Director will check it and it will appear on your profile once he approves it.</p><p>You can use your link again any time to make changes. <a href="#/">Back to the ladder</a></p>` });
         box.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (err) {
         showErr(err instanceof TypeError ? "That didn't save: check your connection and try again." : err.message || "That didn't save. Try again.");
@@ -2070,14 +2070,14 @@ To: `)}">Ask for a freeze</a></p></div>`;
       body += whenLine(c, opp, play);
       const rp = c.report;
       if (rp && rp.agreed) {
-        body += `<p>Result agreed: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).</p><p class="small muted">${c.test ? `Waiting for ${esc(first())} to approve it.` : `Waiting for ${esc(first())} to approve it. The ladder updates then.`}</p>`;
+        body += `<p>Result agreed: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).</p><p class="small muted">${c.test ? `Waiting for the Ladder Director to approve it.` : `Waiting for the Ladder Director to approve it. The ladder updates then.`}</p>`;
       } else if (rp && !rp.byYou) {
-        if (c.dispute && c.dispute.byYou) body += `<p class="small muted">You said ${esc(P(rp.winner).name)} winning ${esc(rp.score)} is wrong. ${esc(first())} will sort it out. You can also enter the right result:</p>${resultForm(c, play)}`;
+        if (c.dispute && c.dispute.byYou) body += `<p class="small muted">You said ${esc(P(rp.winner).name)} winning ${esc(rp.score)} is wrong. The Ladder Director will sort it out. You can also enter the right result:</p>${resultForm(c, play)}`;
         else body += `<div class="pl-ask"><p><b>${on} entered the result:</b> ${esc(P(rp.winner).name)} won ${esc(rp.score)} (${shortDate(rp.date)}). Is that right?</p>
           <p class="btns">${btn('confirm', 'Yes, confirm it')} ${btn('dispute', "No, it's wrong", true)}</p></div>`;
       } else if (rp) {
         body += `<p>You entered: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).${c.dispute ? '' : ` Waiting for ${on} to confirm it.`}</p>`;
-        if (c.dispute) body += `<div class="banner new">${on} says that's wrong${c.dispute.why ? `: “${esc(c.dispute.why)}”` : ''}. ${esc(first())} will sort it out.</div>`;
+        if (c.dispute) body += `<div class="banner new">${on} says that's wrong${c.dispute.why ? `: “${esc(c.dispute.why)}”` : ''}. The Ladder Director will sort it out.</div>`;
         body += `<details class="pl-more"><summary>Change the result</summary>${resultForm(c, play)}</details>`;
       } else if (c.resultOpen) {
         body += `<h4 class="pl-sub">Enter the result</h4>${resultForm(c, play)}`;
@@ -2085,11 +2085,11 @@ To: `)}">Ask for a freeze</a></p></div>`;
         // From an hour before the start (from the start of the day when the sheet has no time).
         const [day, at] = c.resultFrom.split('T');
         const from = day === c.matchDate ? (at === '00:00' ? 'on the day' : `from ${at} on the day`) : `from ${at === '00:00' ? '' : `${at} on `}${fmtDate(day)}`;
-        body += `<p class="small muted pl-next">Enter the result here ${from}. ${on} confirms it, then ${esc(first())} approves it.</p>`;
+        body += `<p class="small muted pl-next">Enter the result here ${from}. ${on} confirms it, then the Ladder Director approves it.</p>`;
       }
     } else if (c.status === 'approval') {
       body += `${whenLine(c, opp, play, false)}
-        <p class="small muted pl-next">You've both agreed this time. ${esc(first())} approves it next${/claremont/i.test(c.venue || '') ? ' and books the court' : ''}, then it's confirmed.</p>`;
+        <p class="small muted pl-next">You've both agreed this time. The Ladder Director approves it next${/claremont/i.test(c.venue || '') ? ' and books the court' : ''}, then it's confirmed.</p>`;
       if (c.you === 'challenger') body += `<p class="pl-withdraw">${btn('withdraw', 'Withdraw this challenge', true)}</p>`;
     } else {
       const of = c.offers;
@@ -2126,7 +2126,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     // Nobody gets a second challenge button for someone they're already playing or arranging with.
     const openWith = new Set(mine.map(c => (c.you === 'challenger' ? c.defender : c.challenger)));
     const chBtn = (k, label = 'Challenge') => openWith.has(k) ? '<span class="small muted">Challenge open, see above</span>'
-      : play.linked && !play.linked.includes(k) ? `<span class="small muted">Not on the site yet: challenge through ${esc(first())}</span>`
+      : play.linked && !play.linked.includes(k) ? `<span class="small muted">Not on the site yet: challenge through the Ladder Director</span>`
       : `<button type="button" class="btn small-btn" data-pl="challenge" data-opp="${esc(k)}">${label}</button>`;
     const suggCard = s => `<li class="pl-sugg">
         <div class="pl-head"><span class="pl-who">${link(s.key)} <span class="fx-rank">#${s.rank}</span>${badge(P(s.key).club)}</span>
@@ -2147,7 +2147,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         ${test ? `<h3 class="sub">Test a challenge</h3>${play.testers.length ? `<ul class="pl-testers">${play.testers.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank || '–'}</span> ${chBtn(k, 'Test challenge')}</li>`).join('')}</ul>` : '<p class="empty">Nobody else is testing yet.</p>'}` : ''}
         ${all.length > sugg.filter(x => !x.opens).length ? `<details class="pl-more"><summary>Everyone you can challenge (${all.length})</summary><ul class="pl-testers">${all.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank}</span> ${chBtn(k)}</li>`).join('')}</ul></details>` : ''}
         <h3 class="sub">Your matches</h3>
-        ${mine.length ? `<ul class="pl-list">${mine.map(c => playCard(c, play)).join('')}</ul>` : `<p class="empty">${off ? `No matches scheduled. Once ${esc(first())} has one of yours in the fixtures, you'll enter its result here.` : test ? 'No test challenges open.' : 'Nothing lined up.'}</p>`}
+        ${mine.length ? `<ul class="pl-list">${mine.map(c => playCard(c, play)).join('')}</ul>` : `<p class="empty">${off ? `No matches scheduled. Once the Ladder Director has one of yours in the fixtures, you'll enter its result here.` : test ? 'No test challenges open.' : 'Nothing lined up.'}</p>`}
         <p class="pf-error" id="pl-error" hidden></p>`,
     });
     // An error shows under the button that caused it (else at the bottom), so it's seen where the player is looking.
@@ -2200,7 +2200,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       } else if (a === 'confirm') {
         if (confirm('Confirm this result? It goes into the sheet and the ladder updates.')) act('confirm', { id: b.dataset.id }, b);
       } else if (a === 'dispute') {
-        const why = prompt(`What's wrong with it? ${first()} will see this.`);
+        const why = prompt(`What's wrong with it? The Ladder Director will see this.`);
         if (why !== null) act('dispute', { id: b.dataset.id, why }, b);
       }
     };
