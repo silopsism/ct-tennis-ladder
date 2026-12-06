@@ -494,25 +494,25 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
         <span class="g-icon" aria-hidden="true">${ICONS.climb}</span>
         <span class="g-title">How it works</span>
         <span class="g-desc">Challenge up, take his place, defend yours. Setting up a match and booking a court, in pictures.</span>
-        <span class="g-go">See how it works</span>
+        <span class="g-go">The ladder basics</span>
       </a>
       <a class="g-card" href="#/rules">
         <span class="g-icon" aria-hidden="true">${ICONS.book}</span>
         <span class="g-title">Rules</span>
         <span class="g-desc">Challenges, the 10-day window, rain, freezes, forfeits and which outside matches count. Official Rules.</span>
-        <span class="g-go">Rules in full</span>
+        <span class="g-go">Official rules</span>
       </a>
       <a class="g-card" href="#/about">
         <span class="g-icon" aria-hidden="true">${ICONS.heart}</span>
-        <span class="g-title">About</span>
+        <span class="g-title">Mission</span>
         <span class="g-desc">Why a year-round singles ladder: more real matches between league seasons, across every club, for players at every level.</span>
-        <span class="g-go">About in full</span>
+        <span class="g-go">Read about the mission</span>
       </a>
       <a class="g-card" href="#/join/more">
         <span class="g-icon" aria-hidden="true">${ICONS.racket}</span>
-        <span class="g-title">Joining</span>
+        <span class="g-title">Who can join</span>
         <span class="g-desc">Premier League to Division 3 singles players, and strong Division 4 and 5 players. R250 for six months if you're not a Claremont member.</span>
-        <span class="g-go">Joining in full</span>
+        <span class="g-go">Tell me more</span>
       </a>
     </div>
     <p class="g-fb">Something not working, or an idea for the site? <a href="#/feedback">Send feedback</a></p>`;

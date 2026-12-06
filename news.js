@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'Guide: clearer names on the four cards', link: ['#/guide', 'Open the Guide'],
+    text: 'On the Guide page, About is now Mission and Joining is now Who can join. The links under the cards read The ladder basics, Official rules, Read about the mission and Tell me more.' },
   { date: '2026-12-06', title: 'A player renamed in the sheet keeps his link', link: ['#/admin/players', 'Open Players'],
     text: 'Players are known by their name, so when a name was corrected straight in the sheet, the site lost track of his ladder link, profile and challenges: his link stopped working and Players said he hadn’t been sent one. Now the site spots the rename by itself (a close spelling, in the same place on the ladder) and moves everything across, and your Checks tab says so for two weeks. Changing a name with Edit on the Players page always did this, and is still the easiest way.' },
   { date: '2026-12-06', title: 'Fixtures: tap any match for its details', link: ['#/fixtures', 'Open Fixtures'],
