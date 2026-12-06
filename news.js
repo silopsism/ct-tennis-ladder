@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'How it works and About in the footer',
+    text: 'The links at the bottom of every page now read Credits, Rules, How it works, About, Join.' },
   { date: '2026-12-06', title: 'A Guide page, and How it works in pictures', link: ['#/guide', 'Open the Guide'],
     text: 'The menu now reads Ladder, Fixtures, Results, Stats, Guide. The Guide starts with a five-line quick start, then four cards (How it works, Rules, About, Joining), each with a two-line summary and a link to the full page. How it works is now pictures: a small ladder that shows a challenge and who moves, an example scoreboard for the match format, the four steps to set up a match, and who books the court. Your own words are all still there, one tap away (“How it works in full”, “Rules in full”…). Long pages now fold into sections: each heading shows its first line, and a tap opens it. The Rules page opens with the five numbers people ask about most. The short summaries are the site’s wording, not yours: tell David anything you’d like changed.' },
   { date: '2026-12-06', title: 'A simpler Join page, and join requests in Admin', link: ['#/admin/joins', 'Open Join requests'],
