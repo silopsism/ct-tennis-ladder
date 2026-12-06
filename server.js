@@ -433,7 +433,7 @@ function planRemove(d, f) {
     return { rank: m.ladder.indexOf(p.id) + 1, moved: m.ladder.map((id, i) => ({ id, now: i + 1 })).filter(x => x.id !== p.id && was.has(x.id) && was.get(x.id) !== x.now).length };
   };
   const row = (tab, vals) => { const h = ((tabs[tab] || [])[0] || []).map(headKey); return h.length ? h.map(k => vals[k] ?? '') : null; };
-  const open = (model.pending && model.pending[p.id] ? 1 : 0) + ((model.awaiting && model.awaiting[p.id]) || []).length;
+  const open = ((model.active && model.active[p.id]) || []).length;
   const openNote = open ? ` He has ${open === 1 ? 'a challenge' : `${open} challenges`} still open on the Fixtures tab: cancel ${open === 1 ? 'it' : 'them'} or enter the result.` : '';
 
   if (f.remove === 'off' || f.remove === 'leave') {

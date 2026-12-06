@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'Two open challenges at a time', link: ['#/', 'Open the ladder'],
+    text: 'For now, ahead of your official wording: a player can be in up to two open challenges at once (made or received, being arranged or confirmed). So once his match is booked he can line up his next challenge instead of waiting for it to be played. One challenge issued a week still applies, and anyone with a confirmed match still can’t be challenged, nor can anyone already in two. The limit is the new Settings row Open Challenges Max (2). Your admin checks now flag a player in more than two, instead of “double-booked”. Your rules doc and How it works tab still say one at a time.' },
   { date: '2026-12-06', title: 'Online challenges are on for everyone',
     text: 'The Settings row Online Challenges now says On, so every player with his link can challenge, offer and pick times, and enter results on his own page. The test mode is gone: no more Test banner or Test challenge buttons, and the Settings row now takes just On or Off. Challenges made on the site go into Fixtures as normal Challenge rows, and you still approve each agreed time and each result on the Approvals page.' },
   { date: '2026-12-06', title: 'Event freezes now stop a player challenging too', link: ['#/rules/how-it-works', 'Open the short rules'],

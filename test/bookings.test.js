@@ -124,10 +124,13 @@ test('suggestions: only players you can challenge, best first, with reasons', ()
   // Someone already arranging another challenge goes down the list.
   const busy = { ...view, awaiting: { [view.ladder[3]]: ['9'] } };
   assert.notStrictEqual(L.suggest(busy, me)[0].key, view.ladder[3]);
-  // With a match of your own lined up there's nobody, unless the preview leaves your own limits out.
-  const lined = { ...view, pending: { [me]: '5' } };
-  assert.strictEqual(L.suggest(lined, me).length, 0);
-  assert.strictEqual(L.suggest(lined, me, { ignoreOwn: true }).length, 3);
+  // A match of your own lined up doesn't stop you lining up the next one.
+  const lined = { ...view, pending: { [me]: '5' }, active: { [me]: ['5'] } };
+  assert.strictEqual(L.suggest(lined, me).length, 3);
+  // With two challenges open there's nobody, unless the preview leaves your own limits out.
+  const full = { ...view, active: { [me]: ['5', '6'] } };
+  assert.strictEqual(L.suggest(full, me).length, 0);
+  assert.strictEqual(L.suggest(full, me, { ignoreOwn: true }).length, 3);
 });
 
 test('suggestions fill up to three with players locked out for now, and the day each opens up', () => {
