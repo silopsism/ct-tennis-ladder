@@ -62,6 +62,9 @@
     : Ladder.canChallenge(D, a, b);
   const frozenText = f => f ? `${f.label}${f.until ? ` until ${shortDate(f.until)}` : ''}` : '';
   const wa = text => window.Pages.wa(D.settings, text);
+  // "Activate your profile": a WhatsApp to the Director asking for the player's personal link, for a device that
+  // hasn't opened it (the ladder's button, and the button on his own profile).
+  const activateLink = p => wa(`Hi ${first()}, it's ${p.name.replace(/\.$/, '')}. I'd like to activate my ladder profile. Please could you send me my link?`);
   // The player's own page on this device (remembered when they opened their link), if it's the player picked.
   const myPage = () => {
     let l = null;
@@ -279,7 +282,7 @@
       title: 'The Ladder',
       cls: 'board-ladder',
       tools: `<div class="me-row"><div class="me-line">${mePicker()}${meFixture()}</div>${myBit ? `<p class="me-note">${myBit}</p>` : ''}${myPage() ? `<p class="me-note me-btn"><a class="btn small-btn" href="${myPage()}">Your ladder page</a></p>`
-        : me && P(me) ? `<p class="me-note me-btn"><a class="btn small-btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, it's ${P(me).name.replace(/\.$/, '')}. I'd like to activate my ladder profile. Please could you send me my link?`)}">Activate your profile</a></p>` : ''}</div>
+        : me && P(me) ? `<p class="me-note me-btn"><a class="btn small-btn" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a></p>` : ''}</div>
         <div class="seg" role="group" aria-label="Ladder view"><button type="button" data-view="detail" class="${view === 'detail' ? 'on' : ''}">Detailed</button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">Full list</button></div>`,
       body: notice + (!D.ladder.length ? '' : view === 'list'
         ? `<ol class="ladder-list">${items}</ol>`
@@ -719,7 +722,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       return `<div class="cbox mine"><p><b>This is you.</b> Send results and freeze requests to ${esc(first())}:</p>
         <p class="btns"><a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, ladder result:\n${p.name} v \nWinner: \nScore: \nDate: \nType (challenge / league / TSA / club champs): `)}">Report a result</a>
         <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'd like to freeze my ladder spot (${p.name}).\nReason (holiday / injury / tournament): \nFrom: \nTo: `)}">Ask for a freeze</a>
-        <a class="btn ghost" target="_blank" rel="noopener" href="${askLink(p)}">${p.profile ? 'Update my profile' : 'Set up my profile'}</a></p></div>`;
+        <a class="btn ghost" target="_blank" rel="noopener" href="${activateLink(p)}">Activate your profile</a></p></div>`;
     }
     const c = canChallenge(me, k);
     const mine = P(me);
