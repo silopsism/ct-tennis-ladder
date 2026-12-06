@@ -72,7 +72,9 @@
     return l && l.code && l.key === me ? `#/me/${encodeURIComponent(l.code)}` : '';
   };
 
-  function panel({ kicker = '', title, tools = '', body, cls = '' }) {
+  // quiet: no visible heading (the menu already says where you are); screen readers still hear the title.
+  function panel({ kicker = '', title, tools = '', body, cls = '', quiet = false }) {
+    if (quiet) return `<section class="panel ${cls}"><h2 class="sr-only">${title}</h2><div class="panel-body">${body}</div></section>`;
     return `<section class="panel ${cls}">
       <div class="panel-head"><div class="title">${kicker ? `<p class="kicker">${kicker}</p>` : ''}<h2>${title}</h2></div>${tools}</div>
       <div class="panel-body">${body}</div>
@@ -282,7 +284,7 @@
       title: 'The Ladder',
       cls: 'board-ladder',
       tools: `<div class="me-row"><div class="me-line">${mePicker()}${meFixture()}</div>${myBit ? `<p class="me-note">${myBit}</p>` : ''}${myPage() ? `<p class="me-note me-btn"><a class="btn small-btn" href="${myPage()}">Your ladder page</a></p>`
-        : me && P(me) ? `<p class="me-note me-btn"><a class="btn small-btn" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a></p>` : ''}</div>
+        : me && P(me) ? `<p class="me-note me-btn"><a class="btn small-btn" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a> <a class="me-why" href="#/guide/activate">Why?</a></p>` : ''}</div>
         <div class="seg" role="group" aria-label="Ladder view"><button type="button" data-view="detail" class="${view === 'detail' ? 'on' : ''}">Detailed</button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">Simple</button></div>`,
       body: notice + (!D.ladder.length ? '' : view === 'list'
         ? `<ol class="ladder-list">${items}</ol>`
@@ -1025,8 +1027,25 @@ To: `)}">Ask for a freeze</a></p></div>`;
 
   // ---------- the Guide ----------
   // One page with everything in short (#/guide), each part one tap from its full version.
-  function guidePage() {
-    main.innerHTML = panel({ title: 'Guide', body: window.Pages.guide(D.settings) });
+  // The button in "Activate your profile" for whoever is looking: their page if this phone has their link, the
+  // WhatsApp to the Director if they've picked themselves, else the picker first.
+  function activateAction() {
+    if (myPage()) return `<p class="g-act-done"><a class="btn" href="${myPage()}">Your ladder page</a> <span class="muted">You're activated on this device.</span></p>`;
+    if (me && P(me).rank !== undefined) return `<a class="btn" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a>`;
+    return `<div class="g-act-pick">${mePicker("First, who are you?")}</div>`;
+  }
+  function guidePage(r) {
+    // Activate your profile starts folded, open from the ladder's "Why?" or if it was open before a re-render
+    // (picking yourself in it). The quick start stays hidden once a player hides it, on this device.
+    const was = $('#g-activate');
+    const open = (r && r.arg === 'activate') || !!(was && was.open);
+    let quickOpen = true;
+    try { quickOpen = localStorage.getItem('guide-quick') !== 'hidden'; } catch {}
+    main.innerHTML = panel({ title: 'Guide', quiet: true, body: window.Pages.guide(D.settings, { online: D.online, action: activateAction(), open, quickOpen, activated: !!myPage() }) });
+    const q = $('.g-quick');
+    if (q) q.addEventListener('toggle', () => { try { localStorage.setItem('guide-quick', q.open ? 'shown' : 'hidden'); } catch {} });
+    // #/guide/activate (the ladder's "Why?"): straight to that part.
+    if (r && r.arg === 'activate') { const el = $('#g-activate'); if (el) setTimeout(() => el.scrollIntoView({ block: 'start' })); } // after render() puts the page at its top
   }
   function howPage() {
     main.innerHTML = panel({ kicker: '<a href="#/guide">Guide</a>', title: 'How it works', body: window.Pages.howPictures(D.settings) });
@@ -1909,8 +1928,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
     main.innerHTML = panel({
       kicker: 'Your ladder page', title: 'Open your personal link', cls: 'paper',
       body: `<p>Your ladder page opens from the personal link ${esc(first())} sent you on WhatsApp. Find that message and tap the link. After that, this address takes you straight to your page on this phone.</p>
-        <p>Can't find it, or it says it isn't valid any more?</p>
-        <p class="btns"><a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, please could you send me my ladder link?`)}">Ask ${esc(first())} for your link</a></p>`,
+        <p>Can't find it, it says it isn't valid any more, or you haven't got one yet?</p>
+        ${window.Pages.activate(D.settings, { online: D.online, action: me && P(me).rank !== undefined ? activateAction() : `<a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, please could you send me my ladder link?`)}">Activate your profile</a>` })}`,
     });
   }
 

@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'Guide: how to activate a profile, and a tidier page', link: ['#/guide', 'Open the Guide'],
+    text: 'The Guide has a new Activate your profile part, under the quick start: three steps (tap the button, you send him his link, he opens it once on his phone), the button itself, and what it gets him (enter and confirm results, challenge online when that’s on, a photo and profile). It starts folded so the cards stay near the top on a phone; Show opens it. The little “Why?” next to Activate your profile on the ladder goes straight to it, opened. A player already activated on that phone doesn’t see it at all. The quick start now has a Hide button too, remembered on that phone. The same explanation is on the page for players who can’t find their link. The “Guide” heading at the top is gone (the menu already says where you are), and the Rules card now ends “Official Rules.” instead of using your name.' },
   { date: '2026-12-06', title: 'A calendar by Viewing as, instead of the fixture line', link: ['#/', 'Open the ladder'],
     text: 'The ladder no longer says “You have a fixture lined up. See fixtures.” under Viewing as. Instead, a small calendar sits next to the name picked: gold when his match is confirmed, grey and dashed while it’s still being arranged. Tap it for Fixtures; hold or hover for what it is. On a phone, Your ladder page (or Activate your profile) now sits on the right, on the same line as Detailed / Simple.' },
   { date: '2026-12-06', title: 'Activate your profile button on the ladder', link: ['#/', 'Open the ladder'],

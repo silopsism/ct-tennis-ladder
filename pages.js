@@ -441,9 +441,45 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
   // ---------- the Guide: everything in short, each part one tap from its full version ----------
   // The short versions are the site's own summaries of the Director's pages, not his words: the full pages are.
   const range = s => s.challengeRange || 4;
-  const guide = s => `
-    <section class="g-quick">
-      <h3 class="g-h">Quick start</h3>
+
+  // Activating a profile: what it is, three steps, and what it's for. On the Guide and on #/my. o.action is the
+  // button for whoever is looking (from app.js: Activate your profile, Your ladder page, or pick yourself first);
+  // o.online says whether online challenges are on for everyone yet. o.fold (the Guide): folded away behind its
+  // heading unless o.open, so the Guide's cards stay near the top on a phone.
+  const activate = (s, o = {}) => {
+    const fin = esc(first(s));
+    const head = `<h3 class="g-h">Activate your profile</h3>
+      <p class="g-act-lead">Your own ladder page, on your phone.</p>`;
+    const body = `<div class="g-act-grid">
+        <div>
+          <ol class="g-steps">
+            <li><span><b>Tap “Activate your profile”.</b> WhatsApp opens with a message to ${fin}.</span></li>
+            <li><span><b>${fin} sends you your personal link.</b></span></li>
+            <li><span><b>Open it once on your phone.</b> That's it: the button on the ladder becomes “Your ladder page”.</span></li>
+          </ol>
+          ${o.action ? `<div class="g-act-do">${o.action}</div>` : ''}
+        </div>
+        <div class="g-act-why">
+          <p class="g-act-k">What you can do with it</p>
+          <ul class="g-ticks">
+            <li>Enter and confirm your match results</li>
+            <li>${o.online ? 'Challenge players and agree times, straight from the ladder: tap the tennis ball' : 'Challenge players and agree times online <span class="g-soon">coming soon</span>'}</li>
+            <li>Add a photo and fill in your profile</li>
+          </ul>
+        </div>
+      </div>
+      <p class="g-act-note">Keep the link to yourself: anyone with it can act as you. On another phone or a PC? Open the link there too.</p>`;
+    if (!o.fold) return `<section class="g-act" id="g-activate">${head}${body}</section>`;
+    return `<details class="g-act g-fold" id="g-activate"${o.open ? ' open' : ''}>
+      <summary><span class="g-fold-t">${head}</span>${FOLD_BTN}</summary>${body}</details>`;
+  };
+  const FOLD_BTN = '<span class="g-fold-btn" aria-hidden="true"></span>'; // reads Show or Hide (styles.css)
+
+  // o.quickOpen: false when the player hid the quick start. o.activated: this device has the player's link,
+  // so the Activate part has nothing left to tell them and goes.
+  const guide = (s, o = {}) => `
+    <details class="g-quick g-fold"${o.quickOpen === false ? '' : ' open'}>
+      <summary><h3 class="g-h">Quick start</h3>${FOLD_BTN}</summary>
       <ol class="g-steps">
         <li><span><b>Challenge anyone up to ${range(s)} places above you.</b></span></li>
         <li><span><b>Win and you take his place.</b> Everyone in between drops one.</span></li>
@@ -451,7 +487,8 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
         <li><span><b>Agree a time with him,</b> then tell ${esc(first(s))} so it goes on Fixtures.</span></li>
         <li><span><b>Both send ${esc(first(s))} the score.</b> The ladder moves.</span></li>
       </ol>
-    </section>
+    </details>
+    ${o.activated ? '' : activate(s, { ...o, fold: true })}
     <div class="g-cards">
       <a class="g-card" href="#/rules/how-it-works">
         <span class="g-icon" aria-hidden="true">${ICONS.climb}</span>
@@ -462,7 +499,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
       <a class="g-card" href="#/rules">
         <span class="g-icon" aria-hidden="true">${ICONS.book}</span>
         <span class="g-title">Rules</span>
-        <span class="g-desc">Challenges, the 10-day window, rain, freezes, forfeits and which outside matches count. ${esc(first(s))}'s official rules.</span>
+        <span class="g-desc">Challenges, the 10-day window, rain, freezes, forfeits and which outside matches count. Official Rules.</span>
         <span class="g-go">Rules in full</span>
       </a>
       <a class="g-card" href="#/about">
@@ -565,5 +602,5 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
       <div><b>New tin</b><span>each player brings one; the winner keeps the spare</span></div>
     </div>`;
 
-  return { about, rules, howItWorks, join, credits, fromSheet, wa, phone, first, guide, howPictures, rulesGlance };
+  return { about, rules, howItWorks, join, credits, fromSheet, wa, phone, first, guide, activate, howPictures, rulesGlance };
 })();

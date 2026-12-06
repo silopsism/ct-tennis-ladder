@@ -931,6 +931,33 @@ details[open] .bn-more::after { transform: translateY(0) rotate(-135deg); }
 .g-steps { list-style: none; counter-reset: g; margin: 0; padding: 0; display: grid; gap: 10px; max-width: 640px; }
 .g-steps li { counter-increment: g; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: baseline; font-size: 16px; line-height: 1.4; }
 .g-steps li::before { content: counter(g); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--ball); color: #17301f; font: 800 15px/1 var(--font); transform: translateY(-2px); }
+/* Activate your profile: steps on the left, what it's for on the right (one column on a phone). */
+.g-act { scroll-margin-top: 64px; margin: 0 0 24px; padding: 18px 20px; border: 1px solid color-mix(in srgb, var(--ball) 45%, var(--line)); border-radius: 12px; background: var(--raised); }
+.g-act .g-h { margin-bottom: 2px; color: var(--gold); }
+.g-act-lead { margin: 0 0 14px; color: var(--muted); }
+.g-act-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px 28px; align-items: start; }
+@media (max-width: 680px) { .g-act-grid { grid-template-columns: 1fr; } }
+.g-act-do { margin: 16px 0 0 46px; }
+.g-act-done { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: 14px; }
+.g-act-pick .me-pick { font-size: 14px; }
+.g-act-k { margin: 0 0 8px; font-size: 12px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.g-ticks { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.g-ticks li { position: relative; padding-left: 26px; font-size: 15px; line-height: 1.4; }
+.g-ticks li::before { content: "✓"; position: absolute; left: 0; top: 0; width: 18px; height: 18px; border-radius: 50%; background: var(--ball); color: #17301f; font: 800 11px/18px var(--font); text-align: center; }
+.g-soon { display: inline-block; margin-left: 4px; padding: 0 6px; border-radius: 4px; border: 1px dashed var(--line); font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+.g-act-note { margin: 16px 0 0; font-size: 13px; color: var(--muted); }
+/* Quick start and Activate fold away behind their heading, with a Show / Hide pill on the right. */
+.g-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; cursor: pointer; list-style: none; }
+.g-fold > summary::-webkit-details-marker { display: none; }
+.g-fold > summary .g-h { margin: 0; }
+.g-fold > summary .g-act-lead { margin: 2px 0 0; }
+.g-quick[open] > summary { margin-bottom: 12px; }
+.g-act[open] > summary { margin-bottom: 14px; }
+.g-fold-btn { flex: none; padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.g-fold > summary:hover .g-fold-btn { border-color: var(--ball); color: var(--ink); }
+.g-fold-btn::after { content: "Show"; }
+.g-fold[open] > summary .g-fold-btn::after { content: "Hide"; }
+.me-why { font-size: 12.5px; margin-left: 4px; }
 .g-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 600px) { .g-cards { grid-template-columns: 1fr; } }
 .g-card { display: flex; flex-direction: column; gap: 6px; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--ink); text-decoration: none; transition: border-color .15s, transform .15s; }
