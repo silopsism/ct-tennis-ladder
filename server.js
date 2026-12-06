@@ -640,12 +640,39 @@ function placedStore(file) {
       if (dirty) save();
       for (const n of st.notes.slice().reverse()) model.warnings.unshift({ date: n.on, text: n.text, where: 'Players tab' });
     },
-    rename(from, to) { if (file && st.placed[from] && !st.placed[to]) { st.placed[to] = st.placed[from]; delete st.placed[from]; save(); } },
+    rename(from, to) {
+      if (!file || !st.placed[from]) return;
+      if (!st.placed[to]) st.placed[to] = st.placed[from];
+      delete st.placed[from];
+      save();
+    },
+    // What the site last saw of a player, by his ID in any case: { id, joined, entry }, or null.
+    was(id) {
+      const k = Object.keys(st.placed).find(x => x.toLowerCase() === String(id).toLowerCase());
+      return k ? { id: k, ...st.placed[k] } : null;
+    },
+    // A note for the Director's admin page, kept two weeks like the others.
+    note(day, text) { if (file) { st.notes.push({ on: day, text }); save(); } },
     // The Director changed it himself, from the admin page: nothing to flag.
     accept(id, v) { if (file && st.placed[id]) { st.placed[id] = v; save(); } },
   };
 }
 const playersPlaced = placedStore(PROFILE_DIR && source !== 'sample' ? path.join(PROFILE_DIR, 'players-placed.json') : '');
+
+// A player renamed straight in the sheet: his link, profile and bookings follow him (Profiles.matchRenames says
+// how he's recognised). The admin page's Edit moves them itself; this catches a name changed by hand.
+function followRenames(model, day) {
+  if (!profiles || source === 'sample') return;
+  const players = [...model.players.values()].map(p => ({ id: p.id, joined: p.joined, entry: p.entry }));
+  for (const { from, to } of Profiles.matchRenames(profiles.ids(), players, id => playersPlaced.was(id))) {
+    profiles.rename(from, to);
+    if (bookings) bookings.rename(from, to);
+    playersSeen.rename(from, to);
+    playersPlaced.rename(from, to);
+    playersPlaced.note(day, `${to} was renamed in the sheet (he was ${from}): his ladder link, profile and challenges went with him, so his link still works.`);
+    console.log(`Renamed in the sheet: ${from} → ${to}. His link, profile and bookings follow him.`);
+  }
+}
 
 let cache = null;   // { at, model, view, badges }
 let loading = null;
@@ -662,6 +689,7 @@ async function data(fresh) {
         let model = Ladder.build(tabs, day, opts);
         playersSeen.seeded(day, model.settings.launchDate);
         playersPlaced.check(day, tabs, opts, model);
+        followRenames(model, day);
         // Before the Launch Date, show the ladder as it will stand on launch day: the starting order.
         const startsOn = model.settings.launchDate > day ? model.settings.launchDate : undefined;
         if (startsOn) model = Ladder.build(tabs, startsOn, opts);

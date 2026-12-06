@@ -111,6 +111,8 @@ function makeStore(dir) {
       return fs.existsSync(f) ? f : null;
     },
     isLivePhoto: name => Object.values(db.players).some(p => p.live && p.live.photo === name),
+    // Every name something is kept under (a link or a profile), lower case.
+    ids: () => Object.keys(db.players),
     // A player renamed in the sheet (his ID is his name when the sheet has no ID column): his profile goes with him.
     rename(from, to) {
       const a = from.toLowerCase(), b = to.toLowerCase();
@@ -150,6 +152,44 @@ function check(body) {
   return { data, errors, photo };
 }
 
+// Players renamed straight in the sheet. With no ID column a player's ID is his name, and his link and profile are
+// kept under it, so a new spelling typed into the Players tab leaves them behind (the admin page's Edit carries them
+// across itself). kept: the names something is kept under, lower case. players: [{ id, joined, entry }] as on the
+// Players tab now. wasOf(name): what the site last saw of that name ({ id, joined, entry }), or null.
+// Each kept name that's no longer on the Players tab goes to the one player it plainly belongs to: a close
+// spelling (the same first name, the same surname, or a few letters apart), with nothing kept under his own name,
+// and, where the site saw the old name's place, the same Joined date and Entry Position. Returns [{ from, to }]:
+// from as the site last saw it (lower case if it never did), to his ID now.
+function matchRenames(kept, players, wasOf) {
+  const low = s => String(s).toLowerCase().replace(/\s+/g, ' ').trim();
+  const here = new Set(players.map(p => low(p.id))), taken = new Set(kept);
+  const out = [];
+  for (const old of kept) {
+    if (here.has(old)) continue;
+    const was = wasOf(old);
+    const fits = players.filter(p => !taken.has(low(p.id)) && closeName(old, low(p.id))
+      && (!was || (String(was.joined || '') === String(p.joined || '') && String(was.entry || '') === String(p.entry || ''))));
+    if (fits.length !== 1) continue;
+    out.push({ from: was ? was.id : old, to: fits[0].id });
+    taken.add(low(fits[0].id));
+  }
+  return out;
+}
+function closeName(a, b) {
+  const x = a.split(' '), y = b.split(' ');
+  if (x[0] === y[0] || x[x.length - 1] === y[y.length - 1]) return true;
+  return editDistance(a, b) <= 3;
+}
+function editDistance(a, b) {
+  let prev = [...Array(b.length + 1).keys()];
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
 // What the public site may show of an approved profile.
 function publicProfile(live) {
   if (!live) return undefined;
@@ -159,4 +199,4 @@ function publicProfile(live) {
   return Object.keys(out).length ? out : undefined;
 }
 
-module.exports = { makeStore, publicProfile, FIELDS, check };
+module.exports = { makeStore, publicProfile, FIELDS, check, matchRenames };

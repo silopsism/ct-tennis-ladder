@@ -86,6 +86,28 @@ test('photo names are checked before any file is touched', () => {
   assert.strictEqual(s.photoFile('abc.jpg'), null);
 });
 
+test('a player renamed straight in the sheet is recognised, and only when it plainly is him', () => {
+  const { matchRenames } = require('../profiles.js');
+  const players = [
+    { id: 'Michal Barrish', joined: '2026-11-29', entry: '18' },
+    { id: 'Jean Claude Barrish', joined: '2026-11-29', entry: '42' },
+    { id: 'Thabo Nkosi', joined: '2026-11-29', entry: '5' },
+    { id: 'Sam Jones', joined: '2026-12-01', entry: '9' },
+  ];
+  const seen = { 'Michael Barrish': { joined: '2026-11-29', entry: '18' }, 'Peter Smith': { joined: '2026-11-29', entry: '9' } };
+  const wasOf = id => { const k = Object.keys(seen).find(x => x.toLowerCase() === id); return k ? { id: k, ...seen[k] } : null; };
+  // His old name is kept; another Barrish and Thabo have nothing kept, so the place decides it.
+  assert.deepEqual(matchRenames(['michael barrish', 'thabo nkosi'], players, wasOf), [{ from: 'Michael Barrish', to: 'Michal Barrish' }]);
+  // Never seen by the site: two Barrishes fit, so nothing moves.
+  assert.deepEqual(matchRenames(['michael barrish'], players, () => null), []);
+  // Someone who left isn't handed to a newcomer with a different name or place.
+  assert.deepEqual(matchRenames(['peter smith'], players, wasOf), []);
+  // A name that has its own profile already isn't overwritten.
+  assert.deepEqual(matchRenames(['michael barrish', 'michal barrish'], players, wasOf), []);
+  // A slip of a few letters with no record: still him, if he's the only one close.
+  assert.deepEqual(matchRenames(['thabo nkozi'], players, () => null), [{ from: 'thabo nkozi', to: 'Thabo Nkosi' }]);
+});
+
 test('a renamed player keeps his profile and link, and nobody else is overwritten', () => {
   const dir = tmp(); const s = makeStore(dir);
   const code = s.newLink('Liam Petersen');

@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'A player renamed in the sheet keeps his link', link: ['#/admin/players', 'Open Players'],
+    text: 'Players are known by their name, so when a name was corrected straight in the sheet, the site lost track of his ladder link, profile and challenges: his link stopped working and Players said he hadn’t been sent one. Now the site spots the rename by itself (a close spelling, in the same place on the ladder) and moves everything across, and your Checks tab says so for two weeks. Changing a name with Edit on the Players page always did this, and is still the easiest way.' },
   { date: '2026-12-06', title: 'Fixtures: tap any match for its details', link: ['#/fixtures', 'Open Fixtures'],
     text: 'Every match on Fixtures now opens when tapped. The feature match still turns into its full poster; any other match opens a small panel under its banner: the two players’ record, win rate and form side by side, their head to head, and what a win would do (e.g. “A win for Paul C takes #16; a win for Kevin R keeps the order”). The Next up line at the top is gone: it only repeated the first day’s matches shown right under it.' },
   { date: '2026-12-06', title: 'Correcting a new player’s place no longer shows as a move', link: ['#/admin/players', 'Open Players'],
