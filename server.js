@@ -918,8 +918,8 @@ async function playAction(req, res, code, action) {
 
   const sh = Bookings.shown(list, md, p.id).find(x => x.f.id === String(body.id || ''));
   if (!sh) return fail('That challenge isn’t yours, or it has gone. Refresh the page.');
+  const f = sh.f;
   // A match shown for its result only (online challenges off, or an outside match) can only get a result here.
-  // A real match shown while testing is there for its result only.
   if (sh.resultOnly && !['report', 'confirm', 'dispute'].includes(action)) return fail(`Ask the Ladder Director to change this match.`);
   const other = f.challenger === p.id ? f.defender : f.challenger;
   const otherP = d.model.players.get(other);
