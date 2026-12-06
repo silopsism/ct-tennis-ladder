@@ -802,11 +802,10 @@ const siteURL = req => `${String(req.headers['x-forwarded-proto'] || '').split('
 
 // ---------- online challenges (bookings.js) ----------
 // Players challenge, offer and pick times, and enter results on their own page (#/me/<code>). The sheet's
-// Settings row "Online Challenges" switches it on: Off, "Test: <names>" (only those players, with each other,
-// as Type "Test" rows the ladder ignores) or On.
+// Settings row "Online Challenges" switches it on: Off or On.
 
 const bookings = PROFILE_DIR ? Bookings.makeStore(path.join(PROFILE_DIR, 'bookings.json')) : null;
-const onlineMode = d => Bookings.mode(settingOf(d.tabs, 'Online Challenges'), d.model);
+const onlineMode = d => Bookings.mode(settingOf(d.tabs, 'Online Challenges'));
 const OPEN = ['requested', 'finalising', 'approval', 'confirmed', 'rain'];
 // Fin approves each step that counts: a time the players agree ("Awaiting approval" until he does; he books the
 // court) and a result both have agreed (kept here until he does, so the ladder only moves then).
@@ -823,7 +822,7 @@ const dayText = iso => {
 const slotLines = slots => slots.map(x => `• ${dayText(x.date)} at ${x.time}, ${x.venue}`).join('\n');
 
 // What a player's own page shows: their scheduled matches, to enter results (everyone), and where online
-// challenges are on for them, their challenges with what's being agreed and who they can test with.
+// challenges are on, their challenges with what's being agreed.
 function playState(d, p) {
   const md = onlineMode(d);
   if (!bookings) return undefined;
@@ -839,7 +838,7 @@ function playState(d, p) {
     return {
       // The opponent's WhatsApp number, for the card's Remind button, and whether he can answer on the site.
       waOpp: waNumber(TEST_WHATSAPP || (opp && opp.phone) || ''), oppLinked: !!(opp && profiles.hasLink(opp.id)),
-      id: f.id, test: f.test || undefined, challenger: k(f.challenger), defender: k(f.defender), you, status: f.status,
+      id: f.id, challenger: k(f.challenger), defender: k(f.defender), you, status: f.status,
       opened: f.opened, matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format, deadline: deadlineOf(f, d.model.settings),
       placement: f.placement || undefined, resultOnly: resultOnly || undefined,
       kind: f.outside ? f.kind : undefined, event: f.outside ? f.event || undefined : undefined,
@@ -851,9 +850,8 @@ function playState(d, p) {
   });
   const venues = [...new Set([d.model.settings.homeClub, ...list.map(f => f.venue)].map(v => String(v || '').trim()).filter(Boolean))].slice(0, 12);
   return {
-    mode: !online ? 'off' : md.test ? 'test' : 'on', me: p.key, mine, venues, formats: Bookings.FORMATS, today: d.day,
+    mode: online ? 'on' : 'off', me: p.key, mine, venues, formats: Bookings.FORMATS, today: d.day,
     newDeadline: Ladder.addDays(d.day, d.model.settings.matchWindowDays), // the last day for a challenge made today
-    testers: online && md.test ? [...md.testers].filter(id => id !== p.id && d.model.players.get(id)).map(k) : undefined,
     // Who can be challenged online: only players with their own link, so they can answer on their page.
     linked: online ? [...d.model.players.values()].filter(x => x.id !== p.id && profiles.hasLink(x.id)).map(x => x.key) : undefined,
     canWrite: canAddPlayers,
@@ -893,18 +891,12 @@ async function playAction(req, res, code, action) {
   if (action === 'challenge') {
     const them = byKey(d.model, String(body.opponent || ''));
     if (!them || them.id === p.id) return fail('Pick who to challenge.');
-    const open = list.find(f => !f.outside && OPEN.includes(f.status) && f.test === md.test && [f.challenger, f.defender].sort().join('|') === [p.id, them.id].sort().join('|'));
+    const open = list.find(f => !f.outside && OPEN.includes(f.status) && [f.challenger, f.defender].sort().join('|') === [p.id, them.id].sort().join('|'));
     if (open) return fail(`You and ${them.name} already have a challenge open (ID ${open.id}).`);
     if (!profiles.hasLink(them.id)) return fail(`${them.name} hasn't got his ladder link yet, so he can't answer a challenge here. Ask the Ladder Director to send it, or challenge him through the Ladder Director.`);
-    let type = 'Challenge';
-    if (md.test) {
-      if (!md.testers.has(them.id)) return fail(`While online challenges are being tested, you can only challenge the other testers. ${them.name} isn't one.`);
-      type = 'Test';
-    } else {
-      const c = Ladder.canChallenge(d.view, p.key, them.key);
-      if (!c.ok) return fail(`You can't challenge ${them.name}: ${c.why}.`);
-      if (c.placement) type = 'Placement';
-    }
+    const c = Ladder.canChallenge(d.view, p.key, them.key);
+    if (!c.ok) return fail(`You can't challenge ${them.name}: ${c.why}.`);
+    const type = c.placement ? 'Placement' : 'Challenge';
     // A challenge comes with the challenger's times, so the other player can book it in one tap.
     const r = Bookings.checkSlots(body.slots, d.day, Ladder.addDays(d.day, s.matchWindowDays));
     if (r.error) return fail(r.error);
@@ -915,18 +907,18 @@ async function playAction(req, res, code, action) {
     const row = head.map(() => '');
     const put = (c, v) => { if (cols[c] >= 0) row[cols[c]] = v; };
     put('id', fid); put('opened', d.day); put('p1', Bookings.fullName(p)); put('p2', Bookings.fullName(them)); put('status', 'Finalising');
-    put('type', type); put('notes', md.test ? 'Test of online challenges: not a ladder match' : 'Made on the site');
+    put('type', type); put('notes', 'Made on the site');
     await appendRow('Fixtures', row);
     bookings.settle(fid); // anything left from a deleted row that had the same ID
     bookings.offer(fid, p.id, r.slots, format);
     bookings.log(fid, p.id, `challenged ${them.id}, offering ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')} (${format})`);
-    return done(waTo(them, `Hi ${tidy(them.first)}, I've challenged you on the ${s.ladderName}${md.test ? ' (a test of online challenges, not a real match)' : ''}. These times suit me (3rd set: ${format}):\n${slotLines(r.slots)}\nPick one on your ladder page, or offer others:\n${myPageURL}`),
+    return done(waTo(them, `Hi ${tidy(them.first)}, I've challenged you on the ${s.ladderName}. These times suit me (3rd set: ${format}):\n${slotLines(r.slots)}\nPick one on your ladder page, or offer others:\n${myPageURL}`),
       `You've challenged ${them.name} and offered ${r.slots.length === 1 ? 'a time' : `${r.slots.length} times`}.`, them.name);
   }
 
   const sh = Bookings.shown(list, md, p.id).find(x => x.f.id === String(body.id || ''));
   if (!sh) return fail('That challenge isn’t yours, or it has gone. Refresh the page.');
-  const f = sh.f;
+  // A match shown for its result only (online challenges off, or an outside match) can only get a result here.
   // A real match shown while testing is there for its result only.
   if (sh.resultOnly && !['report', 'confirm', 'dispute'].includes(action)) return fail(`Ask the Ladder Director to change this match.`);
   const other = f.challenger === p.id ? f.defender : f.challenger;
@@ -956,7 +948,7 @@ async function playAction(req, res, code, action) {
     bookings.clearOffers(f.id);
     bookings.log(f.id, p.id, `agreed ${slot.date} ${slot.time} ${slot.venue}, for ${director} to approve`);
     const when = `${dayText(slot.date)} at ${slot.time}, ${slot.venue}`;
-    return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} have agreed their ladder match${f.test ? ' (a test)' : ''}: ${when} (3rd set: ${of.format}). Please approve it on the admin page${/claremont/i.test(slot.venue) ? ' and book the court' : ''}:\n${siteURL(req)}/#/admin/approvals`),
+    return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} have agreed their ladder match: ${when} (3rd set: ${of.format}). Please approve it on the admin page${/claremont/i.test(slot.venue) ? ' and book the court' : ''}:\n${siteURL(req)}/#/admin/approvals`),
       `Agreed: ${when}. The Ladder Director approves it next, then it's booked.`, director,
       { whatsapp: waTo(otherP, `Hi ${firstOf(other)}, agreed: our ladder match is on ${when} (3rd set: ${of.format}). ${director} just has to approve it.`), to: nm(other) });
   }
@@ -992,7 +984,7 @@ async function playAction(req, res, code, action) {
     if (!profiles.hasLink(other)) {
       bookings.agree(f.id, true);
       bookings.log(f.id, p.id, `${other} isn't on the site: sent to ${director} to check and approve`);
-      return done(directorWA(s, `Hi ${director}, ladder result: ${nm(f.challenger)} v ${nm(f.defender)}${f.test ? ' (a test)' : ''}: ${winner.name} won ${sc.score} (${dayText(date)}). ${nm(other)} isn't on the site, so please check it with him and approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
+      return done(directorWA(s, `Hi ${director}, ladder result: ${nm(f.challenger)} v ${nm(f.defender)}: ${winner.name} won ${sc.score} (${dayText(date)}). ${nm(other)} isn't on the site, so please check it with him and approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
         `Result sent to the Ladder Director: he checks it with ${nm(other)}, then approves it.`, director);
     }
     return done(waTo(otherP, `Hi ${firstOf(other)}, I've entered our ladder result: ${winner.name} won ${sc.score}. Please confirm it on your ladder page:\n${myPageURL}`), `Result sent to ${nm(other)} to confirm.`, nm(other));
@@ -1004,8 +996,8 @@ async function playAction(req, res, code, action) {
     const w = d.model.players.get(rp.winner);
     bookings.agree(f.id);
     bookings.log(f.id, p.id, `confirmed the result, for ${director} to approve`);
-    return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} v ${nm(f.defender)}${f.test ? ' (a test)' : ''}: ${w.name} won ${rp.score} (${dayText(rp.date)}), and both have agreed it. Please approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
-      `Result agreed: ${w.name} won ${rp.score}. ${f.test ? 'The Ladder Director approves it next.' : 'The ladder updates once the Ladder Director approves it.'}`, director);
+    return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} v ${nm(f.defender)}: ${w.name} won ${rp.score} (${dayText(rp.date)}), and both have agreed it. Please approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
+      `Result agreed: ${w.name} won ${rp.score}. The ladder updates once the Ladder Director approves it.`, director);
   }
 
   if (action === 'dispute') {
@@ -1028,7 +1020,7 @@ function approvals(d) {
   const out = [];
   for (const f of Bookings.fixtures(d.tabs, d.model)) {
     const it = bookings.get(f.id) || {};
-    const base = { id: f.id, row: f.row, test: f.test || undefined, placement: f.placement || undefined, challenger: nm(f.challenger), defender: nm(f.defender),
+    const base = { id: f.id, row: f.row, placement: f.placement || undefined, challenger: nm(f.challenger), defender: nm(f.defender),
       matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format };
     const when = st => ((it.log || []).filter(l => st.test(l.what)).pop() || {}).at || '';
     if (f.status === 'approval') out.push({ ...base, stage: 'booking', at: when(/^agreed/) });
@@ -1067,8 +1059,8 @@ async function approve(d, a, ok, why) {
       const w = d.model.players.get(rp.winner);
       await writeCells(cells({ winner: Bookings.fullName(w), score: rp.score, status: 'Played', date: rp.date }));
       bookings.settle(f.id);
-      said = `Approved: ${w.name} won ${rp.score}.${f.test ? '' : ' The ladder is updated.'}`;
-      text = (p, o) => `your result against ${o} (${w.name} won ${rp.score}) is in${f.test ? '' : ' and the ladder is updated'}.`;
+      said = `Approved: ${w.name} won ${rp.score}. The ladder is updated.`;
+      text = (p, o) => `your result against ${o} (${w.name} won ${rp.score}) is in and the ladder is updated.`;
     } else {
       bookings.unreport(f.id);
       said = `Not approved: ${a.challenger} v ${a.defender} goes back to them to enter the result again.`;
@@ -1378,7 +1370,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/ladder') {
       const d = await data(url.searchParams.has('fresh'));
       const md = onlineMode(d);
-      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on && !md.test) || undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined });
+      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined });
     }
     // The full rules from the Director's doc (fetched by the Rules page only, as they're long).
     if (url.pathname === '/api/rules') return rulesDoc ? send(res, 200, { html: rulesDoc.html, at: rulesDoc.at }) : send(res, 404, { error: 'No rules doc read yet' });
@@ -1388,7 +1380,6 @@ const server = http.createServer(async (req, res) => {
       const off = (d.model.offNow || []).map(o => ({ name: o.name, from: o.from, until: o.until, at: o.at }));
       const md = onlineMode(d);
       const online = [
-        ...md.unknown.map(n => ({ date: d.day, text: `The Settings row "Online Challenges" names ${n}, who isn't on the Players tab, so he can't test it.`, where: 'Settings tab' })),
         ...(bookings ? Bookings.checks(bookings, Bookings.fixtures(d.tabs, d.model), x => d.model.players.get(x).name, d.day) : []),
       ];
       const joins = await joinRequests().then(l => l.filter(x => x.status === 'New').length).catch(() => 0);

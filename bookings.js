@@ -7,10 +7,8 @@
 // he approves it (Confirmed), and a result both agree is kept here until he approves it (then it goes in the sheet).
 //
 // Switched on by the Settings tab's "Online Challenges" row:
-//   Off (or no row)            nothing changes
-//   Test: Fin Manjoo, David …  only those players, and only with each other. Their challenges are written with
-//                              Type "Test", which the ladder ignores, so nobody else sees them
-//   On                         everyone with a link
+//   Off (or no row)   nothing changes
+//   On                everyone with a link
 'use strict';
 const fs = require('fs');
 const Ladder = require('./ladder.js');
@@ -19,24 +17,9 @@ const tidy = v => String(v ?? '').replace(/\s+/g, ' ').trim();
 const headKey = h => String(h || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 const fullName = p => tidy(`${p.first} ${p.last}`);
 
-// Which players may use online challenges, from the Settings value. { on, test, testers: Set of player IDs }.
-function mode(value, model) {
-  const v = tidy(value);
-  if (/^(on|yes|everyone|all)$/i.test(v)) return { on: true, test: false, testers: null, unknown: [] };
-  const m = v.match(/^test(?:ing)?\s*:?\s*(.*)$/i);
-  if (!m) return { on: false, test: false, testers: null, unknown: [] };
-  const find = name => {
-    const n = tidy(name).toLowerCase();
-    return [...model.players.values()].find(p => [fullName(p), p.name, p.id, p.displayOverride].some(x => tidy(x).toLowerCase() === n));
-  };
-  const testers = new Set(), unknown = [];
-  for (const name of m[1].split(/[,;]/).map(tidy).filter(Boolean)) {
-    const p = find(name);
-    if (p) testers.add(p.id); else unknown.push(name);
-  }
-  return { on: testers.size > 0, test: true, testers, unknown };
-}
-const allowed = (md, id) => md.on && (!md.test || md.testers.has(id));
+// Whether online challenges are on, from the Settings value: { on }.
+const mode = value => ({ on: /^(on|yes|everyone|all)$/i.test(tidy(value)) });
+const allowed = md => md.on;
 
 // The Fixtures tab's columns: where each one is (0-based), or -1.
 const COLS = {
@@ -79,7 +62,7 @@ function fixtures(tabs, model) {
   rows.slice(1).forEach((r, i) => {
     const type = Ladder.matchType(cell(r, 'type'));
     const outside = OUTSIDE.includes(type);
-    if (!outside && !['challenge', 'placement', 'forfeit', 'test'].includes(type)) return; // friendlies, rain-outs
+    if (!outside && !['challenge', 'placement', 'forfeit'].includes(type)) return; // friendlies, rain-outs, old Test rows
     const challenger = who(cell(r, 'p1')), defender = who(cell(r, 'p2'));
     const id = cell(r, 'id');
     if (!id || !challenger || !defender) return;
@@ -87,7 +70,7 @@ function fixtures(tabs, model) {
       row: i + 2, id, opened: Ladder.parseDate(cell(r, 'opened')), challenger, defender,
       status: statusOf(cell(r, 'status'), cell(r, 'winner')), matchDate: Ladder.parseDate(cell(r, 'date')),
       time: cell(r, 'time'), venue: cell(r, 'venue'), format: cell(r, 'format'), winner: who(cell(r, 'winner')),
-      score: cell(r, 'score'), test: type === 'test', placement: type === 'placement',
+      score: cell(r, 'score'), placement: type === 'placement',
       outside, kind: type, event: cell(r, 'event'),
     });
   });
@@ -197,7 +180,7 @@ function checks(store, list, nm, today) {
   const out = [];
   for (const f of list) {
     const it = store.get(f.id);
-    if (!it || f.status === 'played' || f.test || (it.report && it.report.agreed)) continue;
+    if (!it || f.status === 'played' || (it.report && it.report.agreed)) continue;
     if (it.dispute) out.push({ date: it.dispute.at.slice(0, 10), text: `${nm(it.dispute.by)} says the result ${nm(it.report.by)} entered for ${nm(f.challenger)} v ${nm(f.defender)} (${nm(it.report.winner)} won ${it.report.score}) is wrong${it.dispute.why ? `: “${it.dispute.why}”` : ''}. Enter the right result in the sheet.`, where: `Fixtures row ${f.row}` });
     else if (it.report && Ladder.daysBetween(it.report.at.slice(0, 10), today) >= 2) {
       const other = it.report.by === f.challenger ? f.defender : f.challenger;
@@ -213,14 +196,14 @@ const scheduled = f => f.status === 'confirmed' || (f.outside && !!f.matchDate &
 
 // Which matches a player's page shows. Everyone with a link sees every scheduled real match of theirs, however it
 // was booked (on the site or typed into the sheet), to enter its result. Where online challenges are switched on
-// for them, they also see their challenges being arranged (Test rows while testing, real ones when it's on).
+// for them, they also see their challenges being arranged.
 // { f, resultOnly } for each.
 function shown(list, md, id) {
   const on = allowed(md, id), out = [];
   for (const f of list) {
     if (f.challenger !== id && f.defender !== id) continue;
-    if (on && !f.outside && f.test === md.test && ['requested', 'finalising', 'approval', 'confirmed', 'rain'].includes(f.status)) out.push({ f, resultOnly: false });
-    else if (!f.test && scheduled(f)) out.push({ f, resultOnly: true });
+    if (on && !f.outside && ['requested', 'finalising', 'approval', 'confirmed', 'rain'].includes(f.status)) out.push({ f, resultOnly: false });
+    else if (scheduled(f)) out.push({ f, resultOnly: true });
   }
   return out;
 }

@@ -1390,7 +1390,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
            ${/claremont/i.test(a.venue || '') ? '<p class="jr-phone">At Claremont: book the court, then approve.</p>' : ''}`
         : `<p class="jr-tennis"><b>${esc(a.winner)} won ${esc(a.score)}</b> <span class="muted">· played ${shortDate(a.played)}</span></p><p class="jr-phone">${a.solo ? `Only one player has entered this: ${esc(a.solo)} isn't on the site. Check it with him, then approve.` : 'Both players have agreed this result.'}</p>`;
       return `<li class="jr">
-          <div class="jr-top"><b>${esc(a.challenger)} v ${esc(a.defender)}</b> <span class="chip">${a.stage === 'booking' ? 'Match time' : 'Result'}</span>${a.test ? '<span class="chip new">Test</span>' : ''}${a.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${a.row}</span></div>
+          <div class="jr-top"><b>${esc(a.challenger)} v ${esc(a.defender)}</b> <span class="chip">${a.stage === 'booking' ? 'Match time' : 'Result'}</span>${a.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${a.row}</span></div>
           ${what}
           ${canWrite ? `<div class="btns"><button type="button" class="btn btn-small" data-ok="1" data-i="${i}">Approve</button>
             <button type="button" class="btn ghost btn-small" data-ok="0" data-i="${i}">Not approved</button></div>` : ''}
@@ -2093,7 +2093,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
   // viaWA: the opponent isn't on the site, so the challenge and its times go to the Ladder Director on WhatsApp.
   const challengeForm = (k, play, viaWA) => timesForm(play, {
     kind: 'challenge', uid: `new-${k}`, attrs: `data-opp="${esc(k)}"${viaWA ? ' data-wa="1"' : ''}`, deadline: play.newDeadline, who: P(k).name, cancel: true,
-    lead: `<p><b>Challenge ${esc(P(k).name)}${play.mode === 'test' ? ' (a test: it won’t count)' : ''}</b></p>${viaWA ? `<p class="small">${esc(P(k).name)} isn't on the site yet, so this goes to the Ladder Director on WhatsApp, with your times, for him to check and activate.</p>` : ''}`,
+    lead: `<p><b>Challenge ${esc(P(k).name)}</b></p>${viaWA ? `<p class="small">${esc(P(k).name)} isn't on the site yet, so this goes to the Ladder Director on WhatsApp, with your times, for him to check and activate.</p>` : ''}`,
     button: viaWA ? 'Confirm challenge to Ladder Director' : 'Send the challenge',
   });
   // The WhatsApp to the Ladder Director for a challenge made on the site to someone who isn't on it.
@@ -2136,7 +2136,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const who = c.kind ? `${esc(c.event || KIND[c.kind] || 'Match')} v` : c.you === 'challenger' ? 'You challenged' : 'Challenged by';
     const head = `<div class="pl-head">
         <span class="pl-who">${who} ${link(opp)} <span class="fx-rank">#${o.rank || '–'}</span></span>
-        <span class="st st-${c.kind ? 'confirmed' : c.status}">${c.kind ? 'Scheduled' : STATUS[c.status] || ''}</span>${c.test ? '<span class="chip new">Test</span>' : ''}${c.placement ? '<span class="chip new">Placement</span>' : ''}
+        <span class="st st-${c.kind ? 'confirmed' : c.status}">${c.kind ? 'Scheduled' : STATUS[c.status] || ''}</span>${c.placement ? '<span class="chip new">Placement</span>' : ''}
       </div>`;
     const btn = (act, label, ghost) => `<button type="button" class="btn${ghost ? ' ghost' : ''} small-btn" data-pl="${act}" data-id="${esc(c.id)}">${label}</button>`;
     // solo: the opponent isn't on the site, so the Ladder Director arranges it and checks the result with him.
@@ -2148,9 +2148,9 @@ To: `)}">Ask for a freeze</a></p></div>`;
       body += whenLine(c, opp, play);
       const rp = c.report;
       if (rp && rp.agreed && rp.solo) {
-        body += `<p>Result sent: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).</p><p class="small muted">The Ladder Director checks it with ${on}, then approves it.${c.test ? '' : ' The ladder updates then.'}</p>`;
+        body += `<p>Result sent: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).</p><p class="small muted">The Ladder Director checks it with ${on}, then approves it. The ladder updates then.</p>`;
       } else if (rp && rp.agreed) {
-        body += `<p>Result agreed: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).</p><p class="small muted">${c.test ? `Waiting for the Ladder Director to approve it.` : `Waiting for the Ladder Director to approve it. The ladder updates then.`}</p>`;
+        body += `<p>Result agreed: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).</p><p class="small muted">Waiting for the Ladder Director to approve it. The ladder updates then.</p>`;
       } else if (rp && !rp.byYou) {
         if (c.dispute && c.dispute.byYou) body += `<p class="small muted">You said ${esc(P(rp.winner).name)} winning ${esc(rp.score)} is wrong. The Ladder Director will sort it out. You can also enter the right result:</p>${resultForm(c, play)}`;
         else body += `<div class="pl-ask"><p><b>${on} entered the result:</b> ${esc(P(rp.winner).name)} won ${esc(rp.score)} (${shortDate(rp.date)}). Is that right?</p>
@@ -2201,16 +2201,15 @@ To: `)}">Ask for a freeze</a></p></div>`;
   }
 
   function playSection(box, d, code, flash) {
-    const play = d.play, test = play.mode === 'test';
+    const play = d.play;
     // Without online challenges, the page only has the player's scheduled matches, for their results.
     const off = play.mode === 'off';
     const mine = play.mine;
-    // Suggestions read the public ladder. While testing they're a preview: they leave out your own limits
-    // (a match lined up, one challenge a week), and challenges only go to the other testers.
-    const sugg = off || D.startsOn ? [] : Ladder.suggest(D, play.me, { ignoreOwn: test, limit: 3 });
-    const all = off || test || D.startsOn ? [] : D.ladder.filter(k => k !== play.me && canChallenge(play.me, k).ok);
+    // Suggestions read the public ladder.
+    const sugg = off || D.startsOn ? [] : Ladder.suggest(D, play.me, { limit: 3 });
+    const all = off || D.startsOn ? [] : D.ladder.filter(k => k !== play.me && canChallenge(play.me, k).ok);
     const above = P(play.me).rank > 1 ? D.ladder[P(play.me).rank - 2] : '';
-    const blocked = !test && !sugg.length && above ? canChallenge(play.me, above).why : '';
+    const blocked = !sugg.length && above ? canChallenge(play.me, above).why : '';
     // Nobody gets a second challenge button for someone they're already playing or arranging with.
     const openWith = new Set(mine.map(c => (c.you === 'challenger' ? c.defender : c.challenger)));
     const chBtn = (k, label = 'Challenge') => openWith.has(k) ? '<span class="small muted">Challenge open, see above</span>'
@@ -2222,21 +2221,18 @@ To: `)}">Ask for a freeze</a></p></div>`;
           <span class="pl-climb">${s.title ? 'Title Match' : `Win: up ${plural(s.climb, 'place')} to #${s.rank}`}</span></div>
         ${s.opens ? `<p class="pl-opens"><b>You can challenge from ${fmtDate(s.opens)}</b><br><span class="small muted">Not yet: ${esc(isoText(s.lock))}.</span></p>` : ''}
         ${s.why.length ? `<ul class="pl-why">${s.why.map(w => `<li>${esc(isoText(w))}</li>`).join('')}</ul>` : ''}
-        ${test || s.opens ? '' : `<p class="btns">${chBtn(s.key)}</p>`}
+        ${s.opens ? '' : `<p class="btns">${chBtn(s.key)}</p>`}
       </li>`;
-    const testers = (play.testers || []).map(k => esc(P(k).name));
     box.innerHTML = panel({
       kicker: 'Your ladder page', title: `${esc(P(play.me).name)} <span class="fx-rank">#${P(play.me).rank || '–'}</span>`, cls: 'paper play',
-      body: `${test ? `<div class="banner new"><b>Testing online challenges.</b> For now only ${testers.length ? `${testers.join(', ')} and you` : 'you'} can use this. Test challenges go into the Fixtures tab as Type “Test”: they don't count, and the rest of the site ignores them.</div>` : ''}
-        ${flash ? `<div class="pl-flash" role="status"><p>${esc(String(flash.said || '').replace(/\.\./g, '.'))}</p>${flash.whatsapp ? `<p class="btns"><a class="btn small-btn" target="_blank" rel="noopener" href="${esc(flash.whatsapp)}">Tell ${esc(flash.to || 'them')} on WhatsApp</a>${flash.also && flash.also.whatsapp ? ` <a class="btn ghost small-btn" target="_blank" rel="noopener" href="${esc(flash.also.whatsapp)}">Tell ${esc(flash.also.to || 'them')} on WhatsApp</a>` : ''}</p>` : ''}</div>` : ''}
+      body: `${flash ? `<div class="pl-flash" role="status"><p>${esc(String(flash.said || '').replace(/\.\./g, '.'))}</p>${flash.whatsapp ? `<p class="btns"><a class="btn small-btn" target="_blank" rel="noopener" href="${esc(flash.whatsapp)}">Tell ${esc(flash.to || 'them')} on WhatsApp</a>${flash.also && flash.also.whatsapp ? ` <a class="btn ghost small-btn" target="_blank" rel="noopener" href="${esc(flash.also.whatsapp)}">Tell ${esc(flash.also.to || 'them')} on WhatsApp</a>` : ''}</p>` : ''}</div>` : ''}
         ${!play.canWrite ? '<div class="banner frozen">The site can’t write to the ladder sheet just now, so nothing here can be saved.</div>' : ''}
         ${off ? '' : `<h3 class="sub">Suggested challenges</h3>
-        ${sugg.length ? `<p class="small muted">${test ? 'A preview of who the site would suggest to you, with your own limits set aside. While testing you can only challenge the testers below.' : sugg.every(x => x.opens) ? 'Nobody you can challenge today. These are the first you can, and when.' : sugg.some(x => x.opens) ? 'Players you can challenge today, best first, then the next you can, and when.' : 'Players you can challenge today, best first.'}</p><ul class="pl-list">${sugg.map(suggCard).join('')}</ul>`
+        ${sugg.length ? `<p class="small muted">${sugg.every(x => x.opens) ? 'Nobody you can challenge today. These are the first you can, and when.' : sugg.some(x => x.opens) ? 'Players you can challenge today, best first, then the next you can, and when.' : 'Players you can challenge today, best first.'}</p><ul class="pl-list">${sugg.map(suggCard).join('')}</ul>`
           : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}`}
-        ${test ? `<h3 class="sub">Test a challenge</h3>${play.testers.length ? `<ul class="pl-testers">${play.testers.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank || '–'}</span> ${chBtn(k, 'Test challenge')}</li>`).join('')}</ul>` : '<p class="empty">Nobody else is testing yet.</p>'}` : ''}
         ${all.length > sugg.filter(x => !x.opens).length ? `<details class="pl-more"><summary>Everyone you can challenge (${all.length})</summary><ul class="pl-testers">${all.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank}</span> ${chBtn(k)}</li>`).join('')}</ul></details>` : ''}
         <h3 class="sub">Your matches</h3>
-        ${mine.length ? `<ul class="pl-list">${mine.map(c => playCard(c, play)).join('')}</ul>` : `<p class="empty">${off ? `No matches scheduled. Once the Ladder Director has one of yours in the fixtures, you'll enter its result here.` : test ? 'No test challenges open.' : 'Nothing lined up.'}</p>`}
+        ${mine.length ? `<ul class="pl-list">${mine.map(c => playCard(c, play)).join('')}</ul>` : `<p class="empty">${off ? `No matches scheduled. Once the Ladder Director has one of yours in the fixtures, you'll enter its result here.` : 'Nothing lined up.'}</p>`}
         <p class="pf-error" id="pl-error" hidden></p>`,
     });
     // An error shows under the button that caused it (else at the bottom), so it's seen where the player is looking.

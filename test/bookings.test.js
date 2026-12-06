@@ -17,20 +17,13 @@ function tabs(fixtures = [], settings = []) {
 const TODAY = '2026-11-10';
 
 test('the Settings value decides who can use online challenges', () => {
-  const m = L.build(tabs(), TODAY);
-  assert.deepStrictEqual(B.mode('', m).on, false);
-  assert.deepStrictEqual(B.mode('Off', m).on, false);
-  const on = B.mode('On', m);
-  assert.ok(on.on && !on.test && B.allowed(on, 'P3'));
-  const t = B.mode('Test: First2 Last2, first5 last5; Nobody Here', m);
-  assert.ok(t.on && t.test);
-  assert.deepStrictEqual([...t.testers].sort(), ['P2', 'P5']);
-  assert.deepStrictEqual(t.unknown, ['Nobody Here']);
-  assert.ok(B.allowed(t, 'P2') && !B.allowed(t, 'P3'));
-  assert.strictEqual(B.mode('Test:', m).on, false); // no names, nobody
+  assert.strictEqual(B.mode('').on, false);
+  assert.strictEqual(B.mode('Off').on, false);
+  assert.strictEqual(B.mode('Test: First2 Last2').on, false); // the old test setting now reads as off
+  assert.ok(B.allowed(B.mode('On')) && B.allowed(B.mode(' on ')));
 });
 
-test('Test rows are left out of the ladder, but the bookings see them', () => {
+test('old Test rows are left out of the ladder and the bookings', () => {
   const rows = [
     ['1', '2026-11-01', 'First6 Last6', 'First2 Last2', 'Played', '2026-11-05', '', '', '', 'First6 Last6', '6-1 6-1', 'Test'],
     ['2', '2026-11-08', 'First9 Last9', 'First7 Last7', 'Requested', '', '', '', '', '', '', 'Test', '', 'Test of online challenges'],
@@ -40,8 +33,7 @@ test('Test rows are left out of the ladder, but the bookings see them', () => {
   assert.strictEqual(m.challenges.length, 0);
   assert.strictEqual(m.matches.length, 0);
   assert.strictEqual(m.warnings.length, 0);
-  const f = B.fixtures(tabs(rows), m);
-  assert.deepStrictEqual(f.map(x => [x.id, x.challenger, x.defender, x.status, x.test]), [['1', 'P6', 'P2', 'played', true], ['2', 'P9', 'P7', 'requested', true]]);
+  assert.deepStrictEqual(B.fixtures(tabs(rows), m), []);
 });
 
 test('challenge rows: real ones found by name, outside matches marked, next ID after the biggest', () => {
@@ -52,7 +44,7 @@ test('challenge rows: real ones found by name, outside matches marked, next ID a
   ];
   const t = tabs(rows), m = L.build(t, TODAY);
   const f = B.fixtures(t, m);
-  assert.deepStrictEqual(f.map(x => [x.id, x.status, x.matchDate, x.test, x.outside]), [['7', 'confirmed', '2026-11-12', false, false], ['12', 'finalising', '', false, false], ['13', 'played', '2026-11-04', false, true]]);
+  assert.deepStrictEqual(f.map(x => [x.id, x.status, x.matchDate, x.outside]), [['7', 'confirmed', '2026-11-12', false], ['12', 'finalising', '', false], ['13', 'played', '2026-11-04', true]]);
   assert.strictEqual(f[0].row, 2);
   assert.strictEqual(B.nextId(t), '14');
   assert.strictEqual(B.nextId(tabs()), '1');
@@ -90,10 +82,9 @@ test('every scheduled match shows on both players’ pages for its result, whate
   ];
   const t = tabs(rows), m = L.build(t, TODAY), list = B.fixtures(t, m);
   const ids = (md, id) => B.shown(list, md, id).map(x => [x.f.id, x.resultOnly]);
-  assert.deepStrictEqual(ids(B.mode('Off', m), 'P2'), [['1', true], ['2', true], ['5', true]]);
-  assert.deepStrictEqual(ids(B.mode('Off', m), 'P9'), [['5', true]]);
-  assert.deepStrictEqual(ids(B.mode('Test: First2 Last2, First5 Last5', m), 'P2'), [['1', true], ['2', true], ['4', false], ['5', true]]);
-  assert.deepStrictEqual(ids(B.mode('On', m), 'P2'), [['1', false], ['2', false], ['3', false], ['5', true]]);
+  assert.deepStrictEqual(ids(B.mode('Off'), 'P2'), [['1', true], ['2', true], ['5', true]]);
+  assert.deepStrictEqual(ids(B.mode('Off'), 'P9'), [['5', true]]);
+  assert.deepStrictEqual(ids(B.mode('On'), 'P2'), [['1', false], ['2', false], ['3', false], ['5', true]]);
   assert.strictEqual(list.find(f => f.id === '5').event, 'WP League');
 });
 

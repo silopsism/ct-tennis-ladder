@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'Online challenges are on for everyone',
+    text: 'The Settings row Online Challenges now says On, so every player with his link can challenge, offer and pick times, and enter results on his own page. The test mode is gone: no more Test banner or Test challenge buttons, and the Settings row now takes just On or Off. Challenges made on the site go into Fixtures as normal Challenge rows, and you still approve each agreed time and each result on the Approvals page.' },
   { date: '2026-12-06', title: 'Event freezes now stop a player challenging too', link: ['#/rules/how-it-works', 'Open the short rules'],
     text: 'As you confirmed: a player on a Singles League, TSA or Club Champs freeze can no longer challenge anyone on the site, just as he can’t be challenged. His matches at that event against other ladder players still count when you enter them (Type League, TSA or Club Champs). The short rules now say so.' },
   { date: '2026-12-06', title: 'A Feedback link for the site', link: ['#/feedback', 'Open Feedback'],
