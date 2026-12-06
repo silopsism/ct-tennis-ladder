@@ -256,7 +256,7 @@
         <td class="mvc">${moveTag(p.mv30)}</td>
         <td><div class="who"><div>${link(k)}${badge(p.club)}${k === me ? ' <span class="you">you</span>' : ''}<div class="tags">${tags}</div>${played && s.form.length ? `<div class="form-sm">${formDots(s.form)}</div>` : ''}</div></div></td>
         ${played ? `<td class="hide-sm">${formDots(s.form)}</td>
-        <td class="num wl">${s.wins + s.fw}–${s.losses + s.fl}</td>` : ''}
+        <td class="num wl">${s.wins + s.fw + s.losses + s.fl ? `${s.wins + s.fw}–${s.losses + s.fl}` : '<span class="muted" aria-label="No matches yet">–</span>'}</td>` : ''}
         <td class="cc">${can?.ok ? challengeBall(k, can.why, 'a') : ''}</td>
       </tr>`;
     }).join('');
