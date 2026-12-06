@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-06', title: 'A simpler Join page, and join requests in Admin', link: ['#/admin/joins', 'Open Join requests'],
+    text: 'Join the ladder now opens a short page: a WhatsApp button to message you straight away (“I’d like to join The Challenger’s Ladder. What do I have to do?”), or a form to leave a name, phone number, tennis experience and club. Each form sent becomes a row on a new Join Requests tab in the sheet (the site makes the tab the first time), and shows on Admin → Join requests, newest first. From there, WhatsApp him, Add to the ladder (opens the Players form with his details filled in), or mark him Done or Not for us. Checks says when any are new. Your own Join text is still there, one link away: “Who it’s for and what it costs” under the form.' },
   { date: '2026-12-05', title: 'Results moved next to Fixtures in the menu', link: ['#/results', 'Open Results'],
     text: 'The menu along the top now reads Ladder, Fixtures, Results, How it works, Rules, About, Stats, so what’s coming up and what’s been played sit side by side.' },
   { date: '2026-12-05', title: 'Results page: a scoreboard per match, by day', link: ['#/results', 'Open Results'],

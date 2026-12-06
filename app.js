@@ -115,7 +115,7 @@
     if (!D) return;
     const r = route();
     // The 5-minute refresh mustn't wipe a profile form someone is filling in.
-    if (!navigated && r.page === 'me' && lastRoute === `me/${r.arg}`) return;
+    if (!navigated && (r.page === 'me' || (r.page === 'join' && !r.arg)) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
     const nav = r.page === 'rules' && r.arg === 'how-it-works' ? 'how' : { p: 'ladder', admin: '', checks: '', badges: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
@@ -910,6 +910,64 @@ To: `)}">Ask for a freeze</a></p></div>`;
 
   // ---------- fixed pages ----------
 
+  // The Join page: WhatsApp the Director now, or leave your details for him (saved to the sheet's Join Requests
+  // tab, which only the admin page reads back). The Director's own Join text is one link away, at #/join/more.
+  const WA_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>';
+  const joinWA = () => {
+    const s = D.settings, fin = window.Pages.first(s);
+    return `<a class="btn join-wa" href="${window.Pages.wa(s, "I'd like to join The Challenger's Ladder. What do I have to do?")}" target="_blank" rel="noopener">${WA_ICON}WhatsApp ${esc(fin)}</a>`;
+  };
+  function joinPage() {
+    const fin = esc(window.Pages.first(D.settings));
+    const field = (name, label, input) => `<label class="jf-field"><span>${label}</span>${input}</label>`;
+    return `<div class="join">
+      <div class="join-fast">
+        <p class="join-k">Message ${fin} directly, right now</p>
+        ${joinWA()}
+      </div>
+      <div class="join-or"><span>or</span></div>
+      <form class="join-form" id="join-form" novalidate>
+        <p class="join-k">Leave your details</p>
+        ${field('name', 'Name', '<input name="name" autocomplete="name" maxlength="80" required>')}
+        ${field('phone', 'Phone number', '<input name="phone" type="tel" autocomplete="tel" maxlength="30" required>')}
+        ${field('tennis', 'Tennis experience / strength', '<textarea name="tennis" rows="3" maxlength="600" placeholder="e.g. Division 2, 3rd seed. TSA Masters."></textarea>')}
+        ${field('club', 'Location / club', '<input name="club" maxlength="120" placeholder="e.g. Claremont">')}
+        <label class="jf-hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+        <button class="btn join-send" type="submit">Send</button>
+        <p class="join-problem" id="join-problem" role="alert"></p>
+        <p class="join-note">${fin} will get back to you on WhatsApp. Your details stay with him.</p>
+      </form>
+      <p class="join-more"><a href="#/join/more">Who it's for and what it costs</a></p>
+    </div>`;
+  }
+  function joinWire() {
+    const form = $('#join-form');
+    if (!form) return;
+    const problem = $('#join-problem'), btn = form.querySelector('.join-send');
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = Object.fromEntries(new FormData(form));
+      if (!f.name.trim() || !f.phone.trim()) { problem.textContent = 'Please add your name and phone number.'; (f.name.trim() ? form.phone : form.name).focus(); return; }
+      btn.disabled = true; btn.textContent = 'Sending…'; problem.textContent = '';
+      const res = await fetch('/api/join', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) }).catch(() => null);
+      const body = res ? await res.json().catch(() => ({})) : {};
+      if (!res || !res.ok) {
+        btn.disabled = false; btn.textContent = 'Send';
+        problem.textContent = body.error || "Your details couldn't be sent. Check your connection, or WhatsApp Fin instead.";
+        return;
+      }
+      const fin = esc(window.Pages.first(D.settings));
+      $('.join').innerHTML = `<div class="join-done">
+          <p class="join-tick" aria-hidden="true">✓</p>
+          <p class="join-k">Thanks, ${esc(f.name.trim().split(/\s+/)[0])}</p>
+          <p>${fin} will be in touch on WhatsApp soon.</p>
+          <p class="muted">Can't wait? Message him now.</p>
+          ${joinWA()}
+        </div>`;
+      $('.join-done').scrollIntoView({ block: 'center' });
+    });
+  }
+
   function staticPage(r) {
     const short = r.page === 'rules' && r.arg === 'how-it-works';
     // A small line above the heading only where it adds something the heading doesn't say.
@@ -917,6 +975,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     let [kicker, title] = titles[r.page];
     const tools = ''; // How it works and Rules each have their own menu item now
     // About, Join and How it works come from the Director's tabs in the sheet when they're there.
+    if (r.page === 'join' && r.arg !== 'more') { main.innerHTML = panel({ kicker, title, body: joinPage() }); joinWire(); return; }
     const key = short ? 'how' : r.page;
     const own = D.pages && D.pages[key];
     if (own) {
@@ -1015,21 +1074,22 @@ To: `)}">Ask for a freeze</a></p></div>`;
   // Locked: one sentence on what the tab is for, the Director key, Unlock. Unlocked: a status line with Lock,
   // then the tab itself.
   async function admin(r) {
-    const TABS = { checks: 'Checks', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
+    const TABS = { checks: 'Checks', joins: 'Join requests', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
     const tab = TABS[r.arg] ? r.arg : 'checks';
     const dot = t => t === 'updates' && unseenNews().length ? '<span class="tab-dot" id="news-dot"><span class="sr-only"> (new)</span></span>' : '';
-    const tabs = `<nav class="tabs">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'checks' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'profiles' ? ' id="tab-profiles"' : ''}>${label}${dot(t)}</a>`).join('')}</nav>`;
+    const tabs = `<nav class="tabs">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'checks' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'profiles' ? ' id="tab-profiles"' : t === 'joins' ? ' id="tab-joins"' : ''}>${label}${dot(t)}</a>`).join('')}</nav>`;
     main.innerHTML = panel({ kicker: 'For the Ladder Director', title: 'Admin', tools: tabs, body: '<div id="checks" class="desk"></div>' });
     const out = $('#checks');
     // The Profiles tab shows how many are waiting, from any tab.
     const count = n => { const t = $('#tab-profiles'); if (t) t.textContent = n ? `Profiles · ${n} waiting` : 'Profiles'; };
+    const joinCount = n => { const t = $('#tab-joins'); if (t) t.textContent = n ? `Join requests · ${n} new` : 'Join requests'; };
     const when = iso => iso ? `${shortDate(iso.slice(0, 10))}, ${new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}` : '';
     const time = iso => new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
     const director = (D && D.settings && D.settings.director) || 'the Ladder Director';
 
     const gate = (problem = '') => {
       const what = {
-        checks: 'Everything in the sheet that breaks a rule.', players: 'Add players to the ladder, and edit their details.',
+        checks: 'Everything in the sheet that breaks a rule.', joins: 'Everyone who has asked to join from the Join page.', players: 'Add players to the ladder, and edit their details.',
         profiles: "Approve players' profile changes and send them their profile links.", updates: 'Re-read your rules doc, and see when the site last read the sheet.',
       }[tab];
       out.innerHTML = `<form class="gate" id="gate">
@@ -1062,11 +1122,18 @@ To: `)}">Ask for a freeze</a></p></div>`;
         profileAdmin($('#pf-admin'), k, count);
         return;
       }
+      if (tab === 'joins') {
+        out.innerHTML = lockOnly() + '<div id="jr-admin"><p class="empty">Loading…</p></div>';
+        $('#desk-lock').addEventListener('click', lock);
+        joinAdmin($('#jr-admin'), k, joinCount);
+        return;
+      }
       const res = await fetch(`/api/checks${tab === 'checks' ? '?fresh' : ''}`, { headers: { 'x-admin-key': k } });
       const body = await res.json().catch(() => ({}));
       if (res.status === 403) { deskKey.set(''); gate('That key no longer works. Type it again.'); return; }
       if (!res.ok) { out.innerHTML = `<p class="pf-error">The admin page couldn't be loaded (${esc(body.error || res.status)}). Try again in a minute.</p>`; return; }
       fetch('/api/admin/profiles', { headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).then(p => p && count(p.waiting.length)).catch(() => {});
+      joinCount(body.joins || 0);
       const sheetLine = body.error ? `<span class="pf-error-inline">The sheet couldn't be read just now (${esc(body.error)}).</span>` : `Sheet read at ${time(body.loadedAt)}.`;
 
       if (tab === 'players') {
@@ -1093,6 +1160,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const off = (body.off || []).length ? `<section class="desk-section"><h3 class="sub">Off the ladder</h3><ul class="record checks">${body.off.map(o => `<li><span class="when">${shortDate(o.from)}</span> ${esc(o.name)} <span class="muted">left #${o.at} · ${o.until ? `back on ${fmtDate(o.until)}, at #${o.at}` : 'until further notice'}</span></li>`).join('')}</ul></section>` : '';
       out.innerHTML = `
         ${lockOnly(sheetLine)}
+        ${body.joins ? `<p class="jr-alert"><a href="#/admin/joins">${body.joins} new join ${body.joins === 1 ? 'request' : 'requests'}</a></p>` : ''}
         ${off}
         <section class="desk-section">
           <h3 class="desk-count">${n ? `${n} ${n === 1 ? 'thing' : 'things'} to look at` : 'All clear'}</h3>
@@ -1104,6 +1172,63 @@ To: `)}">Ask for a freeze</a></p></div>`;
 
     const k = deskKey.get();
     if (k) open(k); else gate();
+  }
+
+  // ---------- join requests (admin) ----------
+  // Everyone who left their details on the Join page, newest first: WhatsApp him, add him to the ladder (the Players
+  // tab's form, filled in), or mark him Done / Not for us, which writes the Status column of the Join Requests tab.
+  let joinPrefill = null;
+  async function joinAdmin(box, k, joinCount) {
+    const api = (path, body) => fetch(path, body ? { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { 'x-admin-key': k } })
+      .then(async x => { const b = await x.json().catch(() => ({})); if (!x.ok) throw new Error(b.error || x.status); return b; });
+    let list = [], canWrite = false;
+    try { ({ requests: list, canWrite } = await api('/api/admin/join-requests')); }
+    catch (e) { box.innerHTML = `<p class="pf-error">The join requests couldn't be loaded (${esc(e.message)}). Try again in a minute.</p>`; return; }
+    const fin = window.Pages.first(D.settings);
+    const ago = d => { if (!d) return ''; const n = Math.round((Date.parse(D.today) - Date.parse(d)) / 864e5); return n <= 0 ? 'today' : n === 1 ? 'yesterday' : n < 7 ? `${n} days ago` : shortDate(d); };
+    const waNum = p => { const d = String(p || '').replace(/\D/g, ''); return d.startsWith('27') ? d : d.startsWith('0') ? `27${d.slice(1)}` : d; };
+    const card = (j, i) => {
+      const first = j.name.split(/\s+/)[0];
+      const msg = `Hi ${first}, it's ${fin} from the Cape Town Challengers Ladder. Thanks for getting in touch about joining!`;
+      const btns = j.status === 'New'
+        ? `<a class="btn btn-small" href="https://wa.me/${waNum(j.phone)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">WhatsApp ${esc(first)}</a>
+           <button type="button" class="btn ghost btn-small" data-add="${i}">Add to the ladder</button>
+           ${canWrite ? `<button type="button" class="btn ghost btn-small" data-set="Done" data-i="${i}">Done</button>
+           <button type="button" class="btn ghost btn-small" data-set="Not for us" data-i="${i}">Not for us</button>` : ''}`
+        : (canWrite ? `<button type="button" class="linkish" data-set="New" data-i="${i}">Back to new</button>` : '');
+      return `<li class="jr${j.status === 'New' ? '' : ' handled'}">
+          <div class="jr-top"><b>${esc(j.name)}</b>${j.club ? ` <span class="muted">· ${esc(j.club)}</span>` : ''}<span class="when">${ago(j.date)}</span>${j.status === 'New' ? '' : `<span class="chip">${esc(j.status)}</span>`}</div>
+          ${j.tennis ? `<p class="jr-tennis">${esc(j.tennis)}</p>` : ''}
+          <p class="jr-phone">${esc(j.phone)}${j.notes ? ` <span class="muted">· ${esc(j.notes)}</span>` : ''}</p>
+          <div class="btns">${btns}</div>
+        </li>`;
+    };
+    const draw = () => {
+      const fresh = list.filter(j => j.status === 'New'), done = list.filter(j => j.status !== 'New');
+      joinCount(fresh.length);
+      box.innerHTML = `
+        <section class="desk-section">
+          <h3 class="desk-count">${fresh.length ? `${fresh.length} new` : 'No new requests'}</h3>
+          ${fresh.length ? `<ul class="jr-list">${fresh.map(j => card(j, list.indexOf(j))).join('')}</ul>` : '<p class="empty">When someone leaves his details on the Join page, he shows up here.</p>'}
+          <p class="small muted">They're kept in the Join Requests tab of the sheet, where you can add your own notes.${canWrite ? '' : " The site can't write to the sheet, so change the Status column there by hand."}</p>
+        </section>
+        ${done.length ? `<details class="desk-section jr-done"><summary>Handled (${done.length})</summary><ul class="jr-list">${done.map(j => card(j, list.indexOf(j))).join('')}</ul></details>` : ''}`;
+    };
+    draw();
+    box.addEventListener('click', async e => {
+      const add = e.target.closest('[data-add]'), set = e.target.closest('[data-set]');
+      if (add) {
+        const j = list[+add.dataset.add], parts = j.name.split(/\s+/);
+        joinPrefill = { first: parts[0], last: parts.slice(1).join(' '), club: j.club, phone: j.phone };
+        location.hash = '#/admin/players';
+      }
+      if (set) {
+        const j = list[+set.dataset.i];
+        set.disabled = true;
+        try { await api('/api/admin/join-request', { row: j.row, name: j.name, status: set.dataset.set }); j.status = set.dataset.set; draw(); }
+        catch (err) { set.disabled = false; set.insertAdjacentHTML('afterend', ` <span class="pf-error-inline">${esc(err.message)}</span>`); }
+      }
+    });
   }
 
   // The page was called Checks, at #/checks: old links land on the same tab of Admin.
@@ -1385,6 +1510,12 @@ To: `)}">Ask for a freeze</a></p></div>`;
 
     setMode(null);
     form.first.focus();
+    // Arrived from a join request's "Add to the ladder": his details filled in, ready for a place and Check.
+    if (joinPrefill) {
+      const j = joinPrefill; joinPrefill = null;
+      form.first.value = j.first; form.last.value = j.last; form.club.value = j.club; form.phone.value = j.phone;
+      form.position.focus();
+    }
     try { players = (await api('/api/admin/players')).players; }
     catch (err) { $('#pp').insertAdjacentHTML('beforeend', `<p class="pf-error">The player list couldn't be loaded (${esc(err.message)}), so only adding works just now.</p>`); }
   }

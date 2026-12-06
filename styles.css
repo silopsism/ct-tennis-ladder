@@ -854,3 +854,45 @@ details[open] .bn-more::after { transform: translateY(0) rotate(-135deg); }
   .gk-log .scale { grid-column: 2; }
   .gk-table tr.gk-detail td { padding-left: 8px; }
 }
+
+/* The Join page: WhatsApp the Director now, or leave your details. */
+.join { max-width: 460px; margin: 10px auto 6px; }
+.join-fast { text-align: center; }
+.join-form .join-k { text-align: center; }
+.join-k { margin: 0 0 12px; font: 700 20px/1.2 var(--serif); color: var(--ink); }
+.btn.join-wa, .btn.join-send { background: var(--ball); border-color: var(--ball); color: #17301f; }
+.btn.join-wa { display: inline-flex; align-items: center; gap: 10px; padding: 12px 24px; border-radius: 999px; font-size: 16px; }
+.btn.join-wa svg { width: 20px; height: 20px; }
+.join-or { display: flex; align-items: center; gap: 14px; margin: 28px 0 22px; color: var(--muted); font: 700 13px/1 var(--font); text-transform: uppercase; letter-spacing: .12em; }
+.join-or::before, .join-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.join-form { display: grid; gap: 14px; }
+.join-form .join-k { margin-bottom: 0; }
+.jf-field span { display: block; margin-bottom: 5px; font: 600 13px/1.2 var(--font); color: var(--muted); }
+.jf-field input, .jf-field textarea { display: block; width: 100%; box-sizing: border-box; font: 400 15px/1.4 var(--font); padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+.jf-field textarea { resize: vertical; }
+.jf-field input::placeholder, .jf-field textarea::placeholder { color: var(--faint); }
+.jf-field input:focus, .jf-field textarea:focus { outline: none; border-color: var(--ball); box-shadow: 0 0 0 3px rgb(217 230 74 / .15); }
+.btn.join-send { justify-self: stretch; padding: 12px 28px; font-size: 15px; border-radius: 999px; }
+.join-note { text-align: center; margin: 0; font-size: 13px; color: var(--muted); }
+.jf-hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.btn.join-send[disabled] { opacity: .7; cursor: default; }
+.join-problem { margin: 0; color: var(--loss); font-size: 14px; }
+.join-problem:empty { display: none; }
+.join-more { margin: 22px 0 0; text-align: center; font-size: 14px; }
+.join-done { text-align: center; padding: 10px 0 6px; }
+.join-done p { margin: 0 0 8px; }
+.join-done .btn { margin-top: 8px; }
+.join-tick { width: 54px; height: 54px; margin: 0 auto 12px !important; display: grid; place-items: center; border-radius: 50%; background: var(--ball); color: #17301f; font: 800 28px/1 var(--font); }
+
+/* Admin: join requests. */
+.jr-list { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 10px; }
+.jr { padding: 12px 14px; border: 1px solid var(--line); border-left: 3px solid var(--ball); border-radius: 8px; background: var(--raised); }
+.jr.handled { border-left-color: var(--line); opacity: .8; }
+.jr-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.jr-top b { font-size: 16px; }
+.jr-top .when { margin-left: auto; font-size: 13px; color: var(--muted); }
+.jr-tennis { margin: 6px 0 0; white-space: pre-line; }
+.jr-phone { margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+.jr .btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.jr-done summary { cursor: pointer; font-weight: 600; color: var(--muted); margin-bottom: 10px; }
+.jr-alert { margin: 14px 0 0; font-weight: 700; }

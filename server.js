@@ -1051,6 +1051,63 @@ async function profileRoutes(req, res, url) {
   return send(res, 404, { error: 'Not found' });
 }
 
+// ---------- join requests ----------
+// The Join page's "leave your details" form. Each request is a row on the sheet's Join Requests tab, which the site
+// makes (with its headings) the first time someone sends one. The tab isn't one the site reads for the ladder, so
+// names and phone numbers never reach the public site: only the Director's admin page reads them back.
+const JOIN_TAB = 'Join Requests';
+const JOIN_HEAD = ['Date', 'Name', 'Phone', 'Tennis', 'Club / Location', 'Status', 'Notes'];
+// Which request field a heading is, so the Director can reorder or rename the columns a little.
+const joinField = h => { const k = headKey(h); return ['date', 'name', 'phone', 'tennis', 'club', 'status', 'notes'].find(f => k.includes(f)) || (k.includes('location') ? 'club' : ''); };
+// The tab's rows (headings first), or null when there's no such tab yet.
+async function readJoinTab() {
+  if (source === 'local') {
+    const file = path.join(DATA_DIR, `${JOIN_TAB}.csv`);
+    return fs.existsSync(file) ? parseCSV(fs.readFileSync(file, 'utf8')) : null;
+  }
+  if (source !== 'service-account') return null;
+  const meta = await sheetsCall('?fields=sheets.properties(title)');
+  const tab = meta.sheets.map(x => x.properties.title).find(t => t.trim().toLowerCase() === JOIN_TAB.toLowerCase());
+  if (!tab) return null;
+  return (await sheetsCall(`/values/${encodeURIComponent(`'${tab.replace(/'/g, "''")}'`)}`)).values || [];
+}
+async function makeJoinTab() {
+  if (source === 'local') { fs.writeFileSync(path.join(DATA_DIR, `${JOIN_TAB}.csv`), JOIN_HEAD.join(',') + '\n'); return; }
+  const made = await sheetsCall(':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: [{ addSheet: { properties: { title: JOIN_TAB, gridProperties: { frozenRowCount: 1 } } } }] }) });
+  const sheetId = made.replies[0].addSheet.properties.sheetId;
+  await sheetsCall(`/values/${encodeURIComponent(`'${JOIN_TAB}'!A1`)}?valueInputOption=RAW`, { method: 'PUT', body: JSON.stringify({ values: [JOIN_HEAD] }) });
+  await sheetsCall(':batchUpdate', { method: 'POST', body: JSON.stringify({ requests: [{ repeatCell: { range: { sheetId, startRowIndex: 0, endRowIndex: 1 }, cell: { userEnteredFormat: { textFormat: { bold: true } } }, fields: 'userEnteredFormat.textFormat.bold' } }] }) });
+}
+// What someone typed, tidied and checked: { error } or { name, phone, tennis, club }.
+function joinRequest(f) {
+  const tidy = (v, max) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').trim().slice(0, max);
+  const r = { name: tidy(f.name, 80).replace(/\n/g, ' '), phone: tidy(f.phone, 30).replace(/\n/g, ' '), tennis: tidy(f.tennis, 600), club: tidy(f.club, 120).replace(/\n/g, ' ') };
+  if (r.name.length < 2) return { error: 'Please add your name.' };
+  const digits = r.phone.replace(/\D/g, '').length;
+  if (digits < 9 || digits > 15 || /[^\d\s+()-]/.test(r.phone)) return { error: 'Please add a phone number Fin can WhatsApp, like 082 123 4567.' };
+  return r;
+}
+async function saveJoinRequest(r) {
+  let rows = await readJoinTab();
+  if (!rows) { await makeJoinTab(); rows = [JOIN_HEAD]; }
+  const head = rows[0] && rows[0].some(Boolean) ? rows[0] : JOIN_HEAD;
+  const cell = { ...r, date: today(), status: 'New', notes: '' };
+  await appendRow(JOIN_TAB, head.map(h => cell[joinField(h)] ?? ''));
+}
+// The requests for the admin page, newest first: { row, date, name, phone, tennis, club, status, notes }.
+async function joinRequests() {
+  const rows = await readJoinTab();
+  if (!rows || !rows.length) return [];
+  const cols = rows[0].map(joinField);
+  return rows.slice(1).map((r, i) => {
+    const o = { row: i + 2 };
+    cols.forEach((f, c) => { if (f && !o[f]) o[f] = String((r || [])[c] ?? '').trim(); });
+    o.status = o.status || 'New';
+    return o;
+  }).filter(o => o.name || o.phone).reverse();
+}
+const joinStatusCol = async () => { const rows = await readJoinTab(); return rows ? rows[0].map(joinField).indexOf('status') : -1; };
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
@@ -1066,6 +1123,37 @@ const server = http.createServer(async (req, res) => {
         console.error('Rules assistant:', e.message);
         return send(res, 502, { error: "The rules assistant couldn't answer just now. Try again in a minute, or ask the Ladder Director." });
       }
+    }
+    // The Join page's form. A hidden "website" box catches bots: they fill it in, people never see it.
+    if (url.pathname === '/api/join' && req.method === 'POST') {
+      const f = await readJSON(req, 8 * 1024);
+      if (f.website) return send(res, 200, { ok: true });
+      if (tooMany(`join:${clientIP(req)}`, 5)) return send(res, 429, { error: "That's a few requests from here this hour. Please WhatsApp Fin instead." });
+      const r = joinRequest(f);
+      if (r.error) return send(res, 400, { error: r.error });
+      if (!canAddPlayers) return send(res, 503, { error: "Your details couldn't be saved just now. Please WhatsApp Fin instead." });
+      try { await saveJoinRequest(r); } catch (e) {
+        console.error('Join request:', e.message);
+        return send(res, 502, { error: "Your details couldn't be saved just now. Please WhatsApp Fin instead." });
+      }
+      return send(res, 200, { ok: true });
+    }
+    // The admin page's Join requests tab, and its Done / Not for us buttons ({ row, name, status }).
+    if (url.pathname === '/api/admin/join-requests' && req.method === 'GET') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      return send(res, 200, { requests: await joinRequests(), canWrite: canAddPlayers });
+    }
+    if (url.pathname === '/api/admin/join-request' && req.method === 'POST') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      const f = await readJSON(req, 4096);
+      if (!['New', 'Done', 'Not for us'].includes(f.status)) return send(res, 400, { error: 'Unknown status' });
+      if (!canAddPlayers) return send(res, 400, { error: "The site can't write to the sheet. Change the Status in the Join Requests tab by hand." });
+      const hit = (await joinRequests()).find(x => x.row === +f.row);
+      if (!hit || hit.name !== f.name) return send(res, 409, { error: 'The Join Requests tab changed. Reload the page and try again.' });
+      const col = await joinStatusCol();
+      if (col < 0) return send(res, 400, { error: 'The Join Requests tab has no Status column.' });
+      await writeCells([{ tab: JOIN_TAB, row: hit.row, col, value: f.status }]);
+      return send(res, 200, { ok: true });
     }
     // The Director's Update button: read the sheet and the rules doc again, now.
     // Adding a player: { first, last, club, member, position, phone, passUntil, confirm }. Without confirm it only
@@ -1164,7 +1252,8 @@ const server = http.createServer(async (req, res) => {
         ...md.unknown.map(n => ({ date: d.day, text: `The Settings row "Online Challenges" names ${n}, who isn't on the Players tab, so he can't test it.`, where: 'Settings tab' })),
         ...(bookings ? Bookings.checks(bookings, Bookings.fixtures(d.tabs, d.model), x => d.model.players.get(x).name, d.day) : []),
       ];
-      return send(res, 200, { source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined, warnings: [...online, ...d.model.warnings], off, rules: { ...rulesStatus(), linked: !!Rules.docId(process.env.RULES_DOC || d.rulesDoc) } });
+      const joins = await joinRequests().then(l => l.filter(x => x.status === 'New').length).catch(() => 0);
+      return send(res, 200, { source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined, warnings: [...online, ...d.model.warnings], off, joins, rules: { ...rulesStatus(), linked: !!Rules.docId(process.env.RULES_DOC || d.rulesDoc) } });
     }
     // The owner's page of every badge: secret, so not even the Director's key opens it.
     if (url.pathname === '/api/badges') {
