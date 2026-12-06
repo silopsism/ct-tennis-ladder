@@ -555,6 +555,15 @@ details[open] .bn-more::after { transform: translateY(0) rotate(-135deg); }
 
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-top: 6px; padding-bottom: 30px; font-size: 13px; color: var(--muted); }
 
+/* The ladder's header on a wider screen: picker, calendar, Your ladder page and the view switch on one line with the
+   title. A note (Pick yourself…, You're frozen…) goes on its own line underneath. */
+@media (min-width: 721px) {
+  .board-ladder .panel-head { align-items: center; }
+  .board-ladder .panel-head > .seg { align-self: center; margin-left: auto; } /* on the right even when it wraps */
+  .board-ladder .me-row { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; }
+  .board-ladder .me-row > .me-note:not(.me-btn) { flex-basis: 100%; order: 3; }
+}
+
 /* ---------- phones ---------- */
 @media (max-width: 720px) {
   .duo { grid-template-columns: 1fr; gap: 0; }
