@@ -176,7 +176,8 @@ function makeStore(file) {
     clearOffers(id) { if (db.items[id]) { delete db.items[id].offers; save(); } },
     report(id, by, winner, score, date) { Object.assign(item(id), { report: { by, winner, score, date, at: now() } }); delete item(id).dispute; save(); },
     // Both players agree the result: it waits for the Director to approve it before it goes into the sheet.
-    agree(id) { if (db.items[id] && db.items[id].report) { db.items[id].report.agreed = now(); save(); } },
+    // solo: only the player who entered it could (the other isn't on the site), so the Director checks it with him.
+    agree(id, solo) { if (db.items[id] && db.items[id].report) { db.items[id].report.agreed = now(); if (solo) db.items[id].report.solo = true; save(); } },
     unreport(id) { if (db.items[id]) { delete db.items[id].report; delete db.items[id].dispute; save(); } },
     dispute(id, by, why) { Object.assign(item(id), { dispute: { by, why, at: now() } }); save(); },
     settle(id) { if (db.items[id]) { delete db.items[id].report; delete db.items[id].dispute; delete db.items[id].offers; save(); } },

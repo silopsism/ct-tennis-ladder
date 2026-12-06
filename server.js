@@ -829,14 +829,17 @@ function playState(d, p) {
     const it = bookings.get(f.id) || {};
     const from = Bookings.resultFrom(f);
     const you = f.challenger === p.id ? 'challenger' : 'defender';
+    const opp = d.model.players.get(you === 'challenger' ? f.defender : f.challenger);
     return {
+      // The opponent's WhatsApp number, for the card's Remind button, and whether he can answer on the site.
+      waOpp: waNumber(TEST_WHATSAPP || (opp && opp.phone) || ''), oppLinked: !!(opp && profiles.hasLink(opp.id)),
       id: f.id, test: f.test || undefined, challenger: k(f.challenger), defender: k(f.defender), you, status: f.status,
       opened: f.opened, matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format, deadline: deadlineOf(f, d.model.settings),
       placement: f.placement || undefined, resultOnly: resultOnly || undefined,
       kind: f.outside ? f.kind : undefined, event: f.outside ? f.event || undefined : undefined,
       resultFrom: from, resultOpen: !from || now >= from,
       offers: it.offers ? { byYou: it.offers.by === p.id, slots: it.offers.slots, format: it.offers.format } : undefined,
-      report: it.report ? { byYou: it.report.by === p.id, winner: k(it.report.winner), score: it.report.score, date: it.report.date, agreed: !!it.report.agreed || undefined } : undefined,
+      report: it.report ? { byYou: it.report.by === p.id, winner: k(it.report.winner), score: it.report.score, date: it.report.date, agreed: !!it.report.agreed || undefined, solo: it.report.solo || undefined } : undefined,
       dispute: it.dispute ? { byYou: it.dispute.by === p.id, why: it.dispute.why } : undefined,
     };
   });
@@ -958,7 +961,11 @@ async function playAction(req, res, code, action) {
     await writeCells(cellsFor(f, { status: 'Cancelled' }));
     bookings.settle(f.id);
     bookings.log(f.id, p.id, 'withdrew');
-    return done(waTo(otherP, `Hi ${firstOf(other)}, I've withdrawn my ladder challenge. Sorry!`), 'Challenge withdrawn.', nm(other));
+    // Once a time was agreed, the Director may already have booked the court: he hears too.
+    const toDirector = f.status === 'approval'
+      ? { whatsapp: directorWA(s, `Hi ${director}, I've withdrawn my ladder challenge: ${nm(f.challenger)} v ${nm(f.defender)}${f.matchDate ? `, agreed for ${dayText(f.matchDate)}${f.time ? ` at ${f.time}` : ''}${f.venue ? `, ${f.venue}` : ''}` : ''}. Please cancel the court if you've booked it.`), to: director }
+      : undefined;
+    return done(waTo(otherP, `Hi ${firstOf(other)}, I've withdrawn my ladder challenge. Sorry!`), 'Challenge withdrawn.', nm(other), toDirector);
   }
 
   if (action === 'report') {
@@ -975,6 +982,13 @@ async function playAction(req, res, code, action) {
     if (sc.error) return fail(sc.error);
     bookings.report(f.id, p.id, winner.id, sc.score, date);
     bookings.log(f.id, p.id, `entered ${winner.id} won ${sc.score} on ${date}`);
+    // The other player isn't on the site to confirm it: it goes straight to the Director, who checks it with him.
+    if (!profiles.hasLink(other)) {
+      bookings.agree(f.id, true);
+      bookings.log(f.id, p.id, `${other} isn't on the site: sent to ${director} to check and approve`);
+      return done(directorWA(s, `Hi ${director}, ladder result: ${nm(f.challenger)} v ${nm(f.defender)}${f.test ? ' (a test)' : ''}: ${winner.name} won ${sc.score} (${dayText(date)}). ${nm(other)} isn't on the site, so please check it with him and approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
+        `Result sent to the Ladder Director: he checks it with ${nm(other)}, then approves it.`, director);
+    }
     return done(waTo(otherP, `Hi ${firstOf(other)}, I've entered our ladder result: ${winner.name} won ${sc.score}. Please confirm it on your ladder page:\n${myPageURL}`), `Result sent to ${nm(other)} to confirm.`, nm(other));
   }
 
@@ -1012,7 +1026,8 @@ function approvals(d) {
       matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format };
     const when = st => ((it.log || []).filter(l => st.test(l.what)).pop() || {}).at || '';
     if (f.status === 'approval') out.push({ ...base, stage: 'booking', at: when(/^agreed/) });
-    else if (f.status !== 'played' && it.report && it.report.agreed) out.push({ ...base, stage: 'result', at: it.report.agreed, winner: nm(it.report.winner), score: it.report.score, played: it.report.date });
+    else if (f.status !== 'played' && it.report && it.report.agreed) out.push({ ...base, stage: 'result', at: it.report.agreed, winner: nm(it.report.winner), score: it.report.score, played: it.report.date,
+      solo: it.report.solo ? nm(it.report.by === f.challenger ? f.defender : f.challenger) : undefined });
   }
   return out.sort((a, b) => a.at.localeCompare(b.at));
 }

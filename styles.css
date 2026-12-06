@@ -809,6 +809,10 @@ details[open] .bn-more::after { transform: translateY(0) rotate(-135deg); }
 .pl-more { margin: 8px 0 0; }
 .pl-more summary { cursor: pointer; color: var(--accent); font-size: 13.5px; font-weight: 600; }
 .pl-withdraw { margin-top: 10px !important; }
+/* Message the Ladder Director: a quiet WhatsApp link at the foot of every match card. */
+.pl-ld { margin: 12px 0 0 !important; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13.5px; }
+.pl-ld a { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.pl-ld svg { width: 16px; height: 16px; }
 .pl-testers li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
 .pl-testers .btn { margin-left: auto; }
 .pl-flash { margin: 12px 0; padding: 10px 12px; border-radius: 6px; background: color-mix(in srgb, #3c8a4f 14%, transparent); border: 1px solid color-mix(in srgb, #3c8a4f 45%, transparent); font-weight: 600; }

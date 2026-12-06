@@ -1323,7 +1323,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const what = a.stage === 'booking'
         ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}${a.format ? ` <span class="muted">· 3rd set: ${esc(a.format)}</span>` : ''}</p>
            ${/claremont/i.test(a.venue || '') ? '<p class="jr-phone">At Claremont: book the court, then approve.</p>' : ''}`
-        : `<p class="jr-tennis"><b>${esc(a.winner)} won ${esc(a.score)}</b> <span class="muted">· played ${shortDate(a.played)}</span></p><p class="jr-phone">Both players have agreed this result.</p>`;
+        : `<p class="jr-tennis"><b>${esc(a.winner)} won ${esc(a.score)}</b> <span class="muted">· played ${shortDate(a.played)}</span></p><p class="jr-phone">${a.solo ? `Only one player has entered this: ${esc(a.solo)} isn't on the site. Check it with him, then approve.` : 'Both players have agreed this result.'}</p>`;
       return `<li class="jr">
           <div class="jr-top"><b>${esc(a.challenger)} v ${esc(a.defender)}</b> <span class="chip">${a.stage === 'booking' ? 'Match time' : 'Result'}</span>${a.test ? '<span class="chip new">Test</span>' : ''}${a.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${a.row}</span></div>
           ${what}
@@ -2026,10 +2026,20 @@ To: `)}">Ask for a freeze</a></p></div>`;
     kind: 'offer', uid: c.id, attrs: `data-id="${esc(c.id)}"`, deadline: c.deadline, venue: c.venue, format: c.format,
     who: P(c.you === 'challenger' ? c.defender : c.challenger).name, button: 'Send these times',
   });
-  const challengeForm = (k, play) => timesForm(play, {
-    kind: 'challenge', uid: `new-${k}`, attrs: `data-opp="${esc(k)}"`, deadline: play.newDeadline, who: P(k).name, cancel: true,
-    lead: `<p><b>Challenge ${esc(P(k).name)}${play.mode === 'test' ? ' (a test: it won’t count)' : ''}</b></p>`, button: 'Send the challenge',
+  // viaWA: the opponent isn't on the site, so the challenge and its times go to the Ladder Director on WhatsApp.
+  const challengeForm = (k, play, viaWA) => timesForm(play, {
+    kind: 'challenge', uid: `new-${k}`, attrs: `data-opp="${esc(k)}"${viaWA ? ' data-wa="1"' : ''}`, deadline: play.newDeadline, who: P(k).name, cancel: true,
+    lead: `<p><b>Challenge ${esc(P(k).name)}${play.mode === 'test' ? ' (a test: it won’t count)' : ''}</b></p>${viaWA ? `<p class="small">${esc(P(k).name)} isn't on the site yet, so this goes to the Ladder Director on WhatsApp, with your times, for him to check and activate.</p>` : ''}`,
+    button: viaWA ? 'Confirm challenge to Ladder Director' : 'Send the challenge',
   });
+  // The WhatsApp to the Ladder Director for a challenge made on the site to someone who isn't on it.
+  const challengeWA = (play, k, slots, format) => wa([
+    `Hi ${first()}, please check and activate my challenge:`,
+    `${P(play.me).name} (#${P(play.me).rank}) v ${P(k).name} (#${P(k).rank})`,
+    slots.length ? `Times I can play:\n${slots.map(s => `- ${fmtDate(s.date)}${s.time ? ` at ${niceTime(s.time)}` : ''}${s.venue ? `, ${s.venue}` : ''}`).join('\n')}` : 'Times: still to arrange',
+    `3rd set: ${format || 'to agree'}`,
+    `${P(k).name} isn't on the site yet.`,
+  ].join('\n'));
 
   function resultForm(c, play) {
     const opp = c.you === 'challenger' ? c.defender : c.challenger;
@@ -2065,11 +2075,17 @@ To: `)}">Ask for a freeze</a></p></div>`;
         <span class="st st-${c.kind ? 'confirmed' : c.status}">${c.kind ? 'Scheduled' : STATUS[c.status] || ''}</span>${c.test ? '<span class="chip new">Test</span>' : ''}${c.placement ? '<span class="chip new">Placement</span>' : ''}
       </div>`;
     const btn = (act, label, ghost) => `<button type="button" class="btn${ghost ? ' ghost' : ''} small-btn" data-pl="${act}" data-id="${esc(c.id)}">${label}</button>`;
+    // solo: the opponent isn't on the site, so the Ladder Director arranges it and checks the result with him.
+    const solo = !c.oppLinked && !c.kind;
+    // Remind: the same WhatsApp the site offered after the step, again, for when the other player goes quiet.
+    const remind = text => solo ? '' : ` <a class="btn ghost small-btn" target="_blank" rel="noopener" href="https://wa.me/${esc(c.waOpp || '')}?text=${encodeURIComponent(`Hi ${o.name.split(' ')[0]}, ${text}\n${location.origin}/#/my`)}">Remind ${on}</a>`;
     let body = '';
     if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && c.report)) {
       body += whenLine(c, opp, play);
       const rp = c.report;
-      if (rp && rp.agreed) {
+      if (rp && rp.agreed && rp.solo) {
+        body += `<p>Result sent: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).</p><p class="small muted">The Ladder Director checks it with ${on}, then approves it.${c.test ? '' : ' The ladder updates then.'}</p>`;
+      } else if (rp && rp.agreed) {
         body += `<p>Result agreed: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).</p><p class="small muted">${c.test ? `Waiting for the Ladder Director to approve it.` : `Waiting for the Ladder Director to approve it. The ladder updates then.`}</p>`;
       } else if (rp && !rp.byYou) {
         if (c.dispute && c.dispute.byYou) body += `<p class="small muted">You said ${esc(P(rp.winner).name)} winning ${esc(rp.score)} is wrong. The Ladder Director will sort it out. You can also enter the right result:</p>${resultForm(c, play)}`;
@@ -2077,6 +2093,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
           <p class="btns">${btn('confirm', 'Yes, confirm it')} ${btn('dispute', "No, it's wrong", true)}</p></div>`;
       } else if (rp) {
         body += `<p>You entered: <b>${esc(P(rp.winner).name)} won ${esc(rp.score)}</b> (${shortDate(rp.date)}).${c.dispute ? '' : ` Waiting for ${on} to confirm it.`}</p>`;
+        if (!c.dispute && remind('')) body += `<p class="btns">${remind(`a reminder to confirm our ladder result (${P(rp.winner).name} won ${rp.score}) on your ladder page:`).trim()}</p>`;
         if (c.dispute) body += `<div class="banner new">${on} says that's wrong${c.dispute.why ? `: “${esc(c.dispute.why)}”` : ''}. The Ladder Director will sort it out.</div>`;
         body += `<details class="pl-more"><summary>Change the result</summary>${resultForm(c, play)}</details>`;
       } else if (c.resultOpen) {
@@ -2085,7 +2102,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         // From an hour before the start (from the start of the day when the sheet has no time).
         const [day, at] = c.resultFrom.split('T');
         const from = day === c.matchDate ? (at === '00:00' ? 'on the day' : `from ${at} on the day`) : `from ${at === '00:00' ? '' : `${at} on `}${fmtDate(day)}`;
-        body += `<p class="small muted pl-next">Enter the result here ${from}. ${on} confirms it, then the Ladder Director approves it.</p>`;
+        body += `<p class="small muted pl-next">Enter the result here ${from}. ${solo ? `The Ladder Director checks it with ${on}, then approves it.` : `${on} confirms it, then the Ladder Director approves it.`}</p>`;
       }
     } else if (c.status === 'approval') {
       body += `${whenLine(c, opp, play, false)}
@@ -2094,21 +2111,28 @@ To: `)}">Ask for a freeze</a></p></div>`;
     } else {
       const of = c.offers;
       if (c.deadline) body += `<p class="small muted">To be played by ${fmtDate(c.deadline)}.</p>`;
-      if (of && !of.byYou) {
+      if (solo) {
+        body += `<p>${on} isn't on the site yet, so the Ladder Director arranges this match with him.</p>`;
+      } else if (of && !of.byYou) {
         body += `<form class="pl-form" data-pl-form="accept" data-id="${esc(c.id)}"><p><b>${c.you === 'defender' ? `${on} has challenged you and offered these times` : `${on} offered these times`}</b> (3rd set: ${esc(of.format)}). Pick one to book it:</p>
           <div class="pl-picks">${of.slots.map((s, i) => `<label class="pl-pick"><input type="radio" name="slot" value="${i}"${s.date < play.today ? ' disabled' : ''}> ${slotText(s)}</label>`).join('')}</div>
           <p><button class="btn" type="submit">Book this time</button></p></form>
           <details class="pl-more"><summary>None of these work? Offer other times</summary>${offerForm(c, play)}</details>`;
       } else if (of) {
         body += `<p>You offered:</p><ul class="pl-offered">${of.slots.map(s => `<li>${slotText(s)}</li>`).join('')}</ul><p class="small muted">3rd set: ${esc(of.format)}. Waiting for ${on} to pick one.</p>
+          <p class="btns">${remind(`a reminder about our ladder match: I've offered some times. Please pick one on your ladder page:`).trim()}</p>
           <details class="pl-more"><summary>Offer different times</summary>${offerForm(c, play)}</details>`;
       } else if (c.you === 'defender') {
         body += `<p><b>${on} has challenged you.</b> Offer up to three times that suit you.</p>${offerForm(c, play)}`;
       } else {
-        body += `<p>Waiting for ${on} to offer some times.</p><details class="pl-more"><summary>Offer times yourself</summary>${offerForm(c, play)}</details>`;
+        body += `<p>Waiting for ${on} to offer some times.</p><p class="btns">${remind(`a reminder: I've challenged you on the ladder. Please offer some times on your ladder page:`).trim()}</p><details class="pl-more"><summary>Offer times yourself</summary>${offerForm(c, play)}</details>`;
       }
       if (c.you === 'challenger' && ['requested', 'finalising'].includes(c.status)) body += `<p class="pl-withdraw">${btn('withdraw', 'Withdraw this challenge', true)}</p>`;
     }
+    // On every card: for whatever doesn't fit the steps (no reply, rain, injury, a move, a no-show), with the match filled in.
+    const where = c.matchDate ? `, ${fmtDate(c.matchDate)}${c.time ? ` at ${niceTime(c.time)}` : ''}${c.venue ? `, ${c.venue}` : ''}` : '';
+    const about = `Hi ${first()}, about my ladder match: ${P(c.challenger).name} (#${P(c.challenger).rank || '–'}) v ${P(c.defender).name} (#${P(c.defender).rank || '–'}). ${c.kind ? 'Scheduled' : STATUS[c.status] || ''}${where}.\n`;
+    body += `<p class="pl-ld"><a target="_blank" rel="noopener" href="${wa(about)}">${WA_ICON}Message the Ladder Director</a></p>`;
     return `<li class="pl-card">${head}${body}</li>`;
   }
 
@@ -2126,7 +2150,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
     // Nobody gets a second challenge button for someone they're already playing or arranging with.
     const openWith = new Set(mine.map(c => (c.you === 'challenger' ? c.defender : c.challenger)));
     const chBtn = (k, label = 'Challenge') => openWith.has(k) ? '<span class="small muted">Challenge open, see above</span>'
-      : play.linked && !play.linked.includes(k) ? `<span class="small muted">Not on the site yet: challenge through the Ladder Director</span>`
+      // Someone without his link can't answer here: the same form, but it goes to the Ladder Director on WhatsApp.
+      : play.linked && !play.linked.includes(k) ? `<button type="button" class="btn small-btn" data-pl="challenge" data-opp="${esc(k)}" data-wa="1">${label}</button> <span class="small muted">Not on the site yet: goes via the Ladder Director</span>`
       : `<button type="button" class="btn small-btn" data-pl="challenge" data-opp="${esc(k)}">${label}</button>`;
     const suggCard = s => `<li class="pl-sugg">
         <div class="pl-head"><span class="pl-who">${link(s.key)} <span class="fx-rank">#${s.rank}</span>${badge(P(s.key).club)}</span>
@@ -2189,7 +2214,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         box.querySelectorAll('[data-pl-form="challenge"]').forEach(closeChallenge);
         b.hidden = true;
         const at = b.closest('p') || b;
-        at.insertAdjacentHTML('afterend', challengeForm(b.dataset.opp, play));
+        at.insertAdjacentHTML('afterend', challengeForm(b.dataset.opp, play, !!b.dataset.wa));
         const f = at.nextElementSibling;
         f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         f.querySelector('input').focus({ preventScroll: true });
@@ -2214,7 +2239,11 @@ To: `)}">Ask for a freeze</a></p></div>`;
         const slots = [0, 1, 2].map(i => ({ date: v.get(`date${i}`), time: v.get(`time${i}`), venue: String(v.get(`venue${i}`) || '').trim() })).filter(s => s.date || s.time);
         // A venue left blank on a later time is the same as the one above it.
         slots.forEach((s, i) => { if (!s.venue && i) s.venue = slots[i - 1].venue; });
-        if (kind === 'challenge') act('challenge', { opponent: f.dataset.opp, slots, format: v.get('format') }, btn);
+        if (kind === 'challenge' && f.dataset.wa) {
+          if (slots.some(s => !s.date)) { showErr('Each time needs a day.', btn.closest('p')); return; }
+          window.open(challengeWA(play, f.dataset.opp, slots, v.get('format')), '_blank', 'noopener');
+          closeChallenge(f);
+        } else if (kind === 'challenge') act('challenge', { opponent: f.dataset.opp, slots, format: v.get('format') }, btn);
         else act('offer', { id, slots, format: v.get('format') }, btn);
       } else if (kind === 'accept') {
         if (v.get('slot') === null) { showErr('Pick one of the times.', btn.closest('p')); return; }
