@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-07', title: 'On phones, Detailed / Simple sits beside The Ladder',
+    text: 'On a phone, the Detailed / Simple switch is now on the right of the ladder’s title instead of on a line of its own, so the ladder starts higher up the screen. Viewing as, and Activate your profile with its Why? link, sit on the lines below. On a very narrow phone the switch drops to its own line, still on the right. Nothing changes on a computer.' },
   { date: '2026-12-07', title: 'The calendar icon by Viewing as is gone',
     text: 'The small calendar that appeared next to Viewing as when the player picked had a match has been removed. It said the same as the ⚔ tag on his own row of the ladder, and on a phone it gave no words at all. A player whose phone knows his link sees his matches on his own page (the My ladder page button).' },
   { date: '2026-12-07', title: 'Players who’ve opened their link get a My ladder page button',
