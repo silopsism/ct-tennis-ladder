@@ -64,6 +64,46 @@
   // "Activate your profile": a WhatsApp to the Director asking for the player's personal link, for a device that
   // hasn't opened it (the ladder's button, and the button on his own profile).
   const activateLink = p => wa(`Hi ${first()}, it's ${p.name.replace(/\.$/, '')}. I'd like to activate my ladder profile. Please could you send me my link?`);
+  // The player's link on this device (remembered when he opened it), if he's a player the site knows.
+  const myLink = () => {
+    let l = null;
+    try { l = JSON.parse(store.get('ladder-link') || 'null'); } catch { /* old value */ }
+    return l && l.code && D && D.players[l.key] ? l : null;
+  };
+  // The header's button: "Join the ladder", or, on a device that has opened a player's link, "My ladder page" with
+  // how many things are waiting on him (a challenge to answer with a time, times to offer, a result to enter or
+  // confirm), the same number as his Challenges tab. Looked up at most once a minute, and not counted as a visit.
+  let headCount = { code: '', at: 0, n: 0, items: [] };
+  const MOVE_WORDS = { pick: 'Pick a time', offer: 'Offer times', result: 'Enter the result', confirm: 'Confirm the result' };
+  function setHeadCount(code, play) {
+    const todo = play ? play.mine.filter(c => MOVE_GROUP[moveOf(c)] === 'you') : [];
+    headCount = { code, at: Date.now(), n: todo.length, items: todo.map(c => `${MOVE_WORDS[moveOf(c)]} v ${P(c.you === 'challenger' ? c.defender : c.challenger).name}`) };
+    headerBtn();
+  }
+  async function refreshCount(code) {
+    headCount = { ...headCount, code, at: Date.now() };
+    try {
+      const res = await fetch(`/api/me/${encodeURIComponent(code)}/play`, { cache: 'no-store' });
+      if (res.status === 404) { store.set('ladder-link', ''); render(false); return; } // a new link was sent: this one's gone
+      if (res.ok) setHeadCount(code, (await res.json()).play);
+    } catch { /* offline: try again next time */ }
+  }
+  function headerBtn() {
+    const a = document.querySelector('.hero-btns .hbtn');
+    if (!a) return;
+    const l = myLink();
+    if (!l) {
+      a.href = '#/join'; a.dataset.nav = 'join'; a.className = 'hbtn'; a.textContent = 'Join the ladder';
+      a.removeAttribute('title'); a.removeAttribute('aria-label');
+      return;
+    }
+    const c = headCount.code === l.code ? headCount : { n: 0, items: [] };
+    a.href = `#/me/${encodeURIComponent(l.code)}`; a.dataset.nav = 'me'; a.className = 'hbtn mine' + (route().page === 'me' ? ' on' : '');
+    a.innerHTML = `My ladder page${c.n ? ` <span class="cnt" aria-hidden="true">${c.n}</span>` : ''}`;
+    a.setAttribute('aria-label', c.n ? `My ladder page: ${plural(c.n, 'thing')} waiting on you` : 'My ladder page');
+    if (c.n) a.title = c.items.join('\n'); else a.removeAttribute('title');
+    if (headCount.code !== l.code || Date.now() - headCount.at > 60e3) refreshCount(l.code);
+  }
   // The player's own page on this device (remembered when they opened their link), if it's the player picked.
   const myPage = () => {
     let l = null;
@@ -89,6 +129,9 @@
       if (!res.ok) throw new Error(body.error || res.status);
       D = body;
       if (me && !D.players[me]) { me = ''; store.set('ladder-me', ''); }
+      // A device that has opened a player's own link is his: he's the one viewing.
+      const mine = myLink();
+      if (mine && me !== mine.key) { me = mine.key; store.set('ladder-me', me); }
       $('#ladder-name').alt = D.settings.ladderName; // the logo is the heading
       document.title = D.settings.ladderName;
       status();
@@ -126,6 +169,7 @@
   }
   function render(navigated = true) {
     if (!D) return;
+    headerBtn();
     const r = route();
     // The 5-minute refresh mustn't wipe a profile form someone is filling in, nor the Approvals tab's WhatsApp buttons.
     if (!navigated && (r.page === 'me' || r.page === 'feedback' || (r.page === 'join' && !r.arg) || (r.page === 'admin' && r.arg === 'approvals')) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
@@ -302,7 +346,8 @@
     main.innerHTML = ribbon + panel({
       title: 'The Ladder',
       cls: 'board-ladder',
-      tools: `<div class="me-row"><div class="me-line">${mePicker()}${meFixture()}</div>${myBit ? `<p class="me-note">${myBit}</p>` : ''}${myPage() ? `<p class="me-note me-btn"><a class="btn small-btn" href="${myPage()}">Your ladder page</a></p>`
+      // Once his phone has opened his link, it's his: no Viewing as, and his page is the header's button.
+      tools: `<div class="me-row"><div class="me-line">${myPage() ? '' : mePicker()}${meFixture()}</div>${myBit ? `<p class="me-note">${myBit}</p>` : ''}${myPage() ? ''
         : me && P(me) ? `<p class="me-note me-btn"><a class="btn small-btn" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a> <a class="me-why" href="#/guide/activate">Why?</a></p>` : ''}</div>
         <div class="seg" role="group" aria-label="Ladder view"><button type="button" data-view="detail" class="${view === 'detail' ? 'on' : ''}">Detailed</button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">Simple</button></div>`,
       body: notice + (!D.ladder.length ? '' : view === 'list'
@@ -2291,6 +2336,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
   const moveCount = play => {
     const n = play.mine.filter(c => MOVE_GROUP[moveOf(c)] === 'you').length, el = $('.me-tabs .n');
     if (el) { el.textContent = n; el.hidden = !n; }
+    const l = myLink();
+    if (l) setHeadCount(l.code, play);
   };
   const MV_ICON = {
     ball: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="currentColor"/><path d="M2.6 5.2c2.6 1.3 2.6 4.3 0 5.6M13.4 5.2c-2.6 1.3-2.6 4.3 0 5.6" fill="none" stroke="#17301f" stroke-width="1.2"/></svg>',

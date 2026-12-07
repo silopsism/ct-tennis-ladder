@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-07', title: 'Players who’ve opened their link get a My ladder page button',
+    text: 'On a phone that has opened a player’s own link, the yellow Join the ladder button at the top of every page becomes My ladder page, which goes straight to his page. It shows a number when something is waiting on him: a challenge to answer by picking a time, times to offer, or a result to enter or confirm (the same number as his Challenges tab). On that phone the ladder no longer shows Viewing as or the Your ladder page button, because the site already knows who he is. Everyone else, and any player who hasn’t opened his link on that phone, still sees Join the ladder and Viewing as, as before. If you send a player a new link, his old one stops working and the button goes back to Join the ladder until he opens the new one.' },
   { date: '2026-12-07', title: 'The admin page opens with a plain Key box', link: ['#/admin', 'Open Admin'],
     text: 'Until it’s unlocked, the admin page is now just a Key box and an Unlock button: no tabs and no description. Type your key as before and your tabs appear, with “Unlocked as the Ladder Director” at the top. Your key works exactly as before and opens the same tabs. David uses this same page with his own key for the website’s side of things, which is why the box just says Key.' },
   { date: '2026-12-07', title: 'A player’s own page now has three tabs',

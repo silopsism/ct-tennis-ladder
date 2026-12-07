@@ -1175,6 +1175,13 @@ async function profileRoutes(req, res, url) {
   const d = await data();
   // A player's own form: read what's there, or send a new version for Fin to approve.
   if (parts[1] === 'me') {
+    // The header's "My ladder page" count: his matches only. Not a visit to his page, so the Traffic list isn't told.
+    if (parts[3] === 'play' && req.method === 'GET') {
+      const id = profiles.whoseLink(parts[2]);
+      const p = id && [...d.model.players.values()].find(x => x.id.toLowerCase() === id);
+      if (!p) return send(res, 404, { error: 'This link isn\'t valid any more.' });
+      return send(res, 200, { key: p.key, play: playState(d, p) || null });
+    }
     if (parts[3] && req.method === 'POST') {
       try { return await playAction(req, res, parts[2], parts[3]); } catch (e) {
         if (e.status) throw e;

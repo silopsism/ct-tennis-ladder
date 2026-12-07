@@ -88,6 +88,9 @@ a { color: inherit; }
 }
 .hbtn:hover { filter: brightness(1.08); }
 .hbtn.on { outline: 2px solid var(--chalk); outline-offset: 3px; }
+/* "My ladder page", with how many things are waiting on him */
+.hbtn.mine { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.hbtn .cnt { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #17301f; color: var(--ball); font-size: 12px; font-weight: 800; line-height: 1; }
 .status { grid-column: 1 / -1; margin: 4px 0 0; font-size: 13px; opacity: .92; }
 .status:empty { display: none; }
 @media (max-width: 560px) {
