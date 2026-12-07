@@ -1355,9 +1355,9 @@ const server = http.createServer(async (req, res) => {
       if (traffic && !tooMany(`hit:${clientIP(req)}`, 600)) traffic.hit(today(), { page: String(h.page || ''), arg: String(h.arg || ''), phone: !!h.phone, ip: clientIP(req), ua: String(req.headers['user-agent'] || '') });
       return send(res, 204, '');
     }
-    // The admin page's Traffic tab: visitors by day, the pages they open, and which players open their own page.
-    if (url.pathname === '/api/admin/traffic' && req.method === 'GET') {
-      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+    // The owner's Traffic page (#/traffic): visitors by day, the pages they open, and which players open their own page.
+    if (url.pathname === '/api/traffic' && req.method === 'GET') {
+      if (!isBadgeOwner(req)) return send(res, 403, { error: 'Wrong key' });
       if (!traffic) return send(res, 404, { error: 'Visitors aren’t counted on this site.' });
       const d = await data();
       const players = d.model.ladder.map(id => d.model.players.get(id)).filter(Boolean).map(p => {

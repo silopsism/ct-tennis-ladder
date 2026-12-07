@@ -1,4 +1,4 @@
-// Visitors to the site, for the admin page's Traffic tab. No cookies and nothing personal is kept:
+// Visitors to the site, for the owner's Traffic page (#/traffic, on the owner key). No cookies and nothing personal is kept:
 //   - each page someone opens is counted by day (the browser says which page, after the # in the address);
 //   - a visitor is told apart only within one day, by a scrambled mix of their internet address and browser with a
 //     random salt that's thrown away at midnight, so nobody can be followed from one day to the next;

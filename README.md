@@ -144,7 +144,7 @@ The same personal link opens the player's own ladder page, where they challenge,
 
 ## Visitors
 
-The admin page's **Traffic** tab (`traffic.js`, kept in `PROFILE_DIR/traffic.json`). Each page opened is counted by day, from the browser (`POST /api/hit` with the page name only; a player's own page is `me`, never its code). A visitor is told apart within one day only, by a hash of their address and browser with a salt thrown away at midnight; no cookies, no addresses kept. Link previews and bots aren't counted, nor any phone that has unlocked the admin or owner pages (`ladder-staff` in its local storage). For players, only the days they open their own page are kept (first, last, how many). The last 400 days are kept.
+The owner's **Traffic** page, `#/traffic`, on the owner key (`BADGE_PAGE_KEY`), with Site feedback (`#/feedback/inbox`) and All badges (`#/badges`) as its tabs (`traffic.js`, kept in `PROFILE_DIR/traffic.json`). Each page opened is counted by day, from the browser (`POST /api/hit` with the page name only; a player's own page is `me`, never its code). A visitor is told apart within one day only, by a hash of their address and browser with a salt thrown away at midnight; no cookies, no addresses kept. Link previews and bots aren't counted, nor any phone that has unlocked the admin or owner pages (`ladder-staff` in its local storage). For players, only the days they open their own page are kept (first, last, how many). The last 400 days are kept.
 
 ## Badges
 

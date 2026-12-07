@@ -130,12 +130,12 @@
     // The 5-minute refresh mustn't wipe a profile form someone is filling in, nor the Approvals tab's WhatsApp buttons.
     if (!navigated && (r.page === 'me' || r.page === 'feedback' || (r.page === 'join' && !r.arg) || (r.page === 'admin' && r.arg === 'approvals')) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
-    const nav = ['rules', 'about', 'credits', 'guide', 'feedback'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', admin: '', checks: '', badges: '' }[r.page] ?? r.page;
+    const nav = ['rules', 'about', 'credits', 'guide', 'feedback'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', admin: '', checks: '', badges: '', traffic: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
     showNavItem();
     // Feedback says which page it came from (a player's own page without its private code).
     if (r.page === 'feedback' && navigated && lastRoute && !lastRoute.startsWith('feedback')) feedbackFrom = /^(me|my|admin|badges)\//.test(lastRoute) ? `#/${lastRoute.split('/')[0]}` : `#/${lastRoute.replace(/\/$/, '')}`;
-    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage };
+    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
@@ -157,7 +157,7 @@
     lastRoute = key;
   }
   window.addEventListener('hashchange', () => render(true));
-  // Each page opened is counted for the admin page's Traffic tab: which page (a player's private code never), and
+  // Each page opened is counted for the owner's Traffic page: which page (a player's private code never), and
   // whether it's a phone. No cookies. The Director's and owner's phones aren't counted (set when they unlock).
   const COUNTED = ['ladder', 'fixtures', 'results', 'stats', 'guide', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me'];
   function countVisit(r) {
@@ -1079,10 +1079,27 @@ To: `)}">Ask for a freeze</a></p></div>`;
       $('.join').innerHTML = `<div class="join-done"><p class="join-tick" aria-hidden="true">✓</p><p class="join-k">Thanks, we've got it</p><p>Every message is read.${f.contact.trim() ? ' We\'ll get back to you if it needs a reply.' : ''}</p><p><a href="${feedbackFrom || '#/'}">Back to where you were</a></p></div>`;
     });
   }
+  // The owner's pages (the site's builder, not the Ladder Director), all on the owner key: one row of tabs.
+  const ownerTabs = cur => `<nav class="tabs">${[['traffic', '#/traffic', 'Traffic'], ['feedback', '#/feedback/inbox', 'Site feedback'], ['badges', '#/badges', 'All badges']].map(([t, href, label]) => `<a href="${href}"${t === cur ? ' class="on"' : ''}>${label}</a>`).join('')}</nav>`;
+  const ownerKey = () => { try { return sessionStorage.getItem('badges-key') || ''; } catch { return ''; } };
+  // Traffic: visitors, pages, and which players use their link. Private to the owner.
+  function trafficPage() {
+    const saved = ownerKey();
+    main.innerHTML = panel({ kicker: 'Private', title: 'Traffic', tools: ownerTabs('traffic'), body: `<form class="keyform" id="tr-keyform"${saved ? ' hidden' : ''}><label>Key <input type="password" id="tr-key" autocomplete="current-password"></label> <button class="btn" type="submit">Show</button></form><p class="pf-error" id="tr-problem" hidden></p><div id="tr-admin"></div>` });
+    const show = async k => {
+      const ok = await trafficAdmin($('#tr-admin'), k);
+      if (ok === 'key') { $('#tr-keyform').hidden = false; $('#tr-problem').hidden = false; $('#tr-problem').textContent = 'That key didn’t work.'; return; }
+      try { sessionStorage.setItem('badges-key', k); } catch { /* fine */ }
+      store.set('ladder-staff', '1'); // the owner's own visits aren't counted
+      $('#tr-keyform').hidden = true; $('#tr-problem').hidden = true;
+    };
+    $('#tr-keyform').addEventListener('submit', e => { e.preventDefault(); show($('#tr-key').value.trim()); });
+    if (saved) show(saved);
+  }
   // The private inbox: newest first, with Done / Not done.
   async function feedbackInbox() {
     const saved = (() => { try { return sessionStorage.getItem('badges-key') || ''; } catch { return ''; } })();
-    main.innerHTML = panel({ kicker: 'Private', title: 'Site feedback', body: `<form class="keyform" id="fb-keyform"><label>Key <input type="password" id="fb-key" value="${esc(saved)}" autocomplete="current-password"></label> <button class="btn" type="submit">Show</button></form><div id="fb-list"></div>` });
+    main.innerHTML = panel({ kicker: 'Private', title: 'Site feedback', tools: ownerTabs('feedback'), body: `<form class="keyform" id="fb-keyform"><label>Key <input type="password" id="fb-key" value="${esc(saved)}" autocomplete="current-password"></label> <button class="btn" type="submit">Show</button></form><div id="fb-list"></div>` });
     const show = async k => {
       const out = $('#fb-list');
       out.innerHTML = '<p class="empty">Loading…</p>';
@@ -1317,12 +1334,14 @@ To: `)}">Ask for a freeze</a></p></div>`;
   };
   // Locked: one sentence on what the tab is for, the Director key, Unlock. Unlocked: a status line with Lock,
   // then the tab itself.
-  // The Traffic tab: visitors a day for the last 30 days, the pages and profiles opened most, and which players
-  // open their own page (their link).
+  // Traffic: visitors a day for the last 30 days, the pages and profiles opened most, and which players open their
+  // own page (their link). Returns 'key' when the owner key is wrong.
   const PAGE_NAMES = { ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', rules: 'Rules', about: 'Mission', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
   async function trafficAdmin(box, k) {
-    const res = await fetch('/api/admin/traffic', { headers: { 'x-admin-key': k } });
+    box.innerHTML = '<p class="empty">Loading…</p>';
+    const res = await fetch('/api/traffic', { headers: { 'x-badges-key': k } });
     const t = await res.json().catch(() => ({}));
+    if (res.status === 403) { box.innerHTML = ''; return 'key'; }
     if (!res.ok) { box.innerHTML = `<p class="pf-error">${esc(t.error || 'The visitor counts couldn’t be loaded.')}</p>`; return; }
     const tile = (l, v, s) => `<div class="tile"><span class="tl">${l}</span><span class="tv">${v}</span><span class="ts">${s}</span></div>`;
     const ph = t.visitors.month ? pct(t.phones.month / t.visitors.month) : '–';
@@ -1359,7 +1378,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
   }
 
   async function admin(r) {
-    const TABS = { checks: 'Checks', approvals: 'Approvals', joins: 'Join requests', players: 'Players', profiles: 'Profiles', traffic: 'Traffic', updates: 'Updates' };
+    const TABS = { checks: 'Checks', approvals: 'Approvals', joins: 'Join requests', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
     const tab = TABS[r.arg] ? r.arg : 'checks';
     const dot = t => t === 'updates' && unseenNews().length ? '<span class="tab-dot" id="news-dot"><span class="sr-only"> (new)</span></span>' : '';
     const tabs = `<nav class="tabs">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'checks' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'profiles' ? ' id="tab-profiles"' : t === 'joins' ? ' id="tab-joins"' : t === 'approvals' ? ' id="tab-approvals"' : ''}>${label}${dot(t)}</a>`).join('')}</nav>`;
@@ -1376,7 +1395,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const gate = (problem = '') => {
       const what = {
         checks: 'Everything in the sheet that breaks a rule.', approvals: 'Approve the matches and results players agree on the site.', joins: 'Everyone who has asked to join from the Join page.', players: 'Add players to the ladder, and edit their details.',
-        profiles: "Approve players' profile changes and send them their profile links.", traffic: 'How many people visit the site, what they look at, and which players use their link.', updates: 'Re-read your rules doc, and see when the site last read the sheet.',
+        profiles: "Approve players' profile changes and send them their profile links.", updates: 'Re-read your rules doc, and see when the site last read the sheet.',
       }[tab];
       out.innerHTML = `<form class="gate" id="gate">
           <p class="gate-lead">${what} For ${esc(director)} only.</p>
@@ -1412,12 +1431,6 @@ To: `)}">Ask for a freeze</a></p></div>`;
         out.innerHTML = lockOnly() + '<div id="ap-admin"><p class="empty">Loading…</p></div>';
         $('#desk-lock').addEventListener('click', lock);
         approvalAdmin($('#ap-admin'), k, approvalCount);
-        return;
-      }
-      if (tab === 'traffic') {
-        out.innerHTML = lockOnly() + '<div id="tr-admin"><p class="empty">Loading…</p></div>';
-        $('#desk-lock').addEventListener('click', lock);
-        trafficAdmin($('#tr-admin'), k);
         return;
       }
       if (tab === 'joins') {
@@ -1919,7 +1932,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
   // A private page: every badge, who has it, and the ones nobody has yet. Its own password.
   async function badgesPage() {
     const key = (() => { try { return sessionStorage.getItem('badges-key') || ''; } catch { return ''; } })();
-    main.innerHTML = panel({ kicker: 'Private', title: 'All badges', body: `<form class="keyform" id="badge-keyform"><label>Key <input type="password" id="badge-key" value="${esc(key)}" autocomplete="current-password"></label> <button class="btn" type="submit">Show</button></form><div id="all-badges"></div>` });
+    main.innerHTML = panel({ kicker: 'Private', title: 'All badges', tools: ownerTabs('badges'), body: `<form class="keyform" id="badge-keyform"><label>Key <input type="password" id="badge-key" value="${esc(key)}" autocomplete="current-password"></label> <button class="btn" type="submit">Show</button></form><div id="all-badges"></div>` });
     const show = async k => {
       const out = $('#all-badges');
       out.innerHTML = '<p class="empty">Loading…</p>';
