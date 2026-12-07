@@ -2103,7 +2103,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
   const TIER = Object.fromEntries(Object.entries(window.Medal.TIERS).map(([k, v]) => [k, { label: v.label }]));
   const PREVIEW_ART = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const medal = (b, size = 56) => window.Medal.draw(!b.art && !b.artSvg && PREVIEW_ART ? { ...b, artSvg: window.Medal.placeholder(b.id) } : b, size);
-  const badgeMeta = b => [TIER[b.tier] ? TIER[b.tier].label : '', b.fin ? `awarded by ${D.settings.director || 'the Ladder Director'}` : '', b.top === 'baton' ? 'passes on when someone beats it' : ''].filter(Boolean).join(' · ');
+  const badgeMeta = b => [TIER[b.tier] ? TIER[b.tier].label : '', b.fin ? `awarded by ${D.settings.director || 'the Ladder Director'}` : '', b.top === 'baton' ? 'passes on when someone beats it' : '', b.top === 'gem' ? 'once ever' : ''].filter(Boolean).join(' · ');
   function badgeShelf(k, p) {
     const list = p.badges || [];
     const more = '<span class="medal-more" title="More badges to find">?</span>';

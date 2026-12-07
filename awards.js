@@ -58,6 +58,10 @@ function finAwards(model, rows) {
   return out;
 }
 
+// What sits on top of a medal (medal.js): a baton for one that passes on, a ruby for one given out once ever, else
+// a Grand Slam's star.
+const topOf = b => b.kind === 'held' ? 'baton' : b.kind === 'once' ? 'gem' : b.tier === 'slam' ? 'star' : undefined;
+
 // Every player's badges: Map(playerId → [{ id, name, tier, how, date, top?, fin? }]), newest first.
 //   secret: from loadSecret (or null)    ctx: what the rules need besides the model (photos, notes, today)
 function compute(model, secret, finRows, ctx) {
@@ -74,7 +78,7 @@ function compute(model, secret, finRows, ctx) {
       for (const w of list) {
         const b = cat.get(w.id);
         if (!b || !model.players.has(id)) continue;
-        add(id, { id: b.id, name: b.name, tier: b.tier, how: w.how || b.how, date: w.date || '', top: b.kind === 'held' ? 'baton' : b.tier === 'slam' ? 'star' : undefined, art: secret.files[`art/${b.id}.svg`] ? b.id : undefined });
+        add(id, { id: b.id, name: b.name, tier: b.tier, how: w.how || b.how, date: w.date || '', top: topOf(b), art: secret.files[`art/${b.id}.svg`] ? b.id : undefined });
       }
     }
   }
@@ -102,7 +106,7 @@ function catalogue(model, secret, byPlayer) {
   }
   const list = secret ? secret.rules.BADGES.map(b => ({
     id: b.id, name: b.name, tier: b.tier, how: b.how, kind: b.kind || '', series: b.series || '', manual: b.kind === 'manual' || undefined,
-    top: b.kind === 'held' ? 'baton' : b.tier === 'slam' ? 'star' : undefined,
+    top: topOf(b),
     // the art itself, inline: this page is the owner's, so it shows art for badges nobody has earned yet too
     artSvg: secret.files[`art/${b.id}.svg`] ? secret.files[`art/${b.id}.svg`].toString('utf8') : undefined,
     holders: holders.has(b.id) ? holders.get(b.id).holders.sort((x, y) => (x.date || '').localeCompare(y.date || '')) : [],

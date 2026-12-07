@@ -12,7 +12,9 @@
 // background a little see-through, so the engine turning shows.
 //
 // A badge that passes from player to player (b.top 'baton': held until someone does better) has a relay baton
-// being handed over across the bottom of the medal, whatever its tier. A Grand Slam done once ever has the star on top.
+// being handed over across the bottom of the medal, whatever its tier. A badge given out once ever (b.top 'gem': the
+// first to do something) has a ruby set into the top of its rim, whatever its tier, and ONCE EVER on its band; on a
+// Grand Slam the ruby takes the star's place. Every other Grand Slam has a star on top.
 //
 // Sizes: `size` is the width of a plain coin in pixels; the grander tiers are drawn bigger round the same coin.
 // From 80px up the band carries its lettering; below that it's plain, and the picture and outline do the work.
@@ -110,11 +112,27 @@ function ribbon() {
   const tail = sx => `<g transform="translate(60 100) scale(${sx} 1)"><path d="M2 -4 L18 6 L26 40 L16 33 L9 44 L-1 4 Z" fill="#1f5a3a" stroke="#0b1d13" stroke-width=".8"/><path d="M8 1 L20 9 L25 32" fill="none" stroke="#d9e64a" stroke-width="3.2"/><path d="M2 -4 L18 6 L26 40" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="1.5"/></g>`;
   return tail(-1) + tail(1);
 }
-// On top of a Grand Slam done once ever: a star.
+// On top of a Grand Slam: a star.
 function topper(u) {
   const pts = [];
   for (let k = 0; k < 10; k++) { const [x, y] = pol(k % 2 ? 5.6 : 13, -90 + k * 36, 60, -1); pts.push(`${f(x)},${f(y)}`); }
   return `<polygon points="${pts.join(' ')}" fill="url(#${u}m)"/><circle cx="60" cy="-1" r="3" fill="#d9e64a" stroke="#3d2b06" stroke-width=".6"/>`;
+}
+// A badge given out once ever: a cut ruby in a claw setting of the medal's metal, at the top of the rim (on a Grand
+// Slam, on the top ray of the star). An eight-sided step cut: a bright table, darker crown facets, a glint.
+function gem(u, cy, r) {
+  const oct = (rr, y = cy) => Array.from({ length: 8 }, (_, i) => pol(rr, 22.5 + i * 45, 60, y));
+  const pts = l => l.map(([x, y]) => `${f(x)},${f(y)}`).join(' ');
+  const out = oct(r), tab = oct(r * 0.52, cy - r * 0.06);
+  const shade = ['#c42c46', '#a01a33', '#7d0f24', '#8a1329', '#a01a33', '#c42c46', '#e2546b', '#f07a8c'];
+  const facets = out.map((p, i) => { const q = out[(i + 1) % 8]; return `<polygon points="${pts([p, q, tab[(i + 1) % 8], tab[i]])}" fill="${shade[i]}"/>`; }).join('');
+  const claws = [45, 135, 225, 315].map(a => { const [x, y] = pol(r + 1.2, a, 60, cy); return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.3)}" fill="url(#${u}m)"/>`; }).join('');
+  const [gx, gy] = pol(r * 0.38, -135, 60, cy);
+  return `<g filter="url(#${u}b)"><circle cx="60" cy="${f(cy)}" r="${f(r * 1.22)}" fill="url(#${u}m)"/></g>
+    <polygon points="${pts(out)}" fill="#a01a33" stroke="#3a0711" stroke-width=".7" stroke-linejoin="round"/>${facets}
+    <polygon points="${pts(tab)}" fill="#d9324f" stroke="#ff9aab" stroke-opacity=".6" stroke-width=".4"/>
+    <path d="M${f(gx - r * 0.2)} ${f(gy)}l${f(r * 0.2)} -${f(r * 0.06)} ${f(r * 0.06)} -${f(r * 0.2)} ${f(r * 0.06)} ${f(r * 0.2)} ${f(r * 0.2)} ${f(r * 0.06)} -${f(r * 0.2)} ${f(r * 0.06)} -${f(r * 0.06)} ${f(r * 0.2)} -${f(r * 0.06)} -${f(r * 0.2)}z" fill="#fff" fill-opacity=".9"/>
+    ${claws}`;
 }
 // A badge that passes on: a relay baton being taken, across the bottom of the medal, in front of the rim (and of
 // a Grand Slam's ribbon, a Masters' laurels). Traced from a photo of a real hand-off (secret/handoff-trace.py): the
@@ -163,7 +181,7 @@ function art(u, b) {
 
 function draw(b, size = 64) {
   const tier = TIERS[b.tier] ? b.tier : 'club', t = TIERS[tier], u = `md${++seq}`;
-  const big = size >= 80, club = tier === 'club';
+  const big = size >= 80, club = tier === 'club', unique = b.top === 'gem';
   const [, , , , shade] = METAL[t.metal];
   // Behind the coin: the outline that says how rare it is. All the metal is lit by the one bevel.
   let back = '';
@@ -173,7 +191,7 @@ function draw(b, size = 64) {
   const ink = t.ink || '#f8e7b0';
   const letters = big && !club
     ? `<g font-family="Libre Caslon Text, Georgia, serif" font-weight="700" fill="${ink}"><text font-size="5.7" letter-spacing="1.15"><textPath href="#${u}t" startOffset="50%" text-anchor="middle">${esc(b.ring || RING)}</textPath></text>
-       <text font-size="5.6" letter-spacing="1.5"><textPath href="#${u}u" startOffset="50%" text-anchor="middle">${esc(t.label.toUpperCase())}</textPath></text></g>
+       <text font-size="5.6" letter-spacing="${unique ? 1.1 : 1.5}"><textPath href="#${u}u" startOffset="50%" text-anchor="middle">${esc(t.label.toUpperCase())}${unique ? ' · ONCE EVER' : ''}</textPath></text></g>
        <circle cx="${f(60 - 45.6)}" cy="60" r="1.3" fill="${ink}"/><circle cx="${f(60 + 45.6)}" cy="60" r="1.3" fill="${ink}"/>`
     : '';
   const sheen = tier === 'slam' || tier === 'special'
@@ -192,11 +210,14 @@ function draw(b, size = 64) {
     ${sheen}
     <circle cx="60" cy="60" r="34" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="1"/>
     ${passes ? `<g filter="url(#${u}b)">${baton(u)}</g>` : ''}
-    ${tier === 'slam' && !passes ? `<g filter="url(#${u}b)">${topper(u)}</g>` : ''}`;
+    ${tier === 'slam' && !passes && !unique ? `<g filter="url(#${u}b)">${topper(u)}</g>` : ''}
+    ${unique ? gem(u, tier === 'slam' ? -1 : 3.5, tier === 'slam' ? 8.5 : 6.5) : ''}`;
   // The baton can reach below the frame: the box grows downwards, round the same-sized coin.
   let [vb, k] = BOX[tier];
   if (passes) { const [x, y, w, h] = vb.split(' ').map(Number); vb = `${x} ${y} ${w} ${Math.max(h, 154 - y)}`; }
-  return `<svg class="medal-svg medal-${tier}${passes ? ' medal-passes' : ''}" width="${Math.round(size * k)}" viewBox="${vb}" aria-hidden="true"><defs>${defs(u, t.metal)}</defs>${s}</svg>`;
+  // The ruby reaches above the frame: the box grows upwards.
+  if (unique) { const [x, y, w, h] = vb.split(' ').map(Number), top = Math.min(y, -6); vb = `${x} ${top} ${w} ${h + y - top}`; }
+  return `<svg class="medal-svg medal-${tier}${passes ? ' medal-passes' : ''}${unique ? ' medal-once' : ''}" width="${Math.round(size * k)}" viewBox="${vb}" aria-hidden="true"><defs>${defs(u, t.metal)}</defs>${s}</svg>`;
 }
 
 // ---------- placeholder artwork ----------
