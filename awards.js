@@ -58,9 +58,9 @@ function finAwards(model, rows) {
   return out;
 }
 
-// What sits on top of a medal (medal.js): a baton for one that passes on, a ruby for one given out once ever, else
-// a Grand Slam's star.
-const topOf = b => b.kind === 'held' ? 'baton' : b.kind === 'once' ? 'gem' : b.tier === 'slam' ? 'star' : undefined;
+// What a medal carries besides its tier (medal.js): a baton for one that passes on, a stand for one given out once
+// ever, else a Grand Slam's star.
+const topOf = b => b.kind === 'held' ? 'baton' : b.kind === 'once' ? 'once' : b.tier === 'slam' ? 'star' : undefined;
 
 // Every player's badges: Map(playerId → [{ id, name, tier, how, date, top?, fin? }]), newest first.
 //   secret: from loadSecret (or null)    ctx: what the rules need besides the model (photos, notes, today)
@@ -78,7 +78,9 @@ function compute(model, secret, finRows, ctx) {
       for (const w of list) {
         const b = cat.get(w.id);
         if (!b || !model.players.has(id)) continue;
-        add(id, { id: b.id, name: b.name, tier: b.tier, how: w.how || b.how, date: w.date || '', top: topOf(b), art: secret.files[`art/${b.id}.svg`] ? b.id : undefined });
+        // A badge whose tier grows (the award says which): its art in that tier's metal, if it has one (art/<id>-<tier>.svg).
+        const tier = w.tier || b.tier, art = [`${b.id}-${tier}`, b.id].find(a => secret.files[`art/${a}.svg`]);
+        add(id, { id: b.id, name: b.name, tier, how: w.how || b.how, date: w.date || '', top: topOf({ ...b, tier }), art });
       }
     }
   }

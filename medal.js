@@ -12,9 +12,9 @@
 // background a little see-through, so the engine turning shows.
 //
 // A badge that passes from player to player (b.top 'baton': held until someone does better) has a relay baton
-// being handed over across the bottom of the medal, whatever its tier. A badge given out once ever (b.top 'gem': the
-// first to do something) has a ruby set into the top of its rim, whatever its tier, and ONCE EVER on its band; on a
-// Grand Slam the ruby takes the star's place. Every other Grand Slam has a star on top.
+// being handed over across the bottom of the medal, whatever its tier. A badge given out once ever (b.top 'once': the
+// first to do something) stands on a wooden trophy stand with a brass ONCE EVER plate, whatever its tier. Every Grand
+// Slam has a star on top.
 //
 // Sizes: `size` is the width of a plain coin in pixels; the grander tiers are drawn bigger round the same coin.
 // From 80px up the band carries its lettering; below that it's plain, and the picture and outline do the work.
@@ -118,21 +118,22 @@ function topper(u) {
   for (let k = 0; k < 10; k++) { const [x, y] = pol(k % 2 ? 5.6 : 13, -90 + k * 36, 60, -1); pts.push(`${f(x)},${f(y)}`); }
   return `<polygon points="${pts.join(' ')}" fill="url(#${u}m)"/><circle cx="60" cy="-1" r="3" fill="#d9e64a" stroke="#3d2b06" stroke-width=".6"/>`;
 }
-// A badge given out once ever: a cut ruby in a claw setting of the medal's metal, at the top of the rim (on a Grand
-// Slam, on the top ray of the star). An eight-sided step cut: a bright table, darker crown facets, a glint.
-function gem(u, cy, r) {
-  const oct = (rr, y = cy) => Array.from({ length: 8 }, (_, i) => pol(rr, 22.5 + i * 45, 60, y));
-  const pts = l => l.map(([x, y]) => `${f(x)},${f(y)}`).join(' ');
-  const out = oct(r), tab = oct(r * 0.52, cy - r * 0.06);
-  const shade = ['#c42c46', '#a01a33', '#7d0f24', '#8a1329', '#a01a33', '#c42c46', '#e2546b', '#f07a8c'];
-  const facets = out.map((p, i) => { const q = out[(i + 1) % 8]; return `<polygon points="${pts([p, q, tab[(i + 1) % 8], tab[i]])}" fill="${shade[i]}"/>`; }).join('');
-  const claws = [45, 135, 225, 315].map(a => { const [x, y] = pol(r + 1.2, a, 60, cy); return `<circle cx="${f(x)}" cy="${f(y)}" r="${f(r * 0.3)}" fill="url(#${u}m)"/>`; }).join('');
-  const [gx, gy] = pol(r * 0.38, -135, 60, cy);
-  return `<g filter="url(#${u}b)"><circle cx="60" cy="${f(cy)}" r="${f(r * 1.22)}" fill="url(#${u}m)"/></g>
-    <polygon points="${pts(out)}" fill="#a01a33" stroke="#3a0711" stroke-width=".7" stroke-linejoin="round"/>${facets}
-    <polygon points="${pts(tab)}" fill="#d9324f" stroke="#ff9aab" stroke-opacity=".6" stroke-width=".4"/>
-    <path d="M${f(gx - r * 0.2)} ${f(gy)}l${f(r * 0.2)} -${f(r * 0.06)} ${f(r * 0.06)} -${f(r * 0.2)} ${f(r * 0.06)} ${f(r * 0.2)} ${f(r * 0.2)} ${f(r * 0.06)} -${f(r * 0.2)} ${f(r * 0.06)} -${f(r * 0.06)} ${f(r * 0.2)} -${f(r * 0.06)} -${f(r * 0.2)}z" fill="#fff" fill-opacity=".9"/>
-    ${claws}`;
+// A badge given out once ever: the medal stands on a two-step trophy stand of dark polished wood, a brass plate on
+// the lower step reading ONCE EVER (at full size). It sits behind the coin, so a Grand Slam's ribbon tucks in behind
+// it and the star's rays and laurels stay in front.
+function stand(u, big) {
+  const edge = 'stroke="#2a1006" stroke-width=".8" stroke-linejoin="round"';
+  return `<defs><linearGradient id="${u}wd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a3a1e"/><stop offset=".5" stop-color="#5a2812"/><stop offset="1" stop-color="#3a180a"/></linearGradient>
+    <linearGradient id="${u}wt" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8f4a26"/><stop offset=".5" stop-color="#b8693f"/><stop offset="1" stop-color="#7a3a1e"/></linearGradient>
+    <linearGradient id="${u}br" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4c2"/><stop offset=".4" stop-color="#e6bf5e"/><stop offset=".8" stop-color="#87600f"/><stop offset="1" stop-color="#f8dc8c"/></linearGradient></defs>
+    <ellipse cx="60" cy="142.5" rx="54" ry="2.2" fill="#000" fill-opacity=".35"/>
+    <path d="M26 104 H94 L98 108 H22Z" fill="url(#${u}wt)" ${edge}/>
+    <rect x="22" y="108" width="76" height="14" fill="url(#${u}wd)" ${edge}/>
+    <path d="M14 122 H106 L111 126.5 H9Z" fill="url(#${u}wt)" ${edge}/>
+    <rect x="9" y="126.5" width="102" height="15" fill="url(#${u}wd)" ${edge}/>
+    <path d="M12 133 q30 2 60 -1 t36 1" fill="none" stroke="#2a1006" stroke-width=".5" stroke-opacity=".45"/>
+    <rect x="33" y="129" width="54" height="10" rx="1.4" fill="url(#${u}br)" stroke="#87600f" stroke-width=".7"/>
+    ${big ? '<text x="60" y="136.2" text-anchor="middle" font-family="Libre Caslon Text, Georgia, serif" font-weight="700" font-size="5.6" letter-spacing="1.1" fill="#3d2b06">ONCE EVER</text>' : ''}`;
 }
 // A badge that passes on: a relay baton being taken, across the bottom of the medal, in front of the rim (and of
 // a Grand Slam's ribbon, a Masters' laurels). Traced from a photo of a real hand-off (secret/handoff-trace.py): the
@@ -179,9 +180,11 @@ function art(u, b) {
 
 // ---------- the medal ----------
 
-function draw(b, size = 64) {
+// opts.centre: pad the space above so the coin is in the middle of the picture top to bottom, whatever hangs below it
+// (a stand, a baton): a row of medals centred on each other then lines up by the coins (the profile's shelf).
+function draw(b, size = 64, opts = {}) {
   const tier = TIERS[b.tier] ? b.tier : 'club', t = TIERS[tier], u = `md${++seq}`;
-  const big = size >= 80, club = tier === 'club', unique = b.top === 'gem';
+  const big = size >= 80, club = tier === 'club', unique = b.top === 'once';
   const [, , , , shade] = METAL[t.metal];
   // Behind the coin: the outline that says how rare it is. All the metal is lit by the one bevel.
   let back = '';
@@ -191,13 +194,13 @@ function draw(b, size = 64) {
   const ink = t.ink || '#f8e7b0';
   const letters = big && !club
     ? `<g font-family="Libre Caslon Text, Georgia, serif" font-weight="700" fill="${ink}"><text font-size="5.7" letter-spacing="1.15"><textPath href="#${u}t" startOffset="50%" text-anchor="middle">${esc(b.ring || RING)}</textPath></text>
-       <text font-size="5.6" letter-spacing="${unique ? 1.1 : 1.5}"><textPath href="#${u}u" startOffset="50%" text-anchor="middle">${esc(t.label.toUpperCase())}${unique ? ' · ONCE EVER' : ''}</textPath></text></g>
+       <text font-size="5.6" letter-spacing="1.5"><textPath href="#${u}u" startOffset="50%" text-anchor="middle">${esc(t.label.toUpperCase())}</textPath></text></g>
        <circle cx="${f(60 - 45.6)}" cy="60" r="1.3" fill="${ink}"/><circle cx="${f(60 + 45.6)}" cy="60" r="1.3" fill="${ink}"/>`
     : '';
   const sheen = tier === 'slam' || tier === 'special'
     ? `<g clip-path="url(#${u}c)"><g class="medal-sheen"><rect x="10" y="10" width="16" height="100" fill="url(#${u}sh)" transform="rotate(22 60 60)"/></g></g>` : '';
   const passes = b.top === 'baton';
-  const s = `${tier === 'slam' ? ribbon() : ''}${tier === 'special' ? `<g filter="url(#${u}b)">${pearlRosette(u)}</g>` : ''}
+  const s = `${tier === 'slam' ? ribbon() : ''}${tier === 'special' ? `<g filter="url(#${u}b)">${pearlRosette(u)}</g>` : ''}${unique ? stand(u, big) : ''}
     <g filter="url(#${u}b)">${back}<circle cx="60" cy="60" r="50.5" fill="url(#${u}m)"/></g>
     ${milled ? `<path d="${milled}" stroke="${shade}" stroke-opacity=".55" stroke-width="1"/>` : ''}
     ${club ? `<g filter="url(#${u}b)"><circle cx="60" cy="60" r="44" fill="url(#${u}m)"/></g>`
@@ -210,13 +213,13 @@ function draw(b, size = 64) {
     ${sheen}
     <circle cx="60" cy="60" r="34" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="1"/>
     ${passes ? `<g filter="url(#${u}b)">${baton(u)}</g>` : ''}
-    ${tier === 'slam' && !passes && !unique ? `<g filter="url(#${u}b)">${topper(u)}</g>` : ''}
-    ${unique ? gem(u, tier === 'slam' ? -1 : 3.5, tier === 'slam' ? 8.5 : 6.5) : ''}`;
+    ${tier === 'slam' && !passes ? `<g filter="url(#${u}b)">${topper(u)}</g>` : ''}`;
   // The baton can reach below the frame: the box grows downwards, round the same-sized coin.
   let [vb, k] = BOX[tier];
   if (passes) { const [x, y, w, h] = vb.split(' ').map(Number); vb = `${x} ${y} ${w} ${Math.max(h, 154 - y)}`; }
-  // The ruby reaches above the frame: the box grows upwards.
-  if (unique) { const [x, y, w, h] = vb.split(' ').map(Number), top = Math.min(y, -6); vb = `${x} ${top} ${w} ${h + y - top}`; }
+  // The stand reaches below the frame: the box grows downwards.
+  if (unique) { const [x, y, w, h] = vb.split(' ').map(Number); vb = `${x} ${y} ${w} ${Math.max(h, 146 - y)}`; }
+  if (opts.centre) { const [x, y, w, h] = vb.split(' ').map(Number), top = Math.min(y, 120 - (y + h)); vb = `${x} ${top} ${w} ${y + h - top}`; }
   return `<svg class="medal-svg medal-${tier}${passes ? ' medal-passes' : ''}${unique ? ' medal-once' : ''}" width="${Math.round(size * k)}" viewBox="${vb}" aria-hidden="true"><defs>${defs(u, t.metal)}</defs>${s}</svg>`;
 }
 

@@ -1569,7 +1569,7 @@ const server = http.createServer(async (req, res) => {
       const id = url.pathname.slice(11).replace(/\.svg$/, '');
       const file = secret && /^[a-z0-9-]+$/.test(id) && secret.files[`art/${id}.svg`];
       const d = file && await data();
-      const earned = badgesPublic() && d && [...d.badges.values()].some(list => list.some(b => b.id === id));
+      const earned = badgesPublic() && d && [...d.badges.values()].some(list => list.some(b => b.id === id || b.art === id));
       if (!file || !(earned || isBadgeOwner(req))) return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
       return send(res, 200, file, 'image/svg+xml', { 'Cache-Control': 'public, max-age=3600', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'" });
     }

@@ -2102,14 +2102,14 @@ To: `)}">Ask for a freeze</a></p></div>`;
   // fills the middle with placeholder art (to judge the look); elsewhere it shows the badge's initials.
   const TIER = Object.fromEntries(Object.entries(window.Medal.TIERS).map(([k, v]) => [k, { label: v.label }]));
   const PREVIEW_ART = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  const medal = (b, size = 56) => window.Medal.draw(!b.art && !b.artSvg && PREVIEW_ART ? { ...b, artSvg: window.Medal.placeholder(b.id) } : b, size);
-  const badgeMeta = b => [TIER[b.tier] ? TIER[b.tier].label : '', b.fin ? `awarded by ${D.settings.director || 'the Ladder Director'}` : '', b.top === 'baton' ? 'passes on when someone beats it' : '', b.top === 'gem' ? 'once ever' : ''].filter(Boolean).join(' · ');
+  const medal = (b, size = 56, opts) => window.Medal.draw(!b.art && !b.artSvg && PREVIEW_ART ? { ...b, artSvg: window.Medal.placeholder(b.id) } : b, size, opts);
+  const badgeMeta = b => [TIER[b.tier] ? TIER[b.tier].label : '', b.fin ? `awarded by ${D.settings.director || 'the Ladder Director'}` : '', b.top === 'baton' ? 'passes on when someone beats it' : '', b.top === 'once' ? 'once ever' : ''].filter(Boolean).join(' · ');
   function badgeShelf(k, p) {
     const list = p.badges || [];
     const more = '<span class="medal-more" title="More badges to find">?</span>';
     if (!list.length) return `<h3 class="sub">Badges</h3><div class="medals">${more}<p class="small muted medal-none">No badges yet. They're secret until someone earns one.</p></div>`;
     return `<h3 class="sub">Badges <span class="muted small">· ${list.length} earned</span></h3>
-      <div class="medals" data-shelf="${esc(k)}">${list.map((b, i) => `<button type="button" class="medal" data-medal="${i}" aria-label="${esc(b.name)}" title="${esc(b.name)}">${medal(b, 60)}</button>`).join('')}${more}</div>
+      <div class="medals" data-shelf="${esc(k)}">${list.map((b, i) => `<button type="button" class="medal" data-medal="${i}" aria-label="${esc(b.name)}" title="${esc(b.name)}">${medal(b, 60, { centre: true })}</button>`).join('')}${more}</div>
       <div class="medal-detail" id="medal-detail" hidden></div>`;
   }
   function badgeDetail(b) {
