@@ -347,7 +347,7 @@
       title: 'The Ladder',
       cls: 'board-ladder',
       // Once his phone has opened his link, it's his: no Viewing as, and his page is the header's button.
-      tools: `<div class="me-row"><div class="me-line">${myPage() ? '' : mePicker()}${meFixture()}</div>${myBit ? `<p class="me-note">${myBit}</p>` : ''}${myPage() ? ''
+      tools: `<div class="me-row"><div class="me-line${myPage() ? ' solo' : ''}">${myPage() ? '' : mePicker()}${meFixture()}</div>${myBit ? `<p class="me-note">${myBit}</p>` : ''}${myPage() ? ''
         : me && P(me) ? `<p class="me-note me-btn"><a class="btn small-btn" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a> <a class="me-why" href="#/guide/activate">Why?</a></p>` : ''}</div>
         <div class="seg" role="group" aria-label="Ladder view"><button type="button" data-view="detail" class="${view === 'detail' ? 'on' : ''}">Detailed</button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">Simple</button></div>`,
       body: notice + (!D.ladder.length ? '' : view === 'list'

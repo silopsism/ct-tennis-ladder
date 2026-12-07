@@ -617,6 +617,9 @@ h3.day-head.live { color: var(--ball); }
   .board-ladder .panel-head > .title, .board-ladder .me-row > * { grid-column: 1 / -1; }
   .board-ladder .me-row { display: contents; }
   .board-ladder .me-row > .me-btn { grid-column: 2; justify-self: end; }
+  /* No Viewing as (his phone knows who he is): the calendar alone moves up beside Detailed / Simple, and goes when empty. */
+  .board-ladder .me-row > .me-line.solo { grid-column: 2; justify-self: end; }
+  .board-ladder .me-row > .me-line:empty { display: none; }
   .board-ladder .panel-head > .seg { grid-column: 1; align-self: center; }
 }
 @media (max-width: 560px) {
