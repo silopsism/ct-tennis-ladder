@@ -237,10 +237,6 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .me-note a { color: var(--gold); }
 .me-note a.btn { color: var(--accent-ink); } /* a button keeps its own ink, not the gold link colour (gold on gold) */
 .me-line { display: flex; align-items: center; gap: 8px; }
-.me-cal { display: inline-flex; width: 30px; height: 30px; padding: 4px; border-radius: 6px; color: var(--gold); border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); }
-.me-cal svg { width: 100%; height: 100%; }
-.me-cal.arranging { color: var(--muted); border-style: dashed; border-color: var(--line); }
-.me-cal:hover { background: color-mix(in srgb, var(--gold) 15%, transparent); }
 
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
 .duo .panel { margin-bottom: 22px; }
@@ -597,7 +593,7 @@ h3.day-head.live { color: var(--ball); }
 
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-top: 6px; padding-bottom: 30px; font-size: 13px; color: var(--muted); }
 
-/* The ladder's header on a wider screen: picker, calendar, Your ladder page and the view switch on one line with the
+/* The ladder's header on a wider screen: picker, Activate your profile and the view switch on one line with the
    title. A note (Pick yourself…, You're frozen…) goes on its own line underneath. */
 @media (min-width: 721px) {
   .board-ladder .panel-head { align-items: center; }
@@ -617,9 +613,6 @@ h3.day-head.live { color: var(--ball); }
   .board-ladder .panel-head > .title, .board-ladder .me-row > * { grid-column: 1 / -1; }
   .board-ladder .me-row { display: contents; }
   .board-ladder .me-row > .me-btn { grid-column: 2; justify-self: end; }
-  /* No Viewing as (his phone knows who he is): the calendar alone moves up beside Detailed / Simple, and goes when empty. */
-  .board-ladder .me-row > .me-line.solo { grid-column: 2; justify-self: end; }
-  .board-ladder .me-row > .me-line:empty { display: none; }
   .board-ladder .panel-head > .seg { grid-column: 1; align-self: center; }
 }
 @media (max-width: 560px) {

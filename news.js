@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-07', title: 'The calendar icon by Viewing as is gone',
+    text: 'The small calendar that appeared next to Viewing as when the player picked had a match has been removed. It said the same as the ⚔ tag on his own row of the ladder, and on a phone it gave no words at all. A player whose phone knows his link sees his matches on his own page (the My ladder page button).' },
   { date: '2026-12-07', title: 'Players who’ve opened their link get a My ladder page button',
     text: 'On a phone that has opened a player’s own link, the yellow Join the ladder button at the top of every page becomes My ladder page, which goes straight to his page. It shows a number when something is waiting on him: a challenge to answer by picking a time, times to offer, or a result to enter or confirm (the same number as his Challenges tab). On that phone the ladder no longer shows Viewing as or the Your ladder page button, because the site already knows who he is. Everyone else, and any player who hasn’t opened his link on that phone, still sees Join the ladder and Viewing as, as before. If you send a player a new link, his old one stops working and the button goes back to Join the ladder until he opens the new one.' },
   { date: '2026-12-07', title: 'The admin page opens with a plain Key box', link: ['#/admin', 'Open Admin'],

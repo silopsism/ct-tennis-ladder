@@ -241,17 +241,6 @@
     return `<label class="me-pick"><span>${label}</span>
       <select data-me><option value="">Pick yourself…</option>${opts}</select></label>`;
   }
-  // A calendar by "Viewing as" when the player picked has a match lined up or being arranged: to Fixtures, with what
-  // it is in its label. Gold once it's confirmed, quieter while it's still being arranged.
-  const CAL_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.5 10h17M8 3v4M16 3v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><rect x="7" y="13" width="4" height="4" rx="1" fill="currentColor"/></svg>';
-  function meFixture() {
-    const f = me && shownFixture(me);
-    if (!f) return '';
-    const opp = P(f.challenger === me ? f.defender : f.challenger).name;
-    const what = !arranging(f) ? `Match lined up v ${opp}${f.matchDate ? `, ${shortDate(f.matchDate)}` : ''}`
-      : f.status === 'finalising' ? `Finalising your match v ${opp}` : f.challenger === me ? `You've challenged ${opp}: waiting for a reply` : `${opp} has challenged you`;
-    return `<a class="me-cal${arranging(f) ? ' arranging' : ''}" href="#/fixtures" title="${esc(what)}" aria-label="${esc(what.replace(/\.$/, ''))}. See fixtures">${CAL_ICON}</a>`;
-  }
   document.addEventListener('change', e => {
     if (e.target.matches('[data-me]')) { me = e.target.value; store.set('ladder-me', me); render(false); }
   });
@@ -328,7 +317,7 @@
     const myBit = D.startsOn ? `The ladder starts on ${fmtDate(D.startsOn)}. Challenges open then.` : me ? (() => {
       const targets = D.ladder.filter(k => k !== me && canChallenge(me, k).ok);
       const mine = P(me);
-      if (shownFixture(me)) return ''; // the calendar by the picker says it
+      if (shownFixture(me)) return ''; // his row on the ladder shows his match
       if (D.pending[me]) return `Your challenge is with the Ladder Director to confirm.`;
       if (mine.frozen && !mine.frozen.canIssue) return `You're frozen (${esc(frozenText(mine.frozen))}).`;
       // Who you can challenge is shown by the tennis balls on the ladder itself, so nothing is said here.
@@ -347,7 +336,7 @@
       title: 'The Ladder',
       cls: 'board-ladder',
       // Once his phone has opened his link, it's his: no Viewing as, and his page is the header's button.
-      tools: `<div class="me-row"><div class="me-line${myPage() ? ' solo' : ''}">${myPage() ? '' : mePicker()}${meFixture()}</div>${myBit ? `<p class="me-note">${myBit}</p>` : ''}${myPage() ? ''
+      tools: `<div class="me-row">${myPage() ? '' : `<div class="me-line">${mePicker()}</div>`}${myBit ? `<p class="me-note">${myBit}</p>` : ''}${myPage() ? ''
         : me && P(me) ? `<p class="me-note me-btn"><a class="btn small-btn" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a> <a class="me-why" href="#/guide/activate">Why?</a></p>` : ''}</div>
         <div class="seg" role="group" aria-label="Ladder view"><button type="button" data-view="detail" class="${view === 'detail' ? 'on' : ''}">Detailed</button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">Simple</button></div>`,
       body: notice + (!D.ladder.length ? '' : view === 'list'
