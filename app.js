@@ -1368,7 +1368,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const TABS = role === 'owner' ? { ...FIN_TABS, ...OWNER_TABS } : FIN_TABS;
     const tab = TABS[r.arg] || (!role && OWNER_TABS[r.arg]) ? r.arg : 'checks';
     const dot = t => t === 'updates' && unseenNews().length ? '<span class="tab-dot" id="news-dot"><span class="sr-only"> (new)</span></span>' : '';
-    const tabs = `<nav class="tabs">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'checks' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'profiles' ? ' id="tab-profiles"' : t === 'joins' ? ' id="tab-joins"' : t === 'approvals' ? ' id="tab-approvals"' : ''}>${label}${dot(t)}</a>`).join('')}</nav>`;
+    // Locked, it is only a key box: no tabs until the key says whose they are.
+    const tabs = !role ? '' : `<nav class="tabs">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'checks' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'profiles' ? ' id="tab-profiles"' : t === 'joins' ? ' id="tab-joins"' : t === 'approvals' ? ' id="tab-approvals"' : ''}>${label}${dot(t)}</a>`).join('')}</nav>`;
     main.innerHTML = panel({ kicker: role === 'owner' ? 'Site admin' : role === 'director' ? 'Ladder Director' : '', title: 'Admin', tools: tabs, body: '<div id="checks" class="desk"></div>' });
     const out = $('#checks');
     // The Profiles tab shows how many are waiting, from any tab.
@@ -1379,13 +1380,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const time = iso => new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
 
     const gate = (problem = '') => {
-      const what = {
-        checks: 'Everything in the sheet that breaks a rule.', approvals: 'Approve the matches and results players agree on the site.', joins: 'Everyone who has asked to join from the Join page.', players: 'Add players to the ladder, and edit their details.',
-        profiles: "Approve players' profile changes and send them their profile links.", updates: 'Re-read your rules doc, and see when the site last read the sheet.',
-        traffic: 'How many people visit the site, what they look at, and which players use their link.', feedback: 'What people have sent from the Feedback page.', badges: 'The full list, and who has each.',
-      }[tab];
       out.innerHTML = `<form class="gate" id="gate">
-          <p class="gate-lead">${what} For ${OWNER_TABS[tab] ? 'the site admin only' : 'the Ladder Director and the site admin'}.</p>
           <label class="gate-field" for="gate-key">Key</label>
           <div class="gate-row"><input type="password" id="gate-key" autocomplete="current-password" aria-describedby="gate-problem">
             <button class="btn" type="submit">Unlock</button></div>
