@@ -127,53 +127,52 @@ test('a no-result match finished later: the same row gets a Winner and a best-of
   assert.deepStrictEqual([c.wins, c.setsW, c.setsL, c.gamesW, c.gamesL], [1, 3, 2, 20, 22]);
 });
 
-test('a confirmed match holds its players from being challenged, but not from challenging; two open at most', () => {
+test('the weekly limits: one challenge made and one received a week, by the day it is played', () => {
   const Players = [['ID', 'First Name', 'Last Name', 'Club', 'Joined', 'Entry Position'],
-    ...['A', 'B', 'C', 'D', 'E'].map((x, i) => [`P${i + 1}`, x + 'nn', x, 'Claremont', '2026-11-01', i + 1])];
+    ...['A', 'B', 'C', 'D', 'E', 'F', 'G'].map((x, i) => [`P${i + 1}`, x + 'nn', x, 'Claremont', '2026-11-01', i + 1])];
   const Settings = [['Setting', 'Value'], ['Launch Date', '2026-11-01']];
   const H = ['ID', 'OpenedDate', 'Player 1 (Challenger)', 'Player 2 (Defender)', 'Status', 'Match Date', 'Winner', 'Score'];
-  const build = rows => { const m = L.build({ Players, Settings, Fixtures: [H, ...rows] }, '2026-11-20'); return { m, v: L.publicView(m) }; };
+  // Monday 23 Nov: the 10-day window runs to Thu 3 Dec, so this week and next.
+  const build = (rows, settings = []) => { const m = L.build({ Players, Settings: [...Settings, ...settings], Fixtures: [H, ...rows] }, '2026-11-23'); return { m, v: L.publicView(m) }; };
   const key = (v, first) => v.ladder.find(k => v.players[k].name.startsWith(first));
-  // P4 has an open challenge against P3: P5 can still challenge either of them.
-  let { m, v } = build([['1', '2026-11-18', 'P4', 'P3', 'Open', '', '', '']]);
-  assert.ok(L.canChallenge(v, key(v, 'Enn'), key(v, 'Cnn')).ok);
-  assert.ok(L.canChallenge(v, key(v, 'Enn'), key(v, 'Dnn')).ok);
-  assert.deepStrictEqual(v.awaiting[key(v, 'Cnn')], ['1']);
-  assert.ok(!m.warnings.some(w => /challenges open/.test(w.text)));
-  // P4 v P3 confirmed: P3 can't be challenged, but P4 (the challenger, booked in) can line up his next one.
-  ({ m, v } = build([['1', '2026-11-10', 'P4', 'P3', 'Confirmed', '2026-11-22', '', '']]));
-  assert.strictEqual(L.canChallenge(v, key(v, 'Enn'), key(v, 'Cnn')).ok, false);
-  assert.match(L.canChallenge(v, key(v, 'Enn'), key(v, 'Cnn')).why, /match lined up/);
-  assert.ok(L.canChallenge(v, key(v, 'Dnn'), key(v, 'Bnn')).ok);
-  assert.ok(L.canChallenge(v, key(v, 'Cnn'), key(v, 'Bnn')).ok);
-  // P3 with two open (one confirmed, one being arranged) can't make a third, nor be challenged.
-  ({ m, v } = build([['1', '2026-11-10', 'P4', 'P3', 'Confirmed', '2026-11-22', '', ''], ['2', '2026-11-19', 'P3', 'P2', 'Open', '', '', '']]));
-  assert.strictEqual(m.challenges.find(c => c.id === '2').status, 'requested', 'an old Open reads as Requested');
-  assert.deepStrictEqual(v.active[key(v, 'Cnn')], ['1', '2']);
-  assert.match(L.canChallenge(v, key(v, 'Cnn'), key(v, 'Ann')).why, /two challenges open/);
-  // P2 has one being arranged: still free to be challenged by P4 (who is booked in) and to challenge.
-  assert.ok(L.canChallenge(v, key(v, 'Dnn'), key(v, 'Bnn')).ok);
-  assert.ok(!m.warnings.some(w => /challenges open/.test(w.text)));
-  // Three open for one player stands (the sheet decides), flagged for the Director.
-  ({ m, v } = build([['1', '2026-11-10', 'P4', 'P3', 'Confirmed', '2026-11-22', '', ''], ['2', '2026-11-19', 'P3', 'P2', 'Open', '', '', ''], ['3', '2026-11-19', 'P5', 'P3', 'Open', '', '', '']]));
-  assert.ok(m.warnings.some(w => /^Cnn.* has 3 challenges open, over the limit of 2/.test(w.text) && w.where === 'Fixtures row 4'), JSON.stringify(m.warnings));
-  // The limit is a Settings row.
-  const m3 = L.build({ Players, Settings: [...Settings, ['Open Challenges Max', '3']], Fixtures: [H, ['1', '2026-11-18', 'P4', 'P3', 'Open', '', '', ''], ['2', '2026-11-19', 'P3', 'P2', 'Open', '', '', '']] }, '2026-11-20');
-  const v3 = L.publicView(m3);
-  assert.ok(L.canChallenge(v3, key(v3, 'Enn'), key(v3, 'Cnn')).ok, 'P3 has 2 of 3');
-});
-
-test('opensOn: a player at the limit opens up the day after his soonest open match', () => {
-  const Players = [['ID', 'First Name', 'Last Name', 'Club', 'Joined', 'Entry Position'],
-    ...['A', 'B', 'C', 'D', 'E', 'F'].map((x, i) => [`P${i + 1}`, x + 'nn', x, 'Claremont', '2026-11-01', i + 1])];
-  const Settings = [['Setting', 'Value'], ['Launch Date', '2026-11-01']];
-  const H = ['ID', 'OpenedDate', 'Player 1 (Challenger)', 'Player 2 (Defender)', 'Status', 'Match Date', 'Winner', 'Score'];
-  // P3 (unconfirmed) is in two: v P2 being arranged (due by 11-28), and P5 v P3 being arranged with a date 11-24.
-  const m = L.build({ Players, Settings, Fixtures: [H, ['1', '2026-11-18', 'P3', 'P2', 'Requested', '', '', ''], ['2', '2026-11-14', 'P5', 'P3', 'Finalising', '2026-11-24', '', '']] }, '2026-11-20');
-  const v = L.publicView(m);
-  const key = first => v.ladder.find(k => v.players[k].name.startsWith(first));
-  assert.match(L.canChallenge(v, key('Dnn'), key('Cnn')).why, /two challenges open/);
-  assert.strictEqual(L.opensOn(v, key('Dnn'), key('Cnn')).date, '2026-11-25');
+  const can = (v, a, b) => L.canChallenge(v, key(v, a), key(v, b));
+  // Being arranged holds nobody: P5 can challenge P4 and P3 while they arrange theirs.
+  let { m, v } = build([['1', '2026-11-21', 'P4', 'P3', 'Open', '', '', '']]);
+  assert.strictEqual(m.challenges[0].status, 'requested', 'an old Open reads as Requested');
+  assert.ok(can(v, 'Enn', 'Cnn').ok && can(v, 'Enn', 'Dnn').ok);
+  assert.deepStrictEqual(m.warnings, []);
+  // P4 v P3 booked for Wed 25 Nov: P3 can still be challenged for next week, P4 can make next week's, and P3
+  // can make one of his own (a separate count).
+  ({ m, v } = build([['1', '2026-11-21', 'P4', 'P3', 'Confirmed', '2026-11-25', '', '']]));
+  assert.ok(can(v, 'Enn', 'Cnn').ok);
+  assert.deepStrictEqual(L.openWeeks(v, key(v, 'Enn'), key(v, 'Cnn')), [{ week: '2026-11-30', from: '2026-11-30', to: '2026-12-03' }]);
+  assert.ok(can(v, 'Dnn', 'Bnn').ok && can(v, 'Cnn', 'Bnn').ok);
+  assert.strictEqual(L.openWeeks(v, key(v, 'Dnn'), key(v, 'Bnn'))[0].week, '2026-11-30');
+  // A time agreed on the site (Awaiting approval) holds its week too: P3 has received one this week and next.
+  ({ m, v } = build([['1', '2026-11-21', 'P4', 'P3', 'Confirmed', '2026-11-25', '', ''], ['2', '2026-11-22', 'P5', 'P3', 'Awaiting approval', '2026-12-01', '', '']]));
+  assert.ok(v.fixtures.find(f => f.id === '2').agreed);
+  assert.match(can(v, 'Fnn', 'Cnn').why, /^One challenge received a week: Cnn C already has one this week and next/);
+  // Free again once the window reaches the week after (Fri 27 Nov: its 10 days run to Mon 7 Dec).
+  assert.strictEqual(L.opensOn(v, key(v, 'Fnn'), key(v, 'Cnn')).date, '2026-11-27');
+  // P5 has made one each week: he can't make another, but can still be challenged.
+  ({ m, v } = build([['1', '2026-11-21', 'P5', 'P4', 'Confirmed', '2026-11-24', '', ''], ['2', '2026-11-22', 'P5', 'P3', 'Confirmed', '2026-12-01', '', '']]));
+  assert.match(can(v, 'Enn', 'Bnn').why, /^One challenge you make a week: you've already got one this week and next/);
+  assert.ok(can(v, 'Fnn', 'Enn').ok);
+  // Up to four being arranged at once; a fifth waits.
+  const asks = ['P5', 'P4', 'P3', 'P7'].map((d, i) => [String(i + 1), '2026-11-22', 'P6', d, 'Requested', '', '', '']);
+  ({ m, v } = build(asks.slice(0, 3)));
+  assert.ok(can(v, 'Fnn', 'Bnn').ok, 'three out: a fourth is fine');
+  ({ m, v } = build(asks));
+  assert.match(can(v, 'Fnn', 'Bnn').why, /4 challenges being arranged/);
+  assert.strictEqual(L.opensOn(v, key(v, 'Fnn'), key(v, 'Bnn')), null, 'no date: it waits for one to be booked');
+  ({ m, v } = build(asks, [['Open Requests Max', '5']]));
+  assert.ok(can(v, 'Fnn', 'Bnn').ok, 'the limit is a Settings row');
+  // The sheet decides what stands: a fifth being arranged, or two made in one week, is flagged for the Director.
+  ({ m } = build([...asks, ['5', '2026-11-22', 'P7', 'P6', 'Requested', '', '', ''], ['6', '2026-11-22', 'P6', 'P5', 'Requested', '', '', '']]));
+  assert.ok(m.warnings.some(w => /^Fnn.* has 5 challenges being arranged, over the limit of 4/.test(w.text) && w.where === 'Fixtures row 7'), JSON.stringify(m.warnings));
+  ({ m } = build([['1', '2026-11-21', 'P5', 'P4', 'Confirmed', '2026-11-24', '', ''], ['2', '2026-11-22', 'P5', 'P3', 'Confirmed', '2026-11-28', '', '']]));
+  assert.ok(m.warnings.some(w => /^Enn.* has two challenges he made in the week of 2026-11-23 \(one a week\): 1 and 2/.test(w.text) && w.where === 'Fixtures row 3'), JSON.stringify(m.warnings));
+  assert.ok(!m.warnings.some(w => /received in the week/.test(w.text)));
 });
 
 test('Requested and Finalising (or Finalizing) are still being arranged: they hold nobody; Confirmed does', () => {

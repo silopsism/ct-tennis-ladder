@@ -70,7 +70,7 @@ function fixtures(tabs, model) {
       row: i + 2, id, opened: Ladder.parseDate(cell(r, 'opened')), challenger, defender,
       status: statusOf(cell(r, 'status'), cell(r, 'winner')), matchDate: Ladder.parseDate(cell(r, 'date')),
       time: cell(r, 'time'), venue: cell(r, 'venue'), format: cell(r, 'format'), winner: who(cell(r, 'winner')),
-      score: cell(r, 'score'), placement: type === 'placement',
+      score: cell(r, 'score'), placement: type === 'placement', notes: cell(r, 'notes'),
       outside, kind: type, event: cell(r, 'event'),
     });
   });

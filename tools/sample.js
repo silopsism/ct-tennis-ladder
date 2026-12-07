@@ -137,7 +137,6 @@ for (const d of days) {
     const row = [`C${String(++cid).padStart(3, '0')}`, d, ch, df, 'Requested', '', '', 'Claremont', '', '', ''];
     challenges.push(row);
     view.pending[me] = view.pending[them] = row[0];
-    view.lastIssued[me] = d;
     const playOn = L.addDays(d, 2 + Math.floor(rnd() * 7));
     const roll = rnd();
     if (playOn >= TODAY) {

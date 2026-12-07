@@ -132,11 +132,12 @@ test('suggestions: only players you can challenge, best first, with reasons', ()
   // Someone already arranging another challenge goes down the list.
   const busy = { ...view, awaiting: { [view.ladder[3]]: ['9'] } };
   assert.notStrictEqual(L.suggest(busy, me)[0].key, view.ladder[3]);
-  // A match of your own lined up doesn't stop you lining up the next one.
-  const lined = { ...view, pending: { [me]: '5' }, active: { [me]: ['5'] } };
+  // A challenge of your own booked this week doesn't stop you lining up next week's.
+  const fx = (id, challenger, defender, status, matchDate) => ({ id, challenger, defender, status, matchDate });
+  const lined = { ...view, fixtures: [fx('5', me, view.ladder[0], 'confirmed', '2026-11-12')] };
   assert.strictEqual(L.suggest(lined, me).length, 3);
-  // With two challenges open there's nobody, unless the preview leaves your own limits out.
-  const full = { ...view, active: { [me]: ['5', '6'] } };
+  // With four being arranged there's nobody, unless the preview leaves your own limits out.
+  const full = { ...view, fixtures: [0, 1, 2, 3].map(i => fx(String(5 + i), me, view.ladder[i], 'requested', '')) };
   assert.strictEqual(L.suggest(full, me).length, 0);
   assert.strictEqual(L.suggest(full, me, { ignoreOwn: true }).length, 3);
 });
@@ -145,7 +146,6 @@ test('suggestions fill up to three with players locked out for now, and the day 
   const m = L.build(tabs(), TODAY);
   const view = L.publicView(m);
   const me = view.ladder[7]; // #8: #4 to #7 are in range
-  const every = view.settings.challengeEveryDays;
   // Fewer than three free today: rematch cooldowns fill the gap, soonest first, from the day each one ends.
   const cool = view.settings.rematchCooldownDays, pair = i => [me, view.ladder[i]].sort().join('|');
   const met = { ...view, lastMet: { [pair(3)]: L.addDays(TODAY, -5), [pair(4)]: L.addDays(TODAY, -1), [pair(5)]: L.addDays(TODAY, -3) } };
@@ -156,11 +156,12 @@ test('suggestions fill up to three with players locked out for now, and the day 
   const until = L.addDays(TODAY, 10);
   const frozen = { ...view, players: { ...view.players, [view.ladder[6]]: { ...view.players[view.ladder[6]], frozen: { label: 'Injury', until, canIssue: true } } } };
   assert.strictEqual(L.opensOn(frozen, me, view.ladder[6]).date, L.addDays(until, 1));
-  // Nobody free today because of your own one-a-week: all three open on the same day, with the reason.
-  const issued = { ...view, lastIssued: { ...view.lastIssued, [me]: TODAY } };
-  const t = L.suggest(issued, me);
+  // Nobody free today because you've made one this week and next (Tue 10 Nov: the window runs to Fri 20 Nov): all
+  // three open the day the window reaches a free week (Fri 13 Nov, to Mon 23 Nov), with the reason.
+  const booked = { ...view, fixtures: [['5', '2026-11-12'], ['6', '2026-11-18']].map(([id, d], i) => ({ id, challenger: me, defender: view.ladder[i], status: 'confirmed', matchDate: d })) };
+  const t = L.suggest(booked, me);
   assert.strictEqual(t.length, 3);
-  assert.ok(t.every(x => x.opens === L.addDays(TODAY, every) && /One challenge a week/.test(x.lock)));
+  assert.ok(t.every(x => x.opens === '2026-11-13' && /One challenge you make a week/.test(x.lock)), JSON.stringify(t));
   // A freeze with no end date, or a rule that never lifts (below you), isn't suggested.
   const open = { ...view, players: { ...view.players, [view.ladder[6]]: { ...view.players[view.ladder[6]], frozen: { label: 'Injury', canIssue: true } } } };
   assert.ok(!L.suggest(open, me, { limit: 9 }).some(x => x.key === view.ladder[6]));

@@ -20,8 +20,7 @@ const DEFAULTS = {
   matchWindowDays: 10,
   rainWindowDays: 7,
   rematchCooldownDays: 28,
-  challengeEveryDays: 7,
-  openChallengesMax: 2, // open challenges a player can be in at once, either side (Settings row "Open Challenges Max")
+  openRequestsMax: 4, // challenges a player can have out at once while they're being arranged (Settings row "Open Requests Max")
   forfeitsInARow: 3,
   forfeitPenaltySpots: 5,
   injuryGraceDays: 14,
@@ -382,7 +381,7 @@ function build(tabs, today, opts = {}) {
     if (/rain/.test(c.status)) c.status = 'rain';
     if (isNoResult(c.status)) { c.status = 'played'; c.noResult = true; } // over, with no result: see splitFixtures
     if (/final/.test(c.status)) c.status = 'finalising'; // Finalising or Finalizing
-    if (/approv/.test(c.status)) c.status = 'finalising'; // Awaiting approval: a time agreed on the site, not approved yet
+    if (/approv/.test(c.status)) { c.status = 'finalising'; c.agreed = true; } // Awaiting approval: a time agreed on the site, not approved yet (it holds its week)
     if (!['requested', 'finalising', 'confirmed', 'rain', 'played', 'cancelled', 'forfeit'].includes(c.status)) c.status = 'requested'; // Requested, Open, anything else
     // Rained out: the replay window runs from the day it was rained out, which is its Match Date (an old
     // Challenges tab could give a separate Rain Date).
@@ -526,7 +525,6 @@ function build(tabs, today, opts = {}) {
   const record = new Map([...players.keys()].map(id => [id, []]));
   const movements = [];
   const forfeitRun = new Map();
-  const lastIssued = new Map();
   const lastMet = new Map(); // "a|b" → date of last counted match or challenge between them
   const pair = (a, b) => [a, b].sort().join('|');
   const placementUsed = new Set();
@@ -643,11 +641,8 @@ function build(tabs, today, opts = {}) {
       if (fz) warn(d, `${nm(c.defender)} was frozen (${FREEZES[fz.reason].label}) when challenged`, where);
       const fc = frozenOn(c.challenger, d);
       if (fc && !FREEZES[fc.reason].canIssue) warn(d, `${nm(c.challenger)} was frozen (${FREEZES[fc.reason].label}) when they challenged`, where);
-      const li = lastIssued.get(c.challenger);
-      if (li && daysBetween(li, d) < settings.challengeEveryDays) warn(d, `${nm(c.challenger)} issued two challenges within a week`, where);
       const lm = lastMet.get(pair(c.challenger, c.defender));
       if (lm && daysBetween(lm, d) < settings.rematchCooldownDays) warn(d, `${nm(c.challenger)} v ${nm(c.defender)} again within ${settings.rematchCooldownDays / 7} weeks`, where);
-      lastIssued.set(c.challenger, d);
       // A challenge that ended with no result doesn't start the rematch wait: they can play it again when they like.
       if (!c.noResult) lastMet.set(pair(c.challenger, c.defender), d);
       c.cRank = cr; c.dRank = dr; c.placement = !!isPlacement;
@@ -702,11 +697,10 @@ function build(tabs, today, opts = {}) {
 
   // ---------- today ----------
 
-  // pending: each player's Confirmed (or rained-out) challenge, the soonest if he has two: nobody else can
-  // challenge him until it's played. awaiting: each player's challenges still being arranged (Requested,
-  // Finalising). active: every open challenge a player is in, either side. A player can be in up to
-  // openChallengesMax at once, so he can line up his next challenge while his last one is booked (the one a week
-  // limit still applies). The sheet decides what stands: anyone over the limit is only flagged on the admin page.
+  // pending: each player's Confirmed (or rained-out) challenge, the soonest if he has two (for the ladder's ⚔).
+  // awaiting: each player's challenges still being arranged (Requested, Finalising, Awaiting approval). active:
+  // every open challenge a player is in, either side. Who can challenge whom is the weekly limits' business
+  // (canChallenge): one challenge made and one received a week.
   const open = challenges.filter(c => OPEN_STATUSES.has(c.status));
   const pending = {}, awaiting = {}, active = {};
   const when = c => c.matchDate || c.deadline || '';
@@ -724,10 +718,23 @@ function build(tabs, today, opts = {}) {
       ? `${nm(f.id)} is down to come off the ladder from ${f.from}, but the row isn't ticked Approved`
       : `${nm(f.id)} asked for a ${FREEZES[f.reason].label.toLowerCase()} freeze from ${f.from}${f.to ? ` to ${f.to}` : ''}: not approved yet`, `Freezes row ${f.row}`);
   }
-  for (const [id, list] of Object.entries(active)) {
-    if (list.length <= settings.openChallengesMax) continue;
-    const o = open.find(x => x.id === list[list.length - 1]);
-    warn(today, `${nm(id)} has ${list.length} challenges open, over the limit of ${settings.openChallengesMax}`, `${CT} row ${o.row}`);
+  // The weekly limits (rules): one challenge made and one received a week, by the day it's played. From this week
+  // on, a second in the same week is flagged (the sheet decides what stands), and so is a player with more
+  // challenges out being arranged than Open Requests Max.
+  const held = new Map(), thisWeek = weekOf(today);
+  for (const c of challenges) {
+    if (!holdsWeek(c) || weekOf(c.matchDate) < thisWeek) continue;
+    for (const [id, side] of [[c.challenger, 'made'], [c.defender, 'received']]) {
+      const k = `${id}|${side}|${weekOf(c.matchDate)}`;
+      if (held.has(k)) warn(c.matchDate, `${nm(id)} has two challenges he ${side} in the week of ${weekOf(c.matchDate)} (one a week): ${held.get(k).id} and ${c.id}`, `${CT} row ${c.row}`);
+      else held.set(k, c);
+    }
+  }
+  const asking = new Map();
+  for (const c of open) if (ARRANGING.has(c.status) && !c.agreed) asking.set(c.challenger, [...(asking.get(c.challenger) || []), c]);
+  for (const [id, list] of asking) {
+    if (list.length <= settings.openRequestsMax) continue;
+    warn(today, `${nm(id)} has ${list.length} challenges being arranged, over the limit of ${settings.openRequestsMax}`, `${CT} row ${list[list.length - 1].row}`);
   }
   // Who is off the ladder today, for the Director's admin page (never shown in public).
   const offNow = [...offAt].map(([id, at]) => {
@@ -749,7 +756,7 @@ function build(tabs, today, opts = {}) {
   }
 
   warnings.sort((a, b) => b.date.localeCompare(a.date));
-  return { settings, players, ladder, matches, challenges, freezes, frozenNow, pending, awaiting, active, lastIssued, lastMet, history, record, movements, stats, placementDue, titleRun, offNow, warnings, today };
+  return { settings, players, ladder, matches, challenges, freezes, frozenNow, pending, awaiting, active, lastMet, history, record, movements, stats, placementDue, titleRun, offNow, warnings, today };
 }
 
 // ---------- stats ----------
@@ -811,37 +818,73 @@ function playerStats(players, matches, history, ladder, today) {
   return out;
 }
 
-// Can `me` challenge `them` today? Used by the page, so it only reads the public state.
+// ---------- the weekly limits ----------
+// Each week, Monday to Sunday by the day it's played, a player can play one challenge he made and one he
+// received. A challenge holds its week once its time is agreed (on the site: the other player picked one, and
+// it's awaiting the Director's approval), and keeps it when it's confirmed, rained out, played or forfeited.
+// Challenges still being arranged hold nothing: a player can have up to Open Requests Max out at once, and when
+// one is booked the site cancels the rest (server.js).
+function weekOf(iso) {
+  const t = new Date(`${iso}T12:00:00Z`);
+  return addDays(iso, -((t.getUTCDay() + 6) % 7));
+}
+const holdsWeek = c => !!c.matchDate && (['confirmed', 'rain', 'played', 'forfeit'].includes(c.status) || !!c.agreed);
+
+// The weeks a challenge from `me` to `them` could be played in: the days from today to `end` (default: the
+// match window), less the weeks where me has already got a challenge he made, or them one he received.
+// Either can be null, to look at one side only. skip: a challenge to leave out (the one being booked).
+// [{ week, from, to }]: each week's Monday, and its first and last days that can be used.
+function openWeeks(state, me, them, opts = {}) {
+  const end = opts.end || addDays(state.today, state.settings.matchWindowDays);
+  const used = (id, side) => new Set(id ? (state.fixtures || []).filter(f => f.id !== opts.skip && f[side] === id && holdsWeek(f)).map(f => weekOf(f.matchDate)) : []);
+  const mine = used(me, 'challenger'), theirs = used(them, 'defender');
+  const out = [];
+  for (let d = state.today; d <= end; d = addDays(d, 1)) {
+    const w = weekOf(d);
+    if (mine.has(w) || theirs.has(w)) continue;
+    const last = out[out.length - 1];
+    if (last && last.week === w) last.to = d; else out.push({ week: w, from: d, to: d });
+  }
+  return out;
+}
+const inWeeks = (weeks, date) => weeks.some(w => date >= w.from && date <= w.to);
+
+// Can `me` challenge `them` today? Used by the page, so it only reads the public state. lasting: it won't
+// change by waiting (the ladder would have to move first), so opensOn needn't look ahead.
 function canChallenge(state, me, them) {
   const r = state.players;
   const a = r[me], b = r[them];
-  if (!a || !a.rank) return { ok: false, why: "You're not on the ladder" };
-  if (!b || !b.rank) return { ok: false, why: `${b ? b.name : 'They'} isn't on the ladder` };
-  if (me === them) return { ok: false, why: "That's you" };
-  if (b.rank >= a.rank) return { ok: false, why: `Challenges go up the ladder: ${b.name} is below you` };
-  if (a.frozen && !a.frozen.canIssue) return { ok: false, why: `You're frozen (${a.frozen.label.toLowerCase()})` };
-  if (b.frozen) return { ok: false, why: `${b.name} is frozen (${b.frozen.label.toLowerCase()})${b.frozen.until ? ` until ${b.frozen.until}` : ''}` };
-  const s = state.settings, max = s.openChallengesMax || 2, many = max === 2 ? 'two' : max;
-  const busy = id => ((state.active || {})[id] || []).length >= max;
-  if (busy(me)) return { ok: false, why: `You already have ${many} challenges open` };
-  if (state.pending[them]) return { ok: false, why: `${b.name} already has a match lined up` };
-  if (busy(them)) return { ok: false, why: `${b.name} already has ${many} challenges open` };
-  const li = state.lastIssued[me];
-  if (li && daysBetween(li, state.today) < s.challengeEveryDays) return { ok: false, why: `One challenge a week: your next one from ${addDays(li, s.challengeEveryDays)}` };
+  const no = (why, lasting) => ({ ok: false, why, lasting: lasting || undefined });
+  if (!a || !a.rank) return no("You're not on the ladder", true);
+  if (!b || !b.rank) return no(`${b ? b.name : 'They'} isn't on the ladder`, true);
+  if (me === them) return no("That's you", true);
+  if (b.rank >= a.rank) return no(`Challenges go up the ladder: ${b.name} is below you`, true);
+  if (a.frozen && !a.frozen.canIssue) return no(`You're frozen (${a.frozen.label.toLowerCase()})`, !a.frozen.until);
+  if (b.frozen) return no(`${b.name} is frozen (${b.frozen.label.toLowerCase()})${b.frozen.until ? ` until ${b.frozen.until}` : ''}`, !b.frozen.until);
+  const s = state.settings, many = s.openRequestsMax || 4;
+  const asking = (state.fixtures || []).filter(f => f.challenger === me && ARRANGING.has(f.status) && !f.agreed).length;
+  if (asking >= many) return no(`You already have ${many} challenges being arranged: once one is booked, the others are cancelled`, true);
+  if (!openWeeks(state, me, them).length) {
+    const span = n => n > 2 ? 'this week and the next two' : n > 1 ? 'this week and next' : 'this week';
+    const n = openWeeks(state, null, null).length;
+    if (!openWeeks(state, me, null).length) return no(`One challenge you make a week: you've already got one ${span(n)}`);
+    if (!openWeeks(state, null, them).length) return no(`One challenge received a week: ${b.name} already has one ${span(n)}`);
+    return no(`One challenge each way a week: there's no week you're both free (you've got one you made, ${b.name} one he received)`);
+  }
   const lm = state.lastMet[[me, them].sort().join('|')];
-  if (lm && daysBetween(lm, state.today) < s.rematchCooldownDays) return { ok: false, why: `${s.rematchCooldownDays / 7}-week rematch cooldown until ${addDays(lm, s.rematchCooldownDays)}` };
+  if (lm && daysBetween(lm, state.today) < s.rematchCooldownDays) return no(`${s.rematchCooldownDays / 7}-week rematch cooldown until ${addDays(lm, s.rematchCooldownDays)}`);
   if (a.placementDue) {
-    if (b.rank < 2) return { ok: false, why: 'Placement matches are capped at #2' };
+    if (b.rank < 2) return no('Placement matches are capped at #2', true);
     return { ok: true, placement: true, why: `Your placement match: ${s.director.split(' ')[0]} approves the opponent` };
   }
   if (b.rank === 1) {
-    if (a.rank !== 2) return { ok: false, why: '#1 can only be challenged by #2, in a Title Match' };
-    if ((a.titleRun || 0) < 3) return { ok: false, why: `A Title Shot needs 3 ladder wins in a row: you have ${a.titleRun || 0}` };
+    if (a.rank !== 2) return no('#1 can only be challenged by #2, in a Title Match', true);
+    if ((a.titleRun || 0) < 3) return no(`A Title Shot needs 3 ladder wins in a row: you have ${a.titleRun || 0}`, true);
     return { ok: true, title: true, why: `You've earned a Title Shot: ${a.titleRun} ladder wins in a row` };
   }
   if (a.range || b.range) {
     const lim = Math.min(a.range || Infinity, b.range || Infinity);
-    if (a.rank - b.rank > lim) return { ok: false, why: `Out of range: this match must be within ${lim} place${lim === 1 ? '' : 's'}` };
+    if (a.rank - b.rank > lim) return no(`Out of range: this match must be within ${lim} place${lim === 1 ? '' : 's'}`, true);
     return { ok: true, why: `${b.name} is within range` };
   }
   let count = 0;
@@ -849,7 +892,7 @@ function canChallenge(state, me, them) {
     const p = r[state.ladder[rank - 1]];
     if (!p.frozen) count++;
   }
-  if (count > s.challengeRange) return { ok: false, why: `Out of range: you can challenge up to ${s.challengeRange} players above you` };
+  if (count > s.challengeRange) return no(`Out of range: you can challenge up to ${s.challengeRange} players above you`, true);
   return { ok: true, why: `${b.name} is within your ${s.challengeRange}-spot range` };
 }
 
@@ -877,52 +920,32 @@ function bothFree(a, b) {
   return '';
 }
 
-// When `me` could challenge `them`, who is locked out today, if nothing else changes: the day the last of the
-// time-limited locks ends (a freeze with an end date, their match lined up, either player's open challenges at the
-// limit, one challenge a week, the rematch cooldown). Null when one of those has no end date, or the rules rule them out anyway (below you, out of
-// range, #1 without a Title Shot). { date, c }: c is what canChallenge would say on that day.
+// When `me` could challenge `them`, who is locked out today, if nothing else changes: the first day the
+// time-limited locks have all lifted (a freeze with an end date, a week with nothing free in it, the rematch
+// cooldown). Null when one never lifts on its own (a freeze with no end date, challenges at the limit being
+// arranged), or the rules rule them out anyway (below you, out of range, #1 without a Title Shot), or they're
+// already arranging one. { date, c }: c is what canChallenge would say on that day.
 function opensOn(state, me, them) {
   const a = state.players[me], b = state.players[them];
   if (!a || !b || !a.rank || !b.rank || me === them) return null;
-  const s = state.settings, ends = [];
-  const players = { ...state.players }, pending = { ...state.pending }, lastIssued = { ...state.lastIssued }, lastMet = { ...state.lastMet };
-  const active = { ...(state.active || {}) }, max = s.openChallengesMax || 2;
+  const active = state.active || {};
   if ((active[me] || []).some(id => (active[them] || []).includes(id))) return null; // they're already playing each other
-  const endOf = id => { const f = (state.fixtures || []).find(x => x.id === id); return f && (f.matchDate || f.deadline); };
-  const after = d => addDays(d < state.today ? state.today : d, 1);
-  if (a.frozen && !a.frozen.canIssue) { if (!a.frozen.until) return null; ends.push(addDays(a.frozen.until, 1)); players[me] = { ...a, frozen: null }; }
-  if (b.frozen) { if (!b.frozen.until) return null; ends.push(addDays(b.frozen.until, 1)); players[them] = { ...b, frozen: null }; }
-  if (pending[them]) {
-    const d = endOf(pending[them]);
-    if (!d) return null;
-    ends.push(after(d));
-    active[them] = (active[them] || []).filter(id => id !== pending[them]);
-    pending[them] = undefined;
+  const now = canChallenge(state, me, them);
+  if (now.ok || now.lasting) return null;
+  for (let i = 1; i <= 90; i++) {
+    const day = addDays(state.today, i);
+    const thaw = p => (p.frozen && p.frozen.until && p.frozen.until < day ? { ...p, frozen: null } : p);
+    const c = canChallenge({ ...state, today: day, players: { ...state.players, [me]: thaw(a), [them]: thaw(b) } }, me, them);
+    if (c.ok) return { date: day, c };
+    if (c.lasting) return null;
   }
-  for (const id of [me, them]) {
-    // At the limit: free again the day after the soonest of his open challenges is due.
-    const list = active[id] || [];
-    if (list.length < max) continue;
-    const due = list.map(x => [x, endOf(x)]).filter(x => x[1]).sort((x, y) => x[1].localeCompare(y[1]));
-    if (list.length - due.length >= max || !due.length) return null;
-    const freed = due.slice(0, list.length - max + 1);
-    ends.push(after(freed[freed.length - 1][1]));
-    active[id] = list.filter(x => !freed.some(y => y[0] === x));
-  }
-  const li = lastIssued[me];
-  if (li && daysBetween(li, state.today) < s.challengeEveryDays) { ends.push(addDays(li, s.challengeEveryDays)); lastIssued[me] = undefined; }
-  const pair = [me, them].sort().join('|'), lm = lastMet[pair];
-  if (lm && daysBetween(lm, state.today) < s.rematchCooldownDays) { ends.push(addDays(lm, s.rematchCooldownDays)); lastMet[pair] = undefined; }
-  if (!ends.length) return null;
-  const c = canChallenge({ ...state, players, pending, active, lastIssued, lastMet }, me, them);
-  return c.ok ? { date: ends.sort().pop(), c } : null;
+  return null;
 }
 
 // Who `me` might challenge next: everyone they can challenge today, best first, each with the reasons. When that's
 // fewer than opts.limit (default 3), the rest are players locked out for now, soonest first, each with the day they
 // open up (opens) and what's stopping it today (lock). Used by the page (it reads only the public state).
-// opts.ignoreOwn: leave out the checks on `me` themself (their own open challenges, one challenge a week), for a
-// preview.
+// opts.ignoreOwn: leave out the checks on `me` themself (the challenges they've made, a freeze), for a preview.
 // The order: the places a win gains count most, then someone who hasn't played for a while (likely keen), then
 // a weak run of form, a time you're both free, and a first meeting or a rematch to settle. Someone already
 // arranging another challenge goes down the list. Anyone you're already arranging a challenge with is left out.
@@ -930,7 +953,7 @@ function suggest(state, me, opts = {}) {
   const a = state.players[me];
   if (!a || !a.rank) return [];
   const limit = opts.limit || 3;
-  const st = opts.ignoreOwn ? { ...state, pending: { ...state.pending, [me]: undefined }, active: { ...(state.active || {}), [me]: undefined }, lastIssued: { ...state.lastIssued, [me]: undefined }, players: { ...state.players, [me]: { ...a, frozen: null } } } : state;
+  const st = opts.ignoreOwn ? { ...state, fixtures: (state.fixtures || []).filter(f => f.challenger !== me), players: { ...state.players, [me]: { ...a, frozen: null } } } : state;
   const mine = new Set((state.awaiting || {})[me] || []);
   const scored = (k, c) => {
     const b = state.players[k];
@@ -979,7 +1002,7 @@ function publicView(model, extra = {}) {
     settings: {
       ladderName: settings.ladderName, director: settings.director, directorWhatsApp: settings.directorWhatsApp,
       challengeRange: settings.challengeRange, matchWindowDays: settings.matchWindowDays, rematchCooldownDays: settings.rematchCooldownDays,
-      challengeEveryDays: settings.challengeEveryDays, openChallengesMax: settings.openChallengesMax, launchDate: settings.launchDate, homeClub: settings.homeClub,
+      openRequestsMax: settings.openRequestsMax, launchDate: settings.launchDate, homeClub: settings.homeClub,
     },
     ladder: ladder.map(k),
     players: {},
@@ -987,7 +1010,7 @@ function publicView(model, extra = {}) {
     fixtures: [],
     // Someone off the ladder is off quietly: his own lines (joined, climbed…) leave the feed until he's back.
     movements: model.movements.filter(m => !(model.offNow || []).some(o => o.id === m.id)).slice(-40).reverse().map(m => ({ date: m.date, kind: m.kind, p: k(m.id), other: m.other ? k(m.other) : undefined, text: m.text })),
-    pending: {}, awaiting: {}, active: {}, lastIssued: {}, lastMet: {},
+    pending: {}, awaiting: {}, active: {}, lastMet: {},
   };
   for (const p of players.values()) {
     const s = stats.get(p.id);
@@ -1014,12 +1037,11 @@ function publicView(model, extra = {}) {
     .map(c => ({
       id: c.id, issued: c.issued, challenger: k(c.challenger), defender: k(c.defender), cRank: c.cRank, dRank: c.dRank,
       status: c.status, matchDate: c.matchDate, time: c.time, venue: c.venue, deadline: c.deadline, placement: c.placement || undefined,
-      format: c.format,
+      format: c.format, agreed: c.agreed || undefined,
     }));
   for (const [id, c] of Object.entries(model.pending)) out.pending[k(id)] = c;
   for (const [id, list] of Object.entries(model.awaiting || {})) out.awaiting[k(id)] = list;
   for (const [id, list] of Object.entries(model.active || {})) out.active[k(id)] = list;
-  for (const [id, d] of model.lastIssued) out.lastIssued[k(id)] = d;
   const cutoff = addDays(model.today, -settings.rematchCooldownDays);
   for (const [pr, d] of model.lastMet) {
     if (d <= cutoff) continue;
@@ -1057,6 +1079,6 @@ function nextFreeRow(rows) {
   return last + 1;
 }
 
-const api = { build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+const api = { build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);

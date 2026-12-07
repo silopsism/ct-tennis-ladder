@@ -129,7 +129,8 @@ window.Pages = (() => {
       <ul>
         <li><b>Range:</b> challenge up to <b>${s.challengeRange} places above you</b> (#8 may challenge #7, #6, #5 or #4). Frozen players don't count, so a freeze nearby lets you reach higher. The ladder shows who is frozen.</li>
         <li><b>Leapfrog:</b> if the challenger wins, they take the loser's place and the loser and everyone in between move down one. If the defender wins, nothing changes.</li>
-        <li><b>About one a week:</b> no more than one challenge issued per week, and at most <b>${(s.openChallengesMax || 2) === 2 ? 'two' : s.openChallengesMax} open challenges</b> at a time (made or received), so you can line up your next challenge while your last one is being booked or played. If your target already has a match confirmed, or ${(s.openChallengesMax || 2) === 2 ? 'two' : s.openChallengesMax} challenges open, wait until one is played.</li>
+        <li><b>One a week each way:</b> each week (Monday to Sunday, by the day it's played) you can play <b>one challenge you made</b> and <b>one you received</b>. You can also book one in for the following week, made or received. A challenge counts once its time is agreed.</li>
+        <li><b>Challenging on the site:</b> you can have up to <b>${s.openRequestsMax || 4} challenges</b> out at once while they're being arranged. As soon as one is booked, the site cancels the others. That doesn't count as you cancelling them.</li>
         <li><b>Rematch cooldown:</b> you can't challenge the same opponent again within <b>${s.rematchCooldownDays / 7} weeks</b> (unless the earlier challenge was dropped for a genuine schedule clash).</li>
         <li><b>Title Shot:</b> only #2 can challenge #1, and only after winning <b>3 ladder matches in a row</b> (on the way up or while at #2). A loss, or dropping below #2, resets the run. Win the Title Match and you're #1; the old #1 drops to #2 and needs 3 straight wins for a rematch. #1 picks the venue, anywhere in Cape Town.</li>
         <li><b>1-place tier:</b> a few players, told individually by the Director, play only the player directly above or below them. The Director can allow 2 places if a neighbour is frozen or can't play, and lifts the limit once they climb.</li>
@@ -598,7 +599,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
     <div class="glance">
       <div><b>${range(s)} places</b><span>the furthest up you can challenge</span></div>
       <div><b>${s.matchWindowDays || 10} days</b><span>to play a challenge once it's made</span></div>
-      <div><b>1 a week</b><span>challenges you can make</span></div>
+      <div><b>1 + 1 a week</b><span>one challenge you make, one you receive</span></div>
       <div><b>7 days</b><span>to replay a match that's rained out</span></div>
       <div><b>New tin</b><span>each player brings one; the winner keeps the spare</span></div>
     </div>`;

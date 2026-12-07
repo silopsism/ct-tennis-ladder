@@ -2136,14 +2136,25 @@ To: `)}">Ask for a freeze</a></p></div>`;
       <p class="btns"><button class="btn" type="submit">${o.button}</button>${o.cancel ? ' <button type="button" class="btn ghost" data-pl="cancel">Cancel</button>' : ''}</p>
     </form>`;
   }
+  // The weekly limits (one challenge made and one received a week): when a week in the window is ruled out, the
+  // form says which days are left.
+  const weeksNote = (challenger, defender, opts, from, to) => {
+    if (!to) return '';
+    const weeks = Ladder.openWeeks(D, challenger, defender, opts);
+    const days = weeks.reduce((n, w) => n + Ladder.daysBetween(w.from, w.to) + 1, 0);
+    if (days >= Ladder.daysBetween(from, to) + 1) return '';
+    const spans = weeks.map(w => w.from === w.to ? fmtDate(w.from) : `${fmtDate(w.from)} to ${fmtDate(w.to)}`).join(', or ');
+    return `<p class="small">${weeks.length ? `<b>Pick times from ${esc(spans)}</b>, a week you're both free` : '<b>There’s no free week left to play it in</b>'} (one challenge made and one received a week).</p>`;
+  };
   const offerForm = (c, play) => timesForm(play, {
+    lead: c.kind ? '' : weeksNote(c.challenger, c.defender, { skip: c.id, end: c.deadline }, play.today, c.deadline),
     kind: 'offer', uid: c.id, attrs: `data-id="${esc(c.id)}"`, deadline: c.deadline, venue: c.venue, format: c.format,
     who: P(c.you === 'challenger' ? c.defender : c.challenger).name, button: 'Send these times',
   });
   // viaWA: the opponent isn't on the site, so the challenge and its times go to the Ladder Director on WhatsApp.
   const challengeForm = (k, play, viaWA) => timesForm(play, {
     kind: 'challenge', uid: `new-${k}`, attrs: `data-opp="${esc(k)}"${viaWA ? ' data-wa="1"' : ''}`, deadline: play.newDeadline, who: P(k).name, cancel: true,
-    lead: `<p><b>Challenge ${esc(P(k).name)}</b></p>${viaWA ? `<p class="small">${esc(P(k).name)} isn't on the site yet, so this goes to the Ladder Director on WhatsApp, with your times, for him to check and activate.</p>` : ''}`,
+    lead: `<p><b>Challenge ${esc(P(k).name)}</b></p>${weeksNote(play.me, k, {}, play.today, play.newDeadline)}${viaWA ? `<p class="small">${esc(P(k).name)} isn't on the site yet, so this goes to the Ladder Director on WhatsApp, with your times, for him to check and activate.</p>` : ''}`,
     button: viaWA ? 'Confirm challenge to Ladder Director' : 'Send the challenge',
   });
   // The WhatsApp to the Ladder Director for a challenge made on the site to someone who isn't on it.

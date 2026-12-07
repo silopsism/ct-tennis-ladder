@@ -863,6 +863,24 @@ const dayText = iso => {
 };
 const slotLines = slots => slots.map(x => `• ${dayText(x.date)} at ${x.time}, ${x.venue}`).join('\n');
 
+// The weekly limits (Ladder.openWeeks): a challenge's times have to fall in a week where the challenger hasn't got
+// another challenge he made, and the defender another he received. f: { challenger, defender } (IDs); me: the
+// player asking, for "you"; opts: Ladder.openWeeks's (skip, end). An error to show, or ''.
+function weekClash(d, f, slots, me, opts = {}) {
+  const k = id => d.model.players.get(id).key;
+  const weeks = Ladder.openWeeks(d.view, k(f.challenger), k(f.defender), opts);
+  const bad = slots.find(x => !Ladder.inWeeks(weeks, x.date));
+  if (!bad) return '';
+  const w = Ladder.weekOf(bad.date);
+  const has = (id, side) => (d.view.fixtures || []).some(x => x.id !== opts.skip && x[side] === k(id) && Ladder.holdsWeek(x) && Ladder.weekOf(x.matchDate) === w);
+  const you = id => id === me;
+  const why = has(f.challenger, 'challenger')
+    ? `${you(f.challenger) ? 'you already have a challenge you made' : `${d.model.players.get(f.challenger).name} already has a challenge he made`} booked that week`
+    : `${you(f.defender) ? 'you already have a challenge you received' : `${d.model.players.get(f.defender).name} already has a challenge he received`} booked that week`;
+  const ranges = weeks.map(x => x.from === x.to ? dayText(x.from) : `${dayText(x.from)} to ${dayText(x.to)}`).join(', or ');
+  return `${dayText(bad.date)} won't work: ${why} (one challenge made and one received a week). ${weeks.length ? `Pick times from ${ranges}.` : "There's no free week left to play it in."}`;
+}
+
 // What a player's own page shows: their scheduled matches, to enter results (everyone), and where online
 // challenges are on, their challenges with what's being agreed.
 function playState(d, p) {
@@ -942,6 +960,8 @@ async function playAction(req, res, code, action) {
     // A challenge comes with the challenger's times, so the other player can book it in one tap.
     const r = Bookings.checkSlots(body.slots, d.day, Ladder.addDays(d.day, s.matchWindowDays));
     if (r.error) return fail(r.error);
+    const clash = weekClash(d, { challenger: p.id, defender: them.id }, r.slots, p.id);
+    if (clash) return fail(clash);
     const format = String(body.format || '');
     if (!Bookings.FORMATS.includes(format)) return fail('Pick the 3rd-set format.');
     const fid = Bookings.nextId(d.tabs);
@@ -974,6 +994,8 @@ async function playAction(req, res, code, action) {
     const deadline = deadlineOf(f, s);
     const r = Bookings.checkSlots(body.slots, d.day, deadline);
     if (r.error) return fail(r.error);
+    const clash = f.outside ? '' : weekClash(d, f, r.slots, p.id, { skip: f.id, end: deadline || undefined });
+    if (clash) return fail(clash);
     const format = String(body.format || '');
     if (!Bookings.FORMATS.includes(format)) return fail('Pick the 3rd-set format.');
     bookings.offer(f.id, p.id, r.slots, format);
@@ -988,13 +1010,26 @@ async function playAction(req, res, code, action) {
     const slot = of.slots[+body.slot];
     if (!slot) return fail('Pick one of the times.');
     if (slot.date < d.day) return fail('That time has gone. Ask for new times.');
-    await writeCells(cellsFor(f, { status: 'Awaiting approval', date: slot.date, time: slot.time, venue: slot.venue, format: of.format }));
+    const clash = f.outside ? '' : weekClash(d, f, [slot], p.id, { skip: f.id, end: slot.date });
+    if (clash) return fail(`${clash.replace(/ Pick times from .*| There's no free .*/, '')} Offer other times instead.`);
+    // Booked: the challenger's other challenges still being arranged are cancelled by the site (rules: once one
+    // is confirmed, the others go). It isn't him cancelling them, so nothing counts against anyone.
+    const dropped = f.outside ? [] : list.filter(x => !x.outside && x.id !== f.id && x.challenger === f.challenger && ['requested', 'finalising'].includes(x.status));
+    const full = id => Bookings.fullName(d.model.players.get(id));
+    const dropNote = x => `${x.notes ? `${x.notes}. ` : ''}Cancelled by the site: ${full(f.challenger)} booked his challenge against ${full(f.defender)} (${f.id})`;
+    await writeCells([
+      ...cellsFor(f, { status: 'Awaiting approval', date: slot.date, time: slot.time, venue: slot.venue, format: of.format }),
+      ...dropped.flatMap(x => cellsFor(x, { status: 'Cancelled', notes: dropNote(x) })),
+    ]);
     bookings.clearOffers(f.id);
     bookings.log(f.id, p.id, `agreed ${slot.date} ${slot.time} ${slot.venue}, for ${director} to approve`);
+    for (const x of dropped) { bookings.settle(x.id); bookings.log(x.id, 'site', `cancelled: ${f.challenger} booked ${f.id}`); }
     const when = `${dayText(slot.date)} at ${slot.time}, ${slot.venue}`;
+    const names = dropped.map(x => nm(x.defender)).join(' and ').replace(/ and (?=.* and )/g, ', ');
+    const gone = dropped.length ? `${dropped.length === 1 ? 'challenge' : 'challenges'} (to ${names}) ${dropped.length === 1 ? 'was' : 'were'} cancelled by the site now this one is booked. That doesn't count against you.` : '';
     return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} have agreed their ladder match: ${when} (3rd set: ${of.format}). Please approve it on the admin page${/claremont/i.test(slot.venue) ? ' and book the court' : ''}:\n${siteURL(req)}/#/admin/approvals`),
-      `Agreed: ${when}. The Ladder Director approves it next, then it's booked.`, director,
-      { whatsapp: waTo(otherP, `Hi ${firstOf(other)}, agreed: our ladder match is on ${when} (3rd set: ${of.format}). ${director} just has to approve it.`), to: nm(other) });
+      `Agreed: ${when}. The Ladder Director approves it next, then it's booked.${gone && p.id === f.challenger ? ` Your other ${gone}` : ''}`, director,
+      { whatsapp: waTo(otherP, `Hi ${firstOf(other)}, agreed: our ladder match is on ${when} (3rd set: ${of.format}). ${director} just has to approve it.${gone && other === f.challenger ? ` Your other ${gone}` : ''}`), to: nm(other) });
   }
 
   if (action === 'withdraw') {
