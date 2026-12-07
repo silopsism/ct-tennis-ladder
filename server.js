@@ -1396,7 +1396,8 @@ const server = http.createServer(async (req, res) => {
       if (!f) return send(res, 404, { error: 'No such match' });
       if (!liveWindow(f, d.day)) return send(res, 409, { error: 'Commentary is open from half an hour before the match until five hours after it starts.' });
       const metres = Commentary.distance(VENUES, f.venue, Number(b.lat), Number(b.lon));
-      const post = commentary.add(f.id, d.day, { text: b.text, score: b.score, sets: b.sets });
+      // Live score only for now: any written commentary is dropped.
+      const post = commentary.add(f.id, d.day, { text: '', score: b.score, sets: b.sets });
       if (!post) return send(res, 400, { error: 'Write something, or put in the score.' });
       return send(res, 200, { ok: true, post, metres, known: !!Object.keys(VENUES).find(k => k.toLowerCase() === String(f.venue || '').trim().toLowerCase()) });
     }

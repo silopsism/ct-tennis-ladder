@@ -3,8 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
-  { date: '2026-12-07', title: 'Live commentary on matches being played (being tried out)', link: ['#/fixtures', 'Open Fixtures'],
-    text: 'A match that’s on court now can have live commentary: short updates with the score, shown when you open its banner on Fixtures, and the latest score on the banner itself. The page updates itself every 15 seconds. For now only David can post, while it’s tried out. Later the plan is that players with their ladder link can post, but only when their phone is at the courts where the match is being played. A match with no commentary looks just as before. You can remove a post: open the banner on a device unlocked with your key and tap the × next to it.' },
+  { date: '2026-12-07', title: 'Live scores on matches being played (being tried out)', link: ['#/fixtures', 'Open Fixtures'],
+    text: 'A match that’s on court now can show its live score: on its banner on Fixtures (“Playing now · started 17:00 · 6–4 3–2”), and in big type when you open the banner, challenger first. The page updates itself every 15 seconds. For now only David keeps the score, while it’s tried out. A match nobody is scoring looks just as before.' },
   { date: '2026-12-07', title: 'On phones, Detailed / Simple sits beside The Ladder',
     text: 'On a phone, the Detailed / Simple switch is now on the right of the ladder’s title instead of on a line of its own, so the ladder starts higher up the screen. Viewing as, and Activate your profile with its Why? link, sit on the lines below. On a very narrow phone the switch drops to its own line, still on the right. Nothing changes on a computer.' },
   { date: '2026-12-07', title: 'The calendar icon by Viewing as is gone',

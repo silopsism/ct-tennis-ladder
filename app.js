@@ -356,10 +356,10 @@
     e.preventDefault();
     const fid = form.dataset.lcForm, msg = form.querySelector('.lc-msg'), btn = form.querySelector('button');
     const textEl = form.querySelector('[name=text]'), scoreEl = form.querySelector('[name=score]');
-    const text = textEl.value.trim(), score = scoreEl.value.trim() === liveScore(P2(fid)) ? '' : scoreEl.value.trim();
-    if (!text && !score) { msg.textContent = 'Write something, or put in the score.'; return; }
-    btn.disabled = true; msg.textContent = 'Checking where you are…';
-    const pos = await new Promise(res => {
+    const text = textEl ? textEl.value.trim() : '', score = scoreEl.value.trim() === liveScore(P2(fid)) ? '' : scoreEl.value.trim();
+    if (!text && !score) { msg.textContent = 'That’s the score already.'; return; }
+    btn.disabled = true; msg.textContent = text ? 'Checking where you are…' : 'Saving…';
+    const pos = !text ? null : await new Promise(res => {
       if (!navigator.geolocation) return res(null);
       navigator.geolocation.getCurrentPosition(p => res(p.coords), () => res(null), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
     });
@@ -369,12 +369,12 @@
         body: JSON.stringify({ text, score, lat: pos ? pos.latitude : null, lon: pos ? pos.longitude : null }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { msg.textContent = j.error || 'That didn’t post: try again.'; return; }
-      textEl.value = '';
+      if (textEl) textEl.value = '';
       await fetchLive(); patchLive();
       const where = !pos ? 'Your location wasn’t shared.' : j.metres == null ? 'This venue has no map pin.'
         : `You’re ${j.metres} m from the nearest court${pos.accuracy ? ` (give or take ${Math.round(pos.accuracy)} m)` : ''}.`;
       const m2 = main.querySelector(`[data-lc-form="${CSS.escape(fid)}"] .lc-msg`);
-      if (m2) m2.textContent = `Posted. ${where}`;
+      if (m2) m2.textContent = text ? `Posted. ${where}` : 'Score saved.';
     } catch { msg.textContent = 'No connection: try again.'; } finally { btn.disabled = false; }
   });
   const P2 = fid => D.fixtures.find(x => x.id === fid) || {};
@@ -450,7 +450,7 @@
     const start = +t.slice(0, 2) * 60 + +t.slice(3);
     return now.mins < start ? '' : now.mins < start + LIVE_MINS ? 'live' : 'done';
   };
-  const liveChip = f => `<span class="bn-live" data-live-chip="${esc(f.id)}"><span class="live-dot"></span>Playing now · started ${esc(niceTime(f.time))}${liveScore(f) ? ` · <b>${esc(liveScore(f))}</b>` : ''}${(LIVE[f.id] || []).length ? ' · Live commentary' : ''}</span>`;
+  const liveChip = f => `<span class="bn-live" data-live-chip="${esc(f.id)}"><span class="live-dot"></span>Playing now · started ${esc(niceTime(f.time))}${liveScore(f) ? ` · <b>${esc(liveScore(f))}</b>` : ''}</span>`;
 
   // ---------- live commentary ----------
   // Posts on a match being played, opened from its banner on Fixtures. Read by everyone, refreshed every 15 seconds
@@ -467,15 +467,16 @@
     if (!ps.length) return '<li class="lc-none">No commentary yet.</li>';
     return ps.map(p => `<li><span class="lc-t">${lcTime(p.at)}</span><span class="lc-x">${p.score ? `<b class="lc-s">${esc(p.score)}</b> ` : ''}${esc(p.text)}</span>${deskKey.get() ? `<button type="button" class="lc-del" data-lc-del="${esc(f.id)}/${esc(p.id)}" aria-label="Remove this post" title="Remove">×</button>` : ''}</li>`).join('');
   };
+  // Live score only for now: the written commentary (the text box and the feed, lcFeed) is switched off.
   const lcBlock = f => !showsCommentary(f) ? '' : `<section class="lc" data-fid="${esc(f.id)}">
-      <h4><span class="live-dot"></span>Live commentary</h4>
-      ${!canPost() && liveScore(f) ? `<p class="lc-now"><b>${esc(liveScore(f))}</b><span>${esc(P(f.challenger).name)} first</span></p>` : ''}
+      <h4><span class="live-dot"></span>Live score</h4>
+      ${!canPost() ? `<p class="lc-now"><b>${esc(liveScore(f) || 'Not started')}</b><span>${esc(P(f.challenger).name)} first</span></p>` : ''}
       ${canPost() ? `${scorePad(f)}<form class="lc-form" data-lc-form="${esc(f.id)}">
-        <details class="lc-fix"><summary>Type the score instead</summary><input name="score" maxlength="30" value="${esc(liveScore(f))}" placeholder="Score, e.g. 6–4 2–1" autocomplete="off" aria-label="Score"></details>
-        <textarea name="text" maxlength="280" rows="2" placeholder="What’s happening?" aria-label="Commentary"></textarea>
-        <div class="lc-row"><button class="btn small-btn" type="submit">Post</button><span class="lc-msg" role="status"></span></div>
+        <details class="lc-fix"><summary>Fix the score by typing it</summary>
+          <input name="score" maxlength="30" value="${esc(liveScore(f))}" placeholder="Games, challenger first: 6-4 2-1" autocomplete="off" aria-label="Score">
+          <div class="lc-row"><button class="btn small-btn" type="submit">Save score</button><span class="lc-msg" role="status"></span></div>
+        </details>
       </form>` : ''}
-      <ol class="lc-feed">${lcFeed(f)}</ol>
     </section>`;
   // The score pad: a +1 button for each player, challenger on the left. It knows when a set is won (6 games with a
   // 2-game lead, or 7; the 3rd set as the match's format says: a full set, a 4-game short set, or a 10-point
@@ -529,9 +530,10 @@
       const box = main.querySelector(`.lc[data-fid="${CSS.escape(f.id)}"]`);
       const chip = main.querySelector(`[data-live-chip="${CSS.escape(f.id)}"]`);
       if (chip) chip.outerHTML = liveChip(f);
-      if (box) box.querySelector('.lc-feed').innerHTML = lcFeed(f);
+      const feed = box && box.querySelector('.lc-feed');
+      if (feed) feed.innerHTML = lcFeed(f);
       const now = box && box.querySelector('.lc-now');
-      if (now && liveScore(f)) now.querySelector('b').textContent = liveScore(f);
+      if (now) now.querySelector('b').textContent = liveScore(f) || 'Not started';
       const pad = box && box.querySelector('.pad');
       if (pad) pad.outerHTML = scorePad(f);
       else if (showsCommentary(f) && courtState(f) === 'live') missing = true;
