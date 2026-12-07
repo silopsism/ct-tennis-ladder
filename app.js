@@ -1369,7 +1369,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const tab = TABS[r.arg] || (!role && OWNER_TABS[r.arg]) ? r.arg : 'checks';
     const dot = t => t === 'updates' && unseenNews().length ? '<span class="tab-dot" id="news-dot"><span class="sr-only"> (new)</span></span>' : '';
     const tabs = `<nav class="tabs">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'checks' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'profiles' ? ' id="tab-profiles"' : t === 'joins' ? ' id="tab-joins"' : t === 'approvals' ? ' id="tab-approvals"' : ''}>${label}${dot(t)}</a>`).join('')}</nav>`;
-    main.innerHTML = panel({ kicker: role === 'owner' ? 'Site admin' : 'For the Ladder Director', title: 'Admin', tools: tabs, body: '<div id="checks" class="desk"></div>' });
+    main.innerHTML = panel({ kicker: role === 'owner' ? 'Site admin' : role === 'director' ? 'Ladder Director' : '', title: 'Admin', tools: tabs, body: '<div id="checks" class="desk"></div>' });
     const out = $('#checks');
     // The Profiles tab shows how many are waiting, from any tab.
     const count = n => { const t = $('#tab-profiles'); if (t) t.textContent = n ? `Profiles · ${n} waiting` : 'Profiles'; };
@@ -1377,7 +1377,6 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const approvalCount = n => { const t = $('#tab-approvals'); if (t) t.textContent = n ? `Approvals · ${n}` : 'Approvals'; };
     const when = iso => iso ? `${shortDate(iso.slice(0, 10))}, ${new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}` : '';
     const time = iso => new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
-    const director = (D && D.settings && D.settings.director) || 'the Ladder Director';
 
     const gate = (problem = '') => {
       const what = {
@@ -1386,7 +1385,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         traffic: 'How many people visit the site, what they look at, and which players use their link.', feedback: 'What people have sent from the Feedback page.', badges: 'The full list, and who has each.',
       }[tab];
       out.innerHTML = `<form class="gate" id="gate">
-          <p class="gate-lead">${what} For ${OWNER_TABS[tab] ? 'the site admin' : esc(director)} only.</p>
+          <p class="gate-lead">${what} For ${OWNER_TABS[tab] ? 'the site admin only' : 'the Ladder Director and the site admin'}.</p>
           <label class="gate-field" for="gate-key">Key</label>
           <div class="gate-row"><input type="password" id="gate-key" autocomplete="current-password" aria-describedby="gate-problem">
             <button class="btn" type="submit">Unlock</button></div>
