@@ -456,6 +456,8 @@
   const liveChip = f => `<span class="bn-live" data-live-chip="${esc(f.id)}"><span class="live-dot"></span>Playing now · started ${esc(niceTime(f.time))}${liveScore(f) ? ` · Live score <b>${esc(liveScore(f))}</b>` : ''}</span>`;
 
   // ---------- live commentary ----------
+  // On a live match's banner, a small ball after the name of whoever is serving (kept up to date with the score).
+  const srvBall = (f, w) => `<i class="ball-dot bn-srv" data-srv="${esc(f.id)}" data-w="${w}" title="Serving" aria-label="serving"${liveServe(f) === w ? '' : ' hidden'}></i>`;
   // Posts on a match being played, opened from its banner on Fixtures. Read by everyone, refreshed every 15 seconds
   // while Fixtures is open. While it's being tried out only the site admin can post (on a device unlocked on the admin
   // page); the phone's location is sent so the site can say how far it is from the courts (and isn't kept).
@@ -543,6 +545,7 @@
       const box = main.querySelector(`.lc[data-fid="${CSS.escape(f.id)}"]`);
       const chip = main.querySelector(`[data-live-chip="${CSS.escape(f.id)}"]`);
       if (chip) chip.outerHTML = liveChip(f);
+      main.querySelectorAll(`[data-srv="${CSS.escape(f.id)}"]`).forEach(b => { b.hidden = liveServe(f) !== +b.dataset.w; });
       const feed = box && box.querySelector('.lc-feed');
       if (feed) feed.innerHTML = lcFeed(f);
       const now = box && box.querySelector('.lc-now');
@@ -646,8 +649,8 @@
     const body = `<span class="bn-time">${f.time ? esc(niceTime(f.time)) : '–'}</span>
       <span class="bn-main">
         ${feature ? `<span class="bn-tag">★ ${title ? 'Title match' : 'Feature match'}</span>` : ''}
-        <span class="bn-p"><span class="bn-rank">#${c.rank || '–'}</span>${link(f.challenger)}</span>
-        <span class="bn-p"><span class="bn-rank">#${d.rank || '–'}</span>${link(f.defender)}</span>
+        <span class="bn-p"><span class="bn-rank">#${c.rank || '–'}</span>${link(f.challenger)}${live ? srvBall(f, 0) : ''}</span>
+        <span class="bn-p"><span class="bn-rank">#${d.rank || '–'}</span>${link(f.defender)}${live ? srvBall(f, 1) : ''}</span>
         ${live ? liveChip(f) : ''}
         ${info ? `<span class="bn-info">${info}</span>` : ''}
         ${feature ? '<span class="bn-more">Tale of the tape</span>' : ''}

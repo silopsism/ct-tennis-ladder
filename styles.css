@@ -452,6 +452,8 @@ h3.day-head.live { color: var(--ball); }
 .pad-ball:disabled { opacity: .4; cursor: default; }
 .pad-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
 .ball-dot { display: inline-block; width: 11px; height: 11px; margin-right: 5px; border-radius: 50%; border: 1px solid #17301f; box-shadow: none; vertical-align: -1px; }
+.bn-srv { width: 13px; height: 13px; margin: 0 0 0 8px; vertical-align: 1px; }
+.bn-srv[hidden] { display: none; }
 .lc-srv { flex-basis: 100%; font-size: 13px; color: var(--ink); }
 .pad-undo { display: block; margin: 8px auto 0; border: 0; background: none; color: var(--muted); font: 600 13px var(--font); text-decoration: underline; cursor: pointer; }
 .pad-undo:disabled { opacity: .4; cursor: default; text-decoration: none; }
