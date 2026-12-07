@@ -443,6 +443,16 @@ h3.day-head.live { color: var(--ball); }
 .pad-btn small { font-size: 12px; font-weight: 600; }
 .pad-btn:active { transform: scale(.97); }
 .pad-btn:disabled { opacity: .45; cursor: default; transform: none; }
+.pad-side { position: relative; display: grid; }
+/* Who's serving: a small ball on the outer top corner of each player's button; lit for the server */
+.pad-ball { position: absolute; top: -8px; width: 26px; height: 26px; padding: 0; border-radius: 50%; border: 2px solid var(--line); background: var(--raised, #1d3526); cursor: pointer; touch-action: manipulation; }
+.pad-side:first-child .pad-ball { left: -8px; }
+.pad-side:last-child .pad-ball { right: -8px; }
+.pad-ball.on, .ball-dot { background: radial-gradient(circle at 35% 30%, #f4ff8a, #d4e831 55%, #a9bb1c); border-color: #17301f; box-shadow: 0 0 0 2px var(--ball); }
+.pad-ball:disabled { opacity: .4; cursor: default; }
+.pad-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
+.ball-dot { display: inline-block; width: 11px; height: 11px; margin-right: 5px; border-radius: 50%; border: 1px solid #17301f; box-shadow: none; vertical-align: -1px; }
+.lc-srv { flex-basis: 100%; font-size: 13px; color: var(--ink); }
 .pad-undo { display: block; margin: 8px auto 0; border: 0; background: none; color: var(--muted); font: 600 13px var(--font); text-decoration: underline; cursor: pointer; }
 .pad-undo:disabled { opacity: .4; cursor: default; text-decoration: none; }
 .lc-now { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; }

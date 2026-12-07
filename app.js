@@ -366,7 +366,7 @@
     msg.textContent = 'Posting…';
     try {
       const r = await fetch(`/api/live/${encodeURIComponent(fid)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-badges-key': deskKey.get() },
-        body: JSON.stringify({ text, score, lat: pos ? pos.latitude : null, lon: pos ? pos.longitude : null }) });
+        body: JSON.stringify({ text, score, serve: liveServe(P2(fid)), lat: pos ? pos.latitude : null, lon: pos ? pos.longitude : null }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { msg.textContent = j.error || 'That didn’t post: try again.'; return; }
       if (textEl) textEl.value = '';
@@ -379,15 +379,18 @@
   });
   const P2 = fid => D.fixtures.find(x => x.id === fid) || {};
   main.addEventListener('click', async e => {
-    const tap = e.target.closest('[data-pad-who], [data-pad-undo]');
+    const tap = e.target.closest('[data-pad-who], [data-pad-undo], [data-pad-serve]');
     if (!tap) return;
     const box = tap.closest('[data-pad]'), f = P2(box.dataset.pad);
     box.querySelectorAll('button').forEach(b => { b.disabled = true; });
     const hdrs = { 'Content-Type': 'application/json', 'x-badges-key': deskKey.get() };
     let r = null;
     if (tap.dataset.padWho !== undefined) {
-      const sets = padNext(f, +tap.dataset.padWho);
-      if (sets) r = await fetch(`/api/live/${encodeURIComponent(f.id)}`, { method: 'POST', headers: hdrs, body: JSON.stringify({ sets }) }).catch(() => null);
+      const next = padNext(f, +tap.dataset.padWho);
+      if (next) r = await fetch(`/api/live/${encodeURIComponent(f.id)}`, { method: 'POST', headers: hdrs, body: JSON.stringify(next) }).catch(() => null);
+    } else if (tap.dataset.padServe !== undefined) {
+      const sets = padSets(f).length ? padSets(f) : [[0, 0]];
+      if (liveServe(f) !== +tap.dataset.padServe) r = await fetch(`/api/live/${encodeURIComponent(f.id)}`, { method: 'POST', headers: hdrs, body: JSON.stringify({ sets, serve: +tap.dataset.padServe }) }).catch(() => null);
     } else {
       const last = lastPadPost(f);
       if (last) r = await fetch(`/api/live/${encodeURIComponent(f.id)}/${last.id}`, { method: 'DELETE', headers: hdrs }).catch(() => null);
@@ -470,7 +473,7 @@
   // Live score only for now: the written commentary (the text box and the feed, lcFeed) is switched off.
   const lcBlock = f => !showsCommentary(f) ? '' : `<section class="lc" data-fid="${esc(f.id)}">
       <h4><span class="live-dot"></span>Live score</h4>
-      ${!canPost() ? `<p class="lc-now"><b>${esc(liveScore(f) || 'Not started')}</b><span>${esc(P(f.challenger).name)} first</span></p>` : ''}
+      ${!canPost() ? `<p class="lc-now"><b>${esc(liveScore(f) || 'Not started')}</b><span>${esc(P(f.challenger).name)} first</span><span class="lc-srv"${liveServe(f) === null ? ' hidden' : ''}><i class="ball-dot"></i><span>${liveServe(f) === null ? '' : esc(P(liveServe(f) ? f.defender : f.challenger).name)}</span> serving</span></p>` : ''}
       ${canPost() ? `${scorePad(f)}<form class="lc-form" data-lc-form="${esc(f.id)}">
         <details class="lc-fix"><summary>Fix the score by typing it</summary>
           <input name="score" maxlength="30" value="${esc(liveScore(f))}" placeholder="Games, challenger first: 6-4 2-1" autocomplete="off" aria-label="Score">
@@ -490,12 +493,19 @@
     return -1;
   };
   const matchWon = (f, sets) => { const w = [0, 0]; sets.forEach((s, i) => { const x = setWonBy(s, setKind(f, i)); if (x >= 0) w[x]++; }); return w[0] === 2 ? 0 : w[1] === 2 ? 1 : -1; };
+  // Who's serving (0 the challenger, 1 the defender), once someone has said with the ball on the pad; null before.
+  // It then swaps every game, and in a 10-point tiebreak after the first point and every two after that, until the
+  // other ball is tapped to correct it.
+  const liveServe = f => { const ps = LIVE[f.id] || []; for (let i = ps.length - 1; i >= 0; i--) if (ps[i].sets) return ps[i].serve === 0 || ps[i].serve === 1 ? ps[i].serve : null; return null; };
   function padNext(f, who) {
     const sets = padSets(f).map(s => s.slice());
     if (matchWon(f, sets) >= 0) return null;
     if (!sets.length || setWonBy(sets[sets.length - 1], setKind(f, sets.length - 1)) >= 0) sets.push([0, 0]);
-    sets[sets.length - 1][who]++;
-    return sets;
+    const cur = sets[sets.length - 1];
+    cur[who]++;
+    const sv = liveServe(f), tb = setKind(f, sets.length - 1) === 'tb';
+    const swap = !tb || (cur[0] + cur[1]) % 2 === 1;
+    return { sets, serve: sv === null ? null : swap ? 1 - sv : sv };
   }
   const lastPadPost = f => { const ps = LIVE[f.id] || []; const p = ps[ps.length - 1]; return p && p.sets && !p.text ? p : null; };
   const shortName = k => esc(P(k).name);
@@ -510,9 +520,12 @@
     return `<div class="pad" data-pad="${esc(f.id)}">
         <p class="pad-score"><b>${line}</b><span>${note}</span></p>
         <div class="pad-btns">
-          <button type="button" class="pad-btn" data-pad-who="0"${won >= 0 ? ' disabled' : ''}>${shortName(f.challenger)}<small>+1 ${unit}</small></button>
-          <button type="button" class="pad-btn" data-pad-who="1"${won >= 0 ? ' disabled' : ''}>${shortName(f.defender)}<small>+1 ${unit}</small></button>
+          ${[0, 1].map(w => { const k = w ? f.defender : f.challenger, on = liveServe(f) === w; return `<div class="pad-side">
+            <button type="button" class="pad-btn" data-pad-who="${w}"${won >= 0 ? ' disabled' : ''}>${shortName(k)}<small>+1 ${unit}</small></button>
+            <button type="button" class="pad-ball${on ? ' on' : ''}" data-pad-serve="${w}"${won >= 0 ? ' disabled' : ''} aria-pressed="${on}" aria-label="${shortName(k)} is serving" title="${on ? `${shortName(k)} is serving` : `Tap if ${shortName(k)} is serving`}"></button>
+          </div>`; }).join('')}
         </div>
+        <p class="pad-hint">${liveServe(f) === null ? 'Tap a ball to say who’s serving; it then swaps each game by itself.' : 'The ball swaps each game by itself. Tap the other ball if it’s wrong.'}</p>
         <button type="button" class="pad-undo" data-pad-undo${lastPadPost(f) ? '' : ' disabled'}>Undo last tap</button>
       </div>`;
   };
@@ -533,7 +546,12 @@
       const feed = box && box.querySelector('.lc-feed');
       if (feed) feed.innerHTML = lcFeed(f);
       const now = box && box.querySelector('.lc-now');
-      if (now) now.querySelector('b').textContent = liveScore(f) || 'Not started';
+      if (now) {
+        now.querySelector('b').textContent = liveScore(f) || 'Not started';
+        const srv = now.querySelector('.lc-srv'), sv = liveServe(f);
+        srv.hidden = sv === null;
+        if (sv !== null) srv.querySelector('span').textContent = P(sv ? f.defender : f.challenger).name;
+      }
       const pad = box && box.querySelector('.pad');
       if (pad) pad.outerHTML = scorePad(f);
       else if (showsCommentary(f) && courtState(f) === 'live') missing = true;
