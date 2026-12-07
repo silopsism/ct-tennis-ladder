@@ -450,6 +450,10 @@ h3.day-head.live { color: var(--ball); }
 .pad-side:last-child .pad-ball { right: -8px; }
 .pad-ball.on, .ball-dot { background: radial-gradient(circle at 35% 30%, #f4ff8a, #d4e831 55%, #a9bb1c); border-color: #17301f; box-shadow: 0 0 0 2px var(--ball); }
 .pad-ball:disabled { opacity: .4; cursor: default; }
+.pad-third { display: grid; gap: 8px; }
+.pad-third .pad-btn { min-height: 48px; flex-direction: row; justify-content: center; gap: 8px; }
+.pad-third .pad-btn:not(.booked) { background: var(--raised, #1d3526); color: var(--ink); border: 2px solid var(--ball); }
+.pad-btns[hidden] { display: none; }
 .pad-hint { margin: 8px 0 0; font-size: 12px; color: var(--muted); text-align: center; }
 .ball-dot { display: inline-block; width: 11px; height: 11px; margin-right: 5px; border-radius: 50%; border: 1px solid #17301f; box-shadow: none; vertical-align: -1px; }
 .bn-srv { width: 13px; height: 13px; margin: 0 0 0 8px; vertical-align: 1px; }

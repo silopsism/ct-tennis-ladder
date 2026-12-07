@@ -33,7 +33,7 @@ function makeStore(file) {
       return out;
     },
     posts: fid => (st[fid] ? st[fid].posts : []),
-    add(fid, day, { text, score, sets, serve }) {
+    add(fid, day, { text, score, sets, serve, third }) {
       text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
       // A score typed in as games ("6-4 3-2") becomes the pad's sets too, so the pad carries on from it.
       if (!sets && /^\d{1,2}\s*[-–]\s*\d{1,2}(\s+\d{1,2}\s*[-–]\s*\d{1,2}){0,2}$/.test(String(score || '').trim())) sets = String(score).trim().split(/\s+(?=\d)/).map(x => x.split(/\s*[-–]\s*/).map(Number));
@@ -46,6 +46,8 @@ function makeStore(file) {
       m.day = day;
       // Who's serving after this update: 0 the challenger, 1 the defender (only with the pad's sets).
       const sv = sets && (serve === 0 || serve === 1) ? { serve } : {};
+      // The deciding set chosen on the pad at one set all: a full set, a 4-game short set, or a 10-point tiebreak.
+      if (sets && ['full', 'short', 'tb'].includes(third)) sv.third = third;
       const post = { id: crypto.randomBytes(4).toString('hex'), at: new Date().toISOString(), text, score, ...(sets ? { sets } : {}), ...sv };
       m.posts.push(post);
       if (m.posts.length > 300) m.posts.shift();

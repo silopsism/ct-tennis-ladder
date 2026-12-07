@@ -366,7 +366,7 @@
     msg.textContent = 'Posting…';
     try {
       const r = await fetch(`/api/live/${encodeURIComponent(fid)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-badges-key': deskKey.get() },
-        body: JSON.stringify({ text, score, serve: liveServe(P2(fid)), lat: pos ? pos.latitude : null, lon: pos ? pos.longitude : null }) });
+        body: JSON.stringify({ text, score, serve: liveServe(P2(fid)), third: liveThird(P2(fid)) || undefined, lat: pos ? pos.latitude : null, lon: pos ? pos.longitude : null }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { msg.textContent = j.error || 'That didn’t post: try again.'; return; }
       if (textEl) textEl.value = '';
@@ -379,7 +379,7 @@
   });
   const P2 = fid => D.fixtures.find(x => x.id === fid) || {};
   main.addEventListener('click', async e => {
-    const tap = e.target.closest('[data-pad-who], [data-pad-undo], [data-pad-serve]');
+    const tap = e.target.closest('[data-pad-who], [data-pad-undo], [data-pad-serve], [data-pad-third]');
     if (!tap) return;
     const box = tap.closest('[data-pad]'), f = P2(box.dataset.pad);
     box.querySelectorAll('button').forEach(b => { b.disabled = true; });
@@ -390,7 +390,9 @@
       if (next) r = await fetch(`/api/live/${encodeURIComponent(f.id)}`, { method: 'POST', headers: hdrs, body: JSON.stringify(next) }).catch(() => null);
     } else if (tap.dataset.padServe !== undefined) {
       const sets = padSets(f).length ? padSets(f) : [[0, 0]];
-      if (liveServe(f) !== +tap.dataset.padServe) r = await fetch(`/api/live/${encodeURIComponent(f.id)}`, { method: 'POST', headers: hdrs, body: JSON.stringify({ sets, serve: +tap.dataset.padServe }) }).catch(() => null);
+      if (liveServe(f) !== +tap.dataset.padServe) r = await fetch(`/api/live/${encodeURIComponent(f.id)}`, { method: 'POST', headers: hdrs, body: JSON.stringify({ sets, serve: +tap.dataset.padServe, third: liveThird(f) || undefined }) }).catch(() => null);
+    } else if (tap.dataset.padThird !== undefined) {
+      r = await fetch(`/api/live/${encodeURIComponent(f.id)}`, { method: 'POST', headers: hdrs, body: JSON.stringify({ sets: padSets(f), serve: liveServe(f), third: tap.dataset.padThird }) }).catch(() => null);
     } else {
       const last = lastPadPost(f);
       if (last) r = await fetch(`/api/live/${encodeURIComponent(f.id)}/${last.id}`, { method: 'DELETE', headers: hdrs }).catch(() => null);
@@ -487,7 +489,13 @@
   // 2-game lead, or 7; the 3rd set as the match's format says: a full set, a 4-game short set, or a 10-point
   // tiebreak) and when the match is over (two sets). Each tap posts the new score; Undo removes the last tap.
   const padSets = f => { const ps = LIVE[f.id] || []; for (let i = ps.length - 1; i >= 0; i--) if (ps[i].sets) return ps[i].sets; return []; };
-  const setKind = (f, i) => i < 2 ? 'full' : /4-game/i.test(f.format || '') ? 'short' : /tiebreak/i.test(f.format || '') ? 'tb' : 'full';
+  // The deciding set: as chosen on the pad at one set all, else as booked (a full set if the booking doesn't say).
+  const bookedThird = f => /4-game/i.test(f.format || '') ? 'short' : /tiebreak/i.test(f.format || '') ? 'tb' : /full/i.test(f.format || '') ? 'full' : '';
+  const liveThird = f => { const ps = LIVE[f.id] || []; for (let i = ps.length - 1; i >= 0; i--) if (ps[i].sets) return ps[i].third || ''; return ''; };
+  const setKind = (f, i) => i < 2 ? 'full' : liveThird(f) || bookedThird(f) || 'full';
+  const THIRD = { full: 'Full set', short: '4-game short set', tb: '10-point tiebreak' };
+  // One set all and the decider not chosen yet: the pad asks.
+  const needsDecider = f => { const s = padSets(f); return s.length === 2 && !liveThird(f) && setWonBy(s[1], 'full') >= 0 && setWonBy(s[0], 'full') !== setWonBy(s[1], 'full'); };
   const setWonBy = (s, kind) => {
     for (const [a, b, who] of [[s[0], s[1], 0], [s[1], s[0], 1]]) {
       if (kind === 'tb' ? a >= 10 && a - b >= 2 : kind === 'short' ? (a >= 4 && a - b >= 2) || a === 5 : (a >= 6 && a - b >= 2) || a === 7) return who;
@@ -507,7 +515,7 @@
     cur[who]++;
     const sv = liveServe(f), tb = setKind(f, sets.length - 1) === 'tb';
     const swap = !tb || (cur[0] + cur[1]) % 2 === 1;
-    return { sets, serve: sv === null ? null : swap ? 1 - sv : sv };
+    return { sets, serve: sv === null ? null : swap ? 1 - sv : sv, third: liveThird(f) || undefined };
   }
   const lastPadPost = f => { const ps = LIVE[f.id] || []; const p = ps[ps.length - 1]; return p && p.sets && !p.text ? p : null; };
   const shortName = k => esc(P(k).name);
@@ -520,8 +528,9 @@
       : sets.length && setWonBy(cur, setKind(f, i)) >= 0 ? `Set ${i + 1} to ${shortName(setWonBy(cur, setKind(f, i)) ? f.defender : f.challenger)} · next tap starts set ${i + 2}${setKind(f, i + 1) === 'tb' ? ' (10-point tiebreak)' : setKind(f, i + 1) === 'short' ? ' (4-game short set)' : ''}`
       : `Set ${sets.length || 1}${kind === 'tb' ? ': 10-point tiebreak, tap for each point' : ''}`;
     return `<div class="pad" data-pad="${esc(f.id)}">
-        <p class="pad-score"><b>${line}</b><span>${note}</span></p>
-        <div class="pad-btns">
+        <p class="pad-score"><b>${line}</b><span>${needsDecider(f) ? 'One set all. What’s the deciding set?' : note}</span></p>
+        ${needsDecider(f) ? `<div class="pad-third">${['full', 'short', 'tb'].map(k => `<button type="button" class="pad-btn${bookedThird(f) === k ? ' booked' : ''}" data-pad-third="${k}">${THIRD[k]}${bookedThird(f) === k ? '<small>as booked</small>' : ''}</button>`).join('')}</div>` : ''}
+        <div class="pad-btns"${needsDecider(f) ? ' hidden' : ''}>
           ${[0, 1].map(w => { const k = w ? f.defender : f.challenger, on = liveServe(f) === w; return `<div class="pad-side">
             <button type="button" class="pad-btn" data-pad-who="${w}"${won >= 0 ? ' disabled' : ''}>${shortName(k)}<small>+1 ${unit}</small></button>
             <button type="button" class="pad-ball${on ? ' on' : ''}" data-pad-serve="${w}"${won >= 0 ? ' disabled' : ''} aria-pressed="${on}" aria-label="${shortName(k)} is serving" title="${on ? `${shortName(k)} is serving` : `Tap if ${shortName(k)} is serving`}"></button>
