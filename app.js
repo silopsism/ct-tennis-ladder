@@ -783,12 +783,16 @@ To: `)}">Ask for a freeze</a></p></div>`;
       </ol></div>`;
   }
   function profile(r) {
-    const k = r.arg;
+    if (!D.players[r.arg]) { main.innerHTML = panel({ title: 'Player not found', body: '<p class="empty">No player by that name. <a href="#/">Back to the ladder</a>.</p>' }); return; }
+    main.innerHTML = panel(profileView(r.arg, r.arg2));
+  }
+  // A player's profile, as panel() takes it. own: on his own page's Profile tab, which has its own head, so
+  // without "Want to play him?" or "Is this you?".
+  function profileView(k, pageArg, own) {
     const p = D.players[k];
-    if (!p) { main.innerHTML = panel({ title: 'Player not found', body: '<p class="empty">No player by that name. <a href="#/">Back to the ladder</a>.</p>' }); return; }
     const s = p.stats;
     const mine = D.matches.filter(m => m.w === k || m.l === k);
-    const per = 10, pages = Math.max(1, Math.ceil(mine.length / per)), page = Math.min(Math.max(+r.arg2 || 1, 1), pages);
+    const per = 10, pages = Math.max(1, Math.ceil(mine.length / per)), page = Math.min(Math.max(+pageArg || 1, 1), pages);
     const pend = shownFixture(k);
     const h2h = new Map();
     for (const m of mine.filter(m => m.counts)) {
@@ -810,7 +814,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     ].map(([l, v, sub]) => `<div class="tile"><span class="tl">${l}</span><span class="tv">${v}</span><span class="ts">${sub}</span></div>`).join('');
     const record = (p.record || []).slice().reverse();
     const kinds = { forfeit: 'Forfeit', penalty: 'Penalty', decay: 'Injury drop', note: 'Note', leave: 'Left' };
-    main.innerHTML = panel({
+    return {
       kicker: `<a href="#/">← Ladder</a>`,
       title: esc(p.name),
       cls: 'profile',
@@ -821,7 +825,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         ${profileCard(k, p)}
         ${D.badges ? badgeShelf(k, p) : ''}
         ${pend ? `<ul class="fixtures inline">${fixtureCard(pend)}</ul>` : ''}
-        ${p.rank ? challengeBox(k) : ''}
+        ${p.rank && !own ? challengeBox(k) : ''}
         ${mine.length ? `<div class="tiles">${tiles}</div>` : ''}
         <h3 class="sub">Ladder position</h3>
         ${rankChart(p)}
@@ -830,8 +834,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
         ${h2h.size ? `<h3 class="sub">Head to head</h3><table class="h2h"><thead><tr><th>Opponent</th><th class="num">W–L</th><th class="num">Last</th></tr></thead><tbody>${[...h2h].sort((a, b) => b[1].last.localeCompare(a[1].last)).map(([o, e]) => `<tr><td>${link(o)}${badge(P(o).club)}</td><td class="num">${e.w}–${e.l}</td><td class="num">${shortDate(e.last)}</td></tr>`).join('')}</tbody></table>` : ''}
         <h3 class="sub">Ladder record</h3>
         ${record.length ? `<ul class="record">${record.map(e => `<li class="${e.kind}"><span class="when">${shortDate(e.date)}</span><span class="chip">${kinds[e.kind] || 'Note'}</span> ${esc(e.text)}</li>`).join('')}</ul>` : '<p class="empty">Clean record: no forfeits or penalties.</p>'}
-        ${profileFoot(k, p)}`,
-    });
+        ${own ? '' : profileFoot(k, p)}`,
+    };
   }
 
   // ---------- alternate tables ----------
@@ -1997,30 +2001,53 @@ To: `)}">Ask for a freeze</a></p></div>`;
     };
   }
 
-  // The player's own page, opened from their personal link: their scheduled matches (enter and confirm results),
-  // their profile form and, where the Director has switched online challenges on for them, their challenges
-  // (offer and pick times) and suggested opponents.
+  // The player's own page, opened from their personal link (#/me/<code>), in three tabs:
+  //   Challenges (#/me/<code>)       their matches by whose move it is, then who to challenge. Where online
+  //                                  challenges are off it's Matches: just their scheduled matches, for results.
+  //   Profile (#/me/<code>/profile)  the profile everyone sees from the ladder.
+  //   Edit profile (…/edit)          the form; the Ladder Director approves what they send.
+  // #/me/<code>/<player>, from a ball on the ladder, opens Challenges with the challenge form for that player.
+  let meCache = null; // { code, d, at }: switching tabs doesn't load the page again (for a minute)
   async function mePage(r) {
-    main.innerHTML = panel({ kicker: 'Your page', title: 'Loading…', body: '<p class="empty">Loading your page…</p>' });
-    const res = await fetch(`/api/me/${encodeURIComponent(r.arg)}`);
-    const d = await res.json();
-    if (!res.ok) { main.innerHTML = panel({ kicker: 'Your page', title: 'Link not working', body: `<p class="empty">${esc(d.error)}</p>` }); return; }
-    // This device remembers the link, so #/my (the address in the players' WhatsApp messages) and the ladder's
-    // "Your ladder page" button open it without hunting for the message.
-    store.set('ladder-link', JSON.stringify({ code: r.arg, key: d.key }));
-    if (D.players[d.key] && me !== d.key) { me = d.key; store.set('ladder-me', me); }
-    if (d.play) {
-      // Suggestions and challenge checks read the public ladder: make sure it's this minute's.
-      try { const lr = await fetch('/api/ladder?fresh', { cache: 'no-store' }); if (lr.ok) D = await lr.json(); } catch { /* keep the one we have */ }
+    const code = r.arg, base = `#/me/${encodeURIComponent(code)}`;
+    let d = meCache && meCache.code === code && Date.now() - meCache.at < 60 * 1000 ? meCache.d : null;
+    if (!d) {
+      main.innerHTML = panel({ kicker: 'Your ladder page', title: 'Loading…', body: '<p class="empty">Loading your page…</p>' });
+      const res = await fetch(`/api/me/${encodeURIComponent(code)}`);
+      const got = await res.json();
+      if (!res.ok) { main.innerHTML = panel({ kicker: 'Your ladder page', title: 'Link not working', body: `<p class="empty">${esc(got.error)}</p>` }); return; }
+      d = got;
+      // This device remembers the link, so #/my (the address in the players' WhatsApp messages) and the ladder's
+      // "Your ladder page" button open it without hunting for the message.
+      store.set('ladder-link', JSON.stringify({ code, key: d.key }));
+      if (D.players[d.key] && me !== d.key) { me = d.key; store.set('ladder-me', me); }
+      if (d.play) {
+        // Suggestions and challenge checks read the public ladder: make sure it's this minute's.
+        try { const lr = await fetch('/api/ladder?fresh', { cache: 'no-store' }); if (lr.ok) D = await lr.json(); } catch { /* keep the one we have */ }
+      }
+      meCache = { code, d, at: Date.now() };
+      const now = route();
+      if (now.page !== 'me' || now.arg !== code) return; // moved on while it loaded
     }
-    main.innerHTML = `${d.play ? '<div id="play"></div>' : ''}<div id="pf-wrap"></div>`;
-    if (d.play) playSection($('#play'), d, r.arg);
-    profileSection($('#pf-wrap'), d, r.arg);
-    // #/me/<code>/<player>: from a ball on the ladder. Open the challenge form for that player (or, if there's no
-    // button for him, show him in the list), and drop the player from the address so a reload doesn't do it again.
-    if (r.arg2 && d.play) {
-      history.replaceState(null, '', `#/me/${encodeURIComponent(r.arg)}`);
-      const box = $('#play'), btn = box.querySelector(`[data-pl="challenge"][data-opp="${CSS.escape(r.arg2)}"]`);
+    const tab = ['profile', 'edit'].includes(r.arg2) ? r.arg2 : d.play ? 'challenges' : 'profile';
+    const p = D.players[d.key];
+    const tabs = [d.play && ['challenges', d.play.mode === 'off' ? 'Matches' : 'Challenges'], ['profile', 'Profile'], ['edit', 'Edit profile']].filter(Boolean);
+    main.innerHTML = panel({
+      kicker: 'Your ladder page', cls: 'me-page play',
+      title: `${esc(p ? p.name : d.name)}${p && p.rank ? ` <span class="fx-rank">#${p.rank}</span>` : ''}`,
+      tools: `<nav class="tabs me-tabs">${tabs.map(([t, label]) => `<a href="${base}${t === 'challenges' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}>${label}${t === 'challenges' ? '<span class="n" hidden></span>' : ''}</a>`).join('')}</nav>`,
+      body: '<div id="me-tab"></div>',
+    });
+    const box = $('#me-tab');
+    if (d.play) moveCount(d.play);
+    if (tab === 'challenges') playSection(box, d, code);
+    else if (tab === 'profile') box.innerHTML = p ? profileView(d.key, '', true).body : '<p class="empty">Your profile shows here once you’re on the ladder.</p>';
+    else profileSection(box, d, code);
+    // From a ball on the ladder: open the challenge form for that player (or, if there's no button for him, show
+    // him in the list), and drop the player from the address so a reload doesn't do it again.
+    if (r.arg2 && tab === 'challenges') {
+      history.replaceState(null, '', base);
+      const btn = box.querySelector(`[data-pl="challenge"][data-opp="${CSS.escape(r.arg2)}"]`);
       if (btn) {
         const more = btn.closest('details'); if (more) more.open = true;
         btn.click();
@@ -2055,9 +2082,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         : `<input name="${f.key}" value="${esc(v)}" maxlength="${f.max}" ${f.year ? 'inputmode="numeric" pattern="[0-9]{4}"' : ''} placeholder="${esc(f.hint || '')}">`;
       return `<label class="pf-field${f.long ? ' wide' : ''}"><span>${esc(f.label)}</span>${input}</label>`;
     };
-    box.innerHTML = panel({
-      kicker: 'Your profile', title: esc(d.name), cls: 'paper',
-      body: `<form class="pform" id="pform">
+    box.innerHTML = `<div class="paper-sheet"><form class="pform" id="pform">
         ${d.waiting ? `<div class="banner new">Your last changes are waiting for the Ladder Director to approve. Saving again replaces them.</div>` : ''}
         <p class="muted">Fill in as much or as little as you like. Everything you save is checked by the Ladder Director before it appears on your profile.</p>
         <div class="pf-photo">
@@ -2071,8 +2096,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         <label class="pf-consent"><input type="checkbox" id="pf-consent"> I'm happy for this to appear on the public ladder website. If I'm under 18, a parent or guardian has agreed.</label>
         <p class="pf-error" id="pf-error" hidden></p>
         <p><button class="btn" type="submit">Save for approval</button></p>
-      </form>`,
-    });
+      </form></div>`;
     const crop = cropper($('#pf-crop'));
     $('#pf-file').addEventListener('change', async e => {
       const f = e.target.files[0];
@@ -2094,7 +2118,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
         const res2 = await fetch(`/api/me/${encodeURIComponent(code)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const out = await res2.json();
         if (!res2.ok) throw new Error(out.error);
-        box.innerHTML = panel({ kicker: 'Your profile', title: 'Saved, thank you', cls: 'paper', body: `<p>The Ladder Director will check it and it will appear on your profile once he approves it.</p><p>You can use your link again any time to make changes. <a href="#/">Back to the ladder</a></p>` });
+        meCache = null; // it's waiting for approval now
+        box.innerHTML = `<div class="paper-sheet"><h3 class="sub">Saved, thank you</h3><p>The Ladder Director will check it, and it appears on your profile once he approves it.</p><p>You can come back to this tab any time to make changes.</p></div>`;
         box.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (err) {
         showErr(err instanceof TypeError ? "That didn't save: check your connection and try again." : err.message || "That didn't save. Try again.");
@@ -2197,14 +2222,76 @@ To: `)}">Ask for a freeze</a></p></div>`;
 
   // One of the player's challenges, with what happens next.
   const KIND = { league: 'League', tsa: 'TSA', clubchamps: 'Club Champs', clubladder: 'Club ladder' };
-  function playCard(c, play) {
+  // Whose move a match is, on the player's own page: his (pick a time, offer times, enter or confirm the result),
+  // booked (a time agreed, or played and with the other player or the Director), or waiting on the other player.
+  // It follows the steps in cardBody.
+  function moveOf(c) {
+    const rp = c.report;
+    if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && rp)) {
+      if (rp && rp.agreed) return 'booked';
+      if (rp && !rp.byYou) return c.dispute && c.dispute.byYou ? 'booked' : 'confirm';
+      if (rp) return 'booked';
+      return c.resultOpen ? 'result' : 'booked';
+    }
+    if (c.status === 'approval') return 'booked';
+    if (!c.oppLinked && !c.kind) return 'waiting'; // the Director arranges it with him
+    if (c.offers) return c.offers.byYou ? 'waiting' : 'pick';
+    return c.you === 'defender' ? 'offer' : 'waiting';
+  }
+  const MOVE_GROUP = { pick: 'you', offer: 'you', result: 'you', confirm: 'you', booked: 'booked', waiting: 'waiting' };
+  // The number on the Challenges tab: what's waiting on him.
+  const moveCount = play => {
+    const n = play.mine.filter(c => MOVE_GROUP[moveOf(c)] === 'you').length, el = $('.me-tabs .n');
+    if (el) { el.textContent = n; el.hidden = !n; }
+  };
+  const MV_ICON = {
+    ball: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="currentColor"/><path d="M2.6 5.2c2.6 1.3 2.6 4.3 0 5.6M13.4 5.2c-2.6 1.3-2.6 4.3 0 5.6" fill="none" stroke="#17301f" stroke-width="1.2"/></svg>',
+    score: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13.5h10M5 13.5V8.5M8 13.5V3.5M11 13.5V6.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>',
+    tick: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5 8.2l2 2 4-4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    clock: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 4.6V8l2.4 1.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>',
+  };
+  // A match as a Fixtures banner: the left column says whose move it is (or, once booked, the time), then who
+  // it's against and one line on where it stands. Tapping it opens what to do (cardBody); his own moves start open.
+  function matchBanner(c, m, play) {
+    const opp = c.you === 'challenger' ? c.defender : c.challenger, o = P(opp), on = esc(o.name), first = esc(o.name.split(' ')[0]);
+    // An outside match (league, TSA, …) isn't a challenge: it's "League v X".
+    const lead = (c.kind ? `${esc(c.event || KIND[c.kind] || 'Match')} v` : c.you === 'challenger' ? 'You challenged' : 'Challenged you')
+      + (c.placement ? ' · placement match' : '') + (c.status === 'rain' ? ' · rained out' : '');
+    const n = c.offers ? c.offers.slots.length : 0, by = c.deadline ? ` · by ${shortDate(c.deadline)}` : '';
+    const col = {
+      pick: ['ball', 'Pick'], offer: ['ball', 'Offer'], result: ['score', 'Result'], confirm: ['tick', 'Confirm'], waiting: ['clock', 'Waiting'],
+    }[m];
+    const left = col ? `<span class="bn-time mv ${m === 'waiting' ? 'mv-them' : 'mv-you'}">${MV_ICON[col[0]]}${col[1]}</span>`
+      : `<span class="bn-time on-day">${c.matchDate ? `<small>${esc(fmtDate(c.matchDate).replace(/,.*$/, ''))} ${+c.matchDate.slice(8, 10)}</small>` : ''}${c.time ? esc(niceTime(c.time)) : '–'}</span>`;
+    const rp = c.report;
+    const info = {
+      pick: `${plural(n, 'time')} offered · pick one, or offer others`,
+      offer: `Offer up to three times${by}`,
+      result: `Played ${fmtDate(c.matchDate)} · enter the score`,
+      confirm: `${first} entered the result · check it`,
+      waiting: !c.oppLinked && !c.kind ? `The Ladder Director is arranging it with ${on}`
+        : c.offers ? `You offered ${plural(n, 'time')} · for ${first} to pick${by}` : `For ${first} to offer times${by}`,
+    }[m] || [
+      c.matchDate ? fmtDate(c.matchDate) : '',
+      c.status === 'approval' ? `<span class="bn-ic">${ICON.pencil}</span> With the Ladder Director to approve`
+        : rp && rp.agreed ? 'Result with the Ladder Director' : rp && rp.byYou ? `For ${first} to confirm the result` : '',
+      c.venue ? esc(c.venue) : '',
+      c.format && !rp ? `3rd set: ${thirdSet(c)}` : '',
+    ].filter(Boolean).join(' · ');
+    const cls = [m === 'waiting' || c.status === 'approval' ? 'pen' : '', m === 'result' || m === 'confirm' ? 'past' : ''].filter(Boolean).join(' ');
+    return `<li class="bn-x"><details${MOVE_GROUP[m] === 'you' ? ' open' : ''}>
+      <summary class="bn${cls ? ` ${cls}` : ''}">${left}<span class="bn-main">
+        <span class="bn-lead">${lead}</span>
+        <span class="bn-p"><span class="bn-rank">#${o.rank || '–'}</span>${link(opp)}${badge(o.club)}</span>
+        <span class="bn-info">${info}</span>
+      </span><span class="bn-chev" aria-hidden="true"></span></summary>
+      <div class="mx-det">${cardBody(c, play)}</div>
+    </details></li>`;
+  }
+
+  // What to do in a match, under its banner: the step it's at, with its form or buttons.
+  function cardBody(c, play) {
     const opp = c.you === 'challenger' ? c.defender : c.challenger, o = P(opp), on = esc(o.name);
-    // An outside match (league, TSA, …) isn't a challenge: it's "League v X", scheduled once it has a date.
-    const who = c.kind ? `${esc(c.event || KIND[c.kind] || 'Match')} v` : c.you === 'challenger' ? 'You challenged' : 'Challenged by';
-    const head = `<div class="pl-head">
-        <span class="pl-who">${who} ${link(opp)} <span class="fx-rank">#${o.rank || '–'}</span></span>
-        <span class="st st-${c.kind ? 'confirmed' : c.status}">${c.kind ? 'Scheduled' : STATUS[c.status] || ''}</span>${c.placement ? '<span class="chip new">Placement</span>' : ''}
-      </div>`;
     const btn = (act, label, ghost) => `<button type="button" class="btn${ghost ? ' ghost' : ''} small-btn" data-pl="${act}" data-id="${esc(c.id)}">${label}</button>`;
     // solo: the opponent isn't on the site, so the Ladder Director arranges it and checks the result with him.
     const solo = !c.oppLinked && !c.kind;
@@ -2264,7 +2351,20 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const where = c.matchDate ? `, ${fmtDate(c.matchDate)}${c.time ? ` at ${niceTime(c.time)}` : ''}${c.venue ? `, ${c.venue}` : ''}` : '';
     const about = `Hi ${first()}, about my ladder match: ${P(c.challenger).name} (#${P(c.challenger).rank || '–'}) v ${P(c.defender).name} (#${P(c.defender).rank || '–'}). ${c.kind ? 'Scheduled' : STATUS[c.status] || ''}${where}.\n`;
     body += `<p class="pl-ld"><a target="_blank" rel="noopener" href="${wa(about)}">${WA_ICON}Message the Ladder Director</a></p>`;
-    return `<li class="pl-card">${head}${body}</li>`;
+    return body;
+  }
+
+  // Your week: the two weekly slots (one challenge made, one received), this week and next, and who fills them.
+  // A solid dot: confirmed or played; dashed: agreed, with the Ladder Director to approve.
+  function weekStrip(k) {
+    const w0 = Ladder.weekOf(D.today), weeks = [[w0, 'This week'], [Ladder.addDays(w0, 7), 'Next week']];
+    const span = w => { const end = Ladder.addDays(w, 6); return w.slice(5, 7) === end.slice(5, 7) ? `${+w.slice(8)}–${shortDate(end)}` : `${shortDate(w)} – ${shortDate(end)}`; };
+    const slot = (w, side, label) => {
+      const f = D.fixtures.find(x => x[side] === k && Ladder.holdsWeek(x) && Ladder.weekOf(x.matchDate) === w);
+      const opp = f && (side === 'challenger' ? f.defender : f.challenger);
+      return `<p><i class="${f ? (f.agreed ? 'pen' : 'on') : ''}"></i>${label}: ${f ? `v ${esc(P(opp).name)}` : '<span>free</span>'}</p>`;
+    };
+    return `<div class="wk" title="Each week you can play one challenge you made and one you received">${weeks.map(([w, label]) => `<div><h4>${label} <small>${span(w)}</small></h4>${slot(w, 'challenger', 'Made')}${slot(w, 'defender', 'Received')}</div>`).join('')}</div>`;
   }
 
   function playSection(box, d, code, flash) {
@@ -2279,29 +2379,39 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const blocked = !sugg.length && above ? canChallenge(play.me, above).why : '';
     // Nobody gets a second challenge button for someone they're already playing or arranging with.
     const openWith = new Set(mine.map(c => (c.you === 'challenger' ? c.defender : c.challenger)));
-    const chBtn = (k, label = 'Challenge') => openWith.has(k) ? '<span class="small muted">Challenge open, see above</span>'
-      // Someone without his link can't answer here: the same form, but it goes to the Ladder Director on WhatsApp.
-      : play.linked && !play.linked.includes(k) ? `<button type="button" class="btn small-btn" data-pl="challenge" data-opp="${esc(k)}" data-wa="1">${label}</button> <span class="small muted">Not on the site yet: goes via the Ladder Director</span>`
-      : `<button type="button" class="btn small-btn" data-pl="challenge" data-opp="${esc(k)}">${label}</button>`;
-    const suggCard = s => `<li class="pl-sugg">
-        <div class="pl-head"><span class="pl-who">${link(s.key)} <span class="fx-rank">#${s.rank}</span>${badge(P(s.key).club)}</span>
-          <span class="pl-climb">${s.title ? 'Title Match' : `Win: up ${plural(s.climb, 'place')} to #${s.rank}`}</span></div>
-        ${s.opens ? `<p class="pl-opens"><b>You can challenge from ${fmtDate(s.opens)}</b><br><span class="small muted">Not yet: ${esc(isoText(s.lock))}.</span></p>` : ''}
-        ${s.why.length ? `<ul class="pl-why">${s.why.map(w => `<li>${esc(isoText(w))}</li>`).join('')}</ul>` : ''}
-        ${s.opens ? '' : `<p class="btns">${chBtn(s.key)}</p>`}
-      </li>`;
-    box.innerHTML = panel({
-      kicker: 'Your ladder page', title: `${esc(P(play.me).name)} <span class="fx-rank">#${P(play.me).rank || '–'}</span>`, cls: 'paper play',
-      body: `${flash ? `<div class="pl-flash" role="status"><p>${esc(String(flash.said || '').replace(/\.\./g, '.'))}</p>${flash.whatsapp ? `<p class="btns"><a class="btn small-btn" target="_blank" rel="noopener" href="${esc(flash.whatsapp)}">Tell ${esc(flash.to || 'them')} on WhatsApp</a>${flash.also && flash.also.whatsapp ? ` <a class="btn ghost small-btn" target="_blank" rel="noopener" href="${esc(flash.also.whatsapp)}">Tell ${esc(flash.also.to || 'them')} on WhatsApp</a>` : ''}</p>` : ''}</div>` : ''}
-        ${!play.canWrite ? '<div class="banner frozen">The site can’t write to the ladder sheet just now, so nothing here can be saved.</div>' : ''}
-        ${off ? '' : `<h3 class="sub">Suggested challenges</h3>
-        ${sugg.length ? `<p class="small muted">${sugg.every(x => x.opens) ? 'Nobody you can challenge today. These are the first you can, and when.' : sugg.some(x => x.opens) ? 'Players you can challenge today, best first, then the next you can, and when.' : 'Players you can challenge today, best first.'}</p><ul class="pl-list">${sugg.map(suggCard).join('')}</ul>`
-          : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}`}
-        ${all.length > sugg.filter(x => !x.opens).length ? `<details class="pl-more"><summary>Everyone you can challenge (${all.length})</summary><ul class="pl-testers">${all.map(k => `<li>${link(k)} <span class="fx-rank">#${P(k).rank}</span> ${chBtn(k)}</li>`).join('')}</ul></details>` : ''}
-        <h3 class="sub">Your matches</h3>
-        ${mine.length ? `<ul class="pl-list">${mine.map(c => playCard(c, play)).join('')}</ul>` : `<p class="empty">${off ? `No matches scheduled. Once the Ladder Director has one of yours in the fixtures, you'll enter its result here.` : 'Nothing lined up.'}</p>`}
-        <p class="pf-error" id="pl-error" hidden></p>`,
-    });
+    // (Someone without his link can't answer on the site: the same form, but it goes to the Ladder Director on WhatsApp.)
+    // Each match in one of three groups, by whose move it is, soonest first.
+    const groups = { you: [], booked: [], waiting: [] };
+    for (const c of mine) { const m = moveOf(c); groups[MOVE_GROUP[m]].push({ c, m }); }
+    const soon = x => x.c.matchDate || x.c.deadline || '9';
+    for (const g of Object.values(groups)) g.sort((a, b) => soon(a).localeCompare(soon(b)));
+    const group = (title, list) => list.length ? `<h3 class="day-head">${title}</h3><ul class="banners mx">${list.map(x => matchBanner(x.c, x.m, play)).join('')}</ul>` : '';
+    // Recommended and everyone else: a row each, like Results: rank, name, what a win is worth and a button, and
+    // a line on why (or, for someone locked for now, the day he opens up and what's stopping it).
+    const recRow = (k, s) => {
+      const o = P(k), climb = P(play.me).rank - o.rank, wa = play.linked && !play.linked.includes(k);
+      const gain = s && s.title ? 'Title Match' : s && s.placement ? 'Placement' : `▲${plural(climb, 'place')}`;
+      const why = s ? (s.opens ? `Not yet: ${isoText(s.lock)}` : s.why.slice(0, 2).map(isoText).join(' · ')) : '';
+      const note = wa && !(s && s.opens) ? 'not on the site yet, so it goes via the Ladder Director' : '';
+      const act = s && s.opens ? `<span class="from">From ${shortDate(s.opens)}</span>`
+        : openWith.has(k) ? '<span class="from">Open, see above</span>'
+        : `<button type="button" class="btn ball small-btn" data-pl="challenge" data-opp="${esc(k)}"${wa ? ' data-wa="1"' : ''}>Challenge</button>`;
+      const line = [why, note].filter(Boolean).join(' · ');
+      return `<li class="rec${s && s.opens ? ' lock' : ''}"><span class="r">#${o.rank}</span><span class="n">${link(k)}${badge(o.club)}</span>
+        <span class="s"><span class="gain">${gain}</span>${act}</span>${line ? `<span class="w">${esc(line.charAt(0).toUpperCase() + line.slice(1))}</span>` : ''}</li>`;
+    };
+    const recs = off ? '' : `<h3 class="day-head">Recommended</h3>
+      ${sugg.length ? `${sugg.every(x => x.opens) ? '<p class="small muted">Nobody you can challenge today. These are the first you can, and when.</p>' : ''}<ul class="recs">${sugg.map(s => recRow(s.key, s)).join('')}</ul>`
+        : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}
+      ${all.length > sugg.filter(x => !x.opens).length ? `<details class="pl-more"><summary>Everyone you can challenge (${all.length})</summary><ul class="recs">${all.map(k => recRow(k)).join('')}</ul></details>` : ''}`;
+    box.innerHTML = `${flash ? `<div class="pl-flash" role="status"><p>${esc(String(flash.said || '').replace(/\.\./g, '.'))}</p>${flash.whatsapp ? `<p class="btns"><a class="btn small-btn" target="_blank" rel="noopener" href="${esc(flash.whatsapp)}">Tell ${esc(flash.to || 'them')} on WhatsApp</a>${flash.also && flash.also.whatsapp ? ` <a class="btn ghost small-btn" target="_blank" rel="noopener" href="${esc(flash.also.whatsapp)}">Tell ${esc(flash.also.to || 'them')} on WhatsApp</a>` : ''}</p>` : ''}</div>` : ''}
+      ${!play.canWrite ? '<div class="banner frozen">The site can’t write to the ladder sheet just now, so nothing here can be saved.</div>' : ''}
+      ${off || D.startsOn ? '' : weekStrip(play.me)}
+      ${group('Your move', groups.you)}${group('Booked', groups.booked)}${group('Waiting on others', groups.waiting)}
+      ${mine.length ? '' : `<p class="empty">${off ? `No matches scheduled. Once the Ladder Director has one of yours in the fixtures, you'll enter its result here.` : 'No challenges on the go.'}</p>`}
+      ${recs}
+      <p class="pf-error" id="pl-error" hidden></p>`;
+    moveCount(play);
     // An error shows under the button that caused it (else at the bottom), so it's seen where the player is looking.
     const showErr = (t, near) => {
       const el = $('#pl-error');
@@ -2313,8 +2423,9 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const b = box.querySelector(`[data-pl="challenge"][data-opp="${CSS.escape(f.dataset.opp)}"]`);
       if (b) b.hidden = false;
       const err = $('#pl-error');
-      if (f.contains(err)) { err.hidden = true; f.after(err); }
-      f.remove();
+      const holder = f.closest('.rec-form') || f;
+      if (f.contains(err)) { err.hidden = true; holder.after(err); }
+      holder.remove();
     };
     const act = async (action, payload, btn) => {
       showErr('');
@@ -2324,7 +2435,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
         const res = await fetch(`/api/me/${encodeURIComponent(code)}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         const out = await res.json();
         if (!res.ok) throw new Error(out.error);
-        load(true); // the public ladder and fixtures change too
+        await load(true); // the public ladder and fixtures change too: the week strip and suggestions read them
+        if (meCache && meCache.code === code) { meCache.d = { ...meCache.d, play: out.play }; meCache.at = Date.now(); }
         playSection(box, { ...d, play: out.play }, code, out);
         box.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (err) {
@@ -2340,9 +2452,10 @@ To: `)}">Ask for a freeze</a></p></div>`;
         // The times form opens in place; sending it makes the challenge.
         box.querySelectorAll('[data-pl-form="challenge"]').forEach(closeChallenge);
         b.hidden = true;
-        const at = b.closest('p') || b;
-        at.insertAdjacentHTML('afterend', challengeForm(b.dataset.opp, play, !!b.dataset.wa));
-        const f = at.nextElementSibling;
+        const row = b.closest('.rec');
+        let f;
+        if (row) { row.insertAdjacentHTML('afterend', `<li class="rec-form">${challengeForm(b.dataset.opp, play, !!b.dataset.wa)}</li>`); f = row.nextElementSibling.firstElementChild; }
+        else { const at = b.closest('p') || b; at.insertAdjacentHTML('afterend', challengeForm(b.dataset.opp, play, !!b.dataset.wa)); f = at.nextElementSibling; }
         f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         f.querySelector('input').focus({ preventScroll: true });
       } else if (a === 'cancel') {
