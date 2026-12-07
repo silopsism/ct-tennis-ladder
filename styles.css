@@ -433,6 +433,22 @@ h3.day-head.live { color: var(--ball); }
 .lc-del:hover { color: var(--ink); }
 .lc-none { color: var(--muted); font-size: 13px; }
 .lc-ft { margin-top: 0; border-radius: 0; }
+/* The score pad: a big +1 for each player */
+.pad { margin-bottom: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.pad-score { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0 0 10px; text-align: center; }
+.pad-score b { font: 800 26px/1.1 var(--font); letter-spacing: .02em; color: var(--ink); font-variant-numeric: tabular-nums; word-spacing: 6px; }
+.pad-score span { font-size: 12.5px; color: var(--muted); }
+.pad-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pad-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 64px; padding: 10px 6px; border: 0; border-radius: 10px; background: var(--ball); color: #17301f; font: 800 16px/1.15 var(--font); cursor: pointer; touch-action: manipulation; }
+.pad-btn small { font-size: 12px; font-weight: 600; }
+.pad-btn:active { transform: scale(.97); }
+.pad-btn:disabled { opacity: .45; cursor: default; transform: none; }
+.pad-undo { display: block; margin: 8px auto 0; border: 0; background: none; color: var(--muted); font: 600 13px var(--font); text-decoration: underline; cursor: pointer; }
+.pad-undo:disabled { opacity: .4; cursor: default; text-decoration: none; }
+.lc-now { display: flex; align-items: baseline; gap: 10px; margin: 0 0 10px; }
+.lc-now b { font: 800 24px/1.1 var(--font); color: var(--ink); word-spacing: 6px; font-variant-numeric: tabular-nums; }
+.lc-now span { font-size: 12px; color: var(--muted); }
+.lc-fix summary { cursor: pointer; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
 .lc-ft .lc { margin-bottom: 4px; border-bottom: 0; }
 .bn-live .live-dot { background: #17301f; }
 .due.live { color: var(--ball); font-weight: 700; }

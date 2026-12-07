@@ -9,6 +9,12 @@ const MAX_TEXT = 280;
 const MAX_SCORE = 30;
 const KEEP_DAYS = 400;
 
+// The score pad's sets: one to three [challenger, defender] pairs of whole numbers (games, or points in a tiebreak).
+const cleanSets = sets => {
+  if (!Array.isArray(sets) || !sets.length || sets.length > 3) return null;
+  const ok = sets.every(s => Array.isArray(s) && s.length === 2 && s.every(n => Number.isInteger(n) && n >= 0 && n <= 30));
+  return ok ? sets.map(s => [s[0], s[1]]) : null;
+};
 const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 function makeStore(file) {
@@ -27,13 +33,18 @@ function makeStore(file) {
       return out;
     },
     posts: fid => (st[fid] ? st[fid].posts : []),
-    add(fid, day, { text, score }) {
+    add(fid, day, { text, score, sets }) {
       text = String(text || '').replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT);
+      // A score typed in as games ("6-4 3-2") becomes the pad's sets too, so the pad carries on from it.
+      if (!sets && /^\d{1,2}\s*[-–]\s*\d{1,2}(\s+\d{1,2}\s*[-–]\s*\d{1,2}){0,2}$/.test(String(score || '').trim())) sets = String(score).trim().split(/\s+(?=\d)/).map(x => x.split(/\s*[-–]\s*/).map(Number));
+      sets = cleanSets(sets);
+      // From the score pad: the games in each set, challenger first; the score line is made from them.
+      if (sets) score = sets.map(s => s.join('–')).join(' ');
       score = String(score || '').replace(/\s+/g, ' ').trim().slice(0, MAX_SCORE);
       if (!text && !score) return null;
       const m = st[fid] = st[fid] || { day, posts: [] };
       m.day = day;
-      const post = { id: crypto.randomBytes(4).toString('hex'), at: new Date().toISOString(), text, score };
+      const post = { id: crypto.randomBytes(4).toString('hex'), at: new Date().toISOString(), text, score, ...(sets ? { sets } : {}) };
       m.posts.push(post);
       if (m.posts.length > 300) m.posts.shift();
       // Old days go after a year or so.

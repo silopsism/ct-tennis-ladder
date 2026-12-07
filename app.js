@@ -356,7 +356,7 @@
     e.preventDefault();
     const fid = form.dataset.lcForm, msg = form.querySelector('.lc-msg'), btn = form.querySelector('button');
     const textEl = form.querySelector('[name=text]'), scoreEl = form.querySelector('[name=score]');
-    const text = textEl.value.trim(), score = scoreEl.value.trim();
+    const text = textEl.value.trim(), score = scoreEl.value.trim() === liveScore(P2(fid)) ? '' : scoreEl.value.trim();
     if (!text && !score) { msg.textContent = 'Write something, or put in the score.'; return; }
     btn.disabled = true; msg.textContent = 'Checking where you are…';
     const pos = await new Promise(res => {
@@ -376,6 +376,25 @@
       const m2 = main.querySelector(`[data-lc-form="${CSS.escape(fid)}"] .lc-msg`);
       if (m2) m2.textContent = `Posted. ${where}`;
     } catch { msg.textContent = 'No connection: try again.'; } finally { btn.disabled = false; }
+  });
+  const P2 = fid => D.fixtures.find(x => x.id === fid) || {};
+  main.addEventListener('click', async e => {
+    const tap = e.target.closest('[data-pad-who], [data-pad-undo]');
+    if (!tap) return;
+    const box = tap.closest('[data-pad]'), f = P2(box.dataset.pad);
+    box.querySelectorAll('button').forEach(b => { b.disabled = true; });
+    const hdrs = { 'Content-Type': 'application/json', 'x-badges-key': deskKey.get() };
+    let r = null;
+    if (tap.dataset.padWho !== undefined) {
+      const sets = padNext(f, +tap.dataset.padWho);
+      if (sets) r = await fetch(`/api/live/${encodeURIComponent(f.id)}`, { method: 'POST', headers: hdrs, body: JSON.stringify({ sets }) }).catch(() => null);
+    } else {
+      const last = lastPadPost(f);
+      if (last) r = await fetch(`/api/live/${encodeURIComponent(f.id)}/${last.id}`, { method: 'DELETE', headers: hdrs }).catch(() => null);
+    }
+    if (r && !r.ok) { const j = await r.json().catch(() => ({})); alert(j.error || 'That didn’t go through: try again.'); }
+    if (r === null && tap.dataset.padWho !== undefined) alert('No connection: try again.');
+    await fetchLive(); patchLive();
   });
   main.addEventListener('click', async e => {
     const del = e.target.closest('[data-lc-del]');
@@ -443,19 +462,59 @@
   const showsCommentary = f => (LIVE[f.id] || []).length > 0 || (canPost() && f.status === 'confirmed' && f.matchDate === D.today && !!courtState(f));
   const lcTime = iso => new Date(iso).toLocaleTimeString('en-ZA', { timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit' });
   const lcFeed = f => {
-    const ps = (LIVE[f.id] || []).slice().reverse();
+    // A tap on the score pad isn't a line of its own, unless it finished a set.
+    const ps = (LIVE[f.id] || []).filter(p => p.text || !p.sets || setWonBy(p.sets[p.sets.length - 1], setKind(f, p.sets.length - 1)) >= 0).slice().reverse();
     if (!ps.length) return '<li class="lc-none">No commentary yet.</li>';
     return ps.map(p => `<li><span class="lc-t">${lcTime(p.at)}</span><span class="lc-x">${p.score ? `<b class="lc-s">${esc(p.score)}</b> ` : ''}${esc(p.text)}</span>${deskKey.get() ? `<button type="button" class="lc-del" data-lc-del="${esc(f.id)}/${esc(p.id)}" aria-label="Remove this post" title="Remove">×</button>` : ''}</li>`).join('');
   };
   const lcBlock = f => !showsCommentary(f) ? '' : `<section class="lc" data-fid="${esc(f.id)}">
       <h4><span class="live-dot"></span>Live commentary</h4>
-      ${canPost() ? `<form class="lc-form" data-lc-form="${esc(f.id)}">
-        <input name="score" maxlength="30" value="${esc(liveScore(f))}" placeholder="Score, e.g. 6–4 2–1" autocomplete="off" aria-label="Score">
+      ${!canPost() && liveScore(f) ? `<p class="lc-now"><b>${esc(liveScore(f))}</b><span>${esc(P(f.challenger).name)} first</span></p>` : ''}
+      ${canPost() ? `${scorePad(f)}<form class="lc-form" data-lc-form="${esc(f.id)}">
+        <details class="lc-fix"><summary>Type the score instead</summary><input name="score" maxlength="30" value="${esc(liveScore(f))}" placeholder="Score, e.g. 6–4 2–1" autocomplete="off" aria-label="Score"></details>
         <textarea name="text" maxlength="280" rows="2" placeholder="What’s happening?" aria-label="Commentary"></textarea>
         <div class="lc-row"><button class="btn small-btn" type="submit">Post</button><span class="lc-msg" role="status"></span></div>
       </form>` : ''}
       <ol class="lc-feed">${lcFeed(f)}</ol>
     </section>`;
+  // The score pad: a +1 button for each player, challenger on the left. It knows when a set is won (6 games with a
+  // 2-game lead, or 7; the 3rd set as the match's format says: a full set, a 4-game short set, or a 10-point
+  // tiebreak) and when the match is over (two sets). Each tap posts the new score; Undo removes the last tap.
+  const padSets = f => { const ps = LIVE[f.id] || []; for (let i = ps.length - 1; i >= 0; i--) if (ps[i].sets) return ps[i].sets; return []; };
+  const setKind = (f, i) => i < 2 ? 'full' : /4-game/i.test(f.format || '') ? 'short' : /tiebreak/i.test(f.format || '') ? 'tb' : 'full';
+  const setWonBy = (s, kind) => {
+    for (const [a, b, who] of [[s[0], s[1], 0], [s[1], s[0], 1]]) {
+      if (kind === 'tb' ? a >= 10 && a - b >= 2 : kind === 'short' ? (a >= 4 && a - b >= 2) || a === 5 : (a >= 6 && a - b >= 2) || a === 7) return who;
+    }
+    return -1;
+  };
+  const matchWon = (f, sets) => { const w = [0, 0]; sets.forEach((s, i) => { const x = setWonBy(s, setKind(f, i)); if (x >= 0) w[x]++; }); return w[0] === 2 ? 0 : w[1] === 2 ? 1 : -1; };
+  function padNext(f, who) {
+    const sets = padSets(f).map(s => s.slice());
+    if (matchWon(f, sets) >= 0) return null;
+    if (!sets.length || setWonBy(sets[sets.length - 1], setKind(f, sets.length - 1)) >= 0) sets.push([0, 0]);
+    sets[sets.length - 1][who]++;
+    return sets;
+  }
+  const lastPadPost = f => { const ps = LIVE[f.id] || []; const p = ps[ps.length - 1]; return p && p.sets && !p.text ? p : null; };
+  const shortName = k => esc(P(k).name);
+  const scorePad = f => {
+    const sets = padSets(f), won = matchWon(f, sets), i = Math.max(sets.length - 1, 0);
+    const cur = sets[i] || [0, 0], kind = setKind(f, sets.length && setWonBy(cur, setKind(f, i)) >= 0 ? i + 1 : i);
+    const unit = kind === 'tb' ? 'point' : 'game';
+    const line = sets.length ? sets.map(s => s.join('–')).join('  ') : '0–0';
+    const note = won >= 0 ? `Match over: ${shortName(won ? f.defender : f.challenger)} wins`
+      : sets.length && setWonBy(cur, setKind(f, i)) >= 0 ? `Set ${i + 1} to ${shortName(setWonBy(cur, setKind(f, i)) ? f.defender : f.challenger)} · next tap starts set ${i + 2}${setKind(f, i + 1) === 'tb' ? ' (10-point tiebreak)' : setKind(f, i + 1) === 'short' ? ' (4-game short set)' : ''}`
+      : `Set ${sets.length || 1}${kind === 'tb' ? ': 10-point tiebreak, tap for each point' : ''}`;
+    return `<div class="pad" data-pad="${esc(f.id)}">
+        <p class="pad-score"><b>${line}</b><span>${note}</span></p>
+        <div class="pad-btns">
+          <button type="button" class="pad-btn" data-pad-who="0"${won >= 0 ? ' disabled' : ''}>${shortName(f.challenger)}<small>+1 ${unit}</small></button>
+          <button type="button" class="pad-btn" data-pad-who="1"${won >= 0 ? ' disabled' : ''}>${shortName(f.defender)}<small>+1 ${unit}</small></button>
+        </div>
+        <button type="button" class="pad-undo" data-pad-undo${lastPadPost(f) ? '' : ' disabled'}>Undo last tap</button>
+      </div>`;
+  };
   async function fetchLive() {
     liveAt = Date.now();
     try { const r = await fetch('/api/live', { cache: 'no-store' }); if (r.ok) { LIVE = (await r.json()).posts || {}; return true; } } catch { /* offline: next time */ }
@@ -471,6 +530,10 @@
       const chip = main.querySelector(`[data-live-chip="${CSS.escape(f.id)}"]`);
       if (chip) chip.outerHTML = liveChip(f);
       if (box) box.querySelector('.lc-feed').innerHTML = lcFeed(f);
+      const now = box && box.querySelector('.lc-now');
+      if (now && liveScore(f)) now.querySelector('b').textContent = liveScore(f);
+      const pad = box && box.querySelector('.pad');
+      if (pad) pad.outerHTML = scorePad(f);
       else if (showsCommentary(f) && courtState(f) === 'live') missing = true;
     }
     if (missing && !main.querySelector('details[open]')) render(false);
