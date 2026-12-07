@@ -142,6 +142,10 @@ The same personal link opens the player's own ladder page, where they challenge,
 - **Suggested challenges** (`Ladder.suggest`): everyone the player can challenge today, best first: places a win gains, then someone who hasn't played for two weeks or more, a poor run of form, times both say they're free (their profiles' Ladder availability), a first meeting or a rematch; someone already arranging another challenge goes down the list, and anyone the player is already arranging one with is left out. Up to three: with fewer than three free today, the rest are players locked out for now (`Ladder.opensOn`), soonest first, each with the day they open up and what's stopping it today. Only locks that end on a known day count: a freeze with an end date, either player's match lined up (from the day after its date), one challenge a week, the rematch cooldown. While testing it's a preview, with the player's own limits set aside.
 - **On this device:** opening the link remembers it on that phone, so the ladder shows a **Your ladder page** button for that player.
 
+## Visitors
+
+The admin page's **Traffic** tab (`traffic.js`, kept in `PROFILE_DIR/traffic.json`). Each page opened is counted by day, from the browser (`POST /api/hit` with the page name only; a player's own page is `me`, never its code). A visitor is told apart within one day only, by a hash of their address and browser with a salt thrown away at midnight; no cookies, no addresses kept. Link previews and bots aren't counted, nor any phone that has unlocked the admin or owner pages (`ladder-staff` in its local storage). For players, only the days they open their own page are kept (first, last, how many). The last 400 days are kept.
+
 ## Badges
 
 Players earn achievement badges, shown on their profile as medals in four tiers: **Club**, **Challenger**, **Masters** and **Grand Slam** (each frame grander than the last). **Which badges exist, and how each is earned, is secret**: a profile only ever shows the badges that player has earned, with what it was for and how many players have it, plus a "?" for the rest. Nothing in this repo names one.

@@ -11,6 +11,7 @@ const Rules = require('./rules.js');
 const Ask = require('./ask.js');
 const Awards = require('./awards.js');
 const Bookings = require('./bookings.js');
+const Traffic = require('./traffic.js');
 const vm = require('vm');
 
 const PORT = +process.env.PORT || 8419;
@@ -667,6 +668,7 @@ function followRenames(model, day) {
   for (const { from, to } of Profiles.matchRenames(profiles.ids(), players, id => playersPlaced.was(id))) {
     profiles.rename(from, to);
     if (bookings) bookings.rename(from, to);
+    if (traffic) traffic.rename(from, to);
     playersSeen.rename(from, to);
     playersPlaced.rename(from, to);
     playersPlaced.note(day, `${to} was renamed in the sheet (he was ${from}): his ladder link, profile and challenges went with him, so his link still works.`);
@@ -847,6 +849,8 @@ const siteURL = req => `${String(req.headers['x-forwarded-proto'] || '').split('
 // Settings row "Online Challenges" switches it on: Off or On.
 
 const bookings = PROFILE_DIR ? Bookings.makeStore(path.join(PROFILE_DIR, 'bookings.json')) : null;
+// Visitors, for the admin page's Traffic tab (traffic.js: counts only, no cookies).
+const traffic = PROFILE_DIR ? Traffic.makeStore(path.join(PROFILE_DIR, 'traffic.json')) : null;
 const onlineMode = d => Bookings.mode(settingOf(d.tabs, 'Online Challenges'));
 const OPEN = ['requested', 'finalising', 'approval', 'confirmed', 'rain'];
 // Fin approves each step that counts: a time the players agree ("Awaiting approval" until he does; he books the
@@ -1181,6 +1185,7 @@ async function profileRoutes(req, res, url) {
     const p = id && [...d.model.players.values()].find(x => x.id.toLowerCase() === id);
     if (!p) return send(res, 404, { error: 'This profile link isn\'t valid any more. Ask the Ladder Director for a new one.' });
     if (req.method === 'GET') {
+      if (traffic) traffic.opened(id, d.day);
       const pend = profiles.pending(id), live = profiles.live(id);
       const shown = pend || live || {};
       return send(res, 200, { name: p.name, key: p.key, play: playState(d, p), fields: Profiles.FIELDS, answers: Object.fromEntries(Profiles.FIELDS.map(f => [f.key, shown[f.key] || ''])), hasPhoto: !!shown.photo, photo: (live && live.photo && !pend) ? `/photos/${live.photo}` : '', waiting: !!pend });
@@ -1344,6 +1349,23 @@ const server = http.createServer(async (req, res) => {
       writeFeedback(items);
       return send(res, 200, { ok: true });
     }
+    // A page opened, from the browser ({ page, arg, phone }): counted for the Traffic tab, nothing kept about who.
+    if (url.pathname === '/api/hit' && req.method === 'POST') {
+      const h = await readJSON(req, 1024).catch(() => ({}));
+      if (traffic && !tooMany(`hit:${clientIP(req)}`, 600)) traffic.hit(today(), { page: String(h.page || ''), arg: String(h.arg || ''), phone: !!h.phone, ip: clientIP(req), ua: String(req.headers['user-agent'] || '') });
+      return send(res, 204, '');
+    }
+    // The admin page's Traffic tab: visitors by day, the pages they open, and which players open their own page.
+    if (url.pathname === '/api/admin/traffic' && req.method === 'GET') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      if (!traffic) return send(res, 404, { error: 'Visitors aren’t counted on this site.' });
+      const d = await data();
+      const players = d.model.ladder.map(id => d.model.players.get(id)).filter(Boolean).map(p => {
+        const o = traffic.player(p.id.toLowerCase());
+        return { key: p.key, name: p.name, rank: d.model.ladder.indexOf(p.id) + 1, hasLink: !!(profiles && profiles.hasLink(p.id)), first: o ? o.first : '', last: o ? o.last : '', days: o ? o.days : 0 };
+      });
+      return send(res, 200, { ...traffic.report(d.day), today: d.day, players });
+    }
     // The admin page's Join requests tab, and its Done / Not for us buttons ({ row, name, status }).
     if (url.pathname === '/api/admin/join-requests' && req.method === 'GET') {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
@@ -1421,7 +1443,7 @@ const server = http.createServer(async (req, res) => {
         await writeCells(plan.cells);
         if (plan.append) await appendRow('Adjustments', plan.append);
         if (plan.place && plan.place.how === 'entry') playersPlaced.accept(plan.id, { joined: plan.place.joined, entry: plan.place.entry.now });
-        if (plan.from !== plan.to) { if (profiles) profiles.rename(plan.from, plan.to); if (bookings) bookings.rename(plan.from, plan.to); playersSeen.rename(plan.from, plan.to); playersPlaced.rename(plan.from, plan.to); }
+        if (plan.from !== plan.to) { if (profiles) profiles.rename(plan.from, plan.to); if (bookings) bookings.rename(plan.from, plan.to); if (traffic) traffic.rename(plan.from, plan.to); playersSeen.rename(plan.from, plan.to); playersPlaced.rename(plan.from, plan.to); }
         await data('now');
         return send(res, 200, { ...out, changes: plan.changes, refs: plan.refs, place: plan.place, saved: true });
       }
@@ -1525,6 +1547,9 @@ function withProfiles(d) {
 // Read the sheet once an hour even when nobody visits, so the badge notes (and anything the secret rules
 // watch for) stay current on quiet days.
 setInterval(() => { data().catch(() => {}); }, 3600e3).unref();
+
+// On a redeploy, save the visitor counts before stopping.
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { if (traffic) traffic.flush(); process.exit(0); });
 
 server.listen(PORT, () => {
   // Read the rules doc once at start (a deploy picks up the latest), then only on the Director's Update.

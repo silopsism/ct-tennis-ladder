@@ -518,7 +518,7 @@ h3.day-head.live { color: var(--ball); }
 .btn.ghost { background: transparent; color: var(--accent); }
 .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0 4px; }
 .tile { background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; min-width: 0; }
-.tl { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+.tile .tl { display: block; font-size: 12.5px; color: var(--muted); font-weight: 500; }
 .tv { font: 700 22px/1.2 var(--serif); color: var(--gold); margin-top: 2px; }
 .ts { font-size: 12px; color: var(--muted); }
 .chart { margin: 0; }
@@ -532,6 +532,22 @@ h3.day-head.live { color: var(--ball); }
 .h2h td { padding: 7px 4px; border-bottom: 1px solid var(--line); }
 .h2h td .badge { vertical-align: middle; margin-left: 8px; }
 .h2h .pl { font-size: 15px; }
+/* Admin: Traffic tab. One series (visitors a day): thin columns, rounded tops on the baseline, a 2px gap. */
+.tr-note { margin: 8px 0 0; }
+.tr-chart { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(30, minmax(0, 1fr)); gap: 2px; align-items: end; height: 140px; border-bottom: 1px solid var(--line); margin-bottom: 26px; }
+.tr-bar { position: relative; height: 100%; display: flex; align-items: flex-end; outline: none; cursor: default; }
+.tr-bar i { display: block; width: 100%; max-width: 18px; margin: 0 auto; background: var(--gold); border-radius: 4px 4px 0 0; }
+.tr-bar.now i { background: var(--ball); }
+.tr-bar span { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 5px; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.tr-bar:hover, .tr-bar:focus-visible { background: rgb(255 255 255 / .06); border-radius: 4px 4px 0 0; }
+.tr-bar:hover::after, .tr-bar:focus-visible::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 2; background: #10251a; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font-size: 12.5px; color: #fff; white-space: nowrap; box-shadow: 0 4px 12px rgb(0 0 0 / .35); }
+.tr-bar:nth-child(-n+8):hover::after, .tr-bar:nth-child(-n+8):focus-visible::after { left: 0; transform: none; }
+.tr-bar:nth-last-child(-n+8):hover::after, .tr-bar:nth-last-child(-n+8):focus-visible::after { left: auto; right: 0; transform: none; }
+.tr-bar:last-child span { left: auto; right: 0; transform: none; }
+.tr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.tr-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+.tr-players tr.tr-not td { color: var(--muted); }
+@media (max-width: 640px) { .tr-two { grid-template-columns: 1fr; } }
 .record { list-style: none; margin: 0; padding: 0; font-size: 14px; }
 .record li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .record li.forfeit .chip, .record li.penalty .chip { color: var(--loss); border-color: color-mix(in srgb, var(--loss) 45%, transparent); }

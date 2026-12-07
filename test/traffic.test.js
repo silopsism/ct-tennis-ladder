@@ -1,0 +1,65 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const Traffic = require('../traffic.js');
+
+const tmp = () => path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'traffic-')), 'traffic.json');
+const phone = { ip: '1.2.3.4', ua: 'Mozilla/5.0 (iPhone)', phone: true };
+const laptop = { ip: '5.6.7.8', ua: 'Mozilla/5.0 (Windows)', phone: false };
+
+test('visitors count once a day each; every page opened is a view', () => {
+  const t = Traffic.makeStore('');
+  t.hit('2026-12-07', { ...phone, page: 'ladder' });
+  t.hit('2026-12-07', { ...phone, page: 'fixtures' });
+  t.hit('2026-12-07', { ...phone, page: 'p', arg: 'kyle-j' });
+  t.hit('2026-12-07', { ...laptop, page: 'ladder' });
+  t.hit('2026-12-08', { ...phone, page: 'ladder' });
+  const r = t.report('2026-12-08');
+  assert.deepStrictEqual(r.views, { today: 1, week: 5, month: 5 });
+  assert.deepStrictEqual(r.visitors, { today: 1, week: 3, month: 3 });
+  assert.deepStrictEqual(r.phones, { today: 1, week: 2, month: 2 });
+  assert.deepStrictEqual(r.pages, [['ladder', 3], ['fixtures', 1], ['p', 1]]);
+  assert.deepStrictEqual(r.profiles, [['kyle-j', 1]]);
+  assert.strictEqual(r.series.length, 30);
+  assert.strictEqual(r.series[29].day, '2026-12-08');
+  assert.strictEqual(r.since, '2026-12-07');
+});
+
+test('bots, admin pages and odd page names are not counted; nothing personal is stored', () => {
+  const file = tmp();
+  const t = Traffic.makeStore(file, { saveAfterMs: 0 });
+  assert.strictEqual(t.hit('2026-12-07', { ...laptop, ua: 'WhatsApp/2.23', page: 'ladder' }), false);
+  assert.strictEqual(t.hit('2026-12-07', { ...laptop, page: 'admin' }), false);
+  assert.strictEqual(t.hit('2026-12-07', { ...laptop, page: 'p', arg: '<script>' }), true);
+  t.flush();
+  const saved = fs.readFileSync(file, 'utf8');
+  assert.ok(!saved.includes('5.6.7.8') && !saved.includes('Windows') && !saved.includes('script'));
+  assert.deepStrictEqual(JSON.parse(saved).days['2026-12-07'].profiles, {});
+});
+
+test('a restart the same day does not count the same visitor again; the next day it does', () => {
+  const file = tmp();
+  let t = Traffic.makeStore(file);
+  t.hit('2026-12-07', { ...phone, page: 'ladder' });
+  t.flush();
+  t = Traffic.makeStore(file);
+  t.hit('2026-12-07', { ...phone, page: 'results' });
+  t.hit('2026-12-08', { ...phone, page: 'results' });
+  const r = t.report('2026-12-08');
+  assert.deepStrictEqual(r.visitors, { today: 1, week: 2, month: 2 });
+  assert.strictEqual(r.views.week, 3);
+});
+
+test('players opening their own page: first and last day, days counted once each, and renames follow', () => {
+  const t = Traffic.makeStore('');
+  t.opened('kyle j', '2026-12-05');
+  t.opened('kyle j', '2026-12-05');
+  t.opened('kyle j', '2026-12-07');
+  assert.deepStrictEqual(t.player('kyle j'), { first: '2026-12-05', last: '2026-12-07', days: 2 });
+  t.rename('Kyle J', 'Kyle Jones');
+  assert.strictEqual(t.player('kyle j'), null);
+  assert.deepStrictEqual(t.player('kyle jones'), { first: '2026-12-05', last: '2026-12-07', days: 2 });
+});

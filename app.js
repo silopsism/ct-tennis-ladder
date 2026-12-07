@@ -148,6 +148,7 @@
     if (tabs) { tabs.scrollLeft = tabsWas || 0; inView(tabs); }
     if (ex) main.insertAdjacentHTML('afterbegin', `<p class="example-note"><b>Example results, not real ones.</b> Until the first ladder match is lined up, these fixtures, results and stats are made up, to show how the site will work. They'll be cleared when the ladder starts. The <a href="#/">ladder</a> itself is the real one.</p>`);
     const key = `${r.page}/${r.arg}`;
+    if (key !== lastRoute) countVisit(r);
     if (navigated && key !== lastRoute) {
       if (r.page === 'rules' && r.arg && r.arg !== 'how-it-works') openSection(r.arg, true);
       // A new page starts at its own top, just under the header (the menu bar is sticky, so its offsetTop moves as you scroll: measure the header).
@@ -156,6 +157,14 @@
     lastRoute = key;
   }
   window.addEventListener('hashchange', () => render(true));
+  // Each page opened is counted for the admin page's Traffic tab: which page (a player's private code never), and
+  // whether it's a phone. No cookies. The Director's and owner's phones aren't counted (set when they unlock).
+  const COUNTED = ['ladder', 'fixtures', 'results', 'stats', 'guide', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me'];
+  function countVisit(r) {
+    if (!COUNTED.includes(r.page) || store.get('ladder-staff')) return;
+    const body = JSON.stringify({ page: r.page, arg: r.page === 'p' ? r.arg : '', phone: matchMedia('(max-width: 700px)').matches });
+    try { if (!(navigator.sendBeacon && navigator.sendBeacon('/api/hit', body))) fetch('/api/hit', { method: 'POST', body, keepalive: true }).catch(() => {}); } catch { /* not counted */ }
+  }
 
   // The menu bar scrolls sideways on a phone. Keep the current page's item in view, and fade whichever edge
   // has more items past it, so Results and Stats don't just sit off-screen unnoticed.
@@ -1081,6 +1090,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const body = await res.json().catch(() => ({}));
       if (!res.ok) { out.innerHTML = `<p class="empty">${esc(body.error || 'Not available')}</p>`; return; }
       try { sessionStorage.setItem('badges-key', k); } catch { /* fine */ }
+      store.set('ladder-staff', '1'); // the owner's own visits aren't counted
       $('#fb-keyform').hidden = true;
       const items = body.items || [];
       const when = iso => new Date(iso).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -1291,7 +1301,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
   let updateNote = ''; // the last re-read's or save's result, shown once after the admin page redraws
   const deskKey = {
     get: () => { try { return sessionStorage.getItem('ladder-key') || ''; } catch { return ''; } },
-    set: k => { try { if (k) sessionStorage.setItem('ladder-key', k); else sessionStorage.removeItem('ladder-key'); } catch { /* fine */ } },
+    set: k => { try { if (k) sessionStorage.setItem('ladder-key', k); else sessionStorage.removeItem('ladder-key'); } catch { /* fine */ } if (k) store.set('ladder-staff', '1'); },
   };
   // What's new on the site (news.js), newest first. This browser remembers the newest entry it has shown on the
   // Updates tab: anything above it is new, and the tab carries a dot until it's opened. A browser that has never
@@ -1307,8 +1317,49 @@ To: `)}">Ask for a freeze</a></p></div>`;
   };
   // Locked: one sentence on what the tab is for, the Director key, Unlock. Unlocked: a status line with Lock,
   // then the tab itself.
+  // The Traffic tab: visitors a day for the last 30 days, the pages and profiles opened most, and which players
+  // open their own page (their link).
+  const PAGE_NAMES = { ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', rules: 'Rules', about: 'Mission', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
+  async function trafficAdmin(box, k) {
+    const res = await fetch('/api/admin/traffic', { headers: { 'x-admin-key': k } });
+    const t = await res.json().catch(() => ({}));
+    if (!res.ok) { box.innerHTML = `<p class="pf-error">${esc(t.error || 'The visitor counts couldn’t be loaded.')}</p>`; return; }
+    const tile = (l, v, s) => `<div class="tile"><span class="tl">${l}</span><span class="tv">${v}</span><span class="ts">${s}</span></div>`;
+    const ph = t.visitors.month ? pct(t.phones.month / t.visitors.month) : '–';
+    const top = Math.max(0, ...t.series.map(s => s.visitors));
+    const bars = t.series.map((s, i) => {
+      const tip = `${fmtDate(s.day)}: ${plural(s.visitors, 'visitor')}, ${plural(s.views, 'page view')}`;
+      return `<li class="tr-bar${s.day === t.today ? ' now' : ''}" tabindex="0" aria-label="${esc(tip)}" data-tip="${esc(tip)}"><i style="height:${s.visitors ? Math.max(3, Math.round(s.visitors / top * 100)) : 0}%"></i>${i % 7 === 1 || s.day === t.today ? `<span>${s.day === t.today ? 'Today' : shortDate(s.day)}</span>` : ''}</li>`;
+    }).join('');
+    const pages = t.pages.length ? `<table class="h2h tr-table"><thead><tr><th>Page</th><th class="num">Views</th></tr></thead><tbody>${t.pages.map(([p, n]) => `<tr><td>${esc(PAGE_NAMES[p] || p)}</td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No pages opened yet.</p>';
+    const profs = t.profiles.filter(([key]) => D.players[key]).slice(0, 8);
+    const profList = profs.length ? `<table class="h2h tr-table"><thead><tr><th>Player</th><th class="num">Views</th></tr></thead><tbody>${profs.map(([key, n]) => `<tr><td><a href="#/p/${esc(key)}">${esc(P(key).name)}</a></td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No profiles opened yet.</p>';
+    const used = t.players.filter(p => p.days), linked = t.players.filter(p => p.hasLink);
+    const ago = d => { const n = days(d, t.today); return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
+    const prow = p => `<tr class="${p.days ? '' : 'tr-not'}"><td class="num">${p.rank}</td><td><a href="#/p/${esc(p.key)}">${esc(p.name)}</a></td><td>${p.days ? `${shortDate(p.last)} <span class="muted">(${ago(p.last)})</span>` : p.hasLink ? 'Not yet' : 'No link sent'}</td><td class="num">${p.days || ''}</td></tr>`;
+    box.innerHTML = `
+      <div class="tiles">
+        ${tile('Today', plural(t.visitors.today, 'visitor'), plural(t.views.today, 'page view'))}
+        ${tile('Last 7 days', plural(t.visitors.week, 'visitor'), plural(t.views.week, 'page view'))}
+        ${tile('Last 30 days', plural(t.visitors.month, 'visitor'), plural(t.views.month, 'page view'))}
+        ${tile('On a phone', ph, 'of visitors, last 30 days')}
+      </div>
+      <p class="small muted tr-note">Each person (phone or computer) counts once a day, so a regular counts every day he visits. No cookies, and nothing is kept about who visitors are. Your own visits on this phone aren’t counted.${t.since ? ` Counting since ${fmtDate(t.since)}.` : ''}</p>
+      <section class="desk-section"><h3 class="sub">Visitors a day <span class="small muted">last 30 days · busiest: ${plural(top, 'visitor')}</span></h3>
+        <ol class="tr-chart" aria-label="Visitors a day, last 30 days">${bars}</ol>
+      </section>
+      <div class="tr-two">
+        <section class="desk-section"><h3 class="sub">Pages opened <span class="small muted">last 30 days</span></h3>${pages}</section>
+        <section class="desk-section"><h3 class="sub">Profiles looked at most <span class="small muted">last 30 days</span></h3>${profList}</section>
+      </div>
+      <section class="desk-section"><h3 class="sub">Players using their link</h3>
+        <p class="small muted">${used.length} of ${t.players.length} players on the ladder have opened their own page since ${t.since ? fmtDate(t.since) : 'today'}${linked.length ? ` (${linked.length} have been sent a link)` : ''}. When each last opened it, and on how many days.</p>
+        <table class="h2h tr-table tr-players"><thead><tr><th class="num">#</th><th>Player</th><th>Last opened</th><th class="num">Days</th></tr></thead><tbody>${t.players.map(prow).join('')}</tbody></table>
+      </section>`;
+  }
+
   async function admin(r) {
-    const TABS = { checks: 'Checks', approvals: 'Approvals', joins: 'Join requests', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
+    const TABS = { checks: 'Checks', approvals: 'Approvals', joins: 'Join requests', players: 'Players', profiles: 'Profiles', traffic: 'Traffic', updates: 'Updates' };
     const tab = TABS[r.arg] ? r.arg : 'checks';
     const dot = t => t === 'updates' && unseenNews().length ? '<span class="tab-dot" id="news-dot"><span class="sr-only"> (new)</span></span>' : '';
     const tabs = `<nav class="tabs">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'checks' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'profiles' ? ' id="tab-profiles"' : t === 'joins' ? ' id="tab-joins"' : t === 'approvals' ? ' id="tab-approvals"' : ''}>${label}${dot(t)}</a>`).join('')}</nav>`;
@@ -1325,7 +1376,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const gate = (problem = '') => {
       const what = {
         checks: 'Everything in the sheet that breaks a rule.', approvals: 'Approve the matches and results players agree on the site.', joins: 'Everyone who has asked to join from the Join page.', players: 'Add players to the ladder, and edit their details.',
-        profiles: "Approve players' profile changes and send them their profile links.", updates: 'Re-read your rules doc, and see when the site last read the sheet.',
+        profiles: "Approve players' profile changes and send them their profile links.", traffic: 'How many people visit the site, what they look at, and which players use their link.', updates: 'Re-read your rules doc, and see when the site last read the sheet.',
       }[tab];
       out.innerHTML = `<form class="gate" id="gate">
           <p class="gate-lead">${what} For ${esc(director)} only.</p>
@@ -1361,6 +1412,12 @@ To: `)}">Ask for a freeze</a></p></div>`;
         out.innerHTML = lockOnly() + '<div id="ap-admin"><p class="empty">Loading…</p></div>';
         $('#desk-lock').addEventListener('click', lock);
         approvalAdmin($('#ap-admin'), k, approvalCount);
+        return;
+      }
+      if (tab === 'traffic') {
+        out.innerHTML = lockOnly() + '<div id="tr-admin"><p class="empty">Loading…</p></div>';
+        $('#desk-lock').addEventListener('click', lock);
+        trafficAdmin($('#tr-admin'), k);
         return;
       }
       if (tab === 'joins') {
@@ -1870,6 +1927,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const body = await res.json();
       if (!res.ok) { out.innerHTML = `<p class="empty">${esc(body.error)}</p>`; return; }
       try { sessionStorage.setItem('badges-key', k); } catch { /* fine */ }
+      store.set('ladder-staff', '1'); // the owner's own visits aren't counted
       $('#badge-keyform').hidden = true;
       const kinds = { once: 'once ever', held: 'held', limited: 'limited edition', manual: 'given by hand' };
       const row = b => `<li class="ab-row${b.holders.length ? '' : ' nobody'}">${medal(b, 60)}<div>
