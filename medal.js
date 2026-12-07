@@ -6,7 +6,7 @@
 //   Masters          gold, with a green band and a laurel wreath outside the rim                        (epic)
 //   Grand Slam       gold on an eight-pointed gold star, laurels, ribbon tails in the ladder's green
 //                    and ball yellow, a star on top                                                     (legendary)
-//   Limited Edition  one-offs for special occasions: silver in a mother-of-pearl rosette
+//   Limited Edition  for a moment rather than a feat: silver, a mother-of-pearl band and a string of pearls round it
 // The middle is the badge's artwork: a 100×100 SVG (b.art: /badge-art/<id>.svg, or b.artSvg drawn inline, where
 // url(#metal) means this medal's own metal), or the badge's initials until it has some. Pictures leave their
 // background a little see-through, so the engine turning shows.
@@ -155,13 +155,8 @@ function baton(u) {
     <path d="${A.blight}" fill="#fbffd0" fill-opacity=".75" fill-rule="evenodd"/>
     ${HANDOFF_CUFFS.map(([band, stripe]) => `<path d="${band}" fill="#1f5a3a" ${ink}/><path d="${stripe}" stroke="#d9e64a" stroke-width="3"/>`).join('')}</g>`;
 }
-// Limited Edition: a scalloped rosette of mother of pearl behind the coin.
-function pearlRosette(u) {
-  let d = '';
-  const n = 22;
-  for (let i = 0; i <= n; i++) { const [x, y] = pol(54, i * 360 / n); d += `${i ? 'A 7.4 7.4 0 0 1 ' : 'M'}${f(x)} ${f(y)} `; }
-  return `<path d="${d}Z" fill="url(#${u}p)" stroke="#9a8fb8" stroke-width="1"/>`;
-}
+// Limited Edition: a string of pearls round the outside of the rim (the band is mother of pearl too).
+const pearlString = (u, r = 52.6, n = 40, pr = 2.35) => Array.from({ length: n }, (_, i) => { const [x, y] = pol(r, i * 360 / n); return `<circle cx="${f(x)}" cy="${f(y)}" r="${pr}" fill="url(#${u}p)" stroke="#8f86ad" stroke-width=".45"/>`; }).join('');
 
 // The picture in the middle: a 100×100 drawing fitted to the enamel field.
 function art(u, b) {
@@ -200,11 +195,13 @@ function draw(b, size = 64, opts = {}) {
   const sheen = tier === 'slam' || tier === 'special'
     ? `<g clip-path="url(#${u}c)"><g class="medal-sheen"><rect x="10" y="10" width="16" height="100" fill="url(#${u}sh)" transform="rotate(22 60 60)"/></g></g>` : '';
   const passes = b.top === 'baton';
-  const s = `${tier === 'slam' ? ribbon() : ''}${tier === 'special' ? `<g filter="url(#${u}b)">${pearlRosette(u)}</g>` : ''}${unique ? stand(u, big) : ''}
+  const pearl = tier === 'special';
+  const s = `${tier === 'slam' ? ribbon() : ''}${unique ? stand(u, big) : ''}
     <g filter="url(#${u}b)">${back}<circle cx="60" cy="60" r="50.5" fill="url(#${u}m)"/></g>
+    ${pearl ? `<g filter="url(#${u}b)">${pearlString(u)}</g>` : ''}
     ${milled ? `<path d="${milled}" stroke="${shade}" stroke-opacity=".55" stroke-width="1"/>` : ''}
     ${club ? `<g filter="url(#${u}b)"><circle cx="60" cy="60" r="44" fill="url(#${u}m)"/></g>`
-      : `<circle cx="60" cy="60" r="48" fill="${t.band}"/><circle cx="60" cy="60" r="48" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>`}
+      : `<circle cx="60" cy="60" r="48" fill="${pearl ? `url(#${u}p)` : t.band}"/><circle cx="60" cy="60" r="48" fill="none" stroke="#000" stroke-opacity=".35" stroke-width=".8"/>`}
     ${letters}
     <g filter="url(#${u}b)"><circle cx="60" cy="60" r="38.5" fill="url(#${u}r)"/></g>
     ${size >= 36 && !club ? guilloche(u) : `<circle cx="60" cy="60" r="34" fill="url(#${u}s)"/>`}
