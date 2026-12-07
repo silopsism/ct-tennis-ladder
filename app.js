@@ -350,6 +350,41 @@
       ${panel({ title: lined ? `${plural(lined, 'challenge')} lined up` : 'Challenges', body: upcoming(4) + '<p class="more"><a href="#/fixtures">All fixtures →</a> · <a href="#/results">Results →</a></p>' })}
     </div>`;
   }
+  main.addEventListener('submit', async e => {
+    const form = e.target.closest('[data-lc-form]');
+    if (!form) return;
+    e.preventDefault();
+    const fid = form.dataset.lcForm, msg = form.querySelector('.lc-msg'), btn = form.querySelector('button');
+    const textEl = form.querySelector('[name=text]'), scoreEl = form.querySelector('[name=score]');
+    const text = textEl.value.trim(), score = scoreEl.value.trim();
+    if (!text && !score) { msg.textContent = 'Write something, or put in the score.'; return; }
+    btn.disabled = true; msg.textContent = 'Checking where you are…';
+    const pos = await new Promise(res => {
+      if (!navigator.geolocation) return res(null);
+      navigator.geolocation.getCurrentPosition(p => res(p.coords), () => res(null), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+    });
+    msg.textContent = 'Posting…';
+    try {
+      const r = await fetch(`/api/live/${encodeURIComponent(fid)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-badges-key': deskKey.get() },
+        body: JSON.stringify({ text, score, lat: pos ? pos.latitude : null, lon: pos ? pos.longitude : null }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { msg.textContent = j.error || 'That didn’t post: try again.'; return; }
+      textEl.value = '';
+      await fetchLive(); patchLive();
+      const where = !pos ? 'Your location wasn’t shared.' : j.metres == null ? 'This venue has no map pin.'
+        : `You’re ${j.metres} m from the nearest court${pos.accuracy ? ` (give or take ${Math.round(pos.accuracy)} m)` : ''}.`;
+      const m2 = main.querySelector(`[data-lc-form="${CSS.escape(fid)}"] .lc-msg`);
+      if (m2) m2.textContent = `Posted. ${where}`;
+    } catch { msg.textContent = 'No connection: try again.'; } finally { btn.disabled = false; }
+  });
+  main.addEventListener('click', async e => {
+    const del = e.target.closest('[data-lc-del]');
+    if (!del) return;
+    if (!confirm('Remove this post?')) return;
+    const r = await fetch(`/api/live/${del.dataset.lcDel}`, { method: 'DELETE', headers: { 'x-badges-key': deskKey.get() } }).catch(() => null);
+    if (!r || !r.ok) { alert('Couldn’t remove it: try again.'); return; }
+    await fetchLive(); patchLive();
+  });
   main.addEventListener('click', e => {
     const v = e.target.closest('[data-view]');
     if (v) { view = v.dataset.view; store.set('ladder-view', view === 'detail' ? '' : view); render(false); return; }
@@ -396,7 +431,55 @@
     const start = +t.slice(0, 2) * 60 + +t.slice(3);
     return now.mins < start ? '' : now.mins < start + LIVE_MINS ? 'live' : 'done';
   };
-  const liveChip = f => `<span class="bn-live"><span class="live-dot"></span>Playing now · started ${esc(niceTime(f.time))}</span>`;
+  const liveChip = f => `<span class="bn-live" data-live-chip="${esc(f.id)}"><span class="live-dot"></span>Playing now · started ${esc(niceTime(f.time))}${liveScore(f) ? ` · <b>${esc(liveScore(f))}</b>` : ''}${(LIVE[f.id] || []).length ? ' · Live commentary' : ''}</span>`;
+
+  // ---------- live commentary ----------
+  // Posts on a match being played, opened from its banner on Fixtures. Read by everyone, refreshed every 15 seconds
+  // while Fixtures is open. While it's being tried out only the site admin can post (on a device unlocked on the admin
+  // page); the phone's location is sent so the site can say how far it is from the courts (and isn't kept).
+  let LIVE = {}, liveAt = 0;
+  const canPost = () => deskRole.get() === 'owner' && !!deskKey.get();
+  const liveScore = f => { const ps = LIVE[f.id] || []; for (let i = ps.length - 1; i >= 0; i--) if (ps[i].score) return ps[i].score; return ''; };
+  const showsCommentary = f => (LIVE[f.id] || []).length > 0 || (canPost() && f.status === 'confirmed' && f.matchDate === D.today && !!courtState(f));
+  const lcTime = iso => new Date(iso).toLocaleTimeString('en-ZA', { timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit' });
+  const lcFeed = f => {
+    const ps = (LIVE[f.id] || []).slice().reverse();
+    if (!ps.length) return '<li class="lc-none">No commentary yet.</li>';
+    return ps.map(p => `<li><span class="lc-t">${lcTime(p.at)}</span><span class="lc-x">${p.score ? `<b class="lc-s">${esc(p.score)}</b> ` : ''}${esc(p.text)}</span>${deskKey.get() ? `<button type="button" class="lc-del" data-lc-del="${esc(f.id)}/${esc(p.id)}" aria-label="Remove this post" title="Remove">×</button>` : ''}</li>`).join('');
+  };
+  const lcBlock = f => !showsCommentary(f) ? '' : `<section class="lc" data-fid="${esc(f.id)}">
+      <h4><span class="live-dot"></span>Live commentary</h4>
+      ${canPost() ? `<form class="lc-form" data-lc-form="${esc(f.id)}">
+        <input name="score" maxlength="30" value="${esc(liveScore(f))}" placeholder="Score, e.g. 6–4 2–1" autocomplete="off" aria-label="Score">
+        <textarea name="text" maxlength="280" rows="2" placeholder="What’s happening?" aria-label="Commentary"></textarea>
+        <div class="lc-row"><button class="btn small-btn" type="submit">Post</button><span class="lc-msg" role="status"></span></div>
+      </form>` : ''}
+      <ol class="lc-feed">${lcFeed(f)}</ol>
+    </section>`;
+  async function fetchLive() {
+    liveAt = Date.now();
+    try { const r = await fetch('/api/live', { cache: 'no-store' }); if (r.ok) { LIVE = (await r.json()).posts || {}; return true; } } catch { /* offline: next time */ }
+    return false;
+  }
+  // Updates the commentary already on the page; a match that now needs a box it hasn't got redraws Fixtures (unless
+  // a banner is open, so nobody loses their place).
+  function patchLive() {
+    if (route().page !== 'fixtures') return;
+    let missing = false;
+    for (const f of D.fixtures) {
+      const box = main.querySelector(`.lc[data-fid="${CSS.escape(f.id)}"]`);
+      const chip = main.querySelector(`[data-live-chip="${CSS.escape(f.id)}"]`);
+      if (chip) chip.outerHTML = liveChip(f);
+      if (box) box.querySelector('.lc-feed').innerHTML = lcFeed(f);
+      else if (showsCommentary(f) && courtState(f) === 'live') missing = true;
+    }
+    if (missing && !main.querySelector('details[open]')) render(false);
+  }
+  setInterval(() => {
+    if (!D || document.hidden || route().page !== 'fixtures') return;
+    if (!D.fixtures.some(f => f.status === 'confirmed' && f.matchDate === D.today)) return;
+    fetchLive().then(ok => { if (ok) patchLive(); });
+  }, 15000);
   const soonText = f => {
     const cs = courtState(f);
     if (cs) return cs === 'live' ? ['live', 'On court now'] : ['over', 'Awaiting the result'];
@@ -492,7 +575,7 @@
     </details></li>`;
     return `<li class="bn-feature${title ? ' tm' : ''}"><details${title ? ' open' : ''}>
       <summary class="bn ft${live ? ' live' : ''}">${body}</summary>
-      ${poster(f)}
+      ${lcBlock(f) ? `<div class="bn-det lc-ft">${lcBlock(f)}</div>` : ''}${poster(f)}
     </details></li>`;
   }
   // An ordinary match opened on Fixtures: a small panel, not a poster. Record, win rate and form side by side,
@@ -503,7 +586,7 @@
     const stakes = f.placement ? 'Placement match: the Ladder Director places the winner'
       : cr && dr && cr > dr ? `A win for ${first(c)} takes #${dr}; a win for ${first(d)} keeps the order`
       : '';
-    return `<div class="bn-det">
+    return `<div class="bn-det">${lcBlock(f)}
         ${tape(f.challenger, f.defender, ['Record', 'Win rate', 'Form'])}
         <p class="bn-det-line">${headToHead(f)}${stakes ? ` · ${stakes}` : ''}</p>
       </div>`;
@@ -678,6 +761,7 @@
   }
   function fixtures() {
     const list = lined();
+    if (Date.now() - liveAt > 10e3 && D.fixtures.some(f => f.status === 'confirmed' && f.matchDate === D.today)) fetchLive().then(ok => { if (ok) patchLive(); });
     main.innerHTML = panel({
       title: 'Fixtures',
       body: byDay(list, featureMatch()) + `<p class="foot-note">To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,

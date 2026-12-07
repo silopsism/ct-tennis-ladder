@@ -416,6 +416,24 @@ details[open] .bn-more::after { transform: translateY(0) rotate(-135deg); }
 h3.day-head.live { color: var(--ball); }
 .bn.live:not(.ft) { border: 1px solid var(--ball); border-left-width: 4px; background: color-mix(in srgb, var(--ball) 7%, var(--raised)); }
 .bn-live { align-self: flex-start; margin: 5px 0 2px; padding: 2px 9px; border-radius: 10px; background: var(--ball); color: #17301f; font-size: 12px; font-weight: 700; }
+.bn-live b { font-weight: 800; }
+/* Live commentary, at the top of an opened banner */
+.lc { margin: 8px 0 10px; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+.lc h4 { margin: 4px 0 8px; font: 700 13px/1.2 var(--font); letter-spacing: .04em; text-transform: uppercase; color: var(--ball); }
+.lc-form { display: grid; gap: 6px; margin-bottom: 10px; }
+.lc-form input, .lc-form textarea { width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg, #0f2117); color: var(--ink); font: 15px/1.35 var(--font); }
+.lc-form textarea { resize: vertical; min-height: 54px; }
+.lc-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lc-msg { font-size: 12.5px; color: var(--muted); }
+.lc-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 340px; overflow-y: auto; }
+.lc-feed li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; font-size: 14px; line-height: 1.4; }
+.lc-t { font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lc-s { display: inline-block; padding: 0 6px; border-radius: 4px; background: var(--ball); color: #17301f; font-size: 12.5px; font-weight: 800; }
+.lc-del { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px; }
+.lc-del:hover { color: var(--ink); }
+.lc-none { color: var(--muted); font-size: 13px; }
+.lc-ft { margin-top: 0; border-radius: 0; }
+.lc-ft .lc { margin-bottom: 4px; border-bottom: 0; }
 .bn-live .live-dot { background: #17301f; }
 .due.live { color: var(--ball); font-weight: 700; }
 .pw-main { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 2px 14px; }

@@ -12,6 +12,7 @@ const Ask = require('./ask.js');
 const Awards = require('./awards.js');
 const Bookings = require('./bookings.js');
 const Traffic = require('./traffic.js');
+const Commentary = require('./commentary.js');
 const vm = require('vm');
 
 const PORT = +process.env.PORT || 8419;
@@ -852,6 +853,21 @@ const siteURL = req => `${String(req.headers['x-forwarded-proto'] || '').split('
 const bookings = PROFILE_DIR ? Bookings.makeStore(path.join(PROFILE_DIR, 'bookings.json')) : null;
 // Visitors, for the admin page's Traffic tab (traffic.js: counts only, no cookies).
 const traffic = PROFILE_DIR ? Traffic.makeStore(path.join(PROFILE_DIR, 'traffic.json')) : null;
+// Live commentary on matches being played, and where each club's courts are (for "are you at the courts?").
+const commentary = PROFILE_DIR ? Commentary.makeStore(path.join(PROFILE_DIR, 'commentary.json')) : null;
+let VENUES = {};
+try { VENUES = JSON.parse(fs.readFileSync(path.join(__dirname, 'venues.json'), 'utf8')); } catch { /* no pins: nobody is "at the courts" */ }
+// Minutes past midnight now, Cape Town time.
+const nowMins = () => { const [h, m] = new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date()).split(':'); return +h * 60 + +m; };
+// Commentary can be posted from half an hour before a match's booked time until five hours after it.
+const LIVE_FROM = -30, LIVE_TO = 300;
+const liveWindow = (f, day) => {
+  if (!f || f.status !== 'confirmed' || f.matchDate !== day) return false;
+  const t = /^(\d{1,2})[:h.](\d\d)/.exec(String(f.time || ''));
+  if (!t) return false;
+  const start = +t[1] * 60 + +t[2], now = nowMins();
+  return now >= start + LIVE_FROM && now <= start + LIVE_TO;
+};
 const onlineMode = d => Bookings.mode(settingOf(d.tabs, 'Online Challenges'));
 const OPEN = ['requested', 'finalising', 'approval', 'confirmed', 'rain'];
 // Fin approves each step that counts: a time the players agree ("Awaiting approval" until he does; he books the
@@ -1356,6 +1372,33 @@ const server = http.createServer(async (req, res) => {
       it.status = f.status;
       writeFeedback(items);
       return send(res, 200, { ok: true });
+    }
+    // Live commentary. Reading is open to all: today's posts by match. Posting is the site admin's only while it's
+    // being tried out (later: players with their link, at the courts). Where the poster is, sent by the phone, is
+    // checked against the venue's courts and said back, never kept.
+    if (url.pathname === '/api/live' && req.method === 'GET') {
+      if (!commentary) return send(res, 200, { posts: {} });
+      return send(res, 200, { posts: commentary.day(today()) });
+    }
+    const lm = /^\/api\/live\/([\w-]{1,20})(?:\/([0-9a-f]{8}))?$/.exec(url.pathname);
+    if (lm && (req.method === 'POST' || req.method === 'DELETE')) {
+      if (!commentary) return send(res, 503, { error: 'Commentary isn’t switched on here.' });
+      if (req.method === 'DELETE') {
+        if (!isBadgeOwner(req) && !isAdmin(req)) return send(res, 403, { error: 'Only the site admin or the Ladder Director can remove a post.' });
+        return commentary.remove(lm[1], lm[2] || '') ? send(res, 200, { ok: true }) : send(res, 404, { error: 'No such post' });
+      }
+      if (!isBadgeOwner(req)) return send(res, 403, { error: 'Live commentary is being tried out: only the site admin can post for now.' });
+      if (tooMany(`live:${clientIP(req)}`, 120)) return send(res, 429, { error: 'That’s a lot of posts: try again in a while.' });
+      const b = await readJSON(req, 4096).catch(() => null);
+      if (!b) return send(res, 400, { error: 'Couldn’t read that.' });
+      const d = await data();
+      const f = (d.view.fixtures || []).find(x => x.id === lm[1]);
+      if (!f) return send(res, 404, { error: 'No such match' });
+      if (!liveWindow(f, d.day)) return send(res, 409, { error: 'Commentary is open from half an hour before the match until five hours after it starts.' });
+      const metres = Commentary.distance(VENUES, f.venue, Number(b.lat), Number(b.lon));
+      const post = commentary.add(f.id, d.day, { text: b.text, score: b.score });
+      if (!post) return send(res, 400, { error: 'Write something, or put in the score.' });
+      return send(res, 200, { ok: true, post, metres, known: !!Object.keys(VENUES).find(k => k.toLowerCase() === String(f.venue || '').trim().toLowerCase()) });
     }
     // A page opened, from the browser ({ page, arg, phone }): counted for the Traffic tab, nothing kept about who.
     if (url.pathname === '/api/hit' && req.method === 'POST') {
