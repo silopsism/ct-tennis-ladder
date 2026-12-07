@@ -450,7 +450,7 @@
     const start = +t.slice(0, 2) * 60 + +t.slice(3);
     return now.mins < start ? '' : now.mins < start + LIVE_MINS ? 'live' : 'done';
   };
-  const liveChip = f => `<span class="bn-live" data-live-chip="${esc(f.id)}"><span class="live-dot"></span>Playing now · started ${esc(niceTime(f.time))}${liveScore(f) ? ` · <b>${esc(liveScore(f))}</b>` : ''}</span>`;
+  const liveChip = f => `<span class="bn-live" data-live-chip="${esc(f.id)}"><span class="live-dot"></span>Playing now · started ${esc(niceTime(f.time))}${liveScore(f) ? ` · Live score <b>${esc(liveScore(f))}</b>` : ''}</span>`;
 
   // ---------- live commentary ----------
   // Posts on a match being played, opened from its banner on Fixtures. Read by everyone, refreshed every 15 seconds

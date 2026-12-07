@@ -1382,23 +1382,23 @@ const server = http.createServer(async (req, res) => {
     }
     const lm = /^\/api\/live\/([\w-]{1,20})(?:\/([0-9a-f]{8}))?$/.exec(url.pathname);
     if (lm && (req.method === 'POST' || req.method === 'DELETE')) {
-      if (!commentary) return send(res, 503, { error: 'Commentary isn’t switched on here.' });
+      if (!commentary) return send(res, 503, { error: 'Live score isn’t switched on here.' });
       if (req.method === 'DELETE') {
         if (!isBadgeOwner(req) && !isAdmin(req)) return send(res, 403, { error: 'Only the site admin or the Ladder Director can remove a post.' });
         return commentary.remove(lm[1], lm[2] || '') ? send(res, 200, { ok: true }) : send(res, 404, { error: 'No such post' });
       }
-      if (!isBadgeOwner(req)) return send(res, 403, { error: 'Live commentary is being tried out: only the site admin can post for now.' });
-      if (tooMany(`live:${clientIP(req)}`, 120)) return send(res, 429, { error: 'That’s a lot of posts: try again in a while.' });
+      if (!isBadgeOwner(req)) return send(res, 403, { error: 'Live score is being tried out: only the site admin can keep the score for now.' });
+      if (tooMany(`live:${clientIP(req)}`, 120)) return send(res, 429, { error: 'That’s a lot of score updates: try again in a while.' });
       const b = await readJSON(req, 4096).catch(() => null);
       if (!b) return send(res, 400, { error: 'Couldn’t read that.' });
       const d = await data();
       const f = (d.view.fixtures || []).find(x => x.id === lm[1]);
       if (!f) return send(res, 404, { error: 'No such match' });
-      if (!liveWindow(f, d.day)) return send(res, 409, { error: 'Commentary is open from half an hour before the match until five hours after it starts.' });
+      if (!liveWindow(f, d.day)) return send(res, 409, { error: 'The live score can be kept from half an hour before the match until five hours after it starts.' });
       const metres = Commentary.distance(VENUES, f.venue, Number(b.lat), Number(b.lon));
       // Live score only for now: any written commentary is dropped.
       const post = commentary.add(f.id, d.day, { text: '', score: b.score, sets: b.sets });
-      if (!post) return send(res, 400, { error: 'Write something, or put in the score.' });
+      if (!post) return send(res, 400, { error: 'Put in the score.' });
       return send(res, 200, { ok: true, post, metres, known: !!Object.keys(VENUES).find(k => k.toLowerCase() === String(f.venue || '').trim().toLowerCase()) });
     }
     // A page opened, from the browser ({ page, arg, phone }): counted for the Traffic tab, nothing kept about who.
