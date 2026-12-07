@@ -814,9 +814,10 @@ function send(res, status, body, type = 'application/json; charset=utf-8', heade
 const profiles = PROFILE_DIR ? Profiles.makeStore(PROFILE_DIR) : null;
 const keyMatches = (given, want) => !!want && given.length === want.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(want));
 const isBadgeOwner = req => keyMatches(String(req.headers['x-badges-key'] || ''), BADGE_PAGE_KEY);
+// The admin page opens with the Ladder Director's key or the site admin's (the owner key, which opens everything).
 const isAdmin = req => {
   const k = String(req.headers['x-admin-key'] || '');
-  return !!ADMIN_KEY && k.length === ADMIN_KEY.length && crypto.timingSafeEqual(Buffer.from(k), Buffer.from(ADMIN_KEY));
+  return keyMatches(k, ADMIN_KEY) || keyMatches(k, BADGE_PAGE_KEY);
 };
 // The request body as JSON, refusing anything over the size limit (a photo plus the answers fits easily).
 const readJSON = (req, limit = 700 * 1024) => new Promise((resolve, reject) => {
@@ -1355,7 +1356,13 @@ const server = http.createServer(async (req, res) => {
       if (traffic && !tooMany(`hit:${clientIP(req)}`, 600)) traffic.hit(today(), { page: String(h.page || ''), arg: String(h.arg || ''), phone: !!h.phone, ip: clientIP(req), ua: String(req.headers['user-agent'] || '') });
       return send(res, 204, '');
     }
-    // The owner's Traffic page (#/traffic): visitors by day, the pages they open, and which players open their own page.
+    // Whose key it is, for the admin page's tabs: the site admin's (owner) or the Ladder Director's.
+    if (url.pathname === '/api/admin/whoami' && req.method === 'GET') {
+      const k = String(req.headers['x-admin-key'] || '');
+      const role = keyMatches(k, BADGE_PAGE_KEY) ? 'owner' : keyMatches(k, ADMIN_KEY) ? 'director' : '';
+      return role ? send(res, 200, { role }) : send(res, 403, { error: 'Wrong key' });
+    }
+    // The site admin's Traffic tab on the admin page (#/admin/traffic): visitors by day, the pages they open, and which players open their own page.
     if (url.pathname === '/api/traffic' && req.method === 'GET') {
       if (!isBadgeOwner(req)) return send(res, 403, { error: 'Wrong key' });
       if (!traffic) return send(res, 404, { error: 'Visitors aren’t counted on this site.' });

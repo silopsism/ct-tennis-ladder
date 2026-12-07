@@ -1051,7 +1051,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
   // the server and read only with a private key. The page they came from and phone/PC go with it.
   let feedbackFrom = '';
   function feedbackPage(r) {
-    if (r.arg === 'inbox') { feedbackInbox(); return; }
+    if (r.arg === 'inbox') { location.replace('#/admin/feedback'); return; }
     const kinds = ['Something’s wrong', 'An idea', 'Other'];
     const field = (label, input) => `<label class="jf-field"><span>${label}</span>${input}</label>`;
     main.innerHTML = panel({ kicker: '<a href="#/guide">Guide</a>', title: 'Feedback on the site', cls: 'paper', body: `<div class="join">
@@ -1079,55 +1079,31 @@ To: `)}">Ask for a freeze</a></p></div>`;
       $('.join').innerHTML = `<div class="join-done"><p class="join-tick" aria-hidden="true">✓</p><p class="join-k">Thanks, we've got it</p><p>Every message is read.${f.contact.trim() ? ' We\'ll get back to you if it needs a reply.' : ''}</p><p><a href="${feedbackFrom || '#/'}">Back to where you were</a></p></div>`;
     });
   }
-  // The owner's pages (the site's builder, not the Ladder Director), all on the owner key: one row of tabs.
-  const ownerTabs = cur => `<nav class="tabs">${[['traffic', '#/traffic', 'Traffic'], ['feedback', '#/feedback/inbox', 'Site feedback'], ['badges', '#/badges', 'All badges']].map(([t, href, label]) => `<a href="${href}"${t === cur ? ' class="on"' : ''}>${label}</a>`).join('')}</nav>`;
-  const ownerKey = () => { try { return sessionStorage.getItem('badges-key') || ''; } catch { return ''; } };
-  // Traffic: visitors, pages, and which players use their link. Private to the owner.
-  function trafficPage() {
-    const saved = ownerKey();
-    main.innerHTML = panel({ kicker: 'Private', title: 'Traffic', tools: ownerTabs('traffic'), body: `<form class="keyform" id="tr-keyform"${saved ? ' hidden' : ''}><label>Key <input type="password" id="tr-key" autocomplete="current-password"></label> <button class="btn" type="submit">Show</button></form><p class="pf-error" id="tr-problem" hidden></p><div id="tr-admin"></div>` });
-    const show = async k => {
-      const ok = await trafficAdmin($('#tr-admin'), k);
-      if (ok === 'key') { $('#tr-keyform').hidden = false; $('#tr-problem').hidden = false; $('#tr-problem').textContent = 'That key didn’t work.'; return; }
-      try { sessionStorage.setItem('badges-key', k); } catch { /* fine */ }
-      store.set('ladder-staff', '1'); // the owner's own visits aren't counted
-      $('#tr-keyform').hidden = true; $('#tr-problem').hidden = true;
+  // Site feedback, the site admin's tab on the admin page: newest first, with Done / Not done.
+  async function feedbackBox(out, k) {
+    out.innerHTML = '<p class="empty">Loading…</p>';
+    const res = await fetch('/api/feedback', { headers: { 'x-badges-key': k } });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) { out.innerHTML = `<p class="pf-error">${esc(body.error || 'Not available')}</p>`; return; }
+    const items = body.items || [];
+    const when = iso => new Date(iso).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    out.innerHTML = items.length ? `<p class="muted">${items.filter(x => x.status === 'New').length} new of ${items.length}.</p><ul class="fb-list">${items.map(x => `<li class="fb-item${x.status === 'Done' ? ' done' : ''}">
+        <div class="fb-top"><span class="chip">${esc(x.kind)}</span> <b>${esc(x.name || 'No name')}</b>${x.contact ? ` · ${esc(x.contact)}` : ''} <span class="muted small">${esc(when(x.at))}</span></div>
+        <p class="fb-msg">${esc(x.message)}</p>
+        <p class="small muted">${x.page ? `From <a href="${esc(x.page)}">${esc(x.page)}</a> · ` : ''}${esc(x.device || '')}</p>
+        <button type="button" class="btn ghost small-btn" data-fb="${esc(x.id)}" data-to="${x.status === 'Done' ? 'New' : 'Done'}">${x.status === 'Done' ? 'Mark as new' : 'Done'}</button>
+      </li>`).join('')}</ul>` : '<p class="empty">No feedback yet.</p>';
+    out.onclick = async e => {
+      const b = e.target.closest('[data-fb]');
+      if (!b) return;
+      b.disabled = true;
+      const r2 = await fetch('/api/feedback/status', { method: 'POST', headers: { 'x-badges-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.fb, status: b.dataset.to }) });
+      if (r2.ok) feedbackBox(out, k); else b.disabled = false;
     };
-    $('#tr-keyform').addEventListener('submit', e => { e.preventDefault(); show($('#tr-key').value.trim()); });
-    if (saved) show(saved);
   }
-  // The private inbox: newest first, with Done / Not done.
-  async function feedbackInbox() {
-    const saved = (() => { try { return sessionStorage.getItem('badges-key') || ''; } catch { return ''; } })();
-    main.innerHTML = panel({ kicker: 'Private', title: 'Site feedback', tools: ownerTabs('feedback'), body: `<form class="keyform" id="fb-keyform"><label>Key <input type="password" id="fb-key" value="${esc(saved)}" autocomplete="current-password"></label> <button class="btn" type="submit">Show</button></form><div id="fb-list"></div>` });
-    const show = async k => {
-      const out = $('#fb-list');
-      out.innerHTML = '<p class="empty">Loading…</p>';
-      const res = await fetch('/api/feedback', { headers: { 'x-badges-key': k } });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) { out.innerHTML = `<p class="empty">${esc(body.error || 'Not available')}</p>`; return; }
-      try { sessionStorage.setItem('badges-key', k); } catch { /* fine */ }
-      store.set('ladder-staff', '1'); // the owner's own visits aren't counted
-      $('#fb-keyform').hidden = true;
-      const items = body.items || [];
-      const when = iso => new Date(iso).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-      out.innerHTML = items.length ? `<p class="muted">${items.filter(x => x.status === 'New').length} new of ${items.length}.</p><ul class="fb-list">${items.map(x => `<li class="fb-item${x.status === 'Done' ? ' done' : ''}">
-          <div class="fb-top"><span class="chip">${esc(x.kind)}</span> <b>${esc(x.name || 'No name')}</b>${x.contact ? ` · ${esc(x.contact)}` : ''} <span class="muted small">${esc(when(x.at))}</span></div>
-          <p class="fb-msg">${esc(x.message)}</p>
-          <p class="small muted">${x.page ? `From <a href="${esc(x.page)}">${esc(x.page)}</a> · ` : ''}${esc(x.device || '')}</p>
-          <button type="button" class="btn ghost small-btn" data-fb="${esc(x.id)}" data-to="${x.status === 'Done' ? 'New' : 'Done'}">${x.status === 'Done' ? 'Mark as new' : 'Done'}</button>
-        </li>`).join('')}</ul>` : '<p class="empty">No feedback yet.</p>';
-      out.onclick = async e => {
-        const b = e.target.closest('[data-fb]');
-        if (!b) return;
-        b.disabled = true;
-        const r2 = await fetch('/api/feedback/status', { method: 'POST', headers: { 'x-badges-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.fb, status: b.dataset.to }) });
-        if (r2.ok) show(k); else b.disabled = false;
-      };
-    };
-    $('#fb-keyform').addEventListener('submit', e => { e.preventDefault(); show($('#fb-key').value.trim()); });
-    if (saved) show(saved);
-  }
+  // The site admin's old addresses: their tabs are on the admin page now.
+  function trafficPage() { location.replace('#/admin/traffic'); }
+  function badgesPage() { location.replace('#/admin/badges'); }
 
   function staticPage(r) {
     const short = r.page === 'rules' && r.arg === 'how-it-works';
@@ -1320,6 +1296,11 @@ To: `)}">Ask for a freeze</a></p></div>`;
     get: () => { try { return sessionStorage.getItem('ladder-key') || ''; } catch { return ''; } },
     set: k => { try { if (k) sessionStorage.setItem('ladder-key', k); else sessionStorage.removeItem('ladder-key'); } catch { /* fine */ } if (k) store.set('ladder-staff', '1'); },
   };
+  // Whose key unlocked it: 'owner' (the site admin) or 'director'.
+  const deskRole = {
+    get: () => { try { return sessionStorage.getItem('ladder-role') || ''; } catch { return ''; } },
+    set: v => { try { if (v) sessionStorage.setItem('ladder-role', v); else sessionStorage.removeItem('ladder-role'); } catch { /* fine */ } },
+  };
   // What's new on the site (news.js), newest first. This browser remembers the newest entry it has shown on the
   // Updates tab: anything above it is new, and the tab carries a dot until it's opened. A browser that has never
   // looked counts only the latest day's entries as new.
@@ -1332,16 +1313,13 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const at = NEWS.findIndex(n => n.id === newsSeen.get());
     return at >= 0 ? NEWS.slice(0, at) : NEWS.filter(n => NEWS.length && n.date === NEWS[0].date);
   };
-  // Locked: one sentence on what the tab is for, the Director key, Unlock. Unlocked: a status line with Lock,
-  // then the tab itself.
   // Traffic: visitors a day for the last 30 days, the pages and profiles opened most, and which players open their
-  // own page (their link). Returns 'key' when the owner key is wrong.
+  // own page (their link). The site admin's tab on the admin page.
   const PAGE_NAMES = { ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', rules: 'Rules', about: 'Mission', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
   async function trafficAdmin(box, k) {
     box.innerHTML = '<p class="empty">Loading…</p>';
     const res = await fetch('/api/traffic', { headers: { 'x-badges-key': k } });
     const t = await res.json().catch(() => ({}));
-    if (res.status === 403) { box.innerHTML = ''; return 'key'; }
     if (!res.ok) { box.innerHTML = `<p class="pf-error">${esc(t.error || 'The visitor counts couldn’t be loaded.')}</p>`; return; }
     const tile = (l, v, s) => `<div class="tile"><span class="tl">${l}</span><span class="tv">${v}</span><span class="ts">${s}</span></div>`;
     const ph = t.visitors.month ? pct(t.phones.month / t.visitors.month) : '–';
@@ -1377,12 +1355,21 @@ To: `)}">Ask for a freeze</a></p></div>`;
       </section>`;
   }
 
+  // Locked: one sentence on what the tab is for, a key, Unlock. The key says who it is: the Ladder Director's opens
+  // his tabs; the site admin's (the owner key) opens those and his own. Unlocked: a status line with Lock, then the tab.
+  const FIN_TABS = { checks: 'Checks', approvals: 'Approvals', joins: 'Join requests', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
+  const OWNER_TABS = { traffic: 'Traffic', feedback: 'Site feedback', badges: 'All badges' };
+  const whoIs = k => fetch('/api/admin/whoami', { headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).then(b => b && b.role).catch(() => null);
   async function admin(r) {
-    const TABS = { checks: 'Checks', approvals: 'Approvals', joins: 'Join requests', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
-    const tab = TABS[r.arg] ? r.arg : 'checks';
+    let saved = deskKey.get();
+    if (saved && !deskRole.get()) { const who = await whoIs(saved); if (who) deskRole.set(who); else { deskKey.set(''); saved = ''; } }
+    const role = saved ? deskRole.get() : '';
+    if (role === 'director' && OWNER_TABS[r.arg]) { location.replace('#/admin'); return; }
+    const TABS = role === 'owner' ? { ...FIN_TABS, ...OWNER_TABS } : FIN_TABS;
+    const tab = TABS[r.arg] || (!role && OWNER_TABS[r.arg]) ? r.arg : 'checks';
     const dot = t => t === 'updates' && unseenNews().length ? '<span class="tab-dot" id="news-dot"><span class="sr-only"> (new)</span></span>' : '';
     const tabs = `<nav class="tabs">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'checks' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'profiles' ? ' id="tab-profiles"' : t === 'joins' ? ' id="tab-joins"' : t === 'approvals' ? ' id="tab-approvals"' : ''}>${label}${dot(t)}</a>`).join('')}</nav>`;
-    main.innerHTML = panel({ kicker: 'For the Ladder Director', title: 'Admin', tools: tabs, body: '<div id="checks" class="desk"></div>' });
+    main.innerHTML = panel({ kicker: role === 'owner' ? 'Site admin' : 'For the Ladder Director', title: 'Admin', tools: tabs, body: '<div id="checks" class="desk"></div>' });
     const out = $('#checks');
     // The Profiles tab shows how many are waiting, from any tab.
     const count = n => { const t = $('#tab-profiles'); if (t) t.textContent = n ? `Profiles · ${n} waiting` : 'Profiles'; };
@@ -1396,10 +1383,11 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const what = {
         checks: 'Everything in the sheet that breaks a rule.', approvals: 'Approve the matches and results players agree on the site.', joins: 'Everyone who has asked to join from the Join page.', players: 'Add players to the ladder, and edit their details.',
         profiles: "Approve players' profile changes and send them their profile links.", updates: 'Re-read your rules doc, and see when the site last read the sheet.',
+        traffic: 'How many people visit the site, what they look at, and which players use their link.', feedback: 'What people have sent from the Feedback page.', badges: 'The full list, and who has each.',
       }[tab];
       out.innerHTML = `<form class="gate" id="gate">
-          <p class="gate-lead">${what} For ${esc(director)} only.</p>
-          <label class="gate-field" for="gate-key">Director key</label>
+          <p class="gate-lead">${what} For ${OWNER_TABS[tab] ? 'the site admin' : esc(director)} only.</p>
+          <label class="gate-field" for="gate-key">Key</label>
           <div class="gate-row"><input type="password" id="gate-key" autocomplete="current-password" aria-describedby="gate-problem">
             <button class="btn" type="submit">Unlock</button></div>
           <p class="gate-problem" id="gate-problem" role="alert">${esc(problem)}</p>
@@ -1409,18 +1397,25 @@ To: `)}">Ask for a freeze</a></p></div>`;
       $('#gate').addEventListener('submit', async e => {
         e.preventDefault();
         const k = input.value.trim();
-        if (!k) { $('#gate-problem').textContent = 'Type the Director key first.'; return; }
-        const ok = await fetch('/api/checks', { headers: { 'x-admin-key': k } }).then(x => x.ok).catch(() => false);
-        if (!ok) { gate("That key didn't work. Check it and try again."); return; }
+        if (!k) { $('#gate-problem').textContent = 'Type your key first.'; return; }
+        const who = await whoIs(k);
+        if (!who) { gate("That key didn't work. Check it and try again."); return; }
         deskKey.set(k);
-        open(k);
+        deskRole.set(who);
+        admin(r); // again, with this key's tabs
       });
     };
-    const lock = () => { deskKey.set(''); updateNote = ''; gate(); };
+    const lock = () => { deskKey.set(''); deskRole.set(''); updateNote = ''; admin(r); };
 
     const open = async k => {
       out.innerHTML = '<p class="empty">Opening…</p>';
-      const lockOnly = note => `<div class="desk-status"><p class="small" id="desk-read">${note || 'Unlocked.'}</p><div class="desk-status-tools"><button type="button" class="linkish desk-lock" id="desk-lock">Lock</button></div></div>`;
+      const lockOnly = note => `<div class="desk-status"><p class="small" id="desk-read">${note || `Unlocked as ${role === 'owner' ? 'site admin' : 'the Ladder Director'}.`}</p><div class="desk-status-tools"><button type="button" class="linkish desk-lock" id="desk-lock">Lock</button></div></div>`;
+      if (OWNER_TABS[tab]) {
+        out.innerHTML = lockOnly() + '<div id="ow-admin"></div>';
+        $('#desk-lock').addEventListener('click', lock);
+        ({ traffic: trafficAdmin, feedback: feedbackBox, badges: badgesBox })[tab]($('#ow-admin'), k);
+        return;
+      }
       if (tab === 'profiles') {
         out.innerHTML = lockOnly() + '<div id="pf-admin"></div>';
         $('#desk-lock').addEventListener('click', lock);
@@ -1483,8 +1478,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       $('#desk-lock').addEventListener('click', lock);
     };
 
-    const k = deskKey.get();
-    if (k) open(k); else gate();
+    if (saved) open(saved); else gate();
   }
 
   // ---------- approvals (admin) ----------
@@ -1929,51 +1923,40 @@ To: `)}">Ask for a freeze</a></p></div>`;
     if (!same) { btn.classList.add('on'); box.innerHTML = badgeDetail(b); }
   });
 
-  // A private page: every badge, who has it, and the ones nobody has yet. Its own password.
-  async function badgesPage() {
-    const key = (() => { try { return sessionStorage.getItem('badges-key') || ''; } catch { return ''; } })();
-    main.innerHTML = panel({ kicker: 'Private', title: 'All badges', tools: ownerTabs('badges'), body: `<form class="keyform" id="badge-keyform"><label>Key <input type="password" id="badge-key" value="${esc(key)}" autocomplete="current-password"></label> <button class="btn" type="submit">Show</button></form><div id="all-badges"></div>` });
-    const show = async k => {
-      const out = $('#all-badges');
-      out.innerHTML = '<p class="empty">Loading…</p>';
-      const res = await fetch('/api/badges', { headers: { 'x-badges-key': k } });
-      const body = await res.json();
-      if (!res.ok) { out.innerHTML = `<p class="empty">${esc(body.error)}</p>`; return; }
-      try { sessionStorage.setItem('badges-key', k); } catch { /* fine */ }
-      store.set('ladder-staff', '1'); // the owner's own visits aren't counted
-      $('#badge-keyform').hidden = true;
-      const kinds = { once: 'once ever', held: 'held', limited: 'limited edition', manual: 'given by hand' };
-      const row = b => `<li class="ab-row${b.holders.length ? '' : ' nobody'}">${medal(b, 60)}<div>
-        <p class="ab-name">${esc(b.name)} <span class="muted small">${esc([b.series, kinds[b.kind]].filter(Boolean).join(' · '))}</span></p>
-        <p class="small">${esc(b.how || '')}</p>
-        <p class="small muted">${b.holders.length ? b.holders.map(h => `<a href="#/p/${esc(h.p)}">${esc(h.name)}</a> ${esc(shortDate(h.date))}`).join(', ') : 'Nobody yet'}</p></div></li>`;
-      const total = body.badges.length, earned = body.badges.filter(b => b.holders.length).length;
-      // The switch: whether players see badges on their profiles. Off, they're still worked out for this page.
-      const sw = `<div class="update-box badge-switch">
-        <p><b>Badges on players' profiles: ${body.public ? '<span class="sw-on">on</span>' : '<span class="sw-off">off</span>'}</b>${body.changed ? ` <span class="small muted">(changed ${esc(shortDate(body.changed.slice(0, 10)))})</span>` : ''}</p>
-        <p class="small muted">${body.public ? 'Players can see the badges they have earned on their profiles. Turning this off hides them again; nothing earned is lost.' : 'Only you can see badges for now, on this page. Turning this on shows every player the badges they have earned, straight away.'}</p>
-        <p><button type="button" class="btn${body.public ? ' ghost' : ''}" id="badge-switch">${body.public ? 'Hide badges from players' : 'Show badges to players'}</button></p>
-      </div>`;
-      out.innerHTML = sw + (body.secret ? `<p class="small muted">${earned} of ${total} badges earned by someone so far.</p>` : '<p class="empty">The secret badge rules aren\'t loaded on this server (BADGE_SECRET isn\'t set).</p>') +
-        Object.entries(TIER).map(([t, info]) => {
-          const list = body.badges.filter(b => b.tier === t);
-          return list.length ? `<h3 class="sub">${info.label}</h3><ul class="all-badges">${list.map(row).join('')}</ul>` : '';
-        }).join('') +
-        (body.fin.length ? `<h3 class="sub">Awarded by the Ladder Director</h3><ul class="all-badges">${body.fin.map(row).join('')}</ul>` : '');
-    };
-    document.addEventListener('click', async e => {
+  // All badges, the site admin's tab on the admin page: every badge, who has it, and the ones nobody has yet.
+  async function badgesBox(out, k) {
+    out.innerHTML = '<p class="empty">Loading…</p>';
+    const res = await fetch('/api/badges', { headers: { 'x-badges-key': k } });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) { out.innerHTML = `<p class="pf-error">${esc(body.error || 'Not available')}</p>`; return; }
+    const kinds = { once: 'once ever', held: 'held', limited: 'limited edition', manual: 'given by hand' };
+    const row = b => `<li class="ab-row${b.holders.length ? '' : ' nobody'}">${medal(b, 60)}<div>
+      <p class="ab-name">${esc(b.name)} <span class="muted small">${esc([b.series, kinds[b.kind]].filter(Boolean).join(' · '))}</span></p>
+      <p class="small">${esc(b.how || '')}</p>
+      <p class="small muted">${b.holders.length ? b.holders.map(h => `<a href="#/p/${esc(h.p)}">${esc(h.name)}</a> ${esc(shortDate(h.date))}`).join(', ') : 'Nobody yet'}</p></div></li>`;
+    const total = body.badges.length, earned = body.badges.filter(b => b.holders.length).length;
+    // The switch: whether players see badges on their profiles. Off, they're still worked out for this page.
+    const sw = `<div class="update-box badge-switch">
+      <p><b>Badges on players' profiles: ${body.public ? '<span class="sw-on">on</span>' : '<span class="sw-off">off</span>'}</b>${body.changed ? ` <span class="small muted">(changed ${esc(shortDate(body.changed.slice(0, 10)))})</span>` : ''}</p>
+      <p class="small muted">${body.public ? 'Players can see the badges they have earned on their profiles. Turning this off hides them again; nothing earned is lost.' : 'Only you can see badges for now, on this page. Turning this on shows every player the badges they have earned, straight away.'}</p>
+      <p><button type="button" class="btn${body.public ? ' ghost' : ''}" id="badge-switch">${body.public ? 'Hide badges from players' : 'Show badges to players'}</button></p>
+    </div>`;
+    out.innerHTML = sw + (body.secret ? `<p class="small muted">${earned} of ${total} badges earned by someone so far.</p>` : '<p class="empty">The secret badge rules aren\'t loaded on this server (BADGE_SECRET isn\'t set).</p>') +
+      Object.entries(TIER).map(([t, info]) => {
+        const list = body.badges.filter(b => b.tier === t);
+        return list.length ? `<h3 class="sub">${info.label}</h3><ul class="all-badges">${list.map(row).join('')}</ul>` : '';
+      }).join('') +
+      (body.fin.length ? `<h3 class="sub">Awarded by the Ladder Director</h3><ul class="all-badges">${body.fin.map(row).join('')}</ul>` : '');
+    out.onclick = async e => {
       if (e.target.id !== 'badge-switch') return;
-      const k = (() => { try { return sessionStorage.getItem('badges-key') || ''; } catch { return ''; } })();
       const turnOn = /Show/.test(e.target.textContent);
       if (turnOn && !confirm('Show badges to every player now? They will see the badges they have earned on their profiles straight away.')) return;
       e.target.disabled = true;
-      const res = await fetch('/api/badges/public', { method: 'POST', headers: { 'x-badges-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify({ on: turnOn }) });
-      if (!res.ok) { e.target.disabled = false; alert("That didn't work. Try again."); return; }
+      const r2 = await fetch('/api/badges/public', { method: 'POST', headers: { 'x-badges-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify({ on: turnOn }) });
+      if (!r2.ok) { e.target.disabled = false; alert("That didn't work. Try again."); return; }
       await load(true);
-      show(k);
-    });
-    $('#badge-keyform').addEventListener('submit', e => { e.preventDefault(); show($('#badge-key').value); });
-    if (key) show(key);
+      badgesBox(out, k);
+    };
   }
 
   // ---------- player profiles ----------
