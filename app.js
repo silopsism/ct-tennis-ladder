@@ -174,12 +174,12 @@
     // The 5-minute refresh mustn't wipe a profile form someone is filling in, nor the Approvals tab's WhatsApp buttons.
     if (!navigated && (r.page === 'me' || r.page === 'feedback' || (r.page === 'join' && !r.arg) || (r.page === 'admin' && r.arg === 'approvals')) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
-    const nav = ['rules', 'about', 'credits', 'guide', 'feedback'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', admin: '', checks: '', badges: '', traffic: '' }[r.page] ?? r.page;
+    const nav = ['rules', 'about', 'rankings', 'credits', 'guide', 'feedback'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', admin: '', checks: '', badges: '', traffic: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
     showNavItem();
     // Feedback says which page it came from (a player's own page without its private code).
     if (r.page === 'feedback' && navigated && lastRoute && !lastRoute.startsWith('feedback')) feedbackFrom = /^(me|my|admin|badges)\//.test(lastRoute) ? `#/${lastRoute.split('/')[0]}` : `#/${lastRoute.replace(/\/$/, '')}`;
-    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage };
+    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, rankings: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
@@ -203,7 +203,7 @@
   window.addEventListener('hashchange', () => render(true));
   // Each page opened is counted for the owner's Traffic page: which page (a player's private code never), and
   // whether it's a phone. No cookies. The Director's and owner's phones aren't counted (set when they unlock).
-  const COUNTED = ['ladder', 'fixtures', 'results', 'stats', 'guide', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me'];
+  const COUNTED = ['ladder', 'fixtures', 'results', 'stats', 'guide', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me', 'rankings'];
   function countVisit(r) {
     if (!COUNTED.includes(r.page) || store.get('ladder-staff')) return;
     const body = JSON.stringify({ page: r.page, arg: r.page === 'p' ? r.arg : '', phone: matchMedia('(max-width: 700px)').matches });
@@ -1323,7 +1323,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     if (short && r.arg2 !== 'full') { howPage(); return; }
     // Every page of the Guide says so above its heading, as a way back to it.
     const toGuide = '<a href="#/guide">Guide</a>';
-    const titles = { rules: short ? [toGuide, 'How it works, in full'] : [toGuide, 'Rules'], about: [toGuide, 'Mission'], join: r.arg === 'more' ? [toGuide, 'Who can join'] : [r.arg ? toGuide : 'Men\'s singles, all clubs', 'Join the ladder'], credits: [toGuide, 'Credits'] };
+    const titles = { rules: short ? [toGuide, 'How it works, in full'] : [toGuide, 'Rules'], about: [toGuide, 'Mission'], rankings: [toGuide, 'Behind the rankings'], join: r.arg === 'more' ? [toGuide, 'Who can join'] : [r.arg ? toGuide : 'Men\'s singles, all clubs', 'Join the ladder'], credits: [toGuide, 'Credits'] };
     let [kicker, title] = titles[r.page];
     const tools = ''; // How it works and Rules each have their own menu item now
     // About, Join and How it works come from the Director's tabs in the sheet when they're there.
@@ -1334,13 +1334,16 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const pg = window.Pages.fromSheet(key, own, D.settings);
       // Mission and Who can join keep the site's own titles (as on the Guide); the tab's first line, if it's a
       // title, becomes the page's first heading instead.
-      const fixed = key === 'about' || key === 'join';
-      const body = fixed && pg.title ? pg.body.replace(/^(<article[^>]*>)/, `$1\n<h3>${esc(pg.title)}</h3>`) : pg.body;
+      // Behind the rankings keeps the site's title too, and its tab's first line (the same words) isn't repeated.
+      const fixed = key === 'about' || key === 'join' || key === 'rankings';
+      const body = fixed && pg.title && key !== 'rankings' ? pg.body.replace(/^(<article[^>]*>)/, `$1\n<h3>${esc(pg.title)}</h3>`) : pg.body;
       main.innerHTML = panel({ kicker: toGuide, title: fixed ? title : esc(pg.title || title), tools, cls: 'paper', body });
       sectionise(main.querySelector('.prose'));
       if (r.page === 'rules' && !short) addAskBox();
       return;
     }
+    // Behind the rankings is only ever the Director's own words: without its tab there's nothing to show.
+    if (r.page === 'rankings') { main.innerHTML = panel({ kicker, title, cls: 'paper', body: '<p class="empty">Nothing here yet.</p>' }); return; }
     // The full rules: from the Director's doc when the server has read it, else the built-in copy.
     const doc = r.page === 'rules' && !short ? docRules() : null;
     if (doc === undefined) { main.innerHTML = panel({ kicker, title, tools, cls: 'paper', body: '<p class="empty">Loading the rules…</p>' }); return; }
@@ -1528,7 +1531,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
   };
   // Traffic: visitors a day for the last 30 days, the pages and profiles opened most, and which players open their
   // own page (their link). The site admin's tab on the admin page.
-  const PAGE_NAMES = { ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', rules: 'Rules', about: 'Mission', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
+  const PAGE_NAMES = { ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', rules: 'Rules', about: 'Mission', rankings: 'Behind the rankings', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
   async function trafficAdmin(box, k) {
     box.innerHTML = '<p class="empty">Loading…</p>';
     const res = await fetch('/api/traffic', { headers: { 'x-badges-key': k } });

@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-08', title: 'Your Behind The Rankings tab is on the site', link: ['#/rankings', 'Open Behind the rankings'],
+    text: 'The new Behind The Rankings tab in the sheet is now a page of its own, Behind the rankings, with a card for it on the Guide next to Mission. It shows your words as you write them in the tab, one paragraph per row with a blank row between, the same way as your About and Join tabs, and it updates when you change the tab.' },
   { date: '2026-12-08', title: 'A deciding match tiebreak now counts as a game',
     text: 'A 10-point match tiebreak in place of the deciding set now counts as one game to the player who won it, in a player’s Games total on his profile (so 6-4 3-6 [10-7] is 11 games to 9, not 10 to 9). The score itself still shows as played.' },
   { date: '2026-12-08', title: 'Ladder rows no longer light up while scrolling on a phone',

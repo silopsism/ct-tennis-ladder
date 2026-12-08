@@ -25,7 +25,7 @@ const TIME_ZONE = 'Africa/Johannesburg';
 const TABS = ['Players', 'Fixtures', 'Matches', 'Challenges', 'Freezes', 'Adjustments', 'Settings', 'Badges'];
 // The Director's own pages, written in the sheet as one paragraph per row (column A). Public text, so it's
 // sent to the site as is; pages.js turns it into headings, lists and links.
-const PAGE_TABS = { about: 'About', join: 'Join', how: 'How it Works' };
+const PAGE_TABS = { about: 'About', join: 'Join', how: 'How it Works', rankings: 'Behind The Rankings' };
 // For trying the site out locally: DATA_DIR reads the tabs from CSV files in another folder instead of
 // sample/ (e.g. an export of the real sheet), and TODAY pretends it's another day (e.g. 2026-12-03).
 const DATA_DIR = process.env.DATA_DIR || '';

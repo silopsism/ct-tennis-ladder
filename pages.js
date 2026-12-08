@@ -509,6 +509,12 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
         <span class="g-desc">Why a year-round singles ladder: more real matches between league seasons, across every club, for players at every level.</span>
         <span class="g-go">Read about the mission</span>
       </a>
+      <a class="g-card" href="#/rankings">
+        <span class="g-icon" aria-hidden="true">${ICONS.podium}</span>
+        <span class="g-title">Behind the rankings</span>
+        <span class="g-desc">Why the starting order is only a starting point, and how a few wins put you where you think you belong.</span>
+        <span class="g-go">Read why</span>
+      </a>
       <a class="g-card" href="#/join/more">
         <span class="g-icon" aria-hidden="true">${ICONS.racket}</span>
         <span class="g-title">Who can join</span>
@@ -521,6 +527,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
   const ICONS = {
     climb: '<svg viewBox="0 0 24 24"><path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 14.5V9.5m-2.2 2.2L12 9.5l2.2 2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     book: '<svg viewBox="0 0 24 24"><path d="M5 4.5h9.5a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8.5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    podium: '<svg viewBox="0 0 24 24"><path d="M3 20.5h18M4.5 20.5v-6h5v6M9.5 20.5V9.5h5v11M14.5 20.5v-8h5v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 3.5l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z" fill="currentColor"/></svg>',
     heart: '<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
     racket: '<svg viewBox="0 0 24 24"><ellipse cx="10" cy="9" rx="5.5" ry="6.5" transform="rotate(-35 10 9)" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M13.6 13.6L20 20" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><circle cx="18.5" cy="5.5" r="2" fill="currentColor"/></svg>',
     msg: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
