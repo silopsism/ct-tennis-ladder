@@ -251,6 +251,15 @@ test('"Flexible" or "any time" is free whenever the other player is', () => {
   const set = (a, b) => { view.players[me] = { ...view.players[me], profile: { times: a } }; view.players[them] = { ...view.players[them], profile: { times: b } }; };
   const why = () => L.suggest(view, me, { limit: 9 }).find(x => x.key === them).why;
   set('Weekday evenings', 'Flexible');
+  assert.ok(why().includes("He's flexible: any time you're free"), why().join('; '));
+  set('Flexible', 'Weekday evenings');
+  assert.ok(why().includes("You're flexible: any of his times suit you"), why().join('; '));
+  // "Any time" with a day is that day only, and a day and a time pair only when said together.
+  set('Weekdays after 5pm, Sunday any time', 'Weekday mornings');
+  assert.ok(!why().some(w => /free|flexible/.test(w)), why().join('; '));
+  set('Weekdays after 5pm, Sunday any time', 'Sunday mornings');
+  assert.ok(why().includes("You're both free weekend mornings"), why().join('; '));
+  set('Weekdays after 5pm, Sunday any time', 'Tuesday evenings');
   assert.ok(why().includes("You're both free weekday evenings"), why().join('; '));
   set('Any time', 'flexible');
   assert.ok(why().includes("You're both flexible"));

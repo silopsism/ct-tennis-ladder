@@ -926,25 +926,45 @@ function canChallenge(state, me, them) {
 function timeTags(text) {
   const s = ` ${String(text || '').toLowerCase()} `;
   const tags = new Set();
-  // "Flexible", "any time", "whenever": free at every time below (and "any", so two of them can say so).
-  if (/flexib|any ?time|any ?day|whenever|any day|all week/.test(s) && !/\b(not|in) ?flexib/.test(s)) ['any', 'weekday', 'weekend', 'morning', 'afternoon', 'evening'].forEach(t => tags.add(t));
+  // "Flexible", "any time", "whenever" on its own: free at every time below (and "any", so two of them can say so).
+  // With days ("Sunday any time", "Weekdays anytime"): any time of day, on the days it names.
+  const days = /week ?days?|week ?ends?|\b(mon|tue|wed|thu|fri|sat|sun)/.test(s);
+  const hours = /morn|early|afternoon|lunch|midday|evening|night|after work|after [4-8](?!\d)|\b[5-9] ?pm\b|during the day|daytime/.test(s);
+  if (/flexib|any ?time|any ?day|whenever|all week/.test(s) && !/\b(not|in) ?flexib/.test(s)) {
+    if (!days && !hours) ['any', 'weekday', 'weekend', 'morning', 'afternoon', 'evening'].forEach(t => tags.add(t));
+    else if (days) ['morning', 'afternoon', 'evening'].forEach(t => tags.add(t));
+  }
+  if (/during the day|daytime/.test(s)) { tags.add('morning'); tags.add('afternoon'); }
   if (/week ?days?|\b(mon|tue|wed|thu|fri)/.test(s)) tags.add('weekday');
   if (/week ?ends?|\b(sat|sun)/.test(s)) tags.add('weekend');
   if (/morn|early|before work/.test(s)) tags.add('morning');
   if (/afternoon|lunch|midday/.test(s)) tags.add('afternoon');
-  if (/evening|night|after work|after [4-8]\b/.test(s)) tags.add('evening');
+  if (/evening|night|after work|after [4-8](?!\d)|\b[5-9] ?pm\b/.test(s)) tags.add('evening'); // "after 5pm", "6pm"
   return tags;
 }
 const DAY_WORDS = { weekday: 'weekdays', weekend: 'weekends' };
 const TIME_WORDS = { morning: 'mornings', afternoon: 'afternoons', evening: 'evenings' };
+// A player's free times a part at a time ("Weekdays after 5pm, Sunday any time"): each part's days and times of
+// day, so a day and a time are only paired when he said them together. A part that names no day means any day;
+// one that names no time of day means any time.
+function freeSlots(text) {
+  return String(text || '').split(/[,;.\n]+/).map(part => {
+    const t = timeTags(part);
+    const days = Object.keys(DAY_WORDS).filter(x => t.has(x)), hours = Object.keys(TIME_WORDS).filter(x => t.has(x));
+    if (!days.length && !hours.length) return null;
+    return { days: days.length ? days : Object.keys(DAY_WORDS), hours: hours.length ? hours : Object.keys(TIME_WORDS) };
+  }).filter(Boolean);
+}
 function bothFree(a, b) {
-  const x = timeTags(a), y = timeTags(b);
-  if (x.has('any') && y.has('any')) return "You're both flexible";
-  const day = Object.keys(DAY_WORDS).find(t => x.has(t) && y.has(t));
-  const time = Object.keys(TIME_WORDS).find(t => x.has(t) && y.has(t));
-  if (day && time) return `You're both free ${day === 'weekday' ? 'weekday' : 'weekend'} ${TIME_WORDS[time]}`;
-  if (day) return `You're both free on ${DAY_WORDS[day]}`;
-  if (time) return `You're both free in the ${time === 'morning' ? 'mornings' : time === 'afternoon' ? 'afternoons' : 'evenings'}`;
+  const fa = timeTags(a).has('any'), fb = timeTags(b).has('any');
+  if (fa && fb) return "You're both flexible";
+  const sa = freeSlots(a), sb = freeSlots(b);
+  if (fb && sa.length) return "He's flexible: any time you're free";
+  if (fa && sb.length) return "You're flexible: any of his times suit you";
+  for (const x of sa) for (const y of sb) {
+    const day = x.days.find(d => y.days.includes(d)), time = x.hours.find(h => y.hours.includes(h));
+    if (day && time) return `You're both free ${day === 'weekday' ? 'weekday' : 'weekend'} ${TIME_WORDS[time]}`;
+  }
   return '';
 }
 
