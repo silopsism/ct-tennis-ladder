@@ -237,8 +237,24 @@ test('getting challenges on court: the word, from the days to the match and chal
   assert.strictEqual(r('fin').stalls, 0);
   assert.deepStrictEqual([r('steven').word, r('steven').pts], ['Hard to pin down', -3]);
   assert.match(r('seb').line, /cancelled before a date was set/);
-  assert.strictEqual(r('doug').word, 'Not enough yet');
+  assert.strictEqual(r('doug').word, 'Not rated yet'); // his own challenge never got a date
+  assert.deepStrictEqual([r('nobody').word, r('nobody').line], ['No challenges yet', 'hasn’t been in a ladder challenge yet']);
   assert.strictEqual(r('doug').pts, null);
   assert.deepStrictEqual([r('julien').word, r('julien').median], ['Takes his time', 9.5]);
-  assert.deepStrictEqual([r('noah').word, r('lev').word, r('y').word], ['Steady', 'Takes his time', 'Not enough yet']);
+  assert.deepStrictEqual([r('noah').word, r('lev').word, r('y').word], ['Steady', 'Takes his time', 'Not rated yet']);
+});
+
+test('"Flexible" or "any time" is free whenever the other player is', () => {
+  const m = L.build(tabs(), TODAY);
+  const view = L.publicView(m);
+  const me = view.ladder[7], them = view.ladder[6];
+  const set = (a, b) => { view.players[me] = { ...view.players[me], profile: { times: a } }; view.players[them] = { ...view.players[them], profile: { times: b } }; };
+  const why = () => L.suggest(view, me, { limit: 9 }).find(x => x.key === them).why;
+  set('Weekday evenings', 'Flexible');
+  assert.ok(why().includes("You're both free weekday evenings"), why().join('; '));
+  set('Any time', 'flexible');
+  assert.ok(why().includes("You're both flexible"));
+  set('', 'Flexible');
+  assert.ok(!why().some(w => /free|flexible/.test(w)));
+  assert.strictEqual(L.timeTags('Not flexible').size, 0);
 });

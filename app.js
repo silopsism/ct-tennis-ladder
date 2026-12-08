@@ -1051,7 +1051,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
     // How soon his challenges get on court: a chip under his name (taps through to the tile), and a wide tile
     // that opens to each challenge and the days it took.
-    const rpLine = rr.tone === 'n' ? '' : `<div class="reply-line"><button type="button" class="rp t-${rr.tone}" data-rp="${esc(k)}">${rr.word}</button><span>${esc(cap(rr.short))}</span></div>`;
+    const rpLine = !p.rank && !rr.list.length ? '' : `<div class="reply-line"><button type="button" class="rp t-${rr.tone}" data-rp="${esc(k)}">${rr.word}</button><span>${esc(cap(rr.short))}</span></div>`;
     const rpRow = x => {
       const what = x.stalled ? (x.status === 'cancelled' ? 'cancelled before a date' : `no date after ${plural(x.waited, 'day')}`)
         : `${['played', 'forfeit'].includes(x.status) ? 'played' : x.status === 'cancelled' ? 'cancelled, was booked for' : 'booked for'} ${shortDate(x.matchDate)} · ${plural(x.days, 'day')}`;
@@ -2774,7 +2774,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const parts = s.parts.map(p => `<div class="${p.pts < 0 ? 'neg' : ''}"><span>${esc(isoText(p.label))}</span><span>${sign(p.pts)}</span></div>`).join('');
       return `<li class="rec pickrow${s.opens ? ' lock' : ''}">${ring(s, id)}<span class="n"><em>#${o.rank}</em>${link(k)}${badge(o.club)}</span>
         <span class="s"><span class="gain">${gain}</span>${act}</span>
-        <span class="w">${s.reply.tone !== 'n' ? `<a class="rp sm t-${s.reply.tone}" href="#/p/${esc(k)}">${s.reply.word}</a>` : ''}${line ? `${esc(line.charAt(0).toUpperCase() + line.slice(1))} · ` : ''}<button type="button" class="pick-how" data-pl="why" aria-controls="${id}">How it’s scored</button></span>
+        <span class="w"><a class="rp sm t-${s.reply.tone}" href="#/p/${esc(k)}">${s.reply.word}</a>${line ? `${esc(line.charAt(0).toUpperCase() + line.slice(1))} · ` : ''}<button type="button" class="pick-how" data-pl="why" aria-controls="${id}">How it’s scored</button></span>
         <div class="pick-why" id="${id}" hidden>${parts || '<div><span>Nothing special either way</span><span>0.0</span></div>'}
           <div class="tot"><span>Pick score${s.capped ? ' (10 is the most)' : ''}</span><span>${s.pick.toFixed(1)}</span></div>
           <p>Out of 10: how good a pick this is for you right now. More will go into it as the ladder learns more.</p></div></li>`;

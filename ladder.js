@@ -926,6 +926,8 @@ function canChallenge(state, me, them) {
 function timeTags(text) {
   const s = ` ${String(text || '').toLowerCase()} `;
   const tags = new Set();
+  // "Flexible", "any time", "whenever": free at every time below (and "any", so two of them can say so).
+  if (/flexib|any ?time|any ?day|whenever|any day|all week/.test(s) && !/\b(not|in) ?flexib/.test(s)) ['any', 'weekday', 'weekend', 'morning', 'afternoon', 'evening'].forEach(t => tags.add(t));
   if (/week ?days?|\b(mon|tue|wed|thu|fri)/.test(s)) tags.add('weekday');
   if (/week ?ends?|\b(sat|sun)/.test(s)) tags.add('weekend');
   if (/morn|early|before work/.test(s)) tags.add('morning');
@@ -937,6 +939,7 @@ const DAY_WORDS = { weekday: 'weekdays', weekend: 'weekends' };
 const TIME_WORDS = { morning: 'mornings', afternoon: 'afternoons', evening: 'evenings' };
 function bothFree(a, b) {
   const x = timeTags(a), y = timeTags(b);
+  if (x.has('any') && y.has('any')) return "You're both flexible";
   const day = Object.keys(DAY_WORDS).find(t => x.has(t) && y.has(t));
   const time = Object.keys(TIME_WORDS).find(t => x.has(t) && y.has(t));
   if (day && time) return `You're both free ${day === 'weekday' ? 'weekday' : 'weekend'} ${TIME_WORDS[time]}`;
@@ -979,15 +982,18 @@ const PICK = { climb: 3, reply: 3, rusty: 1.5, free: 1.5, form: 0.5, fresh: 0.5,
 // him: he was keen enough to make them). A challenge cancelled after a date was set counts its days only.
 // The word, by the typical (median) days: Quick to play (4 or less), Steady (5–7), Takes his time (8+); Hit and
 // miss if some got on court but one to him stalled; Hard to pin down if one to him stalled and none got a date;
-// Not enough yet with nothing to go on. pts: his part of the pick score, out of PICK.reply.
+// with nothing to go on, No challenges yet (none at all) or Not rated yet (none with a date so far).
+// pts: his part of the pick score, out of PICK.reply.
 const REPLY = { quick: 4, steady: 7, stall: 7 };
 const REPLY_WORDS = {
-  q: ['Quick to play', 1], s: ['Steady', 0.5], t: ['Takes his time', 0], m: ['Hit and miss', -1 / 3], h: ['Hard to pin down', -1], n: ['Not enough yet', null],
+  q: ['Quick to play', 1], s: ['Steady', 0.5], t: ['Takes his time', 0], m: ['Hit and miss', -1 / 3], h: ['Hard to pin down', -1], n: ['No challenges yet', null],
 };
 function replyRating(state, k) {
   const today = state.today, from = addDays(today, -365), list = [];
+  let involved = 0;
   for (const f of state.fixtures || []) {
     if ((f.challenger !== k && f.defender !== k) || !f.issued || f.issued < from || f.issued > today) continue;
+    involved++;
     const role = f.challenger === k ? 'challenger' : 'defender';
     const e = { id: f.id, other: role === 'challenger' ? f.defender : f.challenger, role, issued: f.issued, status: f.status };
     if (f.matchDate) { list.push({ ...e, matchDate: f.matchDate, days: Math.max(0, daysBetween(f.issued, f.matchDate)) }); continue; }
@@ -1005,10 +1011,11 @@ function replyRating(state, k) {
   const stalled = stalls.length === 1
     ? (stalls[0].status === 'cancelled' ? 'a challenge to him was cancelled before a date was set' : `a challenge to him has gone ${stalls[0].waited} days without a date`)
     : `${stalls.length} challenges to him went a week or more without a date`;
-  const line = tone === 'h' ? stalled : tone === 'm' ? `${about} once booked, but ${stalled}` : tone === 'n' ? '' : about;
+  const line = tone === 'h' ? stalled : tone === 'm' ? `${about} once booked, but ${stalled}`
+    : tone === 'n' ? (involved ? 'none of his challenges has a match date yet' : 'hasn’t been in a ladder challenge yet') : about;
   // short: for the chip's line and the pick score ("on court in about 4 days, but a challenge to him stalled").
   const short = tone === 'm' ? `${about}, but ${stalls.length === 1 ? 'a challenge' : `${stalls.length} challenges`} to him stalled` : line;
-  const [word, share] = REPLY_WORDS[tone];
+  const [word, share] = tone === 'n' && involved ? ['Not rated yet', null] : REPLY_WORDS[tone];
   return { word, tone, line, short, about, stalled: tone === 'm' || tone === 'h' ? stalled : '', median, booked: n, stalls: stalls.length, list, pts: share == null ? null : Math.round(share * PICK.reply * 10) / 10 };
 }
 

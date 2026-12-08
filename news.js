@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-08', title: 'Every player now has a challenges chip, and “Flexible” counts as free any time',
+    text: 'Players who haven’t been in a challenge yet used to show no chip on profiles and challenge lists, which looked like something was missing. They now show a quiet dashed grey chip: No challenges yet (none at all), or Not rated yet (challenges, but none with a match date so far). It doesn’t change their pick score. And a player whose Ladder availability says Flexible, Any time or Whenever now counts as free whenever the other player is, so the pick score’s “both free” part works for him (two flexible players show “You’re both flexible”).' },
   { date: '2026-12-08', title: 'A challenge to someone who hasn’t opened his link asks the challenger to message you',
     text: 'The site now knows who has opened his personal link (from today on, and from what players did before: visits, challenges and profiles sent in). On a player’s challenge list, someone who hasn’t opened his yet says so: he can still be challenged, and the challenge goes on his page and on the Fixtures tab as usual (Notes say he hadn’t opened his ladder page yet). After sending it, the challenger is told he may not see it and gets two WhatsApp buttons: one to the other player (the challenge and times, and to open the personal link you sent him, or ask you for it), and one to you, asking you to send that player his link. Once he opens it, the warning goes.' },
   { date: '2026-12-08', title: 'Profiles show how quickly a player gets challenges on court',
