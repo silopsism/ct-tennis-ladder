@@ -57,11 +57,11 @@ test('a Fixtures row: open challenge, then its result in the same row; outside m
   assert.deepStrictEqual(v.ladder.map(k => v.players[k].name.split(' ')[0]), ['Ann', 'Cal', 'Ben']);
   // Its Status still says Confirmed: the Checks tab asks for Played. Once it says Played, or for an outside
   // match with no Status, there's nothing to ask.
-  assert.ok(m.warnings.some(w => /P3 v P2 has a winner but its Status still says Confirmed: change it to Played/.test(w.text) && w.where === 'Fixtures row 2'));
-  assert.strictEqual(m.warnings.filter(w => /has a winner but its Status/.test(w.text)).length, 1);
+  assert.ok(m.warnings.some(w => w.who === 'P3 v P2' && w.text === 'Has a winner, but its Status still says Confirmed.' && w.fix === 'Change the Status to Played.' && w.where === 'Fixtures row 2'));
+  assert.strictEqual(m.warnings.filter(w => /Has a winner, but its Status/.test(w.text)).length, 1);
   const done = played.slice(); done[4] = 'Played';
   m = L.build({ Players, Settings, Fixtures: [H, done, league] }, '2026-11-15');
-  assert.ok(!m.warnings.some(w => /has a winner but its Status/.test(w.text)));
+  assert.ok(!m.warnings.some(w => /Has a winner, but its Status/.test(w.text)));
   // A challenge row with no OpenedDate (and no result yet) is flagged with its Fixtures row.
   const noDate = open.slice(); noDate[1] = '';
   m = L.build({ Players, Settings, Fixtures: [H, noDate] }, '2026-11-13');
@@ -176,9 +176,9 @@ test('the weekly limits: one challenge made and one received a week, by the day 
   assert.ok(can(v, 'Fnn', 'Bnn').ok, 'the limit is a Settings row');
   // The sheet decides what stands: a fifth being arranged, or two made in one week, is flagged for the Director.
   ({ m } = build([...asks, ['5', '2026-11-22', 'P7', 'P6', 'Requested', '', '', ''], ['6', '2026-11-22', 'P6', 'P5', 'Requested', '', '', '']]));
-  assert.ok(m.warnings.some(w => /^Fnn.* has 5 challenges being arranged, over the limit of 4/.test(w.text) && w.where === 'Fixtures row 7'), JSON.stringify(m.warnings));
+  assert.ok(m.warnings.some(w => /^Fnn/.test(w.who) && w.text === '5 challenges being arranged. The limit is 4.' && w.where === 'Fixtures row 7'), JSON.stringify(m.warnings));
   ({ m } = build([['1', '2026-11-21', 'P5', 'P4', 'Confirmed', '2026-11-24', '', ''], ['2', '2026-11-22', 'P5', 'P3', 'Confirmed', '2026-11-28', '', '']]));
-  assert.ok(m.warnings.some(w => /^Enn.* has two challenges he made in the week of 2026-11-23 \(one a week\): 1 and 2/.test(w.text) && w.where === 'Fixtures row 3'), JSON.stringify(m.warnings));
+  assert.ok(m.warnings.some(w => /^Enn/.test(w.who) && w.text === 'Two challenges made in the week of 23 Nov (1 and 2). The limit is one.' && w.where === 'Fixtures row 3'), JSON.stringify(m.warnings));
   assert.ok(!m.warnings.some(w => /received in the week/.test(w.text)));
 });
 

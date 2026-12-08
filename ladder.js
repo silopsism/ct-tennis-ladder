@@ -265,11 +265,18 @@ function division(birthYear, year) {
   return 'Open';
 }
 
+// A short date for the Director's checks: 2026-12-07 → 7 Dec.
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dm = iso => /^\d{4}-\d\d-\d\d$/.test(iso || '') ? `${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]}` : String(iso || '');
+
 // ---------- the build ----------
 
 function build(tabs, today, opts = {}) {
   const warnings = [];
-  const warn = (date, text, where) => warnings.push({ date: date || '', text, where: where || '' });
+  // A check for the Director's Checks tab: who it's about (a player, a pair, or a part of the sheet), what's wrong
+  // in a sentence, and what to do about it (fix), with the sheet row it's on (where).
+  const warn = (date, text, where, x = {}) => warnings.push({ date: date || '', text, where: where || '', ...x });
+  const ALLOW = 'or clear this if you allowed it.';
 
   // Settings
   const settings = { ...DEFAULTS };
@@ -289,7 +296,7 @@ function build(tabs, today, opts = {}) {
     const first = r.firstname, last = r.lastname || r.surname || '';
     if (!first) continue;
     const id = r.id || `${first} ${last}`.trim();
-    if (players.has(id)) { warn('', `Two players share the ID "${id}"`, `Players row ${r._row}`); continue; }
+    if (players.has(id)) { warn('', 'Two players have this ID.', `Players row ${r._row}`, { who: `ID “${id}”`, fix: 'Give each player their own ID.' }); continue; }
     const p = {
       id, first, last,
       displayOverride: r.displayname || '',
@@ -307,6 +314,7 @@ function build(tabs, today, opts = {}) {
     lookup.set(id.toLowerCase(), id);
     lookup.set(`${first} ${last}`.toLowerCase().replace(/\s+/g, ' '), id);
   }
+  const full = id => { const p = players.get(id); return p ? `${p.first} ${p.last}`.trim() : String(id || ''); };
   const names = displayNames([...players.values()]);
   for (const p of players.values()) {
     p.name = names.get(p.id);
@@ -317,7 +325,7 @@ function build(tabs, today, opts = {}) {
     const s = clean(ref);
     if (!s) return null;
     const id = lookup.get(s.toLowerCase().replace(/\s+/g, ' '));
-    if (!id) warn(date, `Unknown player "${s}"`, where);
+    if (!id) warn(date, `Unknown player “${s}”: that name isn’t on the Players tab.`, where, { who: s, fix: 'Check the spelling, or add them to the Players tab.' });
     return id || null;
   };
 
@@ -335,10 +343,10 @@ function build(tabs, today, opts = {}) {
     if (f.reason === 'festive') {
       f.from = f.from || settings.festiveFrom;
       f.to = f.to || settings.festiveTo;
-      if (f.from < settings.festiveFrom || f.to > settings.festiveTo) warn(f.from, `${players.get(id).name}'s festive freeze runs outside the festive break (${settings.festiveFrom} to ${settings.festiveTo})`, `Freezes row ${r._row}`);
+      if (f.from < settings.festiveFrom || f.to > settings.festiveTo) warn(f.from, `Festive freeze runs outside the festive break (${dm(settings.festiveFrom)} to ${dm(settings.festiveTo)}).`, `Freezes row ${r._row}`, { who: full(id), fix: `Fit it inside the break, ${ALLOW}` });
     }
-    if (!f.from) { warn('', `Freeze for ${players.get(id).name} has no From date`, `Freezes row ${r._row}`); continue; }
-    if (f.to && f.to < f.from) warn(f.from, `Freeze for ${players.get(id).name} ends before it starts`, `Freezes row ${r._row}`);
+    if (!f.from) { warn('', 'Freeze has no From date.', `Freezes row ${r._row}`, { who: full(id), fix: 'Add the day it starts.' }); continue; }
+    if (f.to && f.to < f.from) warn(f.from, 'Freeze ends before it starts.', `Freezes row ${r._row}`, { who: full(id), fix: 'Check its From and To dates.' });
     freezes.push(f);
   }
   // Off-ladder rows aren't freezes on the ladder: the player is taken off it instead (see 'off' below).
@@ -348,14 +356,14 @@ function build(tabs, today, opts = {}) {
   // Holiday allowance: 14 days, once every 6 months (the festive break doesn't count).
   const holidays = freezes.filter(f => f.approved && f.reason === 'holiday').sort((a, b) => a.from.localeCompare(b.from));
   holidays.forEach((f, i) => {
-    const name = players.get(f.id).name;
+    const name = full(f.id);
     const end = f.to || today;
-    if (daysBetween(f.from, end) + 1 > settings.holidayMaxDays) warn(f.from, `${name}'s holiday freeze is ${daysBetween(f.from, end) + 1} days (allowance ${settings.holidayMaxDays})`, `Freezes row ${f.row}`);
+    if (daysBetween(f.from, end) + 1 > settings.holidayMaxDays) warn(f.from, `Holiday freeze of ${daysBetween(f.from, end) + 1} days. The allowance is ${settings.holidayMaxDays}.`, `Freezes row ${f.row}`, { who: name, fix: `Shorten it, ${ALLOW}` });
     const prev = holidays.slice(0, i).filter(h => h.id === f.id).pop();
     if (prev) {
       const back = new Date(Date.parse(f.from + 'T00:00:00Z'));
       back.setUTCMonth(back.getUTCMonth() - settings.holidayEveryMonths);
-      if (prev.from > back.toISOString().slice(0, 10)) warn(f.from, `${name} already had a holiday freeze from ${prev.from} (one every ${settings.holidayEveryMonths} months)`, `Freezes row ${f.row}`);
+      if (prev.from > back.toISOString().slice(0, 10)) warn(f.from, `Second holiday freeze within ${settings.holidayEveryMonths} months (the last one started ${dm(prev.from)}).`, `Freezes row ${f.row}`, { who: name, fix: `Remove one, ${ALLOW}` });
     }
   });
 
@@ -363,7 +371,7 @@ function build(tabs, today, opts = {}) {
   // shapes here, so the rules below read them as before. Without a Fixtures tab, the old two are read.
   const fx = splitFixtures(tabs.Fixtures);
   const CT = fx ? 'Fixtures' : 'Challenges', MT = fx ? 'Fixtures' : 'Matches';
-  for (const r of fx ? fx.stale : []) warn(parseDate(r.date), `${r.p1} v ${r.p2} has a winner but its Status still says ${r.status}: change it to Played`, `Fixtures row ${r.row}`);
+  for (const r of fx ? fx.stale : []) warn(parseDate(r.date), `Has a winner, but its Status still says ${r.status}.`, `Fixtures row ${r.row}`, { who: `${r.p1} v ${r.p2}`, fix: 'Change the Status to Played.' });
 
   // Challenges (fixtures)
   const challenges = [];
@@ -378,7 +386,7 @@ function build(tabs, today, opts = {}) {
       rainDate: parseDate(r.raindate), format: r.format || '', row: r._row,
     };
     if (!c.challenger || !c.defender) continue;
-    if (!issued) { warn('', `Challenge ${c.id} has no OpenedDate`, where); continue; }
+    if (!issued) { warn('', 'Challenge has no OpenedDate.', where, { who: `${clean(r.challenger)} v ${clean(r.defender)}`, fix: 'Add the day it was made.' }); continue; }
     if (c.status === 'played' || c.status === 'done' || c.status === 'complete') c.status = 'played';
     if (/cancel|void|drop/.test(c.status)) c.status = 'cancelled';
     if (/forfeit|walk/.test(c.status)) c.status = 'forfeit';
@@ -402,11 +410,11 @@ function build(tabs, today, opts = {}) {
   for (const r of fx ? fx.matches : table(tabs.Matches, 'winner')) {
     const where = `${MT} row ${r._row}`;
     const date = parseDate(r.date);
-    if (!date) { warn('', 'Match has no date', where); continue; }
+    if (!date) { warn('', 'Match has no date.', where, { who: `${clean(r.player1)} v ${clean(r.player2)}`, fix: 'Add its Match Date.' }); continue; }
     const a = resolve(r.player1, where, date), b = resolve(r.player2, where, date), w = r.noResult ? a : resolve(r.winner, where, date);
     if (!a || !b || !w) continue;
-    if (a === b) { warn(date, 'A player is down as playing themself', where); continue; }
-    if (w !== a && w !== b) { warn(date, `Winner ${players.get(w).name} isn't one of the two players`, where); continue; }
+    if (a === b) { warn(date, 'Has the same player on both sides.', where, { who: full(a), fix: 'Fix one of the names.' }); continue; }
+    if (w !== a && w !== b) { warn(date, `The Winner, ${full(w)}, isn’t one of the two players.`, where, { who: `${full(a)} v ${full(b)}`, fix: 'Fix the Winner.' }); continue; }
     const type = r.noResult ? 'incomplete' : matchType(r.type);
     if (type === 'test') continue;
     const m = {
@@ -416,8 +424,8 @@ function build(tabs, today, opts = {}) {
     };
     // No result: no winner. w and l are just its two sides, the one whose games the score lists first on top.
     if (r.noResult) { m.drawn = true; if (m.score && m.score.flipped) [m.w, m.l] = [m.l, m.w]; }
-    if (r.challenge && !m.challenge) warn(date, `Match refers to challenge "${r.challenge}", which isn't in the Challenges tab`, where);
-    if (type !== 'forfeit' && type !== 'incomplete' && m.counts && !m.score) warn(date, 'Counted match has no readable score', where);
+    if (r.challenge && !m.challenge) warn(date, `Refers to challenge “${r.challenge}”, which isn’t in the Challenges tab.`, where, { who: `${full(a)} v ${full(b)}`, fix: 'Fix the challenge ID.' });
+    if (type !== 'forfeit' && type !== 'incomplete' && m.counts && !m.score) warn(date, 'Counts for the ladder, but its score can’t be read.', where, { who: `${full(a)} v ${full(b)}`, fix: 'Type the score in sets, like 6-4 3-6 10-7.' });
     matches.push(m);
   }
 
@@ -456,8 +464,8 @@ function build(tabs, today, opts = {}) {
     const launch = settings.launchDate || '';
     const seen = launch && today > launch && opts.firstSeen ? opts.firstSeen(p.id, active, launch) : '';
     p.joined = seen ? [seen, active].filter(Boolean).sort()[0] : launch;
-    if (!p.joined) warn('', `${p.first} ${p.last} has no Joined date`, `Players row ${p.row}`);
-    else if (seen && seen !== launch) warn('', `${p.first} ${p.last} has no Joined date: counted as joining on ${p.joined}. Fill it in to be sure.`, `Players row ${p.row}`);
+    if (!p.joined) warn('', 'Has no Joined date.', `Players row ${p.row}`, { who: full(p.id), fix: 'Fill it in on the Players tab.' });
+    else if (seen && seen !== launch) warn('', `Has no Joined date, so counts as joining on ${dm(p.joined)}.`, `Players row ${p.row}`, { who: full(p.id), fix: 'Fill it in to be sure.' });
   }
   // Someone's Joined date and Entry Position as they were before an edit (opts.placed, from placementChanges):
   // to see what the ladder would be without the edit.
@@ -479,15 +487,17 @@ function build(tabs, today, opts = {}) {
   for (const list of byDay.values()) {
     if (list.length < 2) continue;
     const who = list.map(p => `${p.first} ${p.last}`), { joined, entry } = list[0];
-    warn(joined, `${who.slice(0, -1).join(', ')} and ${who.at(-1)} all have Entry Position ${entry} for ${joined}: only one can go in there. Give each their own.`,
-      `Players rows ${list.map(p => p.row).join(', ')}`);
+    warn(joined, `${who.slice(0, -1).join(', ')} and ${who.at(-1)} all have it, joining ${dm(joined)}. Only one can.`,
+      `Players rows ${list.map(p => p.row).join(', ')}`, { who: `Entry Position ${entry}`, fix: 'Give each their own.' });
   }
   const launchDay = settings.launchDate || '';
   const starting = new Set([...players.values()].filter(p => p.joined === launchDay && p.entry).map(p => p.entry));
   const missed = [];
   for (let i = 1; i <= Math.max(0, ...starting); i++) if (!starting.has(i)) missed.push(i);
   if (launchDay && missed.length) {
-    warn(launchDay, `The starting order skips Entry Position ${missed.length > 6 ? `${missed.slice(0, 6).join(', ')} and ${missed.length - 6} more` : missed.join(', ')}. The founders' positions should run 1, 2, 3… with none missed: has one been changed?`, 'Players tab');
+    const gap = missed.length > 6 ? `${missed.slice(0, 6).join(', ')} and ${missed.length - 6} more` : missed.length > 1 ? `${missed.slice(0, -1).join(', ')} or ${missed.at(-1)}` : missed[0];
+    warn(launchDay, `Nobody has Entry Position ${gap}, so the founders’ starting places skip ${missed.length > 1 ? 'numbers' : 'a number'}.`, 'Players tab',
+      { who: 'Starting order', fix: missed.length > 1 ? 'Fill the gaps, or move everyone below up.' : `Give someone ${missed[0]}, or move everyone below up one.` });
   }
 
   // ---------- replay ----------
@@ -520,7 +530,7 @@ function build(tabs, today, opts = {}) {
   }
   for (const c of challenges) events.push({ date: c.issued, order: 4, sub: c.row, kind: 'issue', c }); // after that day's results
   for (const m of matches) events.push({ date: m.date, order: 3, sub: m.row, kind: 'match', m });
-  for (const e of events) if (e.kind === 'match' && e.date > today) warn(e.date, 'Match is dated in the future, so it is left out for now', `${MT} row ${e.m.row}`);
+  for (const e of events) if (e.kind === 'match' && e.date > today) warn(e.date, `Dated ${dm(e.date)}, in the future, so it’s left out for now.`, `${MT} row ${e.m.row}`, { who: `${full(e.m.w)} v ${full(e.m.l)}`, fix: 'Check the date.' });
   events.sort((x, y) => x.date.localeCompare(y.date) || x.order - y.order || x.sub - y.sub);
   events.splice(0, events.length, ...events.filter(e => e.date <= today)); // later rows wait until their day
 
@@ -601,13 +611,13 @@ function build(tabs, today, opts = {}) {
       // same thing, with everyone in between sliding one place.
       const last = new Map();
       for (const a of e.list) {
-        if (last.has(a.id)) warn(d, `${nm(a.id)} is moved twice on ${d}: Adjustments row ${a.row} is used`, `Adjustments row ${last.get(a.id).row}`);
+        if (last.has(a.id)) warn(d, `Moved twice on ${dm(d)}. Only Adjustments row ${a.row} is used.`, `Adjustments row ${last.get(a.id).row}`, { who: full(a.id), fix: 'Delete the row that isn’t meant.' });
         last.set(a.id, a);
       }
       const list = [...last.values()].sort((x, y) => (x.spots || 1e6) - (y.spots || 1e6) || x.row - y.row);
       list.forEach((a, i) => {
         const twin = list[i - 1];
-        if (twin && a.spots && twin.spots === a.spots) warn(d, `${nm(twin.id)} and ${nm(a.id)} are both moved to #${a.spots}`, `Adjustments row ${a.row}`);
+        if (twin && a.spots && twin.spots === a.spots) warn(d, `Both moved to #${a.spots} on ${dm(d)}.`, `Adjustments row ${a.row}`, { who: `${full(twin.id)} and ${full(a.id)}`, fix: 'Change one of them.' });
       });
       // Before Placements From (the December head start) a move is a quiet correction of where he went in: no
       // movement line, and his rank history starts again from the new place (so "started", "best" and the
@@ -640,22 +650,23 @@ function build(tabs, today, opts = {}) {
       const cr = rankOf(c.challenger), dr = rankOf(c.defender);
       if (!cr || !dr) {
         const off = [c.challenger, c.defender].find(id => offAt.has(id));
-        warn(d, off ? `${nm(c.challenger)} v ${nm(c.defender)}: ${nm(off)} is off the ladder` : `${nm(c.challenger)} v ${nm(c.defender)}: one of them isn't on the ladder yet`, where);
+        warn(d, off ? `${full(off)} is off the ladder.` : 'One of them isn’t on the ladder yet.', where, { who: `${full(c.challenger)} v ${full(c.defender)}`, fix: `Cancel the challenge, ${ALLOW}` });
         continue;
       }
       if (c.status === 'cancelled') continue;
       const isPlacement = !placementUsed.has(c.challenger) && needsPlacement(c.challenger);
-      if (dr >= cr) warn(d, `${nm(c.challenger)} (#${cr}) challenged ${nm(c.defender)} (#${dr}), who isn't above them`, where);
-      else if (isPlacement) { if (dr < 2) warn(d, `${nm(c.challenger)}'s placement match is against #1 (capped at #2)`, where); }
-      else if (dr === 1 && cr !== 2) warn(d, `${nm(c.challenger)} (#${cr}) challenged #1: only #2 can, in a Title Match`, where);
-      else if (dr === 1 && (titleRun.get(c.challenger) || 0) < 3) warn(d, `${nm(c.challenger)} challenged #1 with ${titleRun.get(c.challenger) || 0} wins in a row (a Title Shot needs 3)`, where);
-      else if (!inRange(cr, dr, d)) warn(d, `${nm(c.challenger)} (#${cr}) challenged ${nm(c.defender)} (#${dr}): more than ${settings.challengeRange} spots up`, where);
+      const cx = { who: full(c.challenger), fix: `Cancel the challenge, ${ALLOW}` };
+      if (dr >= cr) warn(d, `Challenged ${full(c.defender)} (#${dr}), who isn’t above him (#${cr}).`, where, cx);
+      else if (isPlacement) { if (dr < 2) warn(d, 'Placement match against #1. Placements are capped at #2.', where, cx); }
+      else if (dr === 1 && cr !== 2) warn(d, `Challenged #1 from #${cr}. Only #2 can, in a Title Match.`, where, cx);
+      else if (dr === 1 && (titleRun.get(c.challenger) || 0) < 3) warn(d, `Challenged #1 with ${titleRun.get(c.challenger) || 0} wins in a row. A Title Shot needs 3.`, where, cx);
+      else if (!inRange(cr, dr, d)) warn(d, `Challenged ${full(c.defender)} (#${dr}) from #${cr}: more than ${settings.challengeRange} spots up.`, where, cx);
       const fz = frozenOn(c.defender, d);
-      if (fz) warn(d, `${nm(c.defender)} was frozen (${FREEZES[fz.reason].label}) when challenged`, where);
+      if (fz) warn(d, `Challenged by ${full(c.challenger)} while frozen (${FREEZES[fz.reason].label}).`, where, { ...cx, who: full(c.defender) });
       const fc = frozenOn(c.challenger, d);
-      if (fc && !FREEZES[fc.reason].canIssue) warn(d, `${nm(c.challenger)} was frozen (${FREEZES[fc.reason].label}) when they challenged`, where);
+      if (fc && !FREEZES[fc.reason].canIssue) warn(d, `Challenged ${full(c.defender)} while frozen (${FREEZES[fc.reason].label}).`, where, cx);
       const lm = lastMet.get(pair(c.challenger, c.defender));
-      if (lm && daysBetween(lm, d) < settings.rematchCooldownDays) warn(d, `${nm(c.challenger)} v ${nm(c.defender)} again within ${settings.rematchCooldownDays / 7} weeks`, where);
+      if (lm && daysBetween(lm, d) < settings.rematchCooldownDays) warn(d, `Challenge again within ${settings.rematchCooldownDays / 7} weeks of their last match (${dm(lm)}).`, where, { ...cx, who: `${full(c.challenger)} v ${full(c.defender)}` });
       // A challenge that ended with no result doesn't start the rematch wait: they can play it again when they like.
       if (!c.noResult) lastMet.set(pair(c.challenger, c.defender), d);
       c.cRank = cr; c.dRank = dr; c.placement = !!isPlacement;
@@ -664,19 +675,19 @@ function build(tabs, today, opts = {}) {
       const wr = rankOf(m.w), lr = rankOf(m.l);
       m.wRank = wr; m.lRank = lr;
       if (!m.counts) continue;
-      if (!wr || !lr) { warn(d, `${nm(m.w)} v ${nm(m.l)} counts for the ladder, but one of them isn't on it`, where); m.counts = false; continue; }
+      if (!wr || !lr) { warn(d, 'Counts for the ladder, but one of them isn’t on it.', where, { who: `${full(m.w)} v ${full(m.l)}`, fix: 'Check both are on the Players tab and the ladder.' }); m.counts = false; continue; }
       for (const id of [m.w, m.l]) {
         const f = frozenOn(id, d);
-        if (f && FREEZES[f.reason].decays && m.type !== 'forfeit') warn(d, `${nm(id)} played while frozen for ${FREEZES[f.reason].label.toLowerCase()}`, where);
+        if (f && FREEZES[f.reason].decays && m.type !== 'forfeit') warn(d, `Played ${full(id === m.w ? m.l : m.w)} while frozen for ${FREEZES[f.reason].label.toLowerCase()}.`, where, { who: full(id), fix: `End the freeze before that day, ${ALLOW}` });
         const p = players.get(id);
-        if (!p.member && !MATCH_TYPES[m.type].external && (!p.passUntil || p.passUntil < d)) warn(d, `${p.name} isn't a Claremont member and has no visitor pass for ${d}`, where);
+        if (!p.member && !MATCH_TYPES[m.type].external && (!p.passUntil || p.passUntil < d)) warn(d, `Isn’t a Claremont member and had no visitor pass on ${dm(d)}.`, where, { who: full(id), fix: `Add a Visitor Pass Until date, ${ALLOW}` });
       }
       const lower = wr > lr ? m.w : m.l, higher = wr > lr ? m.l : m.w;
       const newcomer = needsPlacement(lower) && !placementUsed.has(lower);
       if (m.type === 'challenge' && !m.challenge && !newcomer) {
         const lm = lastMet.get(pair(m.w, m.l));
-        if (lm && lm !== d && daysBetween(lm, d) < settings.rematchCooldownDays) warn(d, `${nm(m.w)} v ${nm(m.l)} again within ${settings.rematchCooldownDays / 7} weeks`, where);
-        if (!inRange(rankOf(lower), rankOf(higher), d)) warn(d, `${nm(lower)} (#${rankOf(lower)}) v ${nm(higher)} (#${rankOf(higher)}) is more than ${settings.challengeRange} spots apart`, where);
+        if (lm && lm !== d && daysBetween(lm, d) < settings.rematchCooldownDays) warn(d, `Played again within ${settings.rematchCooldownDays / 7} weeks of their last match (${dm(lm)}).`, where, { who: `${full(m.w)} v ${full(m.l)}`, fix: `Clear this if you allowed it.` });
+        if (!inRange(rankOf(lower), rankOf(higher), d)) warn(d, `#${rankOf(lower)} v #${rankOf(higher)}: more than ${settings.challengeRange} spots apart.`, where, { who: `${full(lower)} v ${full(higher)}`, fix: `Clear this if you allowed it.` });
       }
       if (['challenge', 'placement', 'forfeit'].includes(m.type)) placementUsed.add(lower); // a newcomer's first challenge is their placement
       lastMet.set(pair(m.w, m.l), d);
@@ -724,12 +735,13 @@ function build(tabs, today, opts = {}) {
       const cur = pending[id] && open.find(x => x.id === pending[id]);
       if (!cur || when(c) < when(cur)) pending[id] = c.id;
     }
-    if (c.deadline < today) warn(c.deadline, `${nm(c.challenger)} v ${nm(c.defender)} is past its ${c.status === 'rain' ? 'rain' : settings.matchWindowDays + '-day'} window (${c.deadline})`, `${CT} row ${c.row}`);
+    if (c.deadline < today) warn(c.deadline, `Past its ${c.status === 'rain' ? 'rain-out' : settings.matchWindowDays + '-day'} window, which ended ${dm(c.deadline)}.`, `${CT} row ${c.row}`, { who: `${full(c.challenger)} v ${full(c.defender)}`, fix: 'Enter the result, cancel it, or clear this if you allowed it.' });
   }
   for (const f of freezes.filter(f => !f.approved && (!f.to || f.to >= today))) {
     warn(f.from, FREEZES[f.reason].off
-      ? `${nm(f.id)} is down to come off the ladder from ${f.from}, but the row isn't ticked Approved`
-      : `${nm(f.id)} asked for a ${FREEZES[f.reason].label.toLowerCase()} freeze from ${f.from}${f.to ? ` to ${f.to}` : ''}: not approved yet`, `Freezes row ${f.row}`);
+      ? `Down to come off the ladder from ${dm(f.from)}, but the row isn’t ticked Approved.`
+      : `Asked for a ${FREEZES[f.reason].label.toLowerCase()} freeze from ${dm(f.from)}${f.to ? ` to ${dm(f.to)}` : ''}. Not approved yet.`, `Freezes row ${f.row}`,
+      { who: full(f.id), fix: 'Tick Approved, or delete the row.' });
   }
   // The weekly limits (rules): one challenge made and one received a week, by the day it's played. From this week
   // on, a second in the same week is flagged (the sheet decides what stands), and so is a player with more
@@ -739,7 +751,7 @@ function build(tabs, today, opts = {}) {
     if (!holdsWeek(c) || weekOf(c.matchDate) < thisWeek) continue;
     for (const [id, side] of [[c.challenger, 'made'], [c.defender, 'received']]) {
       const k = `${id}|${side}|${weekOf(c.matchDate)}`;
-      if (held.has(k)) warn(c.matchDate, `${nm(id)} has two challenges he ${side} in the week of ${weekOf(c.matchDate)} (one a week): ${held.get(k).id} and ${c.id}`, `${CT} row ${c.row}`);
+      if (held.has(k)) warn(c.matchDate, `Two challenges ${side} in the week of ${dm(weekOf(c.matchDate))} (${held.get(k).id} and ${c.id}). The limit is one.`, `${CT} row ${c.row}`, { who: full(id), fix: `Cancel one, ${ALLOW}` });
       else held.set(k, c);
     }
   }
@@ -747,12 +759,12 @@ function build(tabs, today, opts = {}) {
   for (const c of open) if (ARRANGING.has(c.status) && !c.agreed) asking.set(c.challenger, [...(asking.get(c.challenger) || []), c]);
   for (const [id, list] of asking) {
     if (list.length <= settings.openRequestsMax) continue;
-    warn(today, `${nm(id)} has ${list.length} challenges being arranged, over the limit of ${settings.openRequestsMax}`, `${CT} row ${list[list.length - 1].row}`);
+    warn(today, `${list.length} challenges being arranged. The limit is ${settings.openRequestsMax}.`, `${CT} row ${list[list.length - 1].row}`, { who: full(id), fix: `Cancel some, ${ALLOW}` });
   }
   // Who is off the ladder today, for the Director's admin page (never shown in public).
   const offNow = [...offAt].map(([id, at]) => {
     const f = offs.filter(x => x.id === id && x.from <= today).sort((a, b) => b.from.localeCompare(a.from))[0];
-    if (pending[id] || awaiting[id]) warn(today, `${nm(id)} is off the ladder but has a challenge open: cancel it, or record the result`, f ? `Freezes row ${f.row}` : '');
+    if (pending[id] || awaiting[id]) warn(today, 'Off the ladder, but has a challenge open.', f ? `Freezes row ${f.row}` : '', { who: full(id), fix: 'Cancel it, or enter the result.' });
     return { id, name: nm(id), from: f ? f.from : '', until: f ? f.to : '', at };
   });
 
@@ -1092,6 +1104,6 @@ function nextFreeRow(rows) {
   return last + 1;
 }
 
-const api = { build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+const api = { shortDay: dm, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);

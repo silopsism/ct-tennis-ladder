@@ -63,7 +63,7 @@ test('the Director\'s Badges tab: tier defaults to Masters, unknown players are 
   const by = Awards.compute(model, null, rows, { today: '2026-11-01' });
   assert.deepStrictEqual(by.get('P1')[0], { id: 'fin-club-spirit', name: 'Club Spirit', tier: 'masters', how: 'Ran the end-of-year social', date: '2026-10-20', top: undefined, fin: true, holders: 1 });
   assert.strictEqual(by.get('P2')[0].tier, 'slam');
-  assert.ok(model.warnings.some(w => /unknown player "Nobody"/.test(w.text)));
+  assert.ok(model.warnings.some(w => w.who === 'Nobody' && /unknown player/.test(w.text)));
 });
 
 test('no secret, no Badges tab: no badges at all', () => {

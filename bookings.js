@@ -192,10 +192,11 @@ function checks(store, list, nm, today) {
   for (const f of list) {
     const it = store.get(f.id);
     if (!it || f.status === 'played' || (it.report && it.report.agreed)) continue;
-    if (it.dispute) out.push({ date: it.dispute.at.slice(0, 10), text: `${nm(it.dispute.by)} says the result ${nm(it.report.by)} entered for ${nm(f.challenger)} v ${nm(f.defender)} (${won(it.report)}) is wrong${it.dispute.why ? `: “${it.dispute.why}”` : ''}. Sort it out, then finalise it (or send it back) on the Approvals tab.`, where: `Fixtures row ${f.row}` });
+    const who = `${nm(f.challenger)} v ${nm(f.defender)}`;
+    if (it.dispute) out.push({ date: it.dispute.at.slice(0, 10), who, text: `${nm(it.dispute.by)} says the result ${nm(it.report.by)} entered (${won(it.report)}) is wrong${it.dispute.why ? `: “${it.dispute.why}”` : ''}.`, fix: 'Sort it out, then finalise it or send it back on the Approvals tab.', where: `Fixtures row ${f.row}` });
     else if (it.report && Ladder.daysBetween(it.report.at.slice(0, 10), today) >= 2) {
       const other = it.report.by === f.challenger ? f.defender : f.challenger;
-      out.push({ date: it.report.at.slice(0, 10), text: `${nm(it.report.by)} entered ${nm(f.challenger)} v ${nm(f.defender)} as ${won(it.report)}, and ${nm(other)} hasn't confirmed it yet. If it's right, finalise it on the Approvals tab.`, where: `Fixtures row ${f.row}` });
+      out.push({ date: it.report.at.slice(0, 10), who, text: `Entered on the site by ${nm(it.report.by)}: ${won(it.report)}. ${nm(other)} hasn’t confirmed it yet.`, fix: 'If it’s right, finalise it on the Approvals tab.', where: `Fixtures row ${f.row}` });
     }
   }
   return out;

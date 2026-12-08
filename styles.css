@@ -615,6 +615,29 @@ h3.day-head.live { color: var(--ball); }
 .record li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .record li.forfeit .chip, .record li.penalty .chip { color: var(--loss); border-color: color-mix(in srgb, var(--loss) 45%, transparent); }
 .record.checks li { font-size: 14px; }
+/* The Checks tab: a summary line, a card for each thing to look at, then quieter lists. */
+.ck-sum { margin: 4px 0 14px; color: var(--muted); font-size: 14px; }
+.ck-sum b { color: var(--ink); }
+.ck-h { margin: 0 0 4px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.ck-sub { text-transform: none; letter-spacing: 0; font-weight: 500; color: var(--muted); }
+.ck-hint { margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+.ck-list, .ck-log { list-style: none; margin: 0; padding: 0; }
+.ck-card { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--loss); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+.ck-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.ck-who { font-size: 16px; }
+.ck-date { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.ck-what { margin: 4px 0 6px; }
+.ck-fix { margin: 0 0 10px; font-size: 14px; color: var(--win); }
+.ck-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ck-where { font-size: 12.5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--raised); color: var(--ink); text-decoration: none; }
+.ck-ok, .ck-back { font: inherit; font-size: 12.5px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--accent); background: none; color: var(--accent); cursor: pointer; }
+.ck-ok:hover, .ck-back:hover { background: var(--hover); }
+.ck-log { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.ck-log li { padding: 10px 14px; border-top: 1px solid var(--line); font-size: 14px; }
+.ck-log li:first-child { border-top: 0; }
+.ck-d { display: block; font-size: 12.5px; color: var(--muted); }
+.ck-back { margin-left: 6px; }
+.ck-cleared summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-bottom: 8px; }
 
 /* ---------- stats ---------- */
 .panel-head .tabs, .panel-head .filters { flex-basis: 100%; }

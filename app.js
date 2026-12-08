@@ -1696,20 +1696,76 @@ To: `)}">Ask for a freeze</a></p></div>`;
         return;
       }
 
-      const n = body.warnings.length;
-      const off = (body.off || []).length ? `<section class="desk-section"><h3 class="sub">Off the ladder</h3><ul class="record checks">${body.off.map(o => `<li><span class="when">${shortDate(o.from)}</span> ${esc(o.name)} <span class="muted">left #${o.at} · ${o.until ? `back on ${fmtDate(o.until)}, at #${o.at}` : 'until further notice'}</span></li>`).join('')}</ul></section>` : '';
+      ck = { k, body, sheetLine, lockOnly };
+      drawChecks();
+    };
+    // "OK, clear" takes a check off the list (on every device); "Bring back" in Cleared puts it back.
+    let ck = null;
+    out.addEventListener('click', async e => {
+        const b = e.target.closest('[data-ck-clear], [data-ck-back]');
+        if (!b || !ck) return;
+        const { k, body } = ck;
+        const key = b.dataset.ckClear || b.dataset.ckBack, back = !!b.dataset.ckBack;
+        b.disabled = true;
+        const r = await fetch('/api/checks/clear', { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify({ key, back }) }).catch(() => null);
+        if (!r || !r.ok) { b.disabled = false; alert('That didn’t go through: try again.'); return; }
+        const from = back ? body.cleared : body.warnings, to = back ? body.warnings : body.cleared;
+        const i = from.findIndex(w => w.key === key);
+        if (i >= 0) to.push(...from.splice(i, 1));
+        body.warnings.sort((a, c) => (c.date || '').localeCompare(a.date || ''));
+        drawChecks();
+      });
+    // The Checks tab: what breaks a rule (a card each: who, what's wrong, what to do, the sheet row, OK, clear),
+    // what changed in the sheet lately (just so he knows), who's off the ladder, and what he's cleared.
+    function drawChecks() {
+      const { body, sheetLine, lockOnly } = ck;
+      const tabs = (body.sheet && body.sheet.tabs) || {};
+      // "Fixtures row 18" → a link to that row of the sheet; "Players tab" → that tab.
+      const rowLink = where => {
+        const m = /^(.+?) (?:rows? (\d+)|tab)/.exec(where || '');
+        if (!body.sheet || !m) return where ? `<span class="ck-where">${esc(where)}</span>` : '';
+        const gid = Object.entries(tabs).find(([t]) => t.toLowerCase() === m[1].toLowerCase());
+        const url = `${body.sheet.url}${gid ? `#gid=${gid[1]}${m[2] ? `&range=A${m[2]}` : ''}` : ''}`;
+        return `<a class="ck-where" href="${esc(url)}" target="_blank" rel="noopener">${esc(where)} ↗</a>`;
+      };
+      const byDate = (a, b) => (b.date || '').localeCompare(a.date || '');
+      const act = body.warnings.filter(w => w.kind !== 'change').sort(byDate);
+      const changes = body.warnings.filter(w => w.kind === 'change').sort(byDate);
+      const cleared = (body.cleared || []).slice().sort(byDate);
+      const off = body.off || [];
+      const card = w => `<li class="ck-card">
+          <div class="ck-top"><b class="ck-who">${esc(w.who || (w.where || 'The sheet').replace(/ row.*$/, ''))}</b><span class="ck-date">${shortDate(w.date)}</span></div>
+          <p class="ck-what">${esc(w.text)}</p>
+          ${w.fix ? `<p class="ck-fix">${esc(w.fix)}</p>` : ''}
+          <div class="ck-foot">${rowLink(w.where)}<button type="button" class="ck-ok" data-ck-clear="${esc(w.key)}">OK, clear</button></div>
+        </li>`;
+      const bits = [act.length ? `<b>${act.length} to look at</b>` : '<b>Nothing to look at</b>'];
+      if (changes.length) bits.push(`${changes.length} ${changes.length === 1 ? 'change' : 'changes'} in the sheet lately`);
+      if (off.length) bits.push(`${off.length} off the ladder`);
       out.innerHTML = `
         ${lockOnly(sheetLine)}
         ${body.approvals ? `<p class="jr-alert"><a href="#/admin/approvals">${body.approvals} ${body.approvals === 1 ? 'match or result' : 'matches and results'} to approve</a></p>` : ''}
         ${body.joins ? `<p class="jr-alert"><a href="#/admin/joins">${body.joins} new join ${body.joins === 1 ? 'request' : 'requests'}</a></p>` : ''}
-        ${off}
+        <p class="ck-sum">${bits.join(' · ')}</p>
         <section class="desk-section">
-          <h3 class="desk-count">${n ? `${n} ${n === 1 ? 'thing' : 'things'} to look at` : 'All clear'}</h3>
-          ${n ? `<ul class="record checks">${body.warnings.map(w => `<li><span class="when">${shortDate(w.date)}</span> ${esc(w.text)} <span class="muted">${esc(w.where)}</span></li>`).join('')}</ul>`
-            : '<p class="empty">Nothing in the sheet breaks the rules.</p>'}
-        </section>`;
+          <h3 class="ck-h">To look at</h3>
+          ${act.length ? `<p class="ck-hint">Things in the sheet that break a rule. Fix the sheet, or tap OK, clear if it’s fine: it goes from the list.</p>
+            <ul class="ck-list">${act.map(card).join('')}</ul>` : '<p class="empty">Nothing in the sheet breaks the rules.</p>'}
+        </section>
+        ${changes.length ? `<section class="desk-section">
+          <h3 class="ck-h">Changed in the sheet <span class="ck-sub">· last 2 weeks</span></h3>
+          <p class="ck-hint">Just so you know. If one wasn’t meant, put the old value back.</p>
+          <ul class="ck-log">${changes.map(w => `<li><span class="ck-d">${shortDate(w.date)}${w.where ? ` · ${esc(w.where)}` : ''}</span>${esc(w.text)}</li>`).join('')}</ul>
+        </section>` : ''}
+        ${off.length ? `<section class="desk-section">
+          <h3 class="ck-h">Off the ladder</h3>
+          <ul class="ck-log">${off.map(o => `<li><b>${esc(o.name)}</b> <span class="muted">left #${o.at} on ${shortDate(o.from)} · ${o.until ? `back on ${fmtDate(o.until)}, at #${o.at}` : 'until further notice'}</span></li>`).join('')}</ul>
+        </section>` : ''}
+        ${cleared.length ? `<details class="desk-section ck-cleared"><summary>Cleared (${cleared.length})</summary>
+          <ul class="ck-log">${cleared.map(w => `<li><span class="ck-d">${shortDate(w.date)} · ${esc(w.who || w.where)}</span>${esc(w.text)} <button type="button" class="ck-back" data-ck-back="${esc(w.key)}">Bring back</button></li>`).join('')}</ul>
+        </details>` : ''}`;
       $('#desk-lock').addEventListener('click', lock);
-    };
+    }
 
     if (saved) open(saved); else gate();
   }

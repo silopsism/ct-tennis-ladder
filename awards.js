@@ -51,7 +51,7 @@ function finAwards(model, rows) {
     const id = byName.get(cell(r, ci.player).toLowerCase().replace(/\s+/g, ' '));
     const name = cell(r, ci.badge);
     if (!name) return;
-    if (!id) { model.warnings.push({ date: '', text: `Badges tab: unknown player "${cell(r, ci.player)}"`, where: `Badges row ${i + 2}` }); return; }
+    if (!id) { model.warnings.push({ date: '', who: cell(r, ci.player), text: 'On the Badges tab, but that name isn’t a player (unknown player).', fix: 'Check the spelling.', where: `Badges row ${i + 2}` }); return; }
     const d = cell(r, ci.date).match(/^(\d{4})-(\d{2})-(\d{2})/);
     out.push({ player: id, name, tier: tierOf(cell(r, ci.tier)) || 'masters', reason: cell(r, ci.reason), date: d ? d[0] : '' });
   });

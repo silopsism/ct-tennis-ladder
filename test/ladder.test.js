@@ -217,7 +217,7 @@ test('Off ladder: quietly off from the From date, back at the same place on the 
   // Unticked, it does nothing (but the Director is told).
   m = L.build(tabs({ matches, freezes: [[P(8), 'Off ladder', '2026-12-05', '', 'FALSE']] }), '2026-12-15');
   assert.strictEqual(m.ladder.includes(P(8)), true);
-  assert.ok(m.warnings.some(w => /isn't ticked Approved/.test(w.text)));
+  assert.ok(m.warnings.some(w => /isn’t ticked Approved/.test(w.text)));
 });
 
 test('Move rows on the same date land exactly where written, in any row order', () => {
@@ -261,8 +261,8 @@ test('a player with no Joined date: the Launch Date for the founders, the day fi
   const m = L.build(t, '2026-12-02', { firstSeen });
   assert.strictEqual(m.players.get(P(3)).joined, '2026-10-01');
   assert.strictEqual(m.players.get(P(5)).joined, '2026-12-02');
-  assert.ok(m.warnings.some(w => /Last5 has no Joined date: counted as joining on 2026-12-02/.test(w.text)));
-  assert.ok(!m.warnings.some(w => /has no Joined date/.test(w.text) && !/Last5/.test(w.text)));   // founders aren't flagged
+  assert.ok(m.warnings.some(w => /Last5/.test(w.who) && w.text === 'Has no Joined date, so counts as joining on 2 Dec.'));
+  assert.ok(!m.warnings.some(w => /no Joined date/.test(w.text) && !/Last5/.test(w.who)));   // founders aren't flagged
   // A week on it's still the day first seen; and a match entered with an earlier date moves the join back to it.
   assert.strictEqual(L.build(t, '2026-12-09', { firstSeen }).players.get(P(5)).joined, '2026-12-02');
   const t2 = { ...t, Matches: [...t.Matches, ['2026-12-01', P(5), P(4), P(5), '6-3 6-3', 'Placement']] };
@@ -274,11 +274,11 @@ test('a player with no Joined date: the Launch Date for the founders, the day fi
 test('Entry Positions that clash or leave gaps are flagged; the same position on different days is fine', () => {
   const t = tabs({ players: 5 });
   t.Players.push([P(6), 'First6', 'Last6', 'Claremont', '2026-11-01', 3]);   // a newcomer at #3: fine
-  assert.ok(!L.build(t, '2026-12-02').warnings.some(w => /Entry Position|starting order/.test(w.text)));
+  assert.ok(!L.build(t, '2026-12-02').warnings.some(w => /Entry Position|Starting order/.test(`${w.who} ${w.text}`)));
   t.Players[2][5] = 4;                                                       // P2 now shares 4 with P4, and 2 is missing
-  const w = L.build(t, '2026-12-02').warnings.map(w => w.text);
-  assert.ok(w.some(x => /First2 Last2 and First4 Last4 all have Entry Position 4 for 2026-10-01/.test(x)));
-  assert.ok(w.some(x => /starting order skips Entry Position 2\b/.test(x)));
+  const w = L.build(t, '2026-12-02').warnings.map(w => `${w.who}: ${w.text}`);
+  assert.ok(w.includes('Entry Position 4: First2 Last2 and First4 Last4 all have it, joining 1 Oct. Only one can.'), w.join('\n'));
+  assert.ok(w.includes('Starting order: Nobody has Entry Position 2, so the founders’ starting places skip a number.'), w.join('\n'));
 });
 
 test('a changed Entry Position is reported with who it moves', () => {

@@ -644,12 +644,21 @@ function placedStore(file) {
     const tmp = `${file}.${process.pid}.tmp`;
     try { fs.writeFileSync(tmp, JSON.stringify(st)); fs.renameSync(tmp, file); } catch (e) { console.error('Players placed:', e.message); }
   };
+  // "Entry Position 21 → 20" as Fin says it ("starting place 21 → 20"), with dates short ("Joined date 29 Nov → 2 Dec").
+  const plain = w => w.replace(/^Entry Position/, 'starting place').replace(/\d{4}-\d\d-\d\d/g, d => Ladder.shortDay(d));
   const say = r => {
-    const moved = r.moved.slice(0, 8).map(m => `${m.name} #${m.was} → #${m.now}`).join(', ') + (r.moved.length > 8 ? ` and ${r.moved.length - 8} more` : '');
-    return `Changed in the sheet: ${r.changes.map(c => `${c.name}'s ${c.what.join(', ')}`).join('; ')}. `
-      + (r.moved.length ? `That rewrites the ladder's history and moves ${moved}.` : "Nobody's place changes.")
-      + " If it was meant, there's nothing to do; if not, put the old value back.";
+    const n = r.changes.length;
+    const onlyPlaces = r.changes.every(c => c.what.every(w => /^Entry Position/.test(w)));
+    const what = n <= 2 ? `${r.changes.map(c => `${c.name}’s ${c.what.map(plain).join(' and ')}`).join('; ')}.`
+      : `${onlyPlaces ? 'Starting places' : 'Starting places or Joined dates'} changed for ${n} players.`;
+    const moved = !r.moved.length ? 'No places change.'
+      : r.moved.length <= 5 ? `Ladder now: ${r.moved.map(m => `${m.name} #${m.now}`).join(', ')}.`
+      : `${r.moved.length} players change places, including ${r.moved.slice(0, 3).map(m => `${m.name} #${m.was} → #${m.now}`).join(', ')}.`;
+    return `${what} ${moved}`;
   };
+  // A change and the change that puts it back (21 → 20, then 20 → 21): shown as one line, not two long ones.
+  const sig = r => r.changes.flatMap(c => c.what.map(w => `${c.id}|${w}`)).sort().join('\n');
+  const back = r => r.changes.flatMap(c => c.what.map(w => `${c.id}|${w.replace(/^(.*?) (\S+) → (\S+)$/, '$1 $3 → $2')}`)).sort().join('\n');
   return {
     check(day, tabs, opts, model) {
       if (!file) return;
@@ -657,7 +666,14 @@ function placedStore(file) {
       if (!launch || day <= launch) return;
       let dirty = false;
       const r = Ladder.placementChanges(st.placed, tabs, day, opts, model);
-      if (r) { st.notes.push({ on: day, text: say(r) }); dirty = true; }
+      if (r) {
+        const last = st.notes[st.notes.length - 1];
+        if (last && last.sig && last.sig === back(r)) {
+          last.text = `${r.changes.length === 1 ? `${r.changes[0].name}’s ${r.changes[0].what.map(plain).join(' and ')}` : `Starting places for ${r.changes.length} players`} changed and then changed back. No places change.`;
+          last.sig = '';
+        } else st.notes.push({ on: day, text: say(r), sig: sig(r) });
+        dirty = true;
+      }
       for (const p of model.players.values()) {
         const v = { joined: p.joined, entry: p.entry }, b = st.placed[p.id];
         if (!b || b.joined !== v.joined || b.entry !== v.entry) { st.placed[p.id] = v; dirty = true; }
@@ -665,7 +681,7 @@ function placedStore(file) {
       const keep = st.notes.filter(n => Ladder.daysBetween(n.on, day) <= 14);
       if (keep.length !== st.notes.length) { st.notes = keep; dirty = true; }
       if (dirty) save();
-      for (const n of st.notes.slice().reverse()) model.warnings.unshift({ date: n.on, text: n.text, where: 'Players tab' });
+      for (const n of st.notes.slice().reverse()) model.warnings.unshift({ date: n.on, text: n.text, where: 'Players tab', kind: 'change' });
     },
     rename(from, to) {
       if (!file || !st.placed[from]) return;
@@ -684,6 +700,45 @@ function placedStore(file) {
     accept(id, v) { if (file && st.placed[id]) { st.placed[id] = v; save(); } },
   };
 }
+// The checks the Director has cleared on the Checks tab ("OK, clear"), in checks-cleared.json next to the profiles.
+// A check is known by who it's about and what it says, so if what's wrong changes (an 18-day freeze becomes 20
+// days), it's a new check and shows again. Kept for a year after it was last seen.
+function clearedStore(file) {
+  let st = {};
+  try { if (file) st = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
+  const save = () => {
+    if (!file) return;
+    const tmp = `${file}.${process.pid}.tmp`;
+    try { fs.writeFileSync(tmp, JSON.stringify(st)); fs.renameSync(tmp, file); } catch (e) { console.error('Checks cleared:', e.message); }
+  };
+  return {
+    key: w => crypto.createHash('sha1').update(`${w.who || ''}|${w.text}`).digest('hex').slice(0, 12),
+    has: k => !!st[k],
+    set(k, on, day) { if (on) st[k] = { at: day, seen: day }; else delete st[k]; save(); },
+    // Called with the keys of today's checks: still-cleared ones stay, ones gone a year are forgotten.
+    seen(keys, day) {
+      let dirty = false;
+      for (const k of keys) if (st[k] && st[k].seen !== day) { st[k].seen = day; dirty = true; }
+      for (const [k, v] of Object.entries(st)) if (Ladder.daysBetween(v.seen, day) > 365) { delete st[k]; dirty = true; }
+      if (dirty) save();
+    },
+  };
+}
+const checksCleared = clearedStore(PROFILE_DIR ? path.join(PROFILE_DIR, 'checks-cleared.json') : '');
+
+// The sheet's tabs, for the Checks tab's "Fixtures row 18 ↗" links: { title: gid }. Only with the service
+// account (it can read the sheet's layout); otherwise the links open the sheet at its first tab. Looked up hourly.
+let tabIds = { at: 0, ids: {} };
+async function sheetTabs() {
+  if (source !== 'service-account') return {};
+  if (Date.now() - tabIds.at < 3600e3) return tabIds.ids;
+  try {
+    const meta = await sheetsCall('?fields=sheets.properties(sheetId,title)');
+    tabIds = { at: Date.now(), ids: Object.fromEntries(meta.sheets.map(s => [s.properties.title, s.properties.sheetId])) };
+  } catch (e) { console.error('Sheet tabs:', e.message); tabIds.at = Date.now() - 3000e3; }
+  return tabIds.ids;
+}
+
 const playersPlaced = placedStore(PROFILE_DIR && source !== 'sample' ? path.join(PROFILE_DIR, 'players-placed.json') : '');
 
 // A player renamed straight in the sheet: his link, profile and bookings follow him (Profiles.matchRenames says
@@ -697,7 +752,8 @@ function followRenames(model, day) {
     if (traffic) traffic.rename(from, to); badgeNotes.renameUses(from, to);
     playersSeen.rename(from, to);
     playersPlaced.rename(from, to);
-    playersPlaced.note(day, `${to} was renamed in the sheet (he was ${from}): his ladder link, profile and challenges went with him, so his link still works.`);
+    const was = String(from).replace(/\b\w/g, c => c.toUpperCase()); // his old ID, as typed (often all small letters)
+    playersPlaced.note(day, `${was} renamed ${to}. His link, profile and challenges went with him.`);
     console.log(`Renamed in the sheet: ${from} → ${to}. His link, profile and bookings follow him.`);
   }
 }
@@ -1590,6 +1646,14 @@ const server = http.createServer(async (req, res) => {
       console.log(`Badges: ${on ? 'now shown on profiles' : 'now hidden from players'} (owner's switch)`);
       return send(res, 200, { public: badgesPublic() });
     }
+    // "OK, clear" on a check, or bringing a cleared one back: { key, back }.
+    if (url.pathname === '/api/checks/clear' && req.method === 'POST') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      const b = await readJSON(req, 1024).catch(() => ({}));
+      if (!/^[0-9a-f]{12}$/.test(String(b.key || ''))) return send(res, 400, { error: 'No such check' });
+      checksCleared.set(b.key, !b.back, today());
+      return send(res, 200, { ok: true });
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Read only' });
     if (url.pathname === '/api/ladder') {
       const d = await data(url.searchParams.has('fresh'));
@@ -1607,7 +1671,11 @@ const server = http.createServer(async (req, res) => {
         ...(bookings ? Bookings.checks(bookings, Bookings.fixtures(d.tabs, d.model), x => d.model.players.get(x).name, d.day) : []),
       ];
       const joins = await joinRequests().then(l => l.filter(x => x.status === 'New').length).catch(() => 0);
-      return send(res, 200, { approvals: approvals(d).length, source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined, warnings: [...online, ...d.model.warnings], off, joins, rules: { ...rulesStatus(), linked: !!Rules.docId(process.env.RULES_DOC || d.rulesDoc) } });
+      const all = [...online, ...d.model.warnings].map(w => ({ ...w, key: checksCleared.key(w) }));
+      checksCleared.seen(all.map(w => w.key), d.day);
+      const sheet = SHEET_ID ? { url: `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`, tabs: await sheetTabs() } : null;
+      return send(res, 200, { approvals: approvals(d).length, source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined,
+        warnings: all.filter(w => w.kind === 'change' || !checksCleared.has(w.key)), cleared: all.filter(w => w.kind !== 'change' && checksCleared.has(w.key)), sheet, off, joins, rules: { ...rulesStatus(), linked: !!Rules.docId(process.env.RULES_DOC || d.rulesDoc) } });
     }
     // The owner's page of every badge: secret, so not even the Director's key opens it.
     if (url.pathname === '/api/badges') {
