@@ -26,6 +26,7 @@ const COLS = {
   id: ['id'], opened: ['openeddate', 'opened', 'issued'], p1: ['player1challenger', 'challenger', 'player1'],
   p2: ['player2defender', 'defender', 'player2'], status: ['status'], date: ['matchdate', 'date'], time: ['time'],
   venue: ['venue'], format: ['format'], winner: ['winner'], score: ['score'], type: ['type'], event: ['event'], notes: ['notes'],
+  confirmed: ['confirmedon', 'confirmed'], // the day the two players agreed a day and time
 };
 function columns(header) {
   const h = (header || []).map(headKey);
@@ -71,7 +72,7 @@ function fixtures(tabs, model) {
       status: statusOf(cell(r, 'status'), cell(r, 'winner')), matchDate: Ladder.parseDate(cell(r, 'date')),
       time: cell(r, 'time'), venue: cell(r, 'venue'), format: cell(r, 'format'), winner: who(cell(r, 'winner')),
       score: cell(r, 'score'), placement: type === 'placement', notes: cell(r, 'notes'),
-      outside, kind: type, event: cell(r, 'event'),
+      outside, kind: type, event: cell(r, 'event'), confirmedOn: Ladder.parseDate(cell(r, 'confirmed')),
     });
   });
   return out;
@@ -202,6 +203,21 @@ function checks(store, list, nm, today) {
   return out;
 }
 
+// For the Director's checks: ladder challenges from the last 12 months with a match date but no Confirmed On (the
+// day a day and time were agreed), which players' reliability is mostly worked out from. One check for them all.
+function confirmChecks(list, nm, today, hasColumn) {
+  const from = Ladder.addDays(today, -365);
+  const miss = list.filter(f => !f.outside && f.matchDate && !f.confirmedOn && f.opened && f.opened >= from).sort((a, b) => a.row - b.row);
+  if (!miss.length) return [];
+  const one = f => `row ${f.row}: ${nm(f.challenger)} v ${nm(f.defender)}, challenged ${Ladder.shortDay(f.opened)}, match ${Ladder.shortDay(f.matchDate)}`;
+  return [{
+    date: today, who: 'Confirmed On',
+    text: `${miss.length === 1 ? 'A ladder challenge has' : `${miss.length} ladder challenges have`} a match date but no Confirmed On (the day the two players agreed the day and time): ${miss.slice(0, 10).map(one).join('; ')}${miss.length > 10 ? `; and ${miss.length - 10} more` : ''}.`,
+    fix: `${hasColumn ? 'Fill' : 'Add a Confirmed On column to the Fixtures tab, then fill'} in roughly when each was agreed, if you can. It’s the main part of a player’s reliability on his profile. New ones fill themselves in.`,
+    where: `Fixtures row ${miss[0].row}`,
+  }];
+}
+
 // A match in the Fixtures tab waiting to be played: a booked challenge (Confirmed), or an outside match with a
 // date and no result yet.
 const scheduled = f => f.status === 'confirmed' || (f.outside && !!f.matchDate && f.status === 'requested');
@@ -220,4 +236,4 @@ function shown(list, md, id) {
   return out;
 }
 
-module.exports = { mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, minutesOf, resultFrom, scheduled, shown, makeStore, checks, FORMATS, fullName };
+module.exports = { mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, fullName };

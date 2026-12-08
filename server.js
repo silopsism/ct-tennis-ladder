@@ -700,6 +700,40 @@ function placedStore(file) {
     accept(id, v) { if (file && st.placed[id]) { st.placed[id] = v; save(); } },
   };
 }
+// When each challenge's day and time were agreed: the Fixtures tab's Confirmed On column, which players'
+// reliability is mostly worked out from. The site fills it in when two players agree a time on their pages. For one
+// agreed some other way (WhatsApp, then typed into the sheet), the day the site first sees it with a match date
+// coming up is the day it was agreed, near enough. confirm-watch.json next to the profiles keeps which challenges
+// it has seen and whether they had a date. The first look only records what's there: for older rows the day
+// isn't known, so the Checks tab asks the Director to fill them in.
+function confirmWatch(file) {
+  let st = null;
+  try { if (file) st = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
+  const save = () => {
+    if (!file) return;
+    const tmp = `${file}.${process.pid}.tmp`;
+    try { fs.writeFileSync(tmp, JSON.stringify(st)); fs.renameSync(tmp, file); } catch (e) { console.error('Confirm watch:', e.message); }
+  };
+  return {
+    // The challenges to fill in today's date for: just given a match date (today or later), Confirmed On empty.
+    due(list, day) {
+      const first = !st, out = [];
+      st = st || { since: day, seen: {} };
+      let dirty = first;
+      for (const f of list) {
+        if (f.outside) continue;
+        const dated = !!f.matchDate || ['approval', 'confirmed'].includes(f.status);
+        const now = dated ? 'dated' : 'open';
+        if (!first && dated && st.seen[f.id] !== 'dated' && !f.confirmedOn && (!f.matchDate || f.matchDate >= day)) out.push(f);
+        if (st.seen[f.id] !== now) { st.seen[f.id] = now; dirty = true; }
+      }
+      if (dirty) save();
+      return out;
+    },
+  };
+}
+const confirmWatcher = confirmWatch(PROFILE_DIR && source !== 'sample' ? path.join(PROFILE_DIR, 'confirm-watch.json') : '');
+
 // The checks the Director has cleared on the Checks tab ("OK, clear"), in checks-cleared.json next to the profiles.
 // A check is known by who it's about and what it says, so if what's wrong changes (an 18-day freeze becomes 20
 // days), it's a new check and shows again. Kept for a year after it was last seen.
@@ -781,6 +815,7 @@ async function data(fresh) {
         const example = source !== 'sample' && !started(tabs) ? exampleView(day) : undefined;
         const badges = badgesFor(model, tabs, startsOn || day);
         prepareBadges(model, startsOn || day);
+        fillConfirmed(tabs, model, day);
         cache = { at: Date.now(), day, tabs, opts, model, badges, view: { ...view, pages: pagesOf(tabs), example }, rulesDoc: settingOf(tabs, 'Rules Doc') };
         lastError = '';
       } catch (e) {
@@ -792,6 +827,17 @@ async function data(fresh) {
   }
   await loading;
   return cache;
+}
+
+// Challenges just given a date some other way than the site: today goes in their Confirmed On (see confirmWatch).
+function fillConfirmed(tabs, model, day) {
+  if (source === 'sample' || !canAddPlayers) return;
+  const col = Bookings.columns((tabs.Fixtures || [])[0]).confirmed;
+  const due = confirmWatcher.due(Bookings.fixtures(tabs, model), day);
+  if (col < 0 || !due.length) return;
+  writeCells(due.map(f => ({ tab: 'Fixtures', row: f.row, col, value: day })))
+    .then(() => { if (cache) cache.at = 0; }) // read it back next time
+    .catch(e => console.error('Filling Confirmed On:', e.message));
 }
 
 // A Settings row's value, for settings the ladder rules don't use (e.g. "Rules Doc").
@@ -1176,7 +1222,7 @@ async function playAction(req, res, code, action) {
     const full = id => Bookings.fullName(d.model.players.get(id));
     const dropNote = x => `${x.notes ? `${x.notes}. ` : ''}Cancelled by the site: ${full(f.challenger)} booked his challenge against ${full(f.defender)} (${f.id})`;
     await writeCells([
-      ...cellsFor(f, { status: 'Awaiting approval', date: slot.date, time: slot.time, venue: slot.venue, format: of.format }),
+      ...cellsFor(f, { status: 'Awaiting approval', date: slot.date, time: slot.time, venue: slot.venue, format: of.format, confirmed: d.day }),
       ...dropped.flatMap(x => cellsFor(x, { status: 'Cancelled', notes: dropNote(x) })),
     ]);
     bookings.clearOffers(f.id);
@@ -1295,11 +1341,11 @@ async function approve(d, a, ok, why) {
   if (a.stage === 'booking') {
     const when = `${dayText(f.matchDate)} at ${f.time}, ${f.venue}`;
     if (ok) {
-      await writeCells(cells({ status: 'Confirmed' }));
+      await writeCells(cells({ status: 'Confirmed', ...(f.confirmedOn ? {} : { confirmed: d.day }) }));
       said = `Approved: ${a.challenger} v ${a.defender}, ${when}.`;
       text = (p, o) => `your ladder match against ${o} is confirmed for ${when}. Good luck!`;
     } else {
-      await writeCells(cells({ status: 'Finalising', date: '', time: '', venue: '' }));
+      await writeCells(cells({ status: 'Finalising', date: '', time: '', venue: '', confirmed: '' }));
       said = `Not approved: ${a.challenger} v ${a.defender} goes back to them to agree another time.`;
       text = (p, o) => `I can't approve ${when} for your ladder match against ${o}${because}. Please agree another time on your ladder page.`;
     }
@@ -1717,6 +1763,7 @@ const server = http.createServer(async (req, res) => {
       const md = onlineMode(d);
       const online = [
         ...(bookings ? Bookings.checks(bookings, Bookings.fixtures(d.tabs, d.model), x => d.model.players.get(x).name, d.day) : []),
+        ...Bookings.confirmChecks(Bookings.fixtures(d.tabs, d.model), x => d.model.players.get(x).name, d.day, Bookings.columns((d.tabs.Fixtures || [])[0]).confirmed >= 0),
       ];
       const joins = await joinRequests().then(l => l.filter(x => x.status === 'New').length).catch(() => 0);
       const all = [...online, ...d.model.warnings].map(w => ({ ...w, key: checksCleared.key(w) }));

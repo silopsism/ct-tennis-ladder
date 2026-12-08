@@ -135,7 +135,8 @@ function splitFixtures(rows) {
     const isChallenge = ladder && (r.openeddate || r.opened || r.issued || !r.winner);
     if (isChallenge) {
       challenges.push({ _row: r._row, id: r.id || '', openeddate: r.openeddate || r.opened || r.issued || '', challenger: p1, defender: p2,
-        status: r.status || '', matchdate: date, time: r.time || '', venue: r.venue || '', raindate: r.raindate || '', format: r.format || '' });
+        status: r.status || '', matchdate: date, time: r.time || '', venue: r.venue || '', raindate: r.raindate || '', format: r.format || '',
+        confirmedon: r.confirmedon || r.confirmed || '' });
     }
     // A result typed in by hand, leaving Status as it was before the match (Confirmed and so on). The site already
     // counts it as played; the Checks tab asks for the Status to be set to Played so the sheet says so too.
@@ -384,6 +385,7 @@ function build(tabs, today, opts = {}) {
       status: (clean(r.status).toLowerCase() || 'requested').replace(/[^a-z]/g, ''),
       matchDate: parseDate(r.matchdate), time: r.time || '', venue: r.venue || '',
       rainDate: parseDate(r.raindate), format: r.format || '', row: r._row,
+      confirmedOn: parseDate(r.confirmedon), // the day a date and time were agreed (Confirmed On)
     };
     if (!c.challenger || !c.defender) continue;
     if (!issued) { warn('', 'Challenge has no OpenedDate.', where, { who: `${clean(r.challenger)} v ${clean(r.defender)}`, fix: 'Add the day it was made.' }); continue; }
@@ -713,6 +715,7 @@ function build(tabs, today, opts = {}) {
         forfeitRun.set(m.w, 0); forfeitRun.set(m.l, 0);
       }
       if (m.challenge && !['played', 'forfeit'].includes(m.challenge.status)) m.challenge.status = m.type === 'forfeit' ? 'forfeit' : 'played';
+      if (m.challenge && m.type === 'forfeit') m.challenge.forfeitBy = m.l;
     }
     if (second && second !== ladder[1] && rankOf(second) > 2) titleRun.set(second, 0);
     second = ladder[1] || null;
@@ -992,51 +995,73 @@ function opensOn(state, me, them) {
 
 // The pick score out of 10 on the challenge list, and the most each part of it is worth. The everyday parts add up
 // to 10 (a Title Shot can go over; the score stops at 10). When more is added (a rating, say), these are
-// reweighted so the parts still add up to 10. How soon his challenges get on court (reply) is the biggest part,
-// with the climb: a challenge that never gets played is worth nothing.
+// reweighted so the parts still add up to 10. How reliable he is at getting challenges agreed and played (reply)
+// is the biggest part, with the climb: a challenge that never gets played is worth nothing.
 const PICK = { climb: 3, reply: 3, rusty: 1.5, free: 1.5, form: 0.5, fresh: 0.5, title: 3, busy: -3 };
 
-// How good a player is at getting challenges on court, from the Fixtures tab (the last 12 months): for each
-// challenge he was in that got a match date, the days from the challenge to that day; and challenges to him that
-// went a week with no date, or were cancelled before one (his own challenges that stalled don't count against
-// him: he was keen enough to make them). A challenge cancelled after a date was set counts its days only.
-// The word, by the typical (median) days: Quick to play (4 or less), Steady (5–7), Takes his time (8+); Hit and
-// miss if some got on court but one to him stalled; Hard to pin down if one to him stalled and none got a date;
-// with nothing to go on, No challenges yet (none at all) or Not rated yet (none with a date so far).
-// pts: his part of the pick score, out of PICK.reply.
-const REPLY = { quick: 4, steady: 7, stall: 7 };
-const REPLY_WORDS = {
-  q: ['Quick to play', 1], s: ['Steady', 0.5], t: ['Takes his time', 0], m: ['Hit and miss', -1 / 3], h: ['Hard to pin down', -1], n: ['No challenges yet', null],
-};
+// How reliable a player is at getting his challenges agreed and played, from the Fixtures tab (the last 12 months).
+// Each challenge he was in is scored on three things, by weight:
+//   confirm (most): the days from the challenge to its Confirmed On date (a day and time agreed). One never
+//     confirmed (cancelled before a date, or a week with none) scores nothing, against the player challenged only:
+//     the challenger was keen enough to make it.
+//   played (next): played scores full; confirmed but then cancelled, nothing for both; a forfeit, nothing for the
+//     player who forfeited (full for the other). One still to come isn't scored on this yet.
+//   days (a little): the days from the challenge to its match day.
+// A part that isn't known (no Confirmed On yet, not played yet) is left out; his score out of 10 pools the rest by
+// weight, so a challenge known only by its match day hardly counts, and that alone isn't enough to rate him.
+// Words: Reliable (8+), Steady (6 to 8), then Slow to confirm or Hit and miss (whichever part pulls him down);
+// Hard to pin down when no challenge to him got confirmed; No challenges yet / Not rated yet with nothing to go on.
+// pts: his part of the pick score: 10 is +PICK.reply, 5 is 0, 0 is -PICK.reply.
+const REPLY = { stall: 7, weights: { confirm: 0.65, played: 0.3, days: 0.05 } };
+const REPLY_WORDS = { q: 'Reliable', s: 'Steady', t: 'Slow to confirm', m: 'Hit and miss', h: 'Hard to pin down' };
+const confirmScore = d => (d <= 1 ? 1 : d <= 3 ? 0.75 : d <= 6 ? 0.4 : 0.1);
+const daysScore = d => (d <= 7 ? 1 : d <= 10 ? 0.6 : 0.3);
+const median = xs => { const v = xs.slice().sort((a, b) => a - b), n = v.length; return n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : null; };
 function replyRating(state, k) {
-  const today = state.today, from = addDays(today, -365), list = [];
+  const today = state.today, from = addDays(today, -365), list = [], W = REPLY.weights;
   let involved = 0;
   for (const f of state.fixtures || []) {
     if ((f.challenger !== k && f.defender !== k) || !f.issued || f.issued < from || f.issued > today) continue;
     involved++;
     const role = f.challenger === k ? 'challenger' : 'defender';
-    const e = { id: f.id, other: role === 'challenger' ? f.defender : f.challenger, role, issued: f.issued, status: f.status };
-    if (f.matchDate) { list.push({ ...e, matchDate: f.matchDate, days: Math.max(0, daysBetween(f.issued, f.matchDate)) }); continue; }
-    if (f.status === 'forfeit' || f.status === 'played') continue;
-    const waited = daysBetween(f.issued, today);
-    if (f.status === 'cancelled' || waited >= REPLY.stall) list.push({ ...e, stalled: true, waited, counts: role === 'defender' });
+    const e = { id: f.id, other: role === 'challenger' ? f.defender : f.challenger, role, issued: f.issued, status: f.status, matchDate: f.matchDate || '', confirmedOn: f.confirmedOn || '' };
+    const dated = !!(f.matchDate || f.confirmedOn || ['confirmed', 'played', 'forfeit', 'rain'].includes(f.status));
+    if (!dated) {
+      const waited = daysBetween(f.issued, today);
+      if (f.status !== 'cancelled' && waited < REPLY.stall) continue; // still being arranged, in good time
+      list.push({ ...e, never: true, waited, counts: role === 'defender', parts: role === 'defender' ? { confirm: 0 } : {} });
+      continue;
+    }
+    const parts = {};
+    if (f.confirmedOn) { e.confirmDays = Math.max(0, daysBetween(f.issued, f.confirmedOn)); parts.confirm = confirmScore(e.confirmDays); }
+    if (f.status === 'played') parts.played = 1;
+    else if (f.status === 'forfeit') { e.forfeited = f.forfeitBy === k; parts.played = f.forfeitBy && f.forfeitBy !== k ? 1 : 0; }
+    else if (f.status === 'cancelled') parts.played = 0;
+    if (f.matchDate) { e.days = Math.max(0, daysBetween(f.issued, f.matchDate)); parts.days = daysScore(e.days); }
+    list.push({ ...e, parts, counts: true });
   }
   list.sort((a, b) => b.issued.localeCompare(a.issued));
-  const days = list.filter(x => x.days != null).map(x => x.days).sort((a, b) => a - b);
-  const stalls = list.filter(x => x.stalled && x.counts);
-  const n = days.length;
-  const median = n ? (n % 2 ? days[(n - 1) / 2] : (days[n / 2 - 1] + days[n / 2]) / 2) : null;
-  const tone = stalls.length ? (n ? 'm' : 'h') : !n ? 'n' : median <= REPLY.quick ? 'q' : median <= REPLY.steady ? 's' : 't';
-  const about = n ? `on court in about ${Math.round(median)} ${Math.round(median) === 1 ? 'day' : 'days'}` : '';
-  const stalled = stalls.length === 1
-    ? (stalls[0].status === 'cancelled' ? 'a challenge to him was cancelled before a date was set' : `a challenge to him has gone ${stalls[0].waited} days without a date`)
-    : `${stalls.length} challenges to him went a week or more without a date`;
-  const line = tone === 'h' ? stalled : tone === 'm' ? `${about} once booked, but ${stalled}`
-    : tone === 'n' ? (involved ? 'none of his challenges has a match date yet' : 'hasn’t been in a ladder challenge yet') : about;
-  // short: for the chip's line and the pick score ("on court in about 4 days, but a challenge to him stalled").
-  const short = tone === 'm' ? `${about}, but ${stalls.length === 1 ? 'a challenge' : `${stalls.length} challenges`} to him stalled` : line;
-  const [word, share] = tone === 'n' && involved ? ['Not rated yet', null] : REPLY_WORDS[tone];
-  return { word, tone, line, short, about, stalled: tone === 'm' || tone === 'h' ? stalled : '', median, booked: n, stalls: stalls.length, list, pts: share == null ? null : Math.round(share * PICK.reply * 10) / 10 };
+  let got = 0, out = 0;
+  const avg = { confirm: [], played: [] };
+  for (const x of list) for (const [p, v] of Object.entries(x.parts)) { got += W[p] * v; out += W[p]; if (avg[p]) avg[p].push(v); }
+  const mean = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 1);
+  const rated = avg.confirm.length + avg.played.length > 0; // the match day alone isn't enough to go on
+  const score = rated ? Math.round((got / out) * 100) / 10 : null;
+  const tone = !rated ? 'n' : list.every(x => x.never) ? 'h' : score >= 8 ? 'q' : score >= 6 ? 's'
+    : mean(avg.confirm) <= mean(avg.played) ? 't' : 'm';
+  // What it's from, in words: "confirms in about 2 days, 2 of 2 played, a challenge to him never confirmed".
+  const never = list.filter(x => x.never && x.counts);
+  const cd = median(list.filter(x => x.confirmDays != null).map(x => x.confirmDays));
+  const bits = [];
+  if (cd != null) { const m = Math.round(cd); bits.push(m === 0 ? 'confirms the same day, typically' : `confirms in about ${m} ${m === 1 ? 'day' : 'days'}`); }
+  if (avg.played.length) bits.push(`${avg.played.filter(v => v === 1).length} of ${avg.played.length} played`);
+  if (never.length === 1) bits.push(never[0].status === 'cancelled' ? 'a challenge to him was cancelled before it was confirmed' : `a challenge to him has gone ${never[0].waited} days without being confirmed`);
+  else if (never.length) bits.push(`${never.length} challenges to him were never confirmed`);
+  const line = tone === 'n' ? (involved ? 'not enough known yet: no confirm date or result so far' : 'hasn’t been in a ladder challenge yet') : bits.join(', ');
+  const short = tone === 'n' ? line : bits.slice(0, 2).join(', ');
+  const word = tone === 'n' ? (involved ? 'Not rated yet' : 'No challenges yet') : REPLY_WORDS[tone];
+  const pts = score == null ? null : Math.round(((score - 5) / 5) * PICK.reply * 10) / 10;
+  return { word, tone, line, short, score, list, pts, confirmed: list.filter(x => x.confirmDays != null).length, played: avg.played.length, never: never.length };
 }
 
 // Who `me` might challenge next: everyone they can challenge today, best first, each with the reasons and its pick
@@ -1143,7 +1168,7 @@ function publicView(model, extra = {}) {
     .map(c => ({
       id: c.id, issued: c.issued, challenger: k(c.challenger), defender: k(c.defender), cRank: c.cRank, dRank: c.dRank,
       status: c.status, matchDate: c.matchDate, time: c.time, venue: c.venue, deadline: c.deadline, placement: c.placement || undefined,
-      format: c.format, agreed: c.agreed || undefined,
+      format: c.format, agreed: c.agreed || undefined, confirmedOn: c.confirmedOn || undefined, forfeitBy: c.forfeitBy ? k(c.forfeitBy) : undefined,
     }));
   for (const [id, c] of Object.entries(model.pending)) out.pending[k(id)] = c;
   for (const [id, list] of Object.entries(model.awaiting || {})) out.awaiting[k(id)] = list;

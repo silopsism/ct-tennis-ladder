@@ -213,35 +213,56 @@ test('the pick score: out of 10, and its parts add up to it', () => {
   assert.strictEqual(busy.score, s.find(x => x.key === view.ladder[3]).score - 3);
 });
 
-test('getting challenges on court: the word, from the days to the match and challenges that stalled', () => {
+test('reliability: mostly the days to confirm, then whether it was played, a little the days to the match', () => {
   const T = '2026-12-08';
-  const fx = (id, issued, challenger, defender, status, matchDate = '') => ({ id, issued, challenger, defender, status, matchDate });
+  const fx = (id, issued, challenger, defender, status, matchDate = '', confirmedOn = '', forfeitBy = '') => ({ id, issued, challenger, defender, status, matchDate, confirmedOn, forfeitBy });
   const state = { today: T, fixtures: [
-    fx('1', '2026-11-29', 'con', 'dave', 'played', '2026-12-02'), // 3 days
-    fx('2', '2026-11-30', 'con', 'jesse', 'played', '2026-12-05'), // 5 days
-    fx('6', '2026-11-30', 'rob', 'michal', 'played', '2026-12-04'), // 4 days
+    fx('1', '2026-11-29', 'con', 'dave', 'played', '2026-12-02', '2026-11-30'), // confirmed in a day, played
+    fx('2', '2026-11-30', 'con', 'jesse', 'played', '2026-12-05', '2026-11-30'),
+    fx('6', '2026-11-30', 'rob', 'michal', 'played', '2026-12-04', '2026-12-03'), // 3 days
     fx('8', '2026-11-30', 'fin', 'rob', 'requested'), // 8 days, no date: against Rob, not Fin
     fx('3', '2026-11-30', 'fran', 'steven', 'requested'),
-    fx('9', '2026-12-02', 'fran', 'lev', 'confirmed', '2026-12-11'), // 9 days
+    fx('9', '2026-12-02', 'fran', 'lev', 'confirmed', '2026-12-11'), // no Confirmed On: only the days to the match are known
     fx('7', '2026-11-30', 'doug', 'seb', 'cancelled'), // cancelled with no date: against Seb
-    fx('5', '2026-12-01', 'fin', 'julien', 'cancelled', '2026-12-13'), // 12 days: counts its days
-    fx('4', '2026-12-01', 'noah', 'julien', 'confirmed', '2026-12-08'), // 7 days
+    fx('5', '2026-11-20', 'fin', 'julien', 'cancelled', '2026-12-01', '2026-11-28'), // 8 days to confirm, then cancelled
+    fx('4', '2026-12-01', 'noah', 'julien', 'confirmed', '2026-12-08', '2026-12-04'), // 3 days, still to come
+    fx('10', '2026-11-25', 'sam', 'pat', 'forfeit', '2026-12-01', '2026-11-26', 'pat'),
     fx('20', '2026-12-05', 'x', 'y', 'requested'), // 3 days: still in good time
   ] };
   const r = k => L.replyRating(state, k);
-  assert.deepStrictEqual([r('con').word, r('con').median, r('con').line], ['Quick to play', 4, 'on court in about 4 days']);
-  assert.deepStrictEqual([r('con').pts, r('dave').word], [3, 'Quick to play']);
-  assert.strictEqual(r('rob').word, 'Hit and miss');
-  assert.match(r('rob').line, /a challenge to him has gone 8 days without a date/);
-  assert.strictEqual(r('fin').word, 'Takes his time'); // 12 days; his own stalled challenge doesn't count
-  assert.strictEqual(r('fin').stalls, 0);
-  assert.deepStrictEqual([r('steven').word, r('steven').pts], ['Hard to pin down', -3]);
-  assert.match(r('seb').line, /cancelled before a date was set/);
+  assert.deepStrictEqual([r('con').word, r('con').score, r('con').line], ['Reliable', 10, 'confirms in about 1 day, 2 of 2 played']);
+  assert.deepStrictEqual([r('con').pts, r('dave').word], [3, 'Reliable']);
+  // Confirmed in 3 days (0.75) and played: 0.65 x 0.75 + 0.3 + 0.05 over 1.
+  assert.deepStrictEqual([r('michal').score, r('michal').word], [8.4, 'Reliable']);
+  // Rob: one confirmed in 3 days and played, one to him with no date after 8 days.
+  assert.strictEqual(r('rob').word, 'Slow to confirm');
+  assert.match(r('rob').line, /a challenge to him has gone 8 days without being confirmed/);
+  assert.strictEqual(r('fin').word, 'Hit and miss'); // 8 days to confirm, then cancelled; his own stalled one doesn't count
+  assert.strictEqual(r('fin').never, 0);
+  assert.deepStrictEqual([r('steven').word, r('steven').pts, r('steven').score], ['Hard to pin down', -3, 0]);
+  assert.match(r('seb').line, /cancelled before it was confirmed/);
   assert.strictEqual(r('doug').word, 'Not rated yet'); // his own challenge never got a date
+  assert.deepStrictEqual([r('lev').word, r('fran').word], ['Not rated yet', 'Not rated yet']); // a match day alone isn't enough
   assert.deepStrictEqual([r('nobody').word, r('nobody').line], ['No challenges yet', 'hasn’t been in a ladder challenge yet']);
   assert.strictEqual(r('doug').pts, null);
-  assert.deepStrictEqual([r('julien').word, r('julien').median], ['Takes his time', 9.5]);
-  assert.deepStrictEqual([r('noah').word, r('lev').word, r('y').word], ['Steady', 'Takes his time', 'Not rated yet']);
+  assert.deepStrictEqual([r('noah').word, r('noah').score], ['Steady', 7.7]); // 3 days to confirm, not played yet
+  // A forfeit counts against the player who forfeited, not the other.
+  assert.ok(r('pat').score < r('sam').score, `${r('pat').score} ${r('sam').score}`);
+  assert.strictEqual(r('y').word, 'Not rated yet');
+});
+
+test('the Checks tab asks for Confirmed On where a ladder challenge has a date but no confirm day', () => {
+  const nm = x => x.toUpperCase();
+  const f = (row, opened, matchDate, confirmedOn = '', outside = false) => ({ row, id: String(row), opened, matchDate, confirmedOn, outside, challenger: 'a', defender: 'b' });
+  const list = [f(3, '2026-12-01', '2026-12-05'), f(4, '2026-12-01', '2026-12-05', '2026-12-02'), f(5, '2026-12-02', ''), f(6, '2026-12-01', '2026-12-04', '', true), f(2, '2025-10-01', '2025-10-05')];
+  const c = B.confirmChecks(list, nm, '2026-12-08', true);
+  assert.strictEqual(c.length, 1);
+  assert.match(c[0].text, /^A ladder challenge has a match date but no Confirmed On .*row 3: A v B, challenged 1 Dec, match 5 Dec.$/);
+  assert.strictEqual(c[0].where, 'Fixtures row 3');
+  assert.match(B.confirmChecks(list, nm, '2026-12-08', false)[0].fix, /^Add a Confirmed On column/);
+  assert.deepStrictEqual(B.confirmChecks([list[1]], nm, '2026-12-08', true), []);
+  // The column is read by its header, Confirmed On.
+  assert.strictEqual(B.columns(['ID', 'OpenedDate', 'Notes', 'Confirmed On']).confirmed, 3);
 });
 
 test('"Flexible" or "any time" is free whenever the other player is', () => {

@@ -1049,19 +1049,29 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const decided = s.wins + s.losses + s.fw + s.fl;
     const rr = Ladder.replyRating(D, k);
     const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-    // How soon his challenges get on court: a chip under his name (taps through to the tile), and a wide tile
-    // that opens to each challenge and the days it took.
+    // How reliable he is at getting challenges agreed and played: a chip under his name (taps through to the
+    // tile), and a wide tile that opens to each challenge: how long it took to confirm, and what became of it.
     const rpLine = !p.rank && !rr.list.length ? '' : `<div class="reply-line"><button type="button" class="rp t-${rr.tone}" data-rp="${esc(k)}">${rr.word}</button><span>${esc(cap(rr.short))}</span></div>`;
     const rpRow = x => {
-      const what = x.stalled ? (x.status === 'cancelled' ? 'cancelled before a date' : `no date after ${plural(x.waited, 'day')}`)
-        : `${['played', 'forfeit'].includes(x.status) ? 'played' : x.status === 'cancelled' ? 'cancelled, was booked for' : 'booked for'} ${shortDate(x.matchDate)} · ${plural(x.days, 'day')}`;
-      const own = x.stalled && !x.counts ? ' <span class="muted">(his own challenge: not counted)</span>' : '';
-      return `<li class="${x.stalled && x.counts ? 'bad' : ''}"><span>v ${esc(P(x.other).name)} · ${x.role === 'challenger' ? 'he challenged' : 'challenged'} ${shortDate(x.issued)}${own}</span><span>${what}</span></li>`;
+      let what, bad = false;
+      if (x.never) { what = x.status === 'cancelled' ? 'cancelled before it was confirmed' : `not confirmed after ${plural(x.waited, 'day')}`; bad = x.counts; }
+      else {
+        const conf = x.confirmDays == null ? 'confirm date not known' : x.confirmDays === 0 ? 'confirmed the same day' : `confirmed in ${plural(x.confirmDays, 'day')}`;
+        const md = x.matchDate ? shortDate(x.matchDate) : '';
+        const then = x.status === 'played' ? `played${md ? ` ${md}` : ''}`
+          : x.status === 'forfeit' ? (x.forfeited ? 'he forfeited' : x.parts.played === 1 ? 'won by forfeit' : 'forfeited')
+          : x.status === 'cancelled' ? `then cancelled${md ? ` (was ${md})` : ''}`
+          : md ? `booked for ${md}` : 'booked';
+        what = `${conf} · ${then}`;
+        bad = x.parts.played === 0 || (x.parts.confirm != null && x.parts.confirm <= 0.1);
+      }
+      const own = x.never && !x.counts ? ' <span class="muted">(his own challenge: not counted)</span>' : '';
+      return `<li class="${bad ? 'bad' : ''}"><span>v ${esc(P(x.other).name)} · ${x.role === 'challenger' ? 'he challenged' : 'challenged'} ${shortDate(x.issued)}${own}</span><span>${what}</span></li>`;
     };
-    const rpTile = p.rank || rr.list.length ? `<details class="tile wide rp-tile" id="rp-${esc(k)}"><summary><span class="tl">Getting challenges on court</span><span class="tv"><i class="rp-dot t-${rr.tone}"></i>${rr.word}</span>
-        <span class="ts">${rr.tone === 'n' ? 'Shows once he’s been in a challenge that got a date' : rr.tone === 'h' ? esc(cap(rr.stalled)) : `${esc(cap(rr.about))}, from ${plural(rr.booked, 'challenge')}${rr.tone === 'm' ? `, but ${esc(rr.stalled)}` : ''}`}${rr.list.length ? '<u> · See each one</u>' : ''}</span></summary>
+    const rpTile = p.rank || rr.list.length ? `<details class="tile wide rp-tile" id="rp-${esc(k)}"><summary><span class="tl">Reliability</span><span class="tv"><i class="rp-dot t-${rr.tone}"></i>${rr.word}</span>
+        <span class="ts">${rr.tone === 'n' ? 'Shows once one of his challenges has a confirm date or a result' : `${rr.score.toFixed(1)} out of 10 · ${esc(cap(rr.line))}`}${rr.list.length ? '<u> · See each one</u>' : ''}</span></summary>
         ${rr.list.length ? `<ul class="rp-list">${rr.list.map(rpRow).join('')}</ul>` : ''}
-        <p class="rp-how">Days from the challenge to the match day, over the last 12 months. Quick to play: 4 days or less, typically. Steady: 5 to 7. Takes his time: 8 or more. A challenge to him that goes a week with no date, or is cancelled before one, counts against him: Hit and miss if others got on court, Hard to pin down if none did.</p></details>` : '';
+        <p class="rp-how">From his challenges over the last 12 months. Mostly how quickly a day and time were agreed (a day or less is best; a week or more counts for little), then whether the match was played (cancelled after it was agreed, or forfeited by him, counts against him), and a little how soon the match day was. A challenge to him that goes a week without being confirmed, or is cancelled first, scores nothing; his own challenges that stall don’t count against him. Reliable: 8 or more out of 10. Steady: 6 to 8. Below that, Slow to confirm or Hit and miss, whichever is pulling him down. Hard to pin down: no challenge to him has been confirmed.</p></details>` : '';
     const tiles = [
       ['Record', `${s.wins + s.fw}–${s.losses + s.fl}`, s.fw + s.fl ? `incl. ${plural(s.fw + s.fl, 'walkover')}` : ''],
       ['Win rate', decided ? pct(s.winRate) : '–', plural(decided, 'match')],
