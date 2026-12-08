@@ -1319,6 +1319,7 @@ async function profileRoutes(req, res, url) {
       const id = profiles.whoseLink(parts[2]);
       const p = id && [...d.model.players.values()].find(x => x.id.toLowerCase() === id);
       if (!p) return send(res, 404, { error: 'This link isn\'t valid any more.' });
+      if (traffic) traffic.link(today(), { ip: clientIP(req), ua: String(req.headers['user-agent'] || '') }, id); // his phone and computer count as one visitor
       return send(res, 200, { key: p.key, play: playState(d, p) || null });
     }
     if (parts[3] && req.method === 'POST') {
@@ -1333,6 +1334,8 @@ async function profileRoutes(req, res, url) {
     if (!p) return send(res, 404, { error: 'This profile link isn\'t valid any more. Ask the Ladder Director for a new one.' });
     if (req.method === 'GET') {
       if (traffic) traffic.opened(id, d.day); used('page', id);
+      if (traffic) traffic.link(today(), { ip: clientIP(req), ua: String(req.headers['user-agent'] || '') }, id); // his phone and computer count as one visitor
+
       const pend = profiles.pending(id), live = profiles.live(id);
       const shown = pend || live || {};
       return send(res, 200, { name: p.name, key: p.key, play: playState(d, p), fields: Profiles.FIELDS, answers: Object.fromEntries(Profiles.FIELDS.map(f => [f.key, shown[f.key] || ''])), hasPhoto: !!shown.photo, photo: (live && live.photo && !pend) ? `/photos/${live.photo}` : '', waiting: !!pend });

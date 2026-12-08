@@ -63,3 +63,33 @@ test('players opening their own page: first and last day, days counted once each
   assert.strictEqual(t.player('kyle j'), null);
   assert.deepStrictEqual(t.player('kyle jones'), { first: '2026-12-05', last: '2026-12-07', days: 2 });
 });
+
+test("a player's phone and computer (both with his link) count as one visitor, in either order", () => {
+  const t = Traffic.makeStore('');
+  // Phone opens a page, then says it's Kyle's; laptop says it's Kyle's before its first page.
+  t.hit('2026-12-08', { ...phone, page: 'ladder' });
+  t.link('2026-12-08', phone, 'kyle-j');
+  t.link('2026-12-08', laptop, 'kyle-j');
+  t.hit('2026-12-08', { ...laptop, page: 'ladder' });
+  let r = t.report('2026-12-08');
+  assert.deepStrictEqual([r.visitors.today, r.phones.today, r.twice.today], [1, 1, 1]);
+  // Both counted first, then linked: still one.
+  const u = Traffic.makeStore('');
+  u.hit('2026-12-08', { ...laptop, page: 'ladder' });
+  u.hit('2026-12-08', { ...phone, page: 'ladder' });
+  u.link('2026-12-08', laptop, 'kyle-j');
+  u.link('2026-12-08', phone, 'kyle-j');
+  u.link('2026-12-08', phone, 'kyle-j'); // said again: no change
+  r = u.report('2026-12-08');
+  assert.deepStrictEqual([r.visitors.today, r.phones.today, r.twice.today], [1, 1, 1]);
+  // Two different players, and a visitor with no link: three.
+  u.hit('2026-12-08', { ...phone, ip: '9.9.9.9', page: 'ladder' });
+  u.link('2026-12-08', { ...phone, ip: '9.9.9.9' }, 'ann-b');
+  u.hit('2026-12-08', { ...laptop, ip: '7.7.7.7', page: 'ladder' });
+  r = u.report('2026-12-08');
+  assert.deepStrictEqual([r.visitors.today, r.twice.today], [3, 1]);
+  // The next day starts afresh: his devices are linked again when they say so.
+  u.hit('2026-12-09', { ...phone, page: 'ladder' });
+  u.hit('2026-12-09', { ...laptop, page: 'ladder' });
+  assert.strictEqual(u.report('2026-12-09').visitors.today, 2);
+});

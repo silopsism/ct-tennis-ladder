@@ -1580,7 +1580,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         ${tile('Last 30 days', plural(t.visitors.month, 'visitor'), plural(t.views.month, 'page view'))}
         ${tile('On a phone', ph, 'of visitors, last 30 days')}
       </div>
-      <p class="small muted tr-note">Each person (phone or computer) counts once a day, so a regular counts every day he visits. No cookies, and nothing is kept about who visitors are. Your own visits on this phone aren’t counted.${t.since ? ` Counting since ${fmtDate(t.since)}.` : ''}</p>
+      <p class="small muted tr-note">Each visitor counts once a day, so a regular counts every day he visits. A player who has opened his link on his phone and his computer counts once, not twice${t.twice && t.twice.month ? ` (${plural(t.twice.month, 'second device')} merged like this in the last 30 days)` : ''}; anyone else counts once per phone or computer. No cookies, and nothing is kept about who visitors are (which devices go together is forgotten each night). Your own visits on this phone aren’t counted.${t.since ? ` Counting since ${fmtDate(t.since)}.` : ''}</p>
       <section class="desk-section"><h3 class="sub">Visitors a day <span class="small muted">last 30 days · busiest: ${plural(top, 'visitor')}</span></h3>
         <ol class="tr-chart" aria-label="Visitors a day, last 30 days">${bars}</ol>
       </section>
