@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-08', title: 'Checks flags a result whose Status wasn’t changed to Played', link: ['#/admin/checks', 'Open Checks'],
+    text: 'When a result is typed straight into the Fixtures tab, its Status stays as it was (usually Confirmed). The site already counts the match as played, so nothing on the site was wrong, but the sheet didn’t say so. Five rows were like this (matches 1, 2, 6, 10 and 13) and have been changed to Played. From now on your Checks tab lists any row with a Winner whose Status still says Confirmed (or Requested, Finalising and so on), with its row number, so you can set it to Played. Results approved on the Approvals tab already set Played themselves.' },
   { date: '2026-12-08', title: 'My ladder page has a quieter button',
     text: 'On a phone that has opened a player’s link, the My ladder page button at the top of every page is no longer the bright yellow of Join the ladder. It’s now a dark green button with a gold edge, a small gold ladder and a gold count of what’s waiting on him, like the site’s panels. Join the ladder stays bright yellow for new visitors.' },
   { date: '2026-12-08', title: 'Anyone at the courts can update a live score', link: ['#/fixtures', 'Open Fixtures'],

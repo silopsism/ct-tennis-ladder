@@ -121,7 +121,7 @@ const LADDER_TYPES = ['challenge', 'placement', 'forfeit'];
 function splitFixtures(rows) {
   const fx = table(rows, 'winner');
   if (!fx.length) return null;
-  const challenges = [], matches = [];
+  const challenges = [], matches = [], stale = [];
   for (const r of fx) {
     // Type "Test": made by the players testing online challenges. Not part of the ladder at all.
     if (matchType(r.type) === 'test') continue;
@@ -137,12 +137,15 @@ function splitFixtures(rows) {
       challenges.push({ _row: r._row, id: r.id || '', openeddate: r.openeddate || r.opened || r.issued || '', challenger: p1, defender: p2,
         status: r.status || '', matchdate: date, time: r.time || '', venue: r.venue || '', raindate: r.raindate || '', format: r.format || '' });
     }
+    // A result typed in by hand, leaving Status as it was before the match (Confirmed and so on). The site already
+    // counts it as played; the Checks tab asks for the Status to be set to Played so the sheet says so too.
+    if (r.winner && /request|final|confirm|accept|booked|agreed|approv|rain/.test(clean(r.status).toLowerCase())) stale.push({ row: r._row, p1, p2, status: clean(r.status), date });
     if (noResult ? r.score : r.winner) {
       matches.push({ _row: r._row, _sameRow: !!isChallenge, noResult, date, player1: p1, player2: p2, winner: noResult ? '' : r.winner, score: r.score || '',
         type: r.type || '', event: r.event || '', notes: r.notes || '', time: r.time || '', venue: r.venue || '' });
     }
   }
-  return { challenges, matches };
+  return { challenges, matches, stale };
 }
 
 // A Status saying the match ended with no result: "No result", "Drawn", "Incomplete", "Abandoned", "Unfinished".
@@ -360,6 +363,7 @@ function build(tabs, today, opts = {}) {
   // shapes here, so the rules below read them as before. Without a Fixtures tab, the old two are read.
   const fx = splitFixtures(tabs.Fixtures);
   const CT = fx ? 'Fixtures' : 'Challenges', MT = fx ? 'Fixtures' : 'Matches';
+  for (const r of fx ? fx.stale : []) warn(parseDate(r.date), `${r.p1} v ${r.p2} has a winner but its Status still says ${r.status}: change it to Played`, `Fixtures row ${r.row}`);
 
   // Challenges (fixtures)
   const challenges = [];

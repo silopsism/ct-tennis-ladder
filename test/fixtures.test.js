@@ -55,6 +55,13 @@ test('a Fixtures row: open challenge, then its result in the same row; outside m
   assert.strictEqual(m.challenges[0].status, 'played');
   assert.strictEqual(v.matches.length, 2);
   assert.deepStrictEqual(v.ladder.map(k => v.players[k].name.split(' ')[0]), ['Ann', 'Cal', 'Ben']);
+  // Its Status still says Confirmed: the Checks tab asks for Played. Once it says Played, or for an outside
+  // match with no Status, there's nothing to ask.
+  assert.ok(m.warnings.some(w => /P3 v P2 has a winner but its Status still says Confirmed: change it to Played/.test(w.text) && w.where === 'Fixtures row 2'));
+  assert.strictEqual(m.warnings.filter(w => /has a winner but its Status/.test(w.text)).length, 1);
+  const done = played.slice(); done[4] = 'Played';
+  m = L.build({ Players, Settings, Fixtures: [H, done, league] }, '2026-11-15');
+  assert.ok(!m.warnings.some(w => /has a winner but its Status/.test(w.text)));
   // A challenge row with no OpenedDate (and no result yet) is flagged with its Fixtures row.
   const noDate = open.slice(); noDate[1] = '';
   m = L.build({ Players, Settings, Fixtures: [H, noDate] }, '2026-11-13');
