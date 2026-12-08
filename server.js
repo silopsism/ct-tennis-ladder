@@ -1092,6 +1092,33 @@ async function playAction(req, res, code, action) {
       `You've challenged ${them.name} and offered ${r.slots.length === 1 ? 'a time' : `${r.slots.length} times`}.`, them.name);
   }
 
+  // A challenge to someone who isn't on the site yet: the challenger's phone opens a WhatsApp to the Ladder
+  // Director with it (as this is sent), and a Requested row goes into the Fixtures tab so it's tracked, with the
+  // times offered in its Notes. The site can't tell whether the WhatsApp was then sent, so the note says it was opened.
+  if (action === 'whatsapp-challenge') {
+    const them = byKey(d.model, String(body.opponent || ''));
+    if (!them || them.id === p.id) return fail('Pick who to challenge.');
+    const open = list.find(f => !f.outside && OPEN.includes(f.status) && [f.challenger, f.defender].sort().join('|') === [p.id, them.id].sort().join('|'));
+    if (open) return fail(`You and ${them.name} already have a challenge open (ID ${open.id}), so it isn't on the sheet twice.`);
+    const c = Ladder.canChallenge(d.view, p.key, them.key);
+    if (!c.ok) return fail(`You can't challenge ${them.name}: ${c.why}.`);
+    const slots = (Array.isArray(body.slots) ? body.slots : []).slice(0, 3)
+      .map(x => [Ladder.parseDate(x && x.date) ? dayText(Ladder.parseDate(x.date)) : '', tidy(String((x && x.time) || '')), tidy(String((x && x.venue) || ''))].filter(Boolean).join(' '))
+      .filter(Boolean);
+    const format = Bookings.FORMATS.includes(String(body.format || '')) ? String(body.format) : '';
+    const fid = Bookings.nextId(d.tabs);
+    const row = ((d.tabs.Fixtures || [])[0] || []).map(() => '');
+    const put = (k, v) => { if (cols[k] >= 0) row[cols[k]] = v; };
+    put('id', fid); put('opened', d.day); put('p1', Bookings.fullName(p)); put('p2', Bookings.fullName(them)); put('status', 'Requested');
+    put('format', format); put('type', c.placement ? 'Placement' : 'Challenge');
+    put('notes', `WhatsApp challenge opened on the site${slots.length ? `. Times offered: ${slots.join('; ')}` : ''}`);
+    await appendRow('Fixtures', row);
+    bookings.settle(fid); // anything left from a deleted row that had the same ID
+    bookings.log(fid, p.id, `opened a WhatsApp challenge to ${them.id}, for ${director}`);
+    used('challenge', p.id);
+    return done(null, `Your challenge to ${them.name} is on the ladder sheet (ID ${fid}). Send the WhatsApp so ${director} can set it up.`);
+  }
+
   const sh = Bookings.shown(list, md, p.id).find(x => x.f.id === String(body.id || ''));
   if (!sh) return fail('That challenge isn’t yours, or it has gone. Refresh the page.');
   const f = sh.f;

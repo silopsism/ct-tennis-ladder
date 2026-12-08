@@ -2826,8 +2826,9 @@ To: `)}">Ask for a freeze</a></p></div>`;
         slots.forEach((s, i) => { if (!s.venue && i) s.venue = slots[i - 1].venue; });
         if (kind === 'challenge' && f.dataset.wa) {
           if (slots.some(s => !s.date)) { showErr('Each time needs a day.', btn.closest('p')); return; }
+          // WhatsApp opens now (a phone only allows it straight from the tap); the sheet gets its row alongside.
           window.open(challengeWA(play, f.dataset.opp, slots, v.get('format')), '_blank', 'noopener');
-          closeChallenge(f);
+          act('whatsapp-challenge', { opponent: f.dataset.opp, slots, format: v.get('format') }, btn);
         } else if (kind === 'challenge') act('challenge', { opponent: f.dataset.opp, slots, format: v.get('format') }, btn);
         else act('offer', { id, slots, format: v.get('format') }, btn);
       } else if (kind === 'accept') {
