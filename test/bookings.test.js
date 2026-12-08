@@ -268,6 +268,17 @@ test('the Checks tab asks for Confirmed On where a ladder challenge has a date b
   assert.strictEqual(B.columns(['ID', 'OpenedDate', 'Notes', 'Confirmed On']).confirmed, 3);
 });
 
+test('the balls a match was played with, from the result form (optional)', () => {
+  assert.strictEqual(B.checkBalls('Dunlop Fort', 'new'), 'Dunlop Fort, new tin');
+  assert.strictEqual(B.checkBalls('wilson us open', 'used'), 'Wilson US Open, used balls');
+  assert.strictEqual(B.checkBalls('other', 'used'), 'Other brand, used balls');
+  assert.strictEqual(B.checkBalls('', 'new'), 'new tin');
+  assert.strictEqual(B.checkBalls('Slazenger Wimbledon', ''), 'Slazenger Wimbledon');
+  assert.strictEqual(B.checkBalls('', ''), '');
+  assert.strictEqual(B.checkBalls('<b>x</b>', 'shiny'), ''); // only the listed choices
+  assert.strictEqual(B.columns(['ID', 'Confirmed On', 'Balls']).balls, 2);
+});
+
 test('"Flexible" or "any time" is free whenever the other player is', () => {
   const m = L.build(tabs(), TODAY);
   const view = L.publicView(m);

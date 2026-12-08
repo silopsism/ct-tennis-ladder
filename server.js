@@ -1076,7 +1076,7 @@ function playState(d, p) {
   });
   const venues = [...new Set([d.model.settings.homeClub, ...list.map(f => f.venue)].map(v => String(v || '').trim()).filter(Boolean))].slice(0, 12);
   return {
-    mode: online ? 'on' : 'off', me: p.key, mine, venues, formats: Bookings.FORMATS, today: d.day,
+    mode: online ? 'on' : 'off', me: p.key, mine, venues, formats: Bookings.FORMATS, balls: Bookings.BALLS, today: d.day,
     newDeadline: Ladder.addDays(d.day, d.model.settings.matchWindowDays), // the last day for a challenge made today
     // Who can be challenged online: only players with their own link, so they can answer on their page.
     linked: online ? [...d.model.players.values()].filter(x => x.id !== p.id && profiles.hasLink(x.id)).map(x => x.key) : undefined,
@@ -1265,8 +1265,9 @@ async function playAction(req, res, code, action) {
     if (date > d.day) return fail("That day hasn't come yet: enter the result after the match.");
     const sc = none ? Bookings.checkNoResult(body.score, p.id !== f.challenger) : Bookings.checkScore(body.score);
     if (sc.error) return fail(sc.error);
-    bookings.report(f.id, p.id, none ? '' : winner.id, sc.score, date);
-    bookings.log(f.id, p.id, `entered ${none ? 'no result at' : `${winner.id} won`} ${sc.score} on ${date}`);
+    const balls = Bookings.checkBalls(body.ballBrand, body.ballState); // optional
+    bookings.report(f.id, p.id, none ? '' : winner.id, sc.score, date, balls);
+    bookings.log(f.id, p.id, `entered ${none ? 'no result at' : `${winner.id} won`} ${sc.score} on ${date}${balls ? ` (balls: ${balls})` : ''}`);
     used('result', p.id);
     const res = resText({ winner: none ? '' : winner.id, score: sc.score });
     // The other player isn't on the site to confirm it: it goes straight to the Director, who checks it with him.
@@ -1318,7 +1319,7 @@ function approvals(d) {
       const rp = it.report, other = rp.by === f.challenger ? f.defender : f.challenger;
       const sides = rp.winner ? [rp.winner, rp.winner === f.challenger ? f.defender : f.challenger] : [f.challenger, f.defender];
       const yes = id => id === rp.by || (id === other && !!rp.agreed && !rp.solo);
-      out.push({ ...base, stage: 'result', at: rp.at, winner: rp.winner ? nm(rp.winner) : '', score: rp.score, played: rp.date,
+      out.push({ ...base, stage: 'result', at: rp.at, winner: rp.winner ? nm(rp.winner) : '', score: rp.score, played: rp.date, balls: rp.balls || undefined,
         players: sides.map((id, i) => ({ name: nm(id), wl: rp.winner ? (i ? 'L' : 'W') : '', confirmed: yes(id), entered: id === rp.by, onSite: profiles.hasLink(id) })),
         enteredAt: rp.at, dispute: it.dispute ? { by: nm(it.dispute.by), why: it.dispute.why || '' } : undefined });
     }
@@ -1355,7 +1356,7 @@ async function approve(d, a, ok, why) {
       // No result (no winner): Status "No result", nobody moves, and the score (the challenger's games first) goes into the stats.
       const w = rp.winner ? d.model.players.get(rp.winner) : null;
       const res = w ? `${w.name} won ${rp.score}` : `no result at ${rp.score} (${ps[0].name}'s games first)`;
-      await writeCells(cells({ winner: w ? Bookings.fullName(w) : '', score: rp.score, status: w ? 'Played' : 'No result', date: rp.date }));
+      await writeCells(cells({ winner: w ? Bookings.fullName(w) : '', score: rp.score, status: w ? 'Played' : 'No result', date: rp.date, ...(rp.balls ? { balls: rp.balls } : {}) }));
       bookings.settle(f.id);
       said = `Approved: ${res}. ${w ? 'The ladder is updated.' : 'Nobody moves; the sets and games go into the stats.'}`;
       text = (p, o) => w ? `your result against ${o} (${res}) is in and the ladder is updated.`

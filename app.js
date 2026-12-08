@@ -1004,7 +1004,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     }
     if (me === k) {
       return `<div class="cbox mine"><p><b>This is you.</b> Send results and freeze requests to the Ladder Director:</p>
-        <p class="btns"><a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, ladder result:\n${p.name} v \nWinner: \nScore: \nDate: \nType (challenge / league / TSA / club champs): `)}">Report a result</a>
+        <p class="btns"><a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, ladder result:\n${p.name} v \nWinner: \nScore: \nDate: \nType (challenge / league / TSA / club champs): \nBalls (brand, new tin or used): `)}">Report a result</a>
         <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'd like to freeze my ladder spot (${p.name}).\nReason (holiday / injury / tournament): \nFrom: \nTo: `)}">Ask for a freeze</a>
         <a class="btn ghost" target="_blank" rel="noopener" href="${activateLink(p)}">Activate your profile</a></p></div>`;
     }
@@ -1812,7 +1812,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const what = a.stage === 'booking'
         ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}${a.format ? ` <span class="muted">· 3rd set: ${esc(a.format)}</span>` : ''}</p>
            ${/claremont/i.test(a.venue || '') ? '<p class="jr-phone">At Claremont: book the court, then approve.</p>' : ''}`
-        : `<p class="jr-tennis"><b>${a.winner ? `${esc(a.winner)} won ${esc(a.score)}` : `No result at ${esc(a.score)}`}</b>${a.winner ? '' : ` <span class="muted">(${esc(a.challenger)}'s games first; nobody moves)</span>`} <span class="muted">· played ${shortDate(a.played)}</span></p>
+        : `<p class="jr-tennis"><b>${a.winner ? `${esc(a.winner)} won ${esc(a.score)}` : `No result at ${esc(a.score)}`}</b>${a.winner ? '' : ` <span class="muted">(${esc(a.challenger)}'s games first; nobody moves)</span>`} <span class="muted">· played ${shortDate(a.played)}</span>${a.balls ? ` <span class="muted">· balls: ${esc(a.balls)}</span>` : ''}</p>
            <ul class="jr-cfs">${a.players.map(p => `<li class="jr-cf${p.confirmed ? ' yes' : ''}"><span class="jr-box" aria-hidden="true">${p.confirmed ? '✓' : ''}</span>${p.wl ? `<b class="jr-wl">${p.wl}</b>` : ''}<span class="jr-who">${esc(p.name)}</span>
              <span class="muted">${p.entered ? `entered it ${enteredWhen(a.enteredAt)}` : p.confirmed ? 'confirmed it' : a.dispute ? `says it's wrong${a.dispute.why ? `: “${esc(a.dispute.why)}”` : ''}` : p.onSite ? "hasn't confirmed yet" : "isn't on the site"}</span><span class="sr-only">${p.confirmed ? ' (confirmed)' : ' (not confirmed)'}</span></li>`).join('')}</ul>
            <p class="jr-phone">${a.players.every(p => p.confirmed) ? 'Both players have confirmed it.'
@@ -2584,6 +2584,10 @@ To: `)}">Ask for a freeze</a></p></div>`;
         <label class="pf-field"><span>Score, the winner's games first</span><input name="score" placeholder="6-4 3-6 10-7" maxlength="40" autocomplete="off"></label>
         <label class="pf-field"><span>Played on</span><input type="date" name="date" value="${day}" max="${play.today}"></label>
       </div>
+      <div class="pl-slot pl-balls">
+        <label class="pf-field"><span>Balls used <span class="muted">(optional)</span></span><select name="ballBrand"><option value="">Not saying</option>${(play.balls || []).map(b => `<option>${esc(b)}</option>`).join('')}<option value="other">Another brand</option></select></label>
+        <label class="pf-field"><span>New or used <span class="muted">(optional)</span></span><select name="ballState"><option value="">Not saying</option><option value="new">New tin</option><option value="used">Used balls</option></select></label>
+      </div>
       <p><button class="btn" type="submit">Send the result</button></p>
     </form>`;
   }
@@ -2888,7 +2892,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         act('accept', { id, slot: +v.get('slot') }, btn);
       } else if (kind === 'report') {
         if (!v.get('winner')) { showErr('Pick who won.', btn.closest('p')); return; }
-        act('report', { id, winner: v.get('winner'), score: v.get('score'), date: v.get('date') }, btn);
+        act('report', { id, winner: v.get('winner'), score: v.get('score'), date: v.get('date'), ballBrand: v.get('ballBrand'), ballState: v.get('ballState') }, btn);
       }
     };
   }

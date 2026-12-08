@@ -27,7 +27,18 @@ const COLS = {
   p2: ['player2defender', 'defender', 'player2'], status: ['status'], date: ['matchdate', 'date'], time: ['time'],
   venue: ['venue'], format: ['format'], winner: ['winner'], score: ['score'], type: ['type'], event: ['event'], notes: ['notes'],
   confirmed: ['confirmedon', 'confirmed'], // the day the two players agreed a day and time
+  balls: ['balls', 'ballsused'], // the balls a match was played with: "Dunlop Fort, new tin"
 };
+
+// The balls a match was played with, as the player says it on his result (optional): the approved brands, or
+// another, and a new tin or used balls. "Dunlop Fort, new tin", "Other brand, used balls", or '' if not given.
+const BALLS = ['Slazenger Wimbledon', 'Dunlop Fort', 'Wilson US Open'];
+function checkBalls(brand, state) {
+  const b = tidy(brand), s = tidy(state);
+  const name = BALLS.find(x => x.toLowerCase() === b.toLowerCase()) || (/^other/i.test(b) ? 'Other brand' : '');
+  const cond = s === 'new' ? 'new tin' : s === 'used' ? 'used balls' : '';
+  return [name, cond].filter(Boolean).join(', ');
+}
 function columns(header) {
   const h = (header || []).map(headKey);
   return Object.fromEntries(Object.entries(COLS).map(([k, names]) => [k, names.map(n => h.indexOf(n)).find(i => i >= 0) ?? -1]));
@@ -72,7 +83,7 @@ function fixtures(tabs, model) {
       status: statusOf(cell(r, 'status'), cell(r, 'winner')), matchDate: Ladder.parseDate(cell(r, 'date')),
       time: cell(r, 'time'), venue: cell(r, 'venue'), format: cell(r, 'format'), winner: who(cell(r, 'winner')),
       score: cell(r, 'score'), placement: type === 'placement', notes: cell(r, 'notes'),
-      outside, kind: type, event: cell(r, 'event'), confirmedOn: Ladder.parseDate(cell(r, 'confirmed')),
+      outside, kind: type, event: cell(r, 'event'), confirmedOn: Ladder.parseDate(cell(r, 'confirmed')), balls: cell(r, 'balls'),
     });
   });
   return out;
@@ -168,7 +179,7 @@ function makeStore(file) {
     log(id, by, what) { item(id).log.push({ at: now(), by, what }); save(); },
     offer(id, by, slots, format) { Object.assign(item(id), { offers: { by, slots, format, at: now() } }); save(); },
     clearOffers(id) { if (db.items[id]) { delete db.items[id].offers; save(); } },
-    report(id, by, winner, score, date) { Object.assign(item(id), { report: { by, winner, score, date, at: now() } }); delete item(id).dispute; save(); },
+    report(id, by, winner, score, date, balls) { Object.assign(item(id), { report: { by, winner, score, date, ...(balls ? { balls } : {}), at: now() } }); delete item(id).dispute; save(); },
     // Both players agree the result: it waits for the Director to approve it before it goes into the sheet.
     // solo: only the player who entered it could (the other isn't on the site), so the Director checks it with him.
     agree(id, solo) { if (db.items[id] && db.items[id].report) { db.items[id].report.agreed = now(); if (solo) db.items[id].report.solo = true; save(); } },
@@ -236,4 +247,4 @@ function shown(list, md, id) {
   return out;
 }
 
-module.exports = { mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, fullName };
+module.exports = { mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };
