@@ -666,7 +666,8 @@
     pencil: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.6 2.6l2.8 2.8-7.8 7.8H2.8v-2.8z M9.2 4l2.8 2.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>',
     rain: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 10.5a3 3 0 0 1 .3-6 4 4 0 0 1 7.5 1.4 2.3 2.3 0 0 1-.3 4.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M5.5 12.5l-.7 1.6M8.3 12.5l-.7 1.6M11.1 12.5l-.7 1.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
   };
-  const dated = f => !!f.matchDate && f.status !== 'rain';
+  const isMoving = f => (D.moving || []).includes(f.id);
+  const dated = f => !!f.matchDate && f.status !== 'rain' && !isMoving(f);
   function banner(f, feature, past, live) {
     const c = P(f.challenger), d = P(f.defender);
     const moved = (D.moving || []).includes(f.id);
@@ -714,10 +715,10 @@
   function byDay(list, top) {
     if (!list.length) return '<p class="empty">No challenges lined up.</p>';
     // On court now goes first, in a group of its own; once its time is up it waits with the played ones.
-    const live = list.filter(f => courtState(f) === 'live');
+    const live = list.filter(f => courtState(f) === 'live' && !isMoving(f));
     const past = list.filter(f => dated(f) && (f.matchDate < D.today || courtState(f) === 'done'));
     const ahead = list.filter(f => dated(f) && f.matchDate >= D.today && !courtState(f));
-    const open = list.filter(f => !dated(f));
+    const open = [...list.filter(f => !dated(f) && !isMoving(f)), ...list.filter(isMoving)];
     const group = (head, fs, wasPast, isLive) => `<h3 class="day-head${isLive ? ' live' : ''}">${head}</h3><ul class="banners">${fs.map(f => banner(f, f === top, wasPast, isLive)).join('')}</ul>`;
     const dayHead = iso => {
       const n = days(D.today, iso);
@@ -729,7 +730,8 @@
     const byTime = (a, b) => (niceTime(a.time) || '99').localeCompare(niceTime(b.time) || '99');
     const tray = open.map(f => {
       const c = P(f.challenger), d = P(f.defender);
-      const [icon, note] = f.status === 'rain' ? [`<span class="bn-ic rain">${ICON.rain}</span>`, `Rained out · replay by ${fmtDate(f.deadline)}`]
+      const [icon, note] = isMoving(f) ? [`<span class="bn-ic">${ICON.pencil}</span>`, `Being moved${f.matchDate ? ` from ${fmtDate(f.matchDate)}` : ''} · new date to be agreed`]
+        : f.status === 'rain' ? [`<span class="bn-ic rain">${ICON.rain}</span>`, `Rained out · replay by ${fmtDate(f.deadline)}`]
         : f.status === 'requested' ? [waiting(d.name), 'Waiting for a reply']
         : [`<span class="bn-ic">${ICON.pencil}</span>`, 'Date to be agreed'];
       return `<li>${icon}<span><span class="bn-rank">#${c.rank || '–'}</span>${link(f.challenger)} challenged <span class="bn-rank">#${d.rank || '–'}</span>${link(f.defender)} <small>· ${note}</small></span></li>`;
@@ -749,7 +751,7 @@
   function featureMatch() {
     const ranks = f => [P(f.challenger).rank || 999, P(f.defender).rank || 999].sort((a, b) => a - b);
     const sum = r => r[0] + r[1];
-    return lined().filter(f => confirmed(f) && !(f.matchDate && f.matchDate < D.today)).sort((a, b) => { const x = ranks(a), y = ranks(b); return sum(x) - sum(y) || x[0] - y[0]; })[0] || null;
+    return lined().filter(f => confirmed(f) && !isMoving(f) && !(f.matchDate && f.matchDate < D.today)).sort((a, b) => { const x = ranks(a), y = ranks(b); return sum(x) - sum(y) || x[0] - y[0]; })[0] || null;
   }
   // A poster's photo: the player's approved profile photo; if only the other player has one, a disc with
   // their initials keeps the two sides matched.

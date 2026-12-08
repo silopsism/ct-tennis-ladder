@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-08', title: 'A match being moved leaves its day on Fixtures',
+    text: 'Once a player asks to move a booked match on his ladder page, the Fixtures page no longer lists it under its old day. It goes to the bottom of Still to be arranged as “Being moved from (the old day) · new date to be agreed”, until the two players agree a new time and you approve it (then it shows on its new day), or they keep the original (then it goes back). The Fixtures tab keeps the old day, time and venue until you approve the move, so don’t clear them by hand.' },
   { date: '2026-12-08', title: 'Fixtures and Results no longer show the weather, for now',
     text: 'Matches on the Fixtures page (the list, an opened match and the feature-match poster) no longer show a forecast, and Results no longer says what the weather was. Players still see the weather on their ladder pages: the table when offering times, a line with each time offered, and the forecast on a booked match. The Fixtures tab still gets its Temp °C and Wind km/h once a match is played, so the weather is kept for later.' },
   { date: '2026-12-08', title: 'Players can move a booked match from their ladder page', link: ['#/admin/approvals', 'Open Approvals'],
