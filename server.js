@@ -555,13 +555,38 @@ const nowLocal = () => {
   const t = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date()).map(x => [x.type, x.value]));
   return `${TODAY || `${t.year}-${t.month}-${t.day}`}T${t.hour}:${t.minute}`;
 };
+// A stored moment (an ISO time, in UTC) as local "YYYY-MM-DDTHH:MM:SS".
+const localOf = iso => {
+  const t = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).formatToParts(new Date(iso)).map(x => [x.type, x.value]));
+  return `${t.year}-${t.month}-${t.day}T${t.hour}:${t.minute}:${t.second}`;
+};
 
 let secret = null;
 try { secret = Awards.loadSecret(ROOT, process.env.BADGE_SECRET); } catch (e) { console.error('Badges: the secret rules could not be loaded:', e.message); }
 // Things the badge rules need that the sheet forgets (a challenge once rained off), kept with the profiles.
 const badgeNotes = Awards.notesStore(PROFILE_DIR ? path.join(PROFILE_DIR, 'badge-notes.json') : '');
+// When each player first used each part of the site (the badge rules read it): their profile going live, their own
+// page (by their link), entering a result, offering or picking match times, and challenging. Written as it happens;
+// the first time this runs it's filled in from what the site had already kept.
+const used = (part, id) => { if (source !== 'sample') badgeNotes.used(part, id, nowLocal()); };
+function seedUses(model) {
+  if (source === 'sample' || !PROFILE_DIR || badgeNotes.value('usesSeeded')) return;
+  for (const p of model.players.values()) {
+    const live = profiles && profiles.live(p.id);
+    if (live && live.approved) badgeNotes.used('profile', p.id, localOf(live.approved));
+    const seen = traffic && traffic.player(p.id.toLowerCase());
+    if (seen && seen.first) badgeNotes.used('page', p.id, seen.first);
+  }
+  const logged = Object.values((bookings && bookings.all()) || {}).flatMap(it => it.log || []).sort((a, b) => a.at.localeCompare(b.at));
+  for (const l of logged) {
+    const parts = [/^entered /.test(l.what) && 'result', /^(offered|agreed) |, offering /.test(l.what) && 'booking', /^challenged /.test(l.what) && 'challenge'];
+    if (model.players.has(l.by)) for (const part of parts.filter(Boolean)) badgeNotes.used(part, l.by, localOf(l.at));
+  }
+  badgeNotes.set('usesSeeded', nowLocal());
+}
 function badgesFor(model, tabs, day) {
   if (source !== 'sample') badgeNotes.seeRain(model.challenges.filter(c => c.status === 'rain').map(c => c.id));
+  seedUses(model);
   const photos = new Map();
   if (profiles) for (const p of model.players.values()) { const live = profiles.live(p.id); if (live && live.photo) photos.set(p.id, String(live.approved || day).slice(0, 10)); }
   return Awards.compute(model, secret, tabs.Badges, { today: day, photos, rain: new Set(badgeNotes.get().rain), store: badgeNotes });
@@ -669,7 +694,7 @@ function followRenames(model, day) {
   for (const { from, to } of Profiles.matchRenames(profiles.ids(), players, id => playersPlaced.was(id))) {
     profiles.rename(from, to);
     if (bookings) bookings.rename(from, to);
-    if (traffic) traffic.rename(from, to);
+    if (traffic) traffic.rename(from, to); badgeNotes.renameUses(from, to);
     playersSeen.rename(from, to);
     playersPlaced.rename(from, to);
     playersPlaced.note(day, `${to} was renamed in the sheet (he was ${from}): his ladder link, profile and challenges went with him, so his link still works.`);
@@ -995,6 +1020,7 @@ async function playAction(req, res, code, action) {
     bookings.settle(fid); // anything left from a deleted row that had the same ID
     bookings.offer(fid, p.id, r.slots, format);
     bookings.log(fid, p.id, `challenged ${them.id}, offering ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')} (${format})`);
+    used('challenge', p.id); used('booking', p.id);
     return done(waTo(them, `Hi ${tidy(them.first)}, I've challenged you on the ${s.ladderName}. These times suit me (3rd set: ${format}):\n${slotLines(r.slots)}\nPick one on your ladder page, or offer others:\n${myPageURL}`),
       `You've challenged ${them.name} and offered ${r.slots.length === 1 ? 'a time' : `${r.slots.length} times`}.`, them.name);
   }
@@ -1021,6 +1047,7 @@ async function playAction(req, res, code, action) {
     if (!Bookings.FORMATS.includes(format)) return fail('Pick the 3rd-set format.');
     bookings.offer(f.id, p.id, r.slots, format);
     bookings.log(f.id, p.id, `offered ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')} (${format})`);
+    used('booking', p.id);
     if (f.status === 'requested') await writeCells(cellsFor(f, { status: 'Finalising' }));
     return done(waTo(otherP, `Hi ${firstOf(other)}, I've offered some times for our ladder match (3rd set: ${format}):\n${slotLines(r.slots)}\nPick one on your ladder page:\n${myPageURL}`), `Times sent to ${nm(other)}.`, nm(other));
   }
@@ -1044,6 +1071,7 @@ async function playAction(req, res, code, action) {
     ]);
     bookings.clearOffers(f.id);
     bookings.log(f.id, p.id, `agreed ${slot.date} ${slot.time} ${slot.venue}, for ${director} to approve`);
+    used('booking', p.id);
     for (const x of dropped) { bookings.settle(x.id); bookings.log(x.id, 'site', `cancelled: ${f.challenger} booked ${f.id}`); }
     const when = `${dayText(slot.date)} at ${slot.time}, ${slot.venue}`;
     const names = dropped.map(x => nm(x.defender)).join(' and ').replace(/ and (?=.* and )/g, ', ');
@@ -1083,6 +1111,7 @@ async function playAction(req, res, code, action) {
     if (sc.error) return fail(sc.error);
     bookings.report(f.id, p.id, none ? '' : winner.id, sc.score, date);
     bookings.log(f.id, p.id, `entered ${none ? 'no result at' : `${winner.id} won`} ${sc.score} on ${date}`);
+    used('result', p.id);
     const res = resText({ winner: none ? '' : winner.id, score: sc.score });
     // The other player isn't on the site to confirm it: it goes straight to the Director, who checks it with him.
     if (!profiles.hasLink(other)) {
@@ -1209,7 +1238,7 @@ async function profileRoutes(req, res, url) {
     const p = id && [...d.model.players.values()].find(x => x.id.toLowerCase() === id);
     if (!p) return send(res, 404, { error: 'This profile link isn\'t valid any more. Ask the Ladder Director for a new one.' });
     if (req.method === 'GET') {
-      if (traffic) traffic.opened(id, d.day);
+      if (traffic) traffic.opened(id, d.day); used('page', id);
       const pend = profiles.pending(id), live = profiles.live(id);
       const shown = pend || live || {};
       return send(res, 200, { name: p.name, key: p.key, play: playState(d, p), fields: Profiles.FIELDS, answers: Object.fromEntries(Profiles.FIELDS.map(f => [f.key, shown[f.key] || ''])), hasPhoto: !!shown.photo, photo: (live && live.photo && !pend) ? `/photos/${live.photo}` : '', waiting: !!pend });
@@ -1235,6 +1264,7 @@ async function profileRoutes(req, res, url) {
       const p = byKey(d.model, parts[3]);
       if (!p) return send(res, 404, { error: 'No such player' });
       const done = parts[4] === 'approve' ? profiles.approve(p.id) : profiles.reject(p.id);
+      if (done && parts[4] === 'approve') used('profile', p.id);
       return done ? send(res, 200, { ok: true }) : send(res, 404, { error: 'Nothing waiting for that player' });
     }
     if (req.method === 'POST' && parts[2] === 'link') {
@@ -1501,7 +1531,7 @@ const server = http.createServer(async (req, res) => {
         await writeCells(plan.cells);
         if (plan.append) await appendRow('Adjustments', plan.append);
         if (plan.place && plan.place.how === 'entry') playersPlaced.accept(plan.id, { joined: plan.place.joined, entry: plan.place.entry.now });
-        if (plan.from !== plan.to) { if (profiles) profiles.rename(plan.from, plan.to); if (bookings) bookings.rename(plan.from, plan.to); if (traffic) traffic.rename(plan.from, plan.to); playersSeen.rename(plan.from, plan.to); playersPlaced.rename(plan.from, plan.to); }
+        if (plan.from !== plan.to) { if (profiles) profiles.rename(plan.from, plan.to); if (bookings) bookings.rename(plan.from, plan.to); if (traffic) traffic.rename(plan.from, plan.to); badgeNotes.renameUses(plan.from, plan.to); playersSeen.rename(plan.from, plan.to); playersPlaced.rename(plan.from, plan.to); }
         await data('now');
         return send(res, 200, { ...out, changes: plan.changes, refs: plan.refs, place: plan.place, saved: true });
       }

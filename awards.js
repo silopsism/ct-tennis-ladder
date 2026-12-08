@@ -138,6 +138,24 @@ function notesStore(file) {
     },
     value: k => notes.data[k],
     set(k, v) { notes.data[k] = v; save(); },
+    // When each player first used each part of the site (uses[part][player id, lower case] = local time), kept
+    // for good: only the first time is written.
+    used(part, id, at) {
+      const u = notes.uses || (notes.uses = {}), m = u[part] || (u[part] = {}), k = String(id).toLowerCase();
+      if (!k || m[k]) return;
+      m[k] = at;
+      save();
+    },
+    renameUses(from, to) {
+      from = String(from).toLowerCase(); to = String(to).toLowerCase();
+      let changed = false;
+      for (const m of Object.values(notes.uses || {})) {
+        if (from === to || !m[from]) continue;
+        if (!m[to] || m[from] < m[to]) m[to] = m[from];
+        delete m[from]; changed = true;
+      }
+      if (changed) save();
+    },
   };
 }
 
