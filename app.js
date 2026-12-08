@@ -2765,7 +2765,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const id = `why-${k}`;
       const gain = s.title ? 'Title Match' : s.placement ? 'Placement' : `▲${plural(climb, 'place')}`;
       const why = s.opens ? `Not yet: ${isoText(s.lock)}` : s.why.slice(0, 1).map(isoText).join(''); // the rest are in How it's scored
-      const note = wa && !s.opens ? 'not on the site yet, so it goes via the Ladder Director' : '';
+      const unopened = !wa && (play.unopened || []).includes(k);
+      const note = s.opens ? '' : wa ? 'not on the site yet, so it goes via the Ladder Director' : unopened ? 'hasn’t opened his ladder page yet: you can still challenge, then WhatsApp him' : '';
       const act = s.opens ? `<span class="from">From ${shortDate(s.opens)}</span>`
         : openWith.has(k) ? '<span class="from">Open, see above</span>'
         : `<button type="button" class="btn ball small-btn" data-pl="challenge" data-opp="${esc(k)}"${wa ? ' data-wa="1"' : ''}>Challenge</button>`;

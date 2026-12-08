@@ -51,7 +51,7 @@ function makeStore(dir) {
     // A new personal link for a player (cancelling any earlier one). Returns the code to put in the link.
     newLink(id) {
       const code = crypto.randomBytes(24).toString('base64url');
-      Object.assign(slot(id), { link: hash(code), linkMade: new Date().toISOString() });
+      Object.assign(slot(id), { link: hash(code), linkMade: new Date().toISOString(), opened: '' }); // a new link has to be opened again
       save();
       return code;
     },
@@ -65,6 +65,22 @@ function makeStore(dir) {
       return null;
     },
     hasLink: id => !!(get(id) && get(id).link),
+    // Whether he has opened his current link (on any phone or computer): the day he first did.
+    hasOpened: id => !!(get(id) && get(id).link && get(id).opened),
+    opened(id, day) { const p = get(id); if (p && p.link && !p.opened) { p.opened = day; save(); } },
+    // For links opened before this was kept: what each player has done since his link was made (a profile sent in,
+    // and whatever the caller knows, [{ id, at }]: his visits, his steps on challenges) shows he opened it.
+    backfillOpened(seen = []) {
+      let dirty = false;
+      const mark = (id, at) => {
+        const p = get(id), day = String(at || '').slice(0, 10);
+        if (!p || !p.link || p.opened || !day || (p.linkMade && day < p.linkMade.slice(0, 10))) return;
+        p.opened = day; dirty = true;
+      };
+      for (const [id, p] of Object.entries(db.players)) for (const v of [p.live, p.pending]) if (v && v.submitted) mark(id, v.submitted);
+      for (const x of seen) mark(x.id, x.at);
+      if (dirty) save();
+    },
     live: id => (get(id) && get(id).live) || null,
     pending: id => (get(id) && get(id).pending) || null,
     waiting: () => Object.entries(db.players).filter(([, p]) => p.pending).map(([id, p]) => ({ id, live: p.live || null, pending: p.pending })),

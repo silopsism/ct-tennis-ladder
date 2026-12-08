@@ -934,6 +934,13 @@ const siteURL = req => `${String(req.headers['x-forwarded-proto'] || '').split('
 const bookings = PROFILE_DIR ? Bookings.makeStore(path.join(PROFILE_DIR, 'bookings.json')) : null;
 // Visitors, for the admin page's Traffic tab (traffic.js: counts only, no cookies).
 const traffic = PROFILE_DIR ? Traffic.makeStore(path.join(PROFILE_DIR, 'traffic.json')) : null;
+// Who has opened his link: marked whenever it's used from now on; for before, from his visits and challenge steps.
+if (profiles) {
+  const seen = [];
+  try { for (const [id, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(PROFILE_DIR, 'traffic.json'), 'utf8')).players || {})) seen.push({ id, at: v.last }); } catch { /* no visits kept yet */ }
+  if (bookings) for (const it of Object.values(bookings.all() || {})) for (const l of it.log || []) if (l.by && !['site', 'director'].includes(l.by)) seen.push({ id: l.by, at: l.at });
+  profiles.backfillOpened(seen);
+}
 // Live commentary on matches being played, and where each club's courts are (for "are you at the courts?").
 const commentary = PROFILE_DIR ? Commentary.makeStore(path.join(PROFILE_DIR, 'commentary.json')) : null;
 let VENUES = {};
@@ -1027,6 +1034,8 @@ function playState(d, p) {
     newDeadline: Ladder.addDays(d.day, d.model.settings.matchWindowDays), // the last day for a challenge made today
     // Who can be challenged online: only players with their own link, so they can answer on their page.
     linked: online ? [...d.model.players.values()].filter(x => x.id !== p.id && profiles.hasLink(x.id)).map(x => x.key) : undefined,
+    // Of those, who hasn't opened his link yet: a challenge still reaches his page, but he may not look.
+    unopened: online ? [...d.model.players.values()].filter(x => x.id !== p.id && profiles.hasLink(x.id) && !profiles.hasOpened(x.id)).map(x => x.key) : undefined,
     canWrite: canAddPlayers,
   };
 }
@@ -1042,6 +1051,7 @@ async function playAction(req, res, code, action) {
   const id = profiles.whoseLink(code);
   const p = id && [...d.model.players.values()].find(x => x.id.toLowerCase() === id);
   if (!p) return send(res, 404, { error: "This link isn't valid any more. Ask the Ladder Director for a new one." });
+  profiles.opened(p.id, d.day);
   const md = onlineMode(d);
   // Results are for everyone; challenging and booking only where online challenges are on for this player.
   if (!Bookings.allowed(md, p.id) && !['report', 'confirm', 'dispute'].includes(action)) return send(res, 403, { error: "Online challenges aren't switched on for you yet." });
@@ -1082,12 +1092,18 @@ async function playAction(req, res, code, action) {
     const row = head.map(() => '');
     const put = (c, v) => { if (cols[c] >= 0) row[cols[c]] = v; };
     put('id', fid); put('opened', d.day); put('p1', Bookings.fullName(p)); put('p2', Bookings.fullName(them)); put('status', 'Finalising');
-    put('type', type); put('notes', 'Made on the site');
+    const unopened = !profiles.hasOpened(them.id);
+    put('type', type); put('notes', unopened ? `Made on the site. ${Bookings.fullName(them)} hadn't opened his ladder page yet` : 'Made on the site');
     await appendRow('Fixtures', row);
     bookings.settle(fid); // anything left from a deleted row that had the same ID
     bookings.offer(fid, p.id, r.slots, format);
     bookings.log(fid, p.id, `challenged ${them.id}, offering ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')} (${format})`);
     used('challenge', p.id); used('booking', p.id);
+    if (unopened) {
+      return done(waTo(them, `Hi ${tidy(them.first)}, I've challenged you on the ${s.ladderName}. These times suit me (3rd set: ${format}):\n${slotLines(r.slots)}\nPick one on your ladder page. If you haven't opened it yet, use the personal link ${director} sent you on WhatsApp (or ask him for it). After that, this works too:\n${myPageURL}`),
+        `You've challenged ${them.name} and offered ${r.slots.length === 1 ? 'a time' : `${r.slots.length} times`}. It's on his ladder page, but he hasn't opened it yet, so he may not see it: WhatsApp him to check his page, and ask ${director} to send him his link.`, them.name,
+        { whatsapp: directorWA(s, `Hi ${director}, I've challenged ${Bookings.fullName(them)} on the site (ID ${fid}), but he hasn't opened his ladder page yet. Please could you send him his link so he can answer?`), to: director });
+    }
     return done(waTo(them, `Hi ${tidy(them.first)}, I've challenged you on the ${s.ladderName}. These times suit me (3rd set: ${format}):\n${slotLines(r.slots)}\nPick one on your ladder page, or offer others:\n${myPageURL}`),
       `You've challenged ${them.name} and offered ${r.slots.length === 1 ? 'a time' : `${r.slots.length} times`}.`, them.name);
   }
@@ -1320,6 +1336,7 @@ async function profileRoutes(req, res, url) {
       const p = id && [...d.model.players.values()].find(x => x.id.toLowerCase() === id);
       if (!p) return send(res, 404, { error: 'This link isn\'t valid any more.' });
       if (traffic) traffic.link(today(), { ip: clientIP(req), ua: String(req.headers['user-agent'] || '') }, id); // his phone and computer count as one visitor
+      profiles.opened(id, d.day);
       return send(res, 200, { key: p.key, play: playState(d, p) || null });
     }
     if (parts[3] && req.method === 'POST') {
@@ -1334,6 +1351,7 @@ async function profileRoutes(req, res, url) {
     if (!p) return send(res, 404, { error: 'This profile link isn\'t valid any more. Ask the Ladder Director for a new one.' });
     if (req.method === 'GET') {
       if (traffic) traffic.opened(id, d.day); used('page', id);
+      profiles.opened(id, d.day);
       if (traffic) traffic.link(today(), { ip: clientIP(req), ua: String(req.headers['user-agent'] || '') }, id); // his phone and computer count as one visitor
 
       const pend = profiles.pending(id), live = profiles.live(id);

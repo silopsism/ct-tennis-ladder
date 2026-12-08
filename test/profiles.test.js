@@ -118,3 +118,19 @@ test('a renamed player keeps his profile and link, and nobody else is overwritte
   assert.equal(s.rename('Liam Peterson', 'Thabo Nkosi'), false); // that name already has a profile
   assert.equal(makeStore(dir).hasLink('Liam Peterson'), true);   // and it was saved
 });
+
+test('opening a link is remembered; a new link has to be opened again; old openings are found from what he did', () => {
+  const dir = tmp(), s = makeStore(dir);
+  s.newLink('Kyler Hugo');
+  assert.strictEqual(s.hasOpened('Kyler Hugo'), false);
+  s.opened('kyler hugo', '2026-12-08');
+  assert.strictEqual(s.hasOpened('Kyler Hugo'), true);
+  assert.strictEqual(makeStore(dir).hasOpened('kyler hugo'), true); // kept in the file
+  s.newLink('Kyler Hugo');
+  assert.strictEqual(s.hasOpened('Kyler Hugo'), false);
+  // Before this was kept: a visit or a step on a challenge after the link was made counts; one before it doesn't.
+  const today = new Date().toISOString().slice(0, 10);
+  s.newLink('Usman Kushimo'); s.newLink('Jaden Peterson');
+  s.backfillOpened([{ id: 'Usman Kushimo', at: `${today}T09:00:00Z` }, { id: 'jaden peterson', at: '2020-01-01' }, { id: 'nobody', at: today }]);
+  assert.deepStrictEqual([s.hasOpened('usman kushimo'), s.hasOpened('jaden peterson'), s.hasOpened('nobody')], [true, false, false]);
+});
