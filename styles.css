@@ -46,7 +46,10 @@
 /* Keyboard focus: a ball-yellow ring on the green, ink blue on the cream pages. */
 :root { --focus: #d9e64a; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 3px; }
-.ladder tbody tr:focus-within { background: var(--hover); }
+/* A row lights up for a mouse over it or keyboard focus in it, never for a finger: on a phone a touch that starts a
+   scroll would otherwise leave a row highlighted (sticky :hover, the focus a tap gives, the tap flash). */
+.ladder tbody tr:has(:focus-visible) { background: var(--hover); }
+.ladder tbody tr, .ladder-list a { -webkit-tap-highlight-color: transparent; }
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -170,7 +173,7 @@ h3.sub { font: 700 17px/1.2 var(--serif); color: var(--gold); margin: 26px 0 8px
 .ladder td { padding: 9px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .ladder th.num { text-align: right; } /* over the numbers it heads (W–L), not left like the other headings */
 .ladder tbody tr { cursor: pointer; }
-.ladder tbody tr:hover { background: var(--hover); }
+@media (hover: hover) { .ladder tbody tr:hover { background: var(--hover); } }
 .ladder tr.me { background: color-mix(in srgb, var(--gold) 14%, transparent); }
 .ladder tr.is-frozen .pl { opacity: .7; }
 .num { text-align: right; font-variant-numeric: tabular-nums; }
@@ -197,7 +200,7 @@ h3.sub { font: 700 17px/1.2 var(--serif); color: var(--gold); margin: 26px 0 8px
 .can-tag.ball { display: inline-block; width: 30px; height: 30px; padding: 0; border-radius: 50%; background: none; vertical-align: middle;
   box-shadow: 0 2px 0 rgb(6 20 12 / .55), 0 3px 8px rgb(0 0 0 / .35); transition: transform .15s ease; }
 .can-tag.ball .ball-ic { display: block; width: 100%; height: 100%; }
-a.can-tag.ball:hover, .ladder-list a:hover .can-tag.ball { transform: rotate(-25deg) scale(1.1); }
+@media (hover: hover) { a.can-tag.ball:hover, .ladder-list a:hover .can-tag.ball { transform: rotate(-25deg) scale(1.1); } }
 .can-tag.ball.go { cursor: pointer; }
 .pl-flag { outline: 2px solid var(--ball); outline-offset: 2px; }
 .btn[hidden] { display: none !important; } /* a button's own display (.btn, .play .small-btn) would otherwise beat the hidden attribute */
@@ -209,7 +212,8 @@ a.can-tag.ball:hover, .ladder-list a:hover .can-tag.ball { transform: rotate(-25
 .ladder-list { list-style: none; margin: 2px 0 0; padding: 0; columns: 3 280px; column-gap: 28px; }
 .ladder-list li { break-inside: avoid; border-bottom: 1px solid var(--line); }
 .ladder-list a { display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 2px 4px; text-decoration: none; color: var(--ink); font-size: 14px; }
-.ladder-list a:hover { background: var(--hover); }
+@media (hover: hover) { .ladder-list a:hover { background: var(--hover); } }
+.ladder-list a:focus-visible { background: var(--hover); }
 .ladder-list .rank { width: 26px; flex: none; font-size: 15px; text-align: right; }
 .ladder-list .rank.r1, .ladder-list .rank.r2, .ladder-list .rank.r3 { font-size: 16px; }
 .ladder-list .mv { width: 24px; flex: none; font-size: 10.5px; text-align: center; }
@@ -969,7 +973,7 @@ h3.day-head.live { color: var(--ball); }
 .gk-arc .lbl { font: 700 13px var(--serif); fill: var(--ink); }
 .gk-arc .lbl.gold { fill: var(--gold); }
 .gk-table tr.gk-row { cursor: pointer; }
-.gk-table tr.gk-row:hover td { background: var(--hover); }
+@media (hover: hover) { .gk-table tr.gk-row:hover td { background: var(--hover); } }
 .gk-more { flex: none; background: none; border: 0; padding: 2px; color: var(--muted); font-size: 11px; cursor: pointer; transition: transform .15s; }
 .gk-table tr.open .gk-more { transform: rotate(90deg); }
 .gk-table .who { gap: 6px; }

@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-08', title: 'Ladder rows no longer light up while scrolling on a phone',
+    text: 'On a phone, scrolling the ladder (Detailed or Simple) sometimes left a player’s row highlighted where the finger first touched it. Rows now only light up under a mouse on a computer, or when moved to with the keyboard. Tapping a row still opens the player’s profile.' },
   { date: '2026-12-08', title: 'December place corrections no longer show as moves', link: ['#/admin/players', 'Open Players'],
     text: 'Until Placements From (1 January), a Move to row on the Adjustments tab is treated as setting where the player started on the ladder, not as a move. Nothing on the site says he was moved: no “placed at … by the Ladder Director” line, and his profile starts from his new place (Best rank and “started” go from there). If he joined after the launch, his “joined at” line shows the new place. Everyone in between still moves one place, as before. Your four corrections from today (James GB #17, Chad #14, Egon #15, Kevin #16) now work this way, with the rows left on the Adjustments tab as they are. Paul Coetzee’s win over Kevin still shows as he played it. From 1 January a Move to row shows in the ladder’s movements again.' },
   { date: '2026-12-07', title: 'Live scores on matches being played (being tried out)', link: ['#/fixtures', 'Open Fixtures'],
