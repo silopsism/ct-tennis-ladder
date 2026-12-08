@@ -936,7 +936,6 @@
     return `<li class="bn rb${m.counts || m.drawn ? '' : ' nc'}${m.moved ? ' up' : ''}${title ? ' tm' : ''}">
       <div class="sb" style="--sets:${sets.length || (m.type === 'forfeit' ? 1 : 0)}">${row('w')}${row('l')}</div>
       ${info ? `<span class="bn-info">${info}</span>` : ''}
-      ${m.temp != null && m.wind != null ? `<span class="bn-wx">${wxLine({ t: m.temp, w: m.wind }, true)}</span>` : ''}
     </li>`;
   }
   function resultsByDay(list) {
