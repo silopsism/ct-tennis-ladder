@@ -192,7 +192,8 @@ function parseScore(score) {
   const out = { sets: s, setsW: 0, setsL: 0, gamesW: 0, gamesL: 0, retired: /ret|inj/i.test(score), flipped: flip };
   s.forEach((set, i) => {
     if (set[0] > set[1]) out.setsW++; else if (set[1] > set[0]) out.setsL++;
-    if (!isTb(set, i)) { out.gamesW += set[0]; out.gamesL += set[1]; } // a match tiebreak isn't games
+    // A match tiebreak counts as one game, to whoever won it (as the set it stands in for is won 1-0).
+    if (!isTb(set, i)) { out.gamesW += set[0]; out.gamesL += set[1]; } else if (set[0] > set[1]) out.gamesW++; else out.gamesL++;
   });
   out.text = s.map(([a, b], i) => (isTb([a, b], i) ? `[${a}-${b}]` : `${a}-${b}`)).join(' ') + (out.retired ? ' ret.' : '');
   return out;

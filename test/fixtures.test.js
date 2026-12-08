@@ -124,7 +124,7 @@ test('a no-result match finished later: the same row gets a Winner and a best-of
   assert.deepStrictEqual(v.ladder.map(k => v.players[k].name[0]), ['A', 'C', 'B'], 'Cat climbs');
   assert.strictEqual(v.matches[0].score, '3-6 7-6 6-4 4-6 [10-8]', 'a 5th-set match tiebreak');
   const c = v.players[key('Cat')].stats;
-  assert.deepStrictEqual([c.wins, c.setsW, c.setsL, c.gamesW, c.gamesL], [1, 3, 2, 20, 22]);
+  assert.deepStrictEqual([c.wins, c.setsW, c.setsL, c.gamesW, c.gamesL], [1, 3, 2, 21, 22], 'the match tiebreak is one game to Cat');
 });
 
 test('the weekly limits: one challenge made and one received a week, by the day it is played', () => {

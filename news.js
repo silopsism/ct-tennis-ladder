@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-08', title: 'A deciding match tiebreak now counts as a game',
+    text: 'A 10-point match tiebreak in place of the deciding set now counts as one game to the player who won it, in a player’s Games total on his profile (so 6-4 3-6 [10-7] is 11 games to 9, not 10 to 9). The score itself still shows as played.' },
   { date: '2026-12-08', title: 'Ladder rows no longer light up while scrolling on a phone',
     text: 'On a phone, scrolling the ladder (Detailed or Simple) sometimes left a player’s row highlighted where the finger first touched it. Rows now only light up under a mouse on a computer, or when moved to with the keyboard. Tapping a row still opens the player’s profile.' },
   { date: '2026-12-08', title: 'December place corrections no longer show as moves', link: ['#/admin/players', 'Open Players'],
