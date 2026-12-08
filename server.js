@@ -300,7 +300,7 @@ function playerList(d) {
 //   he'd gone in there: nothing public says he was moved. Results between other players that moved nobody don't
 //   stand in the way. An earlier Move to for him today (a first try at this) is cleared.
 // - Otherwise his start stays as it was, and he's moved from today by an Adjustments row (Move to), which the
-//   ladder's movements show. An existing Move to for him today is changed rather than adding a second.
+//   ladder's movements show (quietly before Placements From: quiet: true). An existing Move to for him today is changed rather than adding a second.
 function planPlace(tabs, model, p, target, opts) {
   const size = model.ladder.length, from = model.ladder.indexOf(p.id) + 1, day = model.today;
   if (!from) return { error: `${p.name} isn't on the ladder today, so his place can't be changed here.` };
@@ -352,7 +352,7 @@ function planPlace(tabs, model, p, target, opts) {
   }
   const after = Ladder.build(t, day, opts);
   if (after.ladder.indexOf(p.id) + 1 !== target) return { error: `Moving him to #${target} didn't come out right, so nothing was changed. Add a Move to row on the Adjustments tab by hand.` };
-  return { how: 'adjust', from, to: target, cells, append, moved: moved(after) };
+  return { how: 'adjust', from, to: target, cells, append, moved: moved(after), quiet: !!model.settings.placementsFrom && day < model.settings.placementsFrom || undefined };
 }
 
 // What editing him would do, without doing it: { error } or { name, changes, cells, refs, place, append }.

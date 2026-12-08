@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-08', title: 'December place corrections no longer show as moves', link: ['#/admin/players', 'Open Players'],
+    text: 'Until Placements From (1 January), a Move to row on the Adjustments tab is treated as setting where the player started on the ladder, not as a move. Nothing on the site says he was moved: no “placed at … by the Ladder Director” line, and his profile starts from his new place (Best rank and “started” go from there). If he joined after the launch, his “joined at” line shows the new place. Everyone in between still moves one place, as before. Your four corrections from today (James GB #17, Chad #14, Egon #15, Kevin #16) now work this way, with the rows left on the Adjustments tab as they are. Paul Coetzee’s win over Kevin still shows as he played it. From 1 January a Move to row shows in the ladder’s movements again.' },
   { date: '2026-12-07', title: 'Live scores on matches being played (being tried out)', link: ['#/fixtures', 'Open Fixtures'],
     text: 'A match that’s on court now can show its live score: on its banner on Fixtures (“Playing now · started 17:00 · Live score 6–4 3–2”), and in big type when you open the banner, challenger first. The page updates itself every 15 seconds. For now only David keeps the score, while it’s tried out. A match nobody is scoring looks just as before.' },
   { date: '2026-12-07', title: 'On phones, Detailed / Simple sits beside The Ladder',

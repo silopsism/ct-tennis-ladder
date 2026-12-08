@@ -604,11 +604,19 @@ function build(tabs, today, opts = {}) {
         const twin = list[i - 1];
         if (twin && a.spots && twin.spots === a.spots) warn(d, `${nm(twin.id)} and ${nm(a.id)} are both moved to #${a.spots}`, `Adjustments row ${a.row}`);
       });
+      // Before Placements From (the December head start) a move is a quiet correction of where he went in: no
+      // movement line, and his rank history starts again from the new place (so "started", "best" and the
+      // places-climbed count go from there). Everyone in between still slides, as with any move.
+      const quiet = !!settings.placementsFrom && d < settings.placementsFrom;
       for (const a of list) { const r = rankOf(a.id); if (r) ladder.splice(r - 1, 1); }
       for (const a of list) {
         const to = Math.min(Math.max((a.spots || ladder.length + 1) - 1, 0), ladder.length);
         ladder.splice(to, 0, a.id);
-        movements.push({ date: d, kind: 'move', id: a.id, text: `placed at #${to + 1} by the Ladder Director${a.reason ? ` (${a.reason})` : ''}` });
+        if (quiet) {
+          history.get(a.id).length = 0;
+          const joined = movements.findLast(m => m.kind === 'join' && m.id === a.id);
+          if (joined) joined.text = `joined at #${to + 1}`;
+        } else movements.push({ date: d, kind: 'move', id: a.id, text: `placed at #${to + 1} by the Ladder Director${a.reason ? ` (${a.reason})` : ''}` });
       }
     } else if (e.kind === 'drop') {
       const moved = moveDown(e.a.id, e.a.spots);

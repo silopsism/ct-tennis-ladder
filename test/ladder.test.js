@@ -229,6 +229,27 @@ test('Move rows on the same date land exactly where written, in any row order', 
   assert.strictEqual(m.warnings.length, 0);
 });
 
+test('a Move to before Placements From is a quiet correction: no movement line, his history starts again there', () => {
+  const t = tabs({
+    matches: [['2026-10-03', P(6), P(5), P(6), '6-4 6-4', 'Challenge']],
+    adjustments: [['2026-10-05', P(2), 'Move to', 7, 'place corrected']],
+  });
+  t.Players.push([P(11), 'First11', 'Last11', 'Claremont', '2026-10-02', 3]);
+  t.Settings.push(['Placements From', '2026-11-01']);
+  t.Adjustments.push(['2026-10-05', P(11), 'Move to', 9, 'place corrected']);
+  const m = L.build(t, '2026-10-10');
+  assert.deepStrictEqual(order(m), [1, 3, 4, 6, 5, 7, 2, 8, 11, 9, 10]);
+  assert.deepStrictEqual(m.movements.map(x => x.text), ['joined at #9', 'beat First5 L.: #7 → #6']);  // his join line shows where he was put
+  assert.deepStrictEqual(m.history.get(P(2)), [['2026-10-05', 7]]);
+  assert.strictEqual(m.stats.get(P(2)).startRank, 7);
+  assert.strictEqual(m.stats.get(P(2)).bestRank, 7);
+  // From Placements From on, a move is in the movements as before.
+  t.Adjustments.push(['2026-11-05', P(1), 'Move to', 4, 'place corrected']);
+  const later = L.build(t, '2026-11-10');
+  assert.ok(later.movements.some(x => x.text === 'placed at #4 by the Ladder Director (place corrected)'));
+  assert.strictEqual(later.history.get(P(1))[0][1], 1);
+});
+
 test('a player with no Joined date: the Launch Date for the founders, the day first seen for a newcomer', () => {
   const t = tabs({ players: 4, matches: [['2026-10-20', P(3), P(2), P(3), '6-4 6-4', 'Challenge']] });
   t.Players[3][4] = '';                                   // P3: a founder, blank date, has played
