@@ -898,10 +898,10 @@ const liveWindow = (f, day) => {
 const NEAR_M = 200;
 const venueKnown = v => !!Object.keys(VENUES).find(k => k.toLowerCase() === String(v || '').trim().toLowerCase());
 const atCourts = (f, b, metres) => {
-  if (!venueKnown(f.venue)) return `${f.venue || 'This venue'} isn’t on the site’s map yet, so its live score can’t be kept from a phone.`;
-  if (metres == null) return 'Share your location: the live score can only be kept from the courts.';
+  if (!venueKnown(f.venue)) return `${f.venue || 'This venue'} isn’t on the site’s map yet, so its live score can’t be updated from a phone.`;
+  if (metres == null) return 'Share your location: the live score can only be updated from the courts.';
   const acc = Math.min(Math.max(Number(b && b.acc) || 0, 0), 100);
-  if (metres - acc > NEAR_M) return `You’re ${metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${metres} m`} from the courts at ${f.venue}: the live score can only be kept from there.`;
+  if (metres - acc > NEAR_M) return `You’re ${metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${metres} m`} from the courts at ${f.venue}: the live score can only be updated from there.`;
   return '';
 };
 const onlineMode = d => Bookings.mode(settingOf(d.tabs, 'Online Challenges'));
@@ -1416,7 +1416,7 @@ const server = http.createServer(async (req, res) => {
       writeFeedback(items);
       return send(res, 200, { ok: true });
     }
-    // Live commentary. Reading is open to all: today's posts by match. Anyone at the courts can keep the score:
+    // Live commentary. Reading is open to all: today's posts by match. Anyone at the courts can update the score:
     // their phone sends where it is with each update ({ lat, lon, acc }), checked against the venue's courts and
     // never kept. The site admin and the Ladder Director can score from anywhere, and remove any post.
     if (url.pathname === '/api/live' && req.method === 'GET') {
@@ -1435,7 +1435,7 @@ const server = http.createServer(async (req, res) => {
       const d = await data();
       const f = (d.view.fixtures || []).find(x => x.id === lm[1]);
       if (!f) return send(res, 404, { error: 'No such match' });
-      if (!liveWindow(f, d.day)) return send(res, 409, { error: 'The live score can be kept from half an hour before the match until five hours after it starts.' });
+      if (!liveWindow(f, d.day)) return send(res, 409, { error: 'The live score can be updated from half an hour before the match until five hours after it starts.' });
       const metres = Commentary.distance(VENUES, f.venue, Number(b.lat), Number(b.lon));
       const near = anywhere ? '' : atCourts(f, b, metres);
       if (near) return send(res, 403, { error: near });
@@ -1445,7 +1445,7 @@ const server = http.createServer(async (req, res) => {
         if (!last || last.id !== lm[2]) return send(res, 409, { error: 'Only the last update can be undone.' });
         return commentary.remove(f.id, lm[2]) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'No such post' });
       }
-      // A phone asking whether it can keep the score here (before showing the pad): yes, and how far it is.
+      // A phone asking whether it can update the score here (before showing the pad): yes, and how far it is.
       if (b.check) return send(res, 200, { ok: true, metres });
       // Live score only for now: any written commentary is dropped.
       const post = commentary.add(f.id, d.day, { text: '', score: b.score, sets: b.sets, serve: b.serve, third: b.third });

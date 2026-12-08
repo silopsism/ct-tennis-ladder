@@ -394,7 +394,7 @@
     if (r === null) alert('No connection: try again.');
     await fetchLive(); patchLive();
   });
-  // "Keep the score": the site checks this phone is at the courts, then shows it the score pad.
+  // "Update the score": the site checks this phone is at the courts, then shows it the score pad.
   main.addEventListener('click', async e => {
     const keep = e.target.closest('[data-lc-keep]');
     if (!keep) return;
@@ -469,12 +469,12 @@
   // On a live match's banner, a small ball after the name of whoever is serving (kept up to date with the score).
   const srvBall = (f, w) => `<i class="ball-dot bn-srv" data-srv="${esc(f.id)}" data-w="${w}" title="Serving" aria-label="serving"${liveServe(f) === w ? '' : ' hidden'}></i>`;
   // Posts on a match being played, opened from its banner on Fixtures. Read by everyone, refreshed every 15 seconds
-  // while Fixtures is open. Anyone at the courts can keep the score: "Keep the score" checks the phone's location
+  // while Fixtures is open. Anyone at the courts can update the score: "Update the score" checks the phone's location
   // with the site, and each update sends it again (checked, never kept). The site admin (on a device unlocked on
   // the admin page) can score from anywhere.
   let LIVE = {}, liveAt = 0;
   const canPost = () => deskRole.get() === 'owner' && !!deskKey.get();
-  // The matches this phone has been let keep the score of today (after "Keep the score" found it at the courts).
+  // The matches this phone has been let update the score of today (after "Update the score" found it at the courts).
   const scoring = {
     get: () => { try { const v = JSON.parse(sessionStorage.getItem('live-scoring') || '{}'); return v.day === saNow().day ? v.ids : []; } catch { return []; } },
     add(id) { try { sessionStorage.setItem('live-scoring', JSON.stringify({ day: saNow().day, ids: [...new Set([...scoring.get(), id])] })); } catch {} },
@@ -500,7 +500,7 @@
   const lcBlock = f => !showsCommentary(f) ? '' : `<section class="lc" data-fid="${esc(f.id)}">
       <h4><span class="live-dot"></span>Live score</h4>
       ${!canScore(f) ? `<p class="lc-now"><b>${esc(liveScore(f) || 'Not started')}</b><span>${esc(P(f.challenger).name)} first</span><span class="lc-srv"${liveServe(f) === null ? ' hidden' : ''}><i class="ball-dot"></i><span>${liveServe(f) === null ? '' : esc(P(liveServe(f) ? f.defender : f.challenger).name)}</span> serving</span></p>` : ''}
-      ${!canScore(f) && pinned(f) && courtState(f) ? `<div class="lc-keep"><button type="button" class="btn small-btn" data-lc-keep="${esc(f.id)}">Keep the score</button><span class="lc-msg" role="status">At the courts? Anyone there can keep the live score.</span></div>` : ''}
+      ${!canScore(f) && pinned(f) && courtState(f) ? `<div class="lc-keep"><button type="button" class="btn small-btn" data-lc-keep="${esc(f.id)}">Update the score</button><span class="lc-msg" role="status">At the courts? Anyone there can update the live score.</span></div>` : ''}
       ${canScore(f) ? `${scorePad(f)}<form class="lc-form" data-lc-form="${esc(f.id)}">
         <details class="lc-fix"><summary>Fix the score by typing it</summary>
           <input name="score" maxlength="30" value="${esc(liveScore(f))}" placeholder="Games, challenger first: 6-4 2-1" autocomplete="off" aria-label="Score">
