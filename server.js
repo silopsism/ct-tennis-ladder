@@ -565,9 +565,9 @@ let secret = null;
 try { secret = Awards.loadSecret(ROOT, process.env.BADGE_SECRET); } catch (e) { console.error('Badges: the secret rules could not be loaded:', e.message); }
 // Things the badge rules need that the sheet forgets (a challenge once rained off), kept with the profiles.
 const badgeNotes = Awards.notesStore(PROFILE_DIR ? path.join(PROFILE_DIR, 'badge-notes.json') : '');
-// When each player first used each part of the site (the badge rules read it): their profile going live, their own
-// page (by their link), entering a result, offering or picking match times, and challenging. Written as it happens;
-// the first time this runs it's filled in from what the site had already kept.
+// When each player first used each part of the site (the badge rules read it): their profile (from when it was
+// sent, once approved), their own page (by their link), entering a result, offering or picking match times, and
+// challenging. Written as it happens; the first time this runs it's filled in from what the site had already kept.
 const used = (part, id) => { if (source !== 'sample') badgeNotes.used(part, id, nowLocal()); };
 function seedUses(model) {
   if (source === 'sample' || !PROFILE_DIR || badgeNotes.value('usesSeeded')) return;
@@ -1263,8 +1263,10 @@ async function profileRoutes(req, res, url) {
     if (req.method === 'POST' && parts[2] === 'profiles' && ['approve', 'reject'].includes(parts[4])) {
       const p = byKey(d.model, parts[3]);
       if (!p) return send(res, 404, { error: 'No such player' });
+      // A profile counts as used once it's approved, from when the player sent it (not when it was approved).
+      const sent = (profiles.pending(p.id) || {}).submitted;
       const done = parts[4] === 'approve' ? profiles.approve(p.id) : profiles.reject(p.id);
-      if (done && parts[4] === 'approve') used('profile', p.id);
+      if (done && parts[4] === 'approve' && source !== 'sample') badgeNotes.used('profile', p.id, sent ? localOf(sent) : nowLocal());
       return done ? send(res, 200, { ok: true }) : send(res, 404, { error: 'Nothing waiting for that player' });
     }
     if (req.method === 'POST' && parts[2] === 'link') {
