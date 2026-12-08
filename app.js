@@ -1047,6 +1047,21 @@ To: `)}">Ask for a freeze</a></p></div>`;
       h2h.set(o, e);
     }
     const decided = s.wins + s.losses + s.fw + s.fl;
+    const rr = Ladder.replyRating(D, k);
+    const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+    // How soon his challenges get on court: a chip under his name (taps through to the tile), and a wide tile
+    // that opens to each challenge and the days it took.
+    const rpLine = rr.tone === 'n' ? '' : `<div class="reply-line"><button type="button" class="rp t-${rr.tone}" data-rp="${esc(k)}">${rr.word}</button><span>${esc(cap(rr.short))}</span></div>`;
+    const rpRow = x => {
+      const what = x.stalled ? (x.status === 'cancelled' ? 'cancelled before a date' : `no date after ${plural(x.waited, 'day')}`)
+        : `${['played', 'forfeit'].includes(x.status) ? 'played' : x.status === 'cancelled' ? 'cancelled, was booked for' : 'booked for'} ${shortDate(x.matchDate)} · ${plural(x.days, 'day')}`;
+      const own = x.stalled && !x.counts ? ' <span class="muted">(his own challenge: not counted)</span>' : '';
+      return `<li class="${x.stalled && x.counts ? 'bad' : ''}"><span>v ${esc(P(x.other).name)} · ${x.role === 'challenger' ? 'he challenged' : 'challenged'} ${shortDate(x.issued)}${own}</span><span>${what}</span></li>`;
+    };
+    const rpTile = p.rank || rr.list.length ? `<details class="tile wide rp-tile" id="rp-${esc(k)}"><summary><span class="tl">Getting challenges on court</span><span class="tv"><i class="rp-dot t-${rr.tone}"></i>${rr.word}</span>
+        <span class="ts">${rr.tone === 'n' ? 'Shows once he’s been in a challenge that got a date' : rr.tone === 'h' ? esc(cap(rr.stalled)) : `${esc(cap(rr.about))}, from ${plural(rr.booked, 'challenge')}${rr.tone === 'm' ? `, but ${esc(rr.stalled)}` : ''}`}${rr.list.length ? '<u> · See each one</u>' : ''}</span></summary>
+        ${rr.list.length ? `<ul class="rp-list">${rr.list.map(rpRow).join('')}</ul>` : ''}
+        <p class="rp-how">Days from the challenge to the match day, over the last 12 months. Quick to play: 4 days or less, typically. Steady: 5 to 7. Takes his time: 8 or more. A challenge to him that goes a week with no date, or is cancelled before one, counts against him: Hit and miss if others got on court, Hard to pin down if none did.</p></details>` : '';
     const tiles = [
       ['Record', `${s.wins + s.fw}–${s.losses + s.fl}`, s.fw + s.fl ? `incl. ${plural(s.fw + s.fl, 'walkover')}` : ''],
       ['Win rate', decided ? pct(s.winRate) : '–', plural(decided, 'match')],
@@ -1065,13 +1080,14 @@ To: `)}">Ask for a freeze</a></p></div>`;
       cls: 'profile',
       tools: `<div class="big-rank${p.rank ? '' : ' off'}"><span>${p.rank ? `#${p.rank}` : 'Off'}</span><small>${p.rank ? moveTag(p.mv30) + ' 30 days' : 'the ladder'}</small></div>`,
       body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${p.member ? 'Claremont member' : 'Visitor'}</span>${p.joined && p.joined > D.today ? `<span class="muted">joins ${shortDate(p.joined)}</span>` : D.startsOn ? `<span class="muted">starts ${shortDate(D.startsOn)}</span>` : !p.rank ? '<span class="muted">not on the ladder at the moment</span>' : p.joined ? `<span class="muted">on the ladder since ${shortDate(p.joined)}</span>` : ''}</div>
+        ${rpLine}
         ${p.frozen ? `<div class="banner frozen">❄ <b>${esc(p.frozen.label)}</b>${p.frozen.until ? ` until ${fmtDate(p.frozen.until)}` : ' (open-ended)'}.${['injury', 'illness'].includes(p.frozen.reason) ? ' Injury breaks over 2 weeks cost places.' : ''}</div>` : ''}
         ${p.placementDue ? '<div class="banner new">New to the ladder: placement match due (one challenge, capped at #2, approved by the Director).</div>' : ''}
         ${profileCard(k, p)}
         ${D.badges ? badgeShelf(k, p) : ''}
         ${pend ? `<ul class="fixtures inline">${fixtureCard(pend)}</ul>` : ''}
         ${p.rank && !own ? challengeBox(k) : ''}
-        ${mine.length ? `<div class="tiles">${tiles}</div>` : ''}
+        ${mine.length || rpTile ? `<div class="tiles">${rpTile}${mine.length ? tiles : ''}</div>` : ''}
         <h3 class="sub">Ladder position</h3>
         ${rankChart(p)}
         <h3 class="sub">Matches</h3>
@@ -2202,6 +2218,12 @@ To: `)}">Ask for a freeze</a></p></div>`;
       <p class="small muted">${b.date ? `${b.top === 'baton' ? 'Since' : 'Earned'} ${fmtDate(b.date, true)} · ` : ''}${others}</p></div>`;
   }
   document.addEventListener('click', e => {
+    const chip = e.target.closest('button[data-rp]');
+    if (!chip) return;
+    const tile = document.getElementById(`rp-${chip.dataset.rp}`);
+    if (tile) { tile.open = true; tile.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+  });
+  document.addEventListener('click', e => {
     const btn = e.target.closest('[data-medal]');
     if (!btn) return;
     const k = btn.closest('[data-shelf]').dataset.shelf, b = (P(k).badges || [])[+btn.dataset.medal], box = $('#medal-detail');
@@ -2751,7 +2773,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const parts = s.parts.map(p => `<div class="${p.pts < 0 ? 'neg' : ''}"><span>${esc(isoText(p.label))}</span><span>${sign(p.pts)}</span></div>`).join('');
       return `<li class="rec pickrow${s.opens ? ' lock' : ''}">${ring(s, id)}<span class="n"><em>#${o.rank}</em>${link(k)}${badge(o.club)}</span>
         <span class="s"><span class="gain">${gain}</span>${act}</span>
-        <span class="w">${line ? `${esc(line.charAt(0).toUpperCase() + line.slice(1))} · ` : ''}<button type="button" class="pick-how" data-pl="why" aria-controls="${id}">How it’s scored</button></span>
+        <span class="w">${s.reply.tone !== 'n' ? `<a class="rp sm t-${s.reply.tone}" href="#/p/${esc(k)}">${s.reply.word}</a>` : ''}${line ? `${esc(line.charAt(0).toUpperCase() + line.slice(1))} · ` : ''}<button type="button" class="pick-how" data-pl="why" aria-controls="${id}">How it’s scored</button></span>
         <div class="pick-why" id="${id}" hidden>${parts || '<div><span>Nothing special either way</span><span>0.0</span></div>'}
           <div class="tot"><span>Pick score${s.capped ? ' (10 is the most)' : ''}</span><span>${s.pick.toFixed(1)}</span></div>
           <p>Out of 10: how good a pick this is for you right now. More will go into it as the ladder learns more.</p></div></li>`;

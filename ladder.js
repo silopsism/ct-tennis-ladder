@@ -969,8 +969,48 @@ function opensOn(state, me, them) {
 
 // The pick score out of 10 on the challenge list, and the most each part of it is worth. The everyday parts add up
 // to 10 (a Title Shot can go over; the score stops at 10). When more is added (a rating, say), these are
-// reweighted so the parts still add up to 10.
-const PICK = { climb: 4, rusty: 2, free: 2, form: 1, fresh: 1, title: 3, busy: -3 };
+// reweighted so the parts still add up to 10. How soon his challenges get on court (reply) is the biggest part,
+// with the climb: a challenge that never gets played is worth nothing.
+const PICK = { climb: 3, reply: 3, rusty: 1.5, free: 1.5, form: 0.5, fresh: 0.5, title: 3, busy: -3 };
+
+// How good a player is at getting challenges on court, from the Fixtures tab (the last 12 months): for each
+// challenge he was in that got a match date, the days from the challenge to that day; and challenges to him that
+// went a week with no date, or were cancelled before one (his own challenges that stalled don't count against
+// him: he was keen enough to make them). A challenge cancelled after a date was set counts its days only.
+// The word, by the typical (median) days: Quick to play (4 or less), Steady (5–7), Takes his time (8+); Hit and
+// miss if some got on court but one to him stalled; Hard to pin down if one to him stalled and none got a date;
+// Not enough yet with nothing to go on. pts: his part of the pick score, out of PICK.reply.
+const REPLY = { quick: 4, steady: 7, stall: 7 };
+const REPLY_WORDS = {
+  q: ['Quick to play', 1], s: ['Steady', 0.5], t: ['Takes his time', 0], m: ['Hit and miss', -1 / 3], h: ['Hard to pin down', -1], n: ['Not enough yet', null],
+};
+function replyRating(state, k) {
+  const today = state.today, from = addDays(today, -365), list = [];
+  for (const f of state.fixtures || []) {
+    if ((f.challenger !== k && f.defender !== k) || !f.issued || f.issued < from || f.issued > today) continue;
+    const role = f.challenger === k ? 'challenger' : 'defender';
+    const e = { id: f.id, other: role === 'challenger' ? f.defender : f.challenger, role, issued: f.issued, status: f.status };
+    if (f.matchDate) { list.push({ ...e, matchDate: f.matchDate, days: Math.max(0, daysBetween(f.issued, f.matchDate)) }); continue; }
+    if (f.status === 'forfeit' || f.status === 'played') continue;
+    const waited = daysBetween(f.issued, today);
+    if (f.status === 'cancelled' || waited >= REPLY.stall) list.push({ ...e, stalled: true, waited, counts: role === 'defender' });
+  }
+  list.sort((a, b) => b.issued.localeCompare(a.issued));
+  const days = list.filter(x => x.days != null).map(x => x.days).sort((a, b) => a - b);
+  const stalls = list.filter(x => x.stalled && x.counts);
+  const n = days.length;
+  const median = n ? (n % 2 ? days[(n - 1) / 2] : (days[n / 2 - 1] + days[n / 2]) / 2) : null;
+  const tone = stalls.length ? (n ? 'm' : 'h') : !n ? 'n' : median <= REPLY.quick ? 'q' : median <= REPLY.steady ? 's' : 't';
+  const about = n ? `on court in about ${Math.round(median)} ${Math.round(median) === 1 ? 'day' : 'days'}` : '';
+  const stalled = stalls.length === 1
+    ? (stalls[0].status === 'cancelled' ? 'a challenge to him was cancelled before a date was set' : `a challenge to him has gone ${stalls[0].waited} days without a date`)
+    : `${stalls.length} challenges to him went a week or more without a date`;
+  const line = tone === 'h' ? stalled : tone === 'm' ? `${about} once booked, but ${stalled}` : tone === 'n' ? '' : about;
+  // short: for the chip's line and the pick score ("on court in about 4 days, but a challenge to him stalled").
+  const short = tone === 'm' ? `${about}, but ${stalls.length === 1 ? 'a challenge' : `${stalls.length} challenges`} to him stalled` : line;
+  const [word, share] = REPLY_WORDS[tone];
+  return { word, tone, line, short, about, stalled: tone === 'm' || tone === 'h' ? stalled : '', median, booked: n, stalls: stalls.length, list, pts: share == null ? null : Math.round(share * PICK.reply * 10) / 10 };
+}
 
 // Who `me` might challenge next: everyone they can challenge today, best first, each with the reasons and its pick
 // score (pick, out of 10, and parts: what went into it). When that's
@@ -1010,11 +1050,13 @@ function suggest(state, me, opts = {}) {
     const met = (state.matches || []).filter(m => m.counts && [m.w, m.l].includes(me) && [m.w, m.l].includes(k));
     if (!met.length) add(PICK.fresh, "You haven't played each other");
     else if (met[0].w === k) add(PICK.fresh, `A rematch: they beat you on ${met[0].date}`);
+    const rr = replyRating(state, k);
+    if (rr.pts != null) add(rr.pts, `${rr.word}: ${rr.short}`, '');
     const busy = ((state.awaiting || {})[k] || []).length;
     if (busy) add(PICK.busy, 'Already arranging another challenge');
     const sum = one(parts.reduce((t, p) => t + p.pts, 0));
     const pick = Math.max(0, Math.min(10, sum));
-    return { key: k, rank: b.rank, climb, score: sum, pick, capped: sum !== pick, parts, why, placement: !!c.placement, title: !!c.title };
+    return { key: k, rank: b.rank, climb, score: sum, pick, capped: sum !== pick, parts, why, reply: rr, placement: !!c.placement, title: !!c.title };
   };
   const now = [], later = [];
   for (const k of state.ladder) {
@@ -1116,6 +1158,6 @@ function nextFreeRow(rows) {
   return last + 1;
 }
 
-const api = { shortDay: dm, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+const api = { shortDay: dm, replyRating, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);

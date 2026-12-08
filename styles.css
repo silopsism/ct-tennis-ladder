@@ -971,6 +971,25 @@ h3.day-head.live { color: var(--ball); }
 .rec .from { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .rec.lock .r, .rec.lock .n, .rec.lock .gain { opacity: .65; }
 .rec-form { padding: 4px 0 12px; border-bottom: 1px solid var(--line); }
+/* Getting challenges on court: a chip (profile, challenge list) and a wide tile on the profile that opens. */
+.rp { display: inline-flex; align-items: center; gap: 6px; font: 700 12.5px var(--font); padding: 3px 10px; border-radius: 999px; border: 1px solid currentColor; background: none; text-decoration: none; cursor: pointer; white-space: nowrap; }
+.rp::before, .rp-dot { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.rp.sm { font-size: 11.5px; padding: 1px 8px; margin-right: 6px; vertical-align: 1px; }
+.t-q { color: var(--win); } .t-s { color: var(--gold); } .t-t { color: var(--faint); }
+.t-m { color: var(--new); } .t-h { color: var(--loss); } .t-n { color: var(--muted); }
+.rp-dot { display: inline-block; width: 10px; height: 10px; margin-right: 10px; vertical-align: 3px; }
+.reply-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 13.5px; color: var(--muted); }
+.tile.wide { grid-column: 1 / -1; display: block; }
+.rp-tile summary { list-style: none; cursor: pointer; display: flex; flex-direction: column; }
+.rp-tile summary::-webkit-details-marker { display: none; }
+.rp-tile .ts u { color: var(--gold); text-underline-offset: 2px; }
+.rp-tile[open] .ts u { display: none; }
+.rp-list { list-style: none; margin: 8px 0 0; padding: 8px 0 0; border-top: 1px solid var(--line); font-size: 12.5px; }
+.rp-list li { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+.rp-list li > span:last-child { color: var(--win); font-weight: 700; white-space: nowrap; }
+.rp-list li.bad > span:last-child { color: var(--loss); }
+.rp-how { display: none; margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+.rp-tile[open] .rp-how { display: block; }
 /* The challenge list: a pick-score ring on the left (tap for how it's scored), well apart from Challenge on the right. */
 .rec.pickrow { grid-template-columns: 48px 1fr auto; }
 .rec.pickrow .n em { font-style: normal; color: var(--gold); margin-right: 6px; }

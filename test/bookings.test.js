@@ -207,8 +207,38 @@ test('the pick score: out of 10, and its parts add up to it', () => {
     assert.ok(x.pick >= 0 && x.pick <= 10, String(x.pick));
     assert.strictEqual(Math.round(x.parts.reduce((t, p) => t + p.pts, 0) * 10) / 10, x.score);
   }
-  // The biggest climb in range is worth the full 4; someone arranging another challenge loses 3.
-  assert.deepStrictEqual(s[0].parts.find(p => /^Climb/.test(p.label)), { label: 'Climb 4 places', pts: 4 });
+  // The biggest climb in range is worth the full 3; someone arranging another challenge loses 3.
+  assert.deepStrictEqual(s[0].parts.find(p => /^Climb/.test(p.label)), { label: 'Climb 4 places', pts: 3 });
   const busy = L.suggest({ ...view, awaiting: { [view.ladder[3]]: ['9'] } }, me, { limit: 9 }).find(x => x.key === view.ladder[3]);
   assert.strictEqual(busy.score, s.find(x => x.key === view.ladder[3]).score - 3);
+});
+
+test('getting challenges on court: the word, from the days to the match and challenges that stalled', () => {
+  const T = '2026-12-08';
+  const fx = (id, issued, challenger, defender, status, matchDate = '') => ({ id, issued, challenger, defender, status, matchDate });
+  const state = { today: T, fixtures: [
+    fx('1', '2026-11-29', 'con', 'dave', 'played', '2026-12-02'), // 3 days
+    fx('2', '2026-11-30', 'con', 'jesse', 'played', '2026-12-05'), // 5 days
+    fx('6', '2026-11-30', 'rob', 'michal', 'played', '2026-12-04'), // 4 days
+    fx('8', '2026-11-30', 'fin', 'rob', 'requested'), // 8 days, no date: against Rob, not Fin
+    fx('3', '2026-11-30', 'fran', 'steven', 'requested'),
+    fx('9', '2026-12-02', 'fran', 'lev', 'confirmed', '2026-12-11'), // 9 days
+    fx('7', '2026-11-30', 'doug', 'seb', 'cancelled'), // cancelled with no date: against Seb
+    fx('5', '2026-12-01', 'fin', 'julien', 'cancelled', '2026-12-13'), // 12 days: counts its days
+    fx('4', '2026-12-01', 'noah', 'julien', 'confirmed', '2026-12-08'), // 7 days
+    fx('20', '2026-12-05', 'x', 'y', 'requested'), // 3 days: still in good time
+  ] };
+  const r = k => L.replyRating(state, k);
+  assert.deepStrictEqual([r('con').word, r('con').median, r('con').line], ['Quick to play', 4, 'on court in about 4 days']);
+  assert.deepStrictEqual([r('con').pts, r('dave').word], [3, 'Quick to play']);
+  assert.strictEqual(r('rob').word, 'Hit and miss');
+  assert.match(r('rob').line, /a challenge to him has gone 8 days without a date/);
+  assert.strictEqual(r('fin').word, 'Takes his time'); // 12 days; his own stalled challenge doesn't count
+  assert.strictEqual(r('fin').stalls, 0);
+  assert.deepStrictEqual([r('steven').word, r('steven').pts], ['Hard to pin down', -3]);
+  assert.match(r('seb').line, /cancelled before a date was set/);
+  assert.strictEqual(r('doug').word, 'Not enough yet');
+  assert.strictEqual(r('doug').pts, null);
+  assert.deepStrictEqual([r('julien').word, r('julien').median], ['Takes his time', 9.5]);
+  assert.deepStrictEqual([r('noah').word, r('lev').word, r('y').word], ['Steady', 'Takes his time', 'Not enough yet']);
 });
