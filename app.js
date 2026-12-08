@@ -2584,13 +2584,17 @@ To: `)}">Ask for a freeze</a></p></div>`;
         <label class="pf-field"><span>Score, the winner's games first</span><input name="score" placeholder="6-4 3-6 10-7" maxlength="40" autocomplete="off"></label>
         <label class="pf-field"><span>Played on</span><input type="date" name="date" value="${day}" max="${play.today}"></label>
       </div>
-      <div class="pl-slot pl-balls">
-        <label class="pf-field"><span>Balls used <span class="muted">(optional)</span></span><select name="ballBrand"><option value="">Not saying</option>${(play.balls || []).map(b => `<option>${esc(b)}</option>`).join('')}<option value="other">Another brand</option></select></label>
-        <label class="pf-field"><span>New or used <span class="muted">(optional)</span></span><select name="ballState"><option value="">Not saying</option><option value="new">New tin</option><option value="used">Used balls</option></select></label>
-      </div>
+      ${ballsFields(play)}
       <p><button class="btn" type="submit">Send the result</button></p>
     </form>`;
   }
+
+  // The balls a match was played with (optional): the ladder's balls, or Other, and a new tin or used balls. On the
+  // result form, and on confirming a result the other player entered without them.
+  const ballsFields = play => `<div class="pl-slot pl-balls">
+        <label class="pf-field"><span>Balls used <span class="muted">(optional)</span></span><select name="ballBrand"><option value="">Not saying</option>${(play.balls || []).map(b => `<option>${esc(b)}</option>`).join('')}<option value="other">Other</option></select></label>
+        <label class="pf-field"><span>New or used <span class="muted">(optional)</span></span><select name="ballState"><option value="">Not saying</option><option value="new">New tin</option><option value="used">Used balls</option></select></label>
+      </div>`;
 
   // A match's day, time and venue in one line, the 3rd set under it, and (for one still to come) Add to calendar on the right.
   function whenLine(c, opp, play, cal = true) {
@@ -2688,10 +2692,11 @@ To: `)}">Ask for a freeze</a></p></div>`;
         body += `<p>Result agreed: <b>${rpText(rp, c)}</b> (${shortDate(rp.date)}).</p><p class="small muted">Waiting for the Ladder Director to approve it. ${rp.winner ? 'The ladder updates then.' : 'It goes into the stats then. Nobody moves.'}</p>`;
       } else if (rp && !rp.byYou) {
         if (c.dispute && c.dispute.byYou) body += `<p class="small muted">You said ${esc(P(rp.winner).name)} winning ${esc(rp.score)} is wrong. The Ladder Director will sort it out. You can also enter the right result:</p>${resultForm(c, play)}`;
-        else body += `<div class="pl-ask"><p><b>${on} entered the result:</b> ${rpText(rp, c)} (${shortDate(rp.date)}). Is that right?</p>
+        else body += `<div class="pl-ask"><p><b>${on} entered the result:</b> ${rpText(rp, c)} (${shortDate(rp.date)})${rp.balls ? `, balls: ${esc(rp.balls)}` : ''}. Is that right?</p>
+          ${rp.balls ? '' : `<p class="small muted">${on} didn’t say which balls you used. You can add them:</p>${ballsFields(play)}`}
           <p class="btns">${btn('confirm', 'Yes, confirm it')} ${btn('dispute', "No, it's wrong", true)}</p></div>`;
       } else if (rp) {
-        body += `<p>You entered: <b>${rpText(rp, c)}</b> (${shortDate(rp.date)}).${c.dispute ? '' : ` Waiting for ${on} to confirm it.`}</p>`;
+        body += `<p>You entered: <b>${rpText(rp, c)}</b> (${shortDate(rp.date)})${rp.balls ? `, balls: ${esc(rp.balls)}` : ''}.${c.dispute ? '' : ` Waiting for ${on} to confirm it.`}</p>`;
         if (!c.dispute && remind('')) body += `<p class="btns">${remind(`a reminder to confirm our ladder result (${rp.winner ? `${P(rp.winner).name} won ${rp.score}` : `no result at ${rp.score}`}) on your ladder page:`).trim()}</p>`;
         if (c.dispute) body += `<div class="banner new">${on} says that's wrong${c.dispute.why ? `: “${esc(c.dispute.why)}”` : ''}. The Ladder Director will sort it out.</div>`;
         body += `<details class="pl-more"><summary>Change the result</summary>${resultForm(c, play)}</details>`;
@@ -2864,7 +2869,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
       } else if (a === 'withdraw') {
         if (confirm('Withdraw this challenge? It will be marked Cancelled.')) act('withdraw', { id: b.dataset.id }, b);
       } else if (a === 'confirm') {
-        if (confirm('Confirm this result? It goes into the sheet and the ladder updates.')) act('confirm', { id: b.dataset.id }, b);
+        const ask = b.closest('.pl-ask'), pick = n => (ask && ask.querySelector(`[name=${n}]`) || {}).value || '';
+        if (confirm('Confirm this result? It goes into the sheet and the ladder updates.')) act('confirm', { id: b.dataset.id, ballBrand: pick('ballBrand'), ballState: pick('ballState') }, b);
       } else if (a === 'dispute') {
         const why = prompt(`What's wrong with it? The Ladder Director will see this.`);
         if (why !== null) act('dispute', { id: b.dataset.id, why }, b);

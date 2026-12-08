@@ -1070,7 +1070,7 @@ function playState(d, p) {
       kind: f.outside ? f.kind : undefined, event: f.outside ? f.event || undefined : undefined,
       resultFrom: from, resultOpen: !from || now >= from,
       offers: it.offers ? { byYou: it.offers.by === p.id, slots: it.offers.slots, format: it.offers.format } : undefined,
-      report: it.report ? { byYou: it.report.by === p.id, winner: it.report.winner ? k(it.report.winner) : '', score: it.report.score, date: it.report.date, agreed: !!it.report.agreed || undefined, solo: it.report.solo || undefined } : undefined,
+      report: it.report ? { byYou: it.report.by === p.id, winner: it.report.winner ? k(it.report.winner) : '', score: it.report.score, date: it.report.date, balls: it.report.balls || undefined, agreed: !!it.report.agreed || undefined, solo: it.report.solo || undefined } : undefined,
       dispute: it.dispute ? { byYou: it.dispute.by === p.id, why: it.dispute.why } : undefined,
     };
   });
@@ -1283,8 +1283,9 @@ async function playAction(req, res, code, action) {
   if (action === 'confirm') {
     const rp = it.report;
     if (!rp || rp.by === p.id || rp.agreed) return fail('There is no result from the other player to confirm.');
-    bookings.agree(f.id);
-    bookings.log(f.id, p.id, `confirmed the result, for ${director} to approve`);
+    const balls = rp.balls ? '' : Bookings.checkBalls(body.ballBrand, body.ballState); // if the first player left them out
+    bookings.agree(f.id, false, balls);
+    bookings.log(f.id, p.id, `confirmed the result, for ${director} to approve${balls ? ` (balls: ${balls})` : ''}`);
     return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} v ${nm(f.defender)}: ${resText(rp)} (${dayText(rp.date)}), and both have agreed it. Please approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
       `Result agreed: ${resText(rp)}. ${rp.winner ? 'The ladder updates' : 'It goes into the stats'} once the Ladder Director approves it.`, director);
   }

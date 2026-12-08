@@ -302,3 +302,14 @@ test('"Flexible" or "any time" is free whenever the other player is', () => {
   assert.ok(!why().some(w => /free|flexible/.test(w)));
   assert.strictEqual(L.timeTags('Not flexible').size, 0);
 });
+
+test('confirming a result adds the balls only when the first player left them out', () => {
+  const s = B.makeStore('');
+  s.report('7', 'P6', 'P6', '6-4 6-4', '2026-11-05');
+  s.agree('7', false, 'Dunlop Fort, used balls');
+  assert.strictEqual(s.get('7').report.balls, 'Dunlop Fort, used balls');
+  s.report('8', 'P6', 'P6', '6-4 6-4', '2026-11-05', 'Wilson US Open, new tin');
+  s.agree('8', false, 'Other brand');
+  assert.strictEqual(s.get('8').report.balls, 'Wilson US Open, new tin');
+  assert.strictEqual(B.checkBalls('other', 'new'), 'Other brand, new tin');
+});
