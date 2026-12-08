@@ -2553,12 +2553,12 @@ To: `)}">Ask for a freeze</a></p></div>`;
     return `<${tag} class="wx-ph" data-wx="${kind}" data-v="${esc(venue || '')}" data-d="${esc(date)}" data-t="${hourOf(time)}" data-at="${esc(niceTime(time))}"></${tag}>`;
   };
   // The weather table on the offer and challenge forms: each day he could play (today to the last day of the
-  // window), morning, afternoon and evening. Days in a week he can't use are greyed. It can be hidden, and stays
-  // hidden on this device until it's opened again.
+  // window), morning, afternoon and evening. Days in a week he can't use are greyed. It starts hidden (Show opens
+  // it), and stays open on this device once he's opened it, until he hides it again.
   const OL_SLOTS = [[8, 'Morning', '8–10'], [13, 'Afternoon', '1–3'], [17, 'Evening', '5–7']];
   const outlook = (play, o) => {
     const last = [o.deadline || Ladder.addDays(play.today, D.settings.matchWindowDays || 10), Ladder.addDays(play.today, 15)].sort()[0];
-    return `<details class="ol" data-ol data-from="${play.today}" data-to="${last}"${o.weeks ? ` data-weeks="${esc(JSON.stringify(o.weeks))}"` : ''}${store.get('ladder-outlook') === 'shut' ? '' : ' open'}>
+    return `<details class="ol" data-ol data-from="${play.today}" data-to="${last}"${o.weeks ? ` data-weeks="${esc(JSON.stringify(o.weeks))}"` : ''}${store.get('ladder-outlook') === 'open' ? ' open' : ''}>
       <summary><b>Weather</b><span class="ol-span">today to ${esc(fmtDate(last))}</span><span class="ol-tog" aria-hidden="true"></span></summary>
       <div class="ol-body"><p class="small muted">Getting the forecast…</p></div></details>`;
   };
@@ -2567,7 +2567,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     ol.dataset.done = '1';
     if (!ol.dataset.bound) {
       ol.dataset.bound = '1';
-      ol.addEventListener('toggle', () => store.set('ladder-outlook', ol.open ? '' : 'shut'));
+      ol.addEventListener('toggle', () => store.set('ladder-outlook', ol.open ? 'open' : ''));
     }
     const f = ol.closest('form'), venue = (f && f.querySelector('[name=venue0]') || {}).value || D.settings.homeClub || '';
     const weeks = ol.dataset.weeks ? JSON.parse(ol.dataset.weeks) : null;
