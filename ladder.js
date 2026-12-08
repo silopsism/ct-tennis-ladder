@@ -967,7 +967,13 @@ function opensOn(state, me, them) {
   return null;
 }
 
-// Who `me` might challenge next: everyone they can challenge today, best first, each with the reasons. When that's
+// The pick score out of 10 on the challenge list, and the most each part of it is worth. The everyday parts add up
+// to 10 (a Title Shot can go over; the score stops at 10). When more is added (a rating, say), these are
+// reweighted so the parts still add up to 10.
+const PICK = { climb: 4, rusty: 2, free: 2, form: 1, fresh: 1, title: 3, busy: -3 };
+
+// Who `me` might challenge next: everyone they can challenge today, best first, each with the reasons and its pick
+// score (pick, out of 10, and parts: what went into it). When that's
 // fewer than opts.limit (default 3), the rest are players locked out for now, soonest first, each with the day they
 // open up (opens) and what's stopping it today (lock). Used by the page (it reads only the public state).
 // opts.ignoreOwn: leave out the checks on `me` themself (the challenges they've made, a freeze), for a preview.
@@ -980,29 +986,35 @@ function suggest(state, me, opts = {}) {
   const limit = opts.limit || 3;
   const st = opts.ignoreOwn ? { ...state, fixtures: (state.fixtures || []).filter(f => f.challenger !== me), players: { ...state.players, [me]: { ...a, frozen: null } } } : state;
   const mine = new Set((state.awaiting || {})[me] || []);
+  const range = a.range || (state.settings && state.settings.challengeRange) || 4;
+  const one = n => Math.round(n * 10) / 10;
+  // parts: what went into the score, as the player sees it ("Climb 2 places", +2). why: the same, as reasons.
   const scored = (k, c) => {
     const b = state.players[k];
-    const why = [];
+    const why = [], parts = [];
+    const add = (pts, label, reason = label) => { parts.push({ label, pts: one(pts) }); if (reason) why.push(reason); };
     const climb = a.rank - b.rank;
-    let score = climb * 2;
-    if (c.title) { score += 10; why.push('Your Title Shot'); }
+    if (c.title) add(PICK.title, 'Your Title Shot');
+    if (climb > 0) add(PICK.climb * Math.min(1, climb / range), `Climb ${climb} ${climb === 1 ? 'place' : 'places'}`, '');
     const last = b.stats && b.stats.lastPlayed;
-    if (!last) { score += 3; why.push("Hasn't played a ladder match yet"); }
+    if (!last) add(PICK.rusty, "Hasn't played a ladder match yet");
     else {
       const idle = daysBetween(last, state.today);
-      if (idle >= 14) { score += 3; why.push(`Hasn't played since ${last}`); }
+      if (idle >= 14) add(PICK.rusty, `No ladder match in ${idle} days`, `Hasn't played since ${last}`);
     }
     const form = (b.stats && b.stats.form) || [];
     const lost = form.filter(r => r === 'L').length;
-    if (form.length >= 3 && lost >= 3) { score += 2; why.push(`Lost ${lost} of their last ${form.length}`); }
+    if (form.length >= 3 && lost >= 3) add(PICK.form, `Lost ${lost} of their last ${form.length}`);
     const free = bothFree(a.profile && a.profile.times, b.profile && b.profile.times);
-    if (free) { score += 2; why.push(free); }
+    if (free) add(PICK.free, free);
     const met = (state.matches || []).filter(m => m.counts && [m.w, m.l].includes(me) && [m.w, m.l].includes(k));
-    if (!met.length) { score += 1; why.push("You haven't played each other"); }
-    else if (met[0].w === k) { score += 1; why.push(`A rematch: they beat you on ${met[0].date}`); }
+    if (!met.length) add(PICK.fresh, "You haven't played each other");
+    else if (met[0].w === k) add(PICK.fresh, `A rematch: they beat you on ${met[0].date}`);
     const busy = ((state.awaiting || {})[k] || []).length;
-    if (busy) { score -= 4; why.push('Already arranging another challenge'); }
-    return { key: k, rank: b.rank, climb, score, why, placement: !!c.placement, title: !!c.title };
+    if (busy) add(PICK.busy, 'Already arranging another challenge');
+    const sum = one(parts.reduce((t, p) => t + p.pts, 0));
+    const pick = Math.max(0, Math.min(10, sum));
+    return { key: k, rank: b.rank, climb, score: sum, pick, capped: sum !== pick, parts, why, placement: !!c.placement, title: !!c.title };
   };
   const now = [], later = [];
   for (const k of state.ladder) {

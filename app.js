@@ -2718,8 +2718,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const off = play.mode === 'off';
     const mine = play.mine;
     // Suggestions read the public ladder.
-    const sugg = off || D.startsOn ? [] : Ladder.suggest(D, play.me, { limit: 3 });
-    const all = off || D.startsOn ? [] : D.ladder.filter(k => k !== play.me && canChallenge(play.me, k).ok);
+    // Everyone he can challenge, best pick first, then anyone locked for now (and when they open up).
+    const sugg = off || D.startsOn ? [] : Ladder.suggest(D, play.me, { limit: 99 });
     const above = P(play.me).rank > 1 ? D.ladder[P(play.me).rank - 2] : '';
     const blocked = !sugg.length && above ? canChallenge(play.me, above).why : '';
     // Nobody gets a second challenge button for someone they're already playing or arranging with.
@@ -2731,24 +2731,35 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const soon = x => x.c.matchDate || x.c.deadline || '9';
     for (const g of Object.values(groups)) g.sort((a, b) => soon(a).localeCompare(soon(b)));
     const group = (title, list) => list.length ? `<h3 class="day-head">${title}</h3><ul class="banners mx">${list.map(x => matchBanner(x.c, x.m, play)).join('')}</ul>` : '';
-    // Recommended and everyone else: a row each, like Results: rank, name, what a win is worth and a button, and
-    // a line on why (or, for someone locked for now, the day he opens up and what's stopping it).
-    const recRow = (k, s) => {
-      const o = P(k), climb = P(play.me).rank - o.rank, wa = play.linked && !play.linked.includes(k);
-      const gain = s && s.title ? 'Title Match' : s && s.placement ? 'Placement' : `▲${plural(climb, 'place')}`;
-      const why = s ? (s.opens ? `Not yet: ${isoText(s.lock)}` : s.why.slice(0, 2).map(isoText).join(' · ')) : '';
-      const note = wa && !(s && s.opens) ? 'not on the site yet, so it goes via the Ladder Director' : '';
-      const act = s && s.opens ? `<span class="from">From ${shortDate(s.opens)}</span>`
+    // A row each: the pick score (a ring: tap it to see how it's scored), rank and name, a line on why, and on the
+    // right what a win is worth and the Challenge button. Someone locked for now: the day he opens up instead.
+    const ring = (s, id) => {
+      const tone = s.opens ? 'off' : s.pick >= 7 ? 'hi' : s.pick >= 5 ? 'mid' : 'lo';
+      return `<button type="button" class="pick ${tone}" style="--v:${s.pick}" data-pl="why" aria-expanded="false" aria-controls="${id}" aria-label="Pick score ${s.pick.toFixed(1)} out of 10: how it’s scored"><b>${s.pick.toFixed(1)}</b></button>`;
+    };
+    const sign = n => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)}`;
+    const recRow = s => {
+      const k = s.key, o = P(k), climb = P(play.me).rank - o.rank, wa = play.linked && !play.linked.includes(k);
+      const id = `why-${k}`;
+      const gain = s.title ? 'Title Match' : s.placement ? 'Placement' : `▲${plural(climb, 'place')}`;
+      const why = s.opens ? `Not yet: ${isoText(s.lock)}` : s.why.slice(0, 1).map(isoText).join(''); // the rest are in How it's scored
+      const note = wa && !s.opens ? 'not on the site yet, so it goes via the Ladder Director' : '';
+      const act = s.opens ? `<span class="from">From ${shortDate(s.opens)}</span>`
         : openWith.has(k) ? '<span class="from">Open, see above</span>'
         : `<button type="button" class="btn ball small-btn" data-pl="challenge" data-opp="${esc(k)}"${wa ? ' data-wa="1"' : ''}>Challenge</button>`;
       const line = [why, note].filter(Boolean).join(' · ');
-      return `<li class="rec${s && s.opens ? ' lock' : ''}"><span class="r">#${o.rank}</span><span class="n">${link(k)}${badge(o.club)}</span>
-        <span class="s"><span class="gain">${gain}</span>${act}</span>${line ? `<span class="w">${esc(line.charAt(0).toUpperCase() + line.slice(1))}</span>` : ''}</li>`;
+      const parts = s.parts.map(p => `<div class="${p.pts < 0 ? 'neg' : ''}"><span>${esc(isoText(p.label))}</span><span>${sign(p.pts)}</span></div>`).join('');
+      return `<li class="rec pickrow${s.opens ? ' lock' : ''}">${ring(s, id)}<span class="n"><em>#${o.rank}</em>${link(k)}${badge(o.club)}</span>
+        <span class="s"><span class="gain">${gain}</span>${act}</span>
+        <span class="w">${line ? `${esc(line.charAt(0).toUpperCase() + line.slice(1))} · ` : ''}<button type="button" class="pick-how" data-pl="why" aria-controls="${id}">How it’s scored</button></span>
+        <div class="pick-why" id="${id}" hidden>${parts || '<div><span>Nothing special either way</span><span>0.0</span></div>'}
+          <div class="tot"><span>Pick score${s.capped ? ' (10 is the most)' : ''}</span><span>${s.pick.toFixed(1)}</span></div>
+          <p>Out of 10: how good a pick this is for you right now. More will go into it as the ladder learns more.</p></div></li>`;
     };
-    const recs = off ? '' : `<h3 class="day-head">Recommended</h3>
-      ${sugg.length ? `${sugg.every(x => x.opens) ? '<p class="small muted">Nobody you can challenge today. These are the first you can, and when.</p>' : ''}<ul class="recs">${sugg.map(s => recRow(s.key, s)).join('')}</ul>`
-        : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}
-      ${all.length > sugg.filter(x => !x.opens).length ? `<details class="pl-more"><summary>Everyone you can challenge (${all.length})</summary><ul class="recs">${all.map(k => recRow(k)).join('')}</ul></details>` : ''}`;
+    const free = sugg.filter(x => !x.opens).length;
+    const recs = off ? '' : `<h3 class="day-head">${free ? `Who you can challenge (${free})` : 'Who you can challenge'}${sugg.length ? ' <small>best pick first</small>' : ''}</h3>
+      ${sugg.length ? `${free ? '' : '<p class="small muted">Nobody you can challenge today. These are the first you can, and when.</p>'}<ul class="recs picks">${sugg.map(recRow).join('')}</ul>`
+        : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}`;
     box.innerHTML = `${flash ? `<div class="pl-flash" role="status"><p>${esc(String(flash.said || '').replace(/\.\./g, '.'))}</p>${flash.whatsapp ? `<p class="btns"><a class="btn small-btn" target="_blank" rel="noopener" href="${esc(flash.whatsapp)}">Tell ${esc(flash.to || 'them')} on WhatsApp</a>${flash.also && flash.also.whatsapp ? ` <a class="btn ghost small-btn" target="_blank" rel="noopener" href="${esc(flash.also.whatsapp)}">Tell ${esc(flash.also.to || 'them')} on WhatsApp</a>` : ''}</p>` : ''}</div>` : ''}
       ${!play.canWrite ? '<div class="banner frozen">The site can’t write to the ladder sheet just now, so nothing here can be saved.</div>' : ''}
       ${off || D.startsOn ? '' : weekStrip(play.me)}
@@ -2793,6 +2804,14 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const b = e.target.closest('[data-pl]');
       if (!b) return;
       const a = b.dataset.pl;
+      if (a === 'why') {
+        // The pick score's workings open under the row (the ring and "How it's scored" both do it).
+        const panel = document.getElementById(b.getAttribute('aria-controls'));
+        if (!panel) return;
+        panel.hidden = !panel.hidden;
+        panel.closest('.rec').querySelectorAll('[data-pl="why"]').forEach(x => x.setAttribute('aria-expanded', String(!panel.hidden)));
+        return;
+      }
       if (a === 'challenge') {
         // The times form opens in place; sending it makes the challenge.
         box.querySelectorAll('[data-pl-form="challenge"]').forEach(closeChallenge);

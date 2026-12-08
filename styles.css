@@ -971,6 +971,22 @@ h3.day-head.live { color: var(--ball); }
 .rec .from { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .rec.lock .r, .rec.lock .n, .rec.lock .gain { opacity: .65; }
 .rec-form { padding: 4px 0 12px; border-bottom: 1px solid var(--line); }
+/* The challenge list: a pick-score ring on the left (tap for how it's scored), well apart from Challenge on the right. */
+.rec.pickrow { grid-template-columns: 48px 1fr auto; }
+.rec.pickrow .n em { font-style: normal; color: var(--gold); margin-right: 6px; }
+.pick { grid-row: span 2; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
+  background: conic-gradient(var(--c) calc(var(--v) * 36deg), var(--raised) 0); --c: var(--muted); }
+.pick b { width: 34px; height: 34px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; font: 800 13.5px var(--font); color: var(--ink); }
+.pick.hi { --c: var(--ball); } .pick.mid { --c: var(--gold); } .pick.off { opacity: .6; }
+.pick:hover b, .pick[aria-expanded="true"] b { background: var(--hover); }
+.pick-how { font: inherit; padding: 0; border: 0; background: none; color: var(--gold); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.pick-why { grid-column: 1 / -1; margin-top: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; }
+.pick-why > div { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
+.pick-why > div span:last-child { font-weight: 700; color: var(--win); white-space: nowrap; }
+.pick-why > div.neg span:last-child { color: var(--loss); }
+.pick-why .tot { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 5px; font-weight: 700; }
+.pick-why .tot span:last-child { color: var(--ink); }
+.pick-why p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 .btn.ball { background: var(--ball); border-color: var(--ball); color: #17301f; }
 .me-page .pl-more { margin-top: 12px; }
 .paper-sheet { margin: 14px 0 4px; padding: 16px 16px 6px; border-radius: 8px; background: var(--bg); color: var(--ink); }

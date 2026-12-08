@@ -197,3 +197,18 @@ test('a time awaiting approval is still being arranged; an agreed result waits f
   s.unreport('7');
   assert.ok(!s.get('7').report);
 });
+
+test('the pick score: out of 10, and its parts add up to it', () => {
+  const m = L.build(tabs(), TODAY);
+  const view = L.publicView(m);
+  const me = view.ladder[7]; // #8: #4 to #7 in range
+  const s = L.suggest(view, me, { limit: 9 });
+  for (const x of s) {
+    assert.ok(x.pick >= 0 && x.pick <= 10, String(x.pick));
+    assert.strictEqual(Math.round(x.parts.reduce((t, p) => t + p.pts, 0) * 10) / 10, x.score);
+  }
+  // The biggest climb in range is worth the full 4; someone arranging another challenge loses 3.
+  assert.deepStrictEqual(s[0].parts.find(p => /^Climb/.test(p.label)), { label: 'Climb 4 places', pts: 4 });
+  const busy = L.suggest({ ...view, awaiting: { [view.ladder[3]]: ['9'] } }, me, { limit: 9 }).find(x => x.key === view.ladder[3]);
+  assert.strictEqual(busy.score, s.find(x => x.key === view.ladder[3]).score - 3);
+});
