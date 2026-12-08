@@ -1063,7 +1063,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
           : x.status === 'cancelled' ? `then cancelled${md ? ` (was ${md})` : ''}`
           : md ? `booked for ${md}` : 'booked';
         what = `${conf} · ${then}`;
-        bad = x.parts.played === 0 || (x.parts.confirm != null && x.parts.confirm <= 0.1);
+        bad = (x.parts.played != null && x.parts.played < 1) || (x.parts.confirm != null && x.parts.confirm <= 0.1);
       }
       const own = x.never && !x.counts ? ' <span class="muted">(his own challenge: not counted)</span>' : '';
       return `<li class="${bad ? 'bad' : ''}"><span>v ${esc(P(x.other).name)} · ${x.role === 'challenger' ? 'he challenged' : 'challenged'} ${shortDate(x.issued)}${own}</span><span>${what}</span></li>`;
@@ -1071,7 +1071,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const rpTile = p.rank || rr.list.length ? `<details class="tile wide rp-tile" id="rp-${esc(k)}"><summary><span class="tl">Reliability</span><span class="tv"><i class="rp-dot t-${rr.tone}"></i>${rr.word}</span>
         <span class="ts">${rr.tone === 'n' ? 'Shows once one of his challenges has a confirm date or a result' : `${rr.score.toFixed(1)} out of 10 · ${esc(cap(rr.line))}`}${rr.list.length ? '<u> · See each one</u>' : ''}</span></summary>
         ${rr.list.length ? `<ul class="rp-list">${rr.list.map(rpRow).join('')}</ul>` : ''}
-        <p class="rp-how">From his challenges over the last 12 months. Mostly how quickly a day and time were agreed (a day or less is best; a week or more counts for little), then whether the match was played (cancelled after it was agreed, or forfeited by him, counts against him), and a little how soon the match day was. A challenge to him that goes a week without being confirmed, or is cancelled first, scores nothing; his own challenges that stall don’t count against him. Reliable: 8 or more out of 10. Steady: 6 to 8. Below that, Slow to confirm or Hit and miss, whichever is pulling him down. Hard to pin down: no challenge to him has been confirmed.</p></details>` : '';
+        <p class="rp-how">From his challenges over the last 12 months. Mostly how quickly a day and time were agreed (a day or less is best; a week or more counts for little), then whether the match was played (cancelled after it was agreed counts half against both players; forfeited by him counts fully against him), and a little how soon the match day was. Everyone starts with one typical challenge’s worth (7 out of 10), so one bad or good challenge doesn’t define him. A challenge to him that goes a week without being confirmed, or is cancelled first, scores nothing; his own challenges that stall don’t count against him. Reliable: 8 or more out of 10. Steady: 6 to 8. Below that, Slow to confirm or Hit and miss, whichever is pulling him down. Hard to pin down: no challenge to him has been confirmed.</p></details>` : '';
     const tiles = [
       ['Record', `${s.wins + s.fw}–${s.losses + s.fl}`, s.fw + s.fl ? `incl. ${plural(s.fw + s.fl, 'walkover')}` : ''],
       ['Win rate', decided ? pct(s.winRate) : '–', plural(decided, 'match')],

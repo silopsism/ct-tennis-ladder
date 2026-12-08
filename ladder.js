@@ -1004,15 +1004,18 @@ const PICK = { climb: 3, reply: 3, rusty: 1.5, free: 1.5, form: 0.5, fresh: 0.5,
 //   confirm (most): the days from the challenge to its Confirmed On date (a day and time agreed). One never
 //     confirmed (cancelled before a date, or a week with none) scores nothing, against the player challenged only:
 //     the challenger was keen enough to make it.
-//   played (next): played scores full; confirmed but then cancelled, nothing for both; a forfeit, nothing for the
-//     player who forfeited (full for the other). One still to come isn't scored on this yet.
+//   played (next): played scores full; confirmed but then cancelled, half for both (it may have been rain, an injury,
+//     or the other player); a forfeit, nothing for the player who forfeited (full for the other). One still to come
+//     isn't scored on this yet.
 //   days (a little): the days from the challenge to its match day.
 // A part that isn't known (no Confirmed On yet, not played yet) is left out; his score out of 10 pools the rest by
 // weight, so a challenge known only by its match day hardly counts, and that alone isn't enough to rate him.
+// Every rated player also starts with one typical challenge's worth (prior: 7 out of 10, the weight of a confirm), so
+// one bad challenge doesn't define him (nor one good one), and it matters less the more he's played.
 // Words: Reliable (8+), Steady (6 to 8), then Slow to confirm or Hit and miss (whichever part pulls him down);
 // Hard to pin down when no challenge to him got confirmed; No challenges yet / Not rated yet with nothing to go on.
 // pts: his part of the pick score: 10 is +PICK.reply, 5 is 0, 0 is -PICK.reply.
-const REPLY = { stall: 7, weights: { confirm: 0.65, played: 0.3, days: 0.05 } };
+const REPLY = { stall: 7, weights: { confirm: 0.65, played: 0.3, days: 0.05 }, prior: { score: 0.7, weight: 0.65 }, cancelled: 0.5 };
 const REPLY_WORDS = { q: 'Reliable', s: 'Steady', t: 'Slow to confirm', m: 'Hit and miss', h: 'Hard to pin down' };
 const confirmScore = d => (d <= 1 ? 1 : d <= 3 ? 0.75 : d <= 6 ? 0.4 : 0.1);
 const daysScore = d => (d <= 7 ? 1 : d <= 10 ? 0.6 : 0.3);
@@ -1036,7 +1039,7 @@ function replyRating(state, k) {
     if (f.confirmedOn) { e.confirmDays = Math.max(0, daysBetween(f.issued, f.confirmedOn)); parts.confirm = confirmScore(e.confirmDays); }
     if (f.status === 'played') parts.played = 1;
     else if (f.status === 'forfeit') { e.forfeited = f.forfeitBy === k; parts.played = f.forfeitBy && f.forfeitBy !== k ? 1 : 0; }
-    else if (f.status === 'cancelled') parts.played = 0;
+    else if (f.status === 'cancelled') parts.played = REPLY.cancelled;
     if (f.matchDate) { e.days = Math.max(0, daysBetween(f.issued, f.matchDate)); parts.days = daysScore(e.days); }
     list.push({ ...e, parts, counts: true });
   }
@@ -1046,7 +1049,8 @@ function replyRating(state, k) {
   for (const x of list) for (const [p, v] of Object.entries(x.parts)) { got += W[p] * v; out += W[p]; if (avg[p]) avg[p].push(v); }
   const mean = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 1);
   const rated = avg.confirm.length + avg.played.length > 0; // the match day alone isn't enough to go on
-  const score = rated ? Math.round((got / out) * 100) / 10 : null;
+  const pr = REPLY.prior;
+  const score = rated ? Math.round(((got + pr.score * pr.weight) / (out + pr.weight)) * 100) / 10 : null;
   const tone = !rated ? 'n' : list.every(x => x.never) ? 'h' : score >= 8 ? 'q' : score >= 6 ? 's'
     : mean(avg.confirm) <= mean(avg.played) ? 't' : 'm';
   // What it's from, in words: "confirms in about 2 days, 2 of 2 played, a challenge to him never confirmed".

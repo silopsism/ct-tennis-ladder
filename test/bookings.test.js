@@ -227,28 +227,31 @@ test('reliability: mostly the days to confirm, then whether it was played, a lit
     fx('5', '2026-11-20', 'fin', 'julien', 'cancelled', '2026-12-01', '2026-11-28'), // 8 days to confirm, then cancelled
     fx('4', '2026-12-01', 'noah', 'julien', 'confirmed', '2026-12-08', '2026-12-04'), // 3 days, still to come
     fx('10', '2026-11-25', 'sam', 'pat', 'forfeit', '2026-12-01', '2026-11-26', 'pat'),
+    fx('11', '2026-11-25', 'ann', 'bob', 'cancelled', '2026-11-30', '2026-11-25'), // confirmed the same day, then cancelled
     fx('20', '2026-12-05', 'x', 'y', 'requested'), // 3 days: still in good time
   ] };
   const r = k => L.replyRating(state, k);
-  assert.deepStrictEqual([r('con').word, r('con').score, r('con').line], ['Reliable', 10, 'confirms in about 1 day, 2 of 2 played']);
-  assert.deepStrictEqual([r('con').pts, r('dave').word], [3, 'Reliable']);
-  // Confirmed in 3 days (0.75) and played: 0.65 x 0.75 + 0.3 + 0.05 over 1.
-  assert.deepStrictEqual([r('michal').score, r('michal').word], [8.4, 'Reliable']);
+  assert.deepStrictEqual([r('con').word, r('con').score, r('con').line], ['Reliable', 9.3, 'confirms in about 1 day, 2 of 2 played']);
+  assert.deepStrictEqual([r('con').pts, r('dave').word], [2.6, 'Reliable']);
+  // Confirmed in 3 days (0.75) and played: 0.65 x 0.75 + 0.3 + 0.05, with the prior (7 at 0.65): 1.29 over 1.65.
+  assert.deepStrictEqual([r('michal').score, r('michal').word], [7.8, 'Steady']);
   // Rob: one confirmed in 3 days and played, one to him with no date after 8 days.
   assert.strictEqual(r('rob').word, 'Slow to confirm');
   assert.match(r('rob').line, /a challenge to him has gone 8 days without being confirmed/);
-  assert.strictEqual(r('fin').word, 'Hit and miss'); // 8 days to confirm, then cancelled; his own stalled one doesn't count
+  assert.deepStrictEqual([r('fin').word, r('fin').score], ['Slow to confirm', 4.2]); // 8 days to confirm, then cancelled (half); his own stalled one doesn't count
   assert.strictEqual(r('fin').never, 0);
-  assert.deepStrictEqual([r('steven').word, r('steven').pts, r('steven').score], ['Hard to pin down', -3, 0]);
+  assert.deepStrictEqual([r('steven').word, r('steven').pts, r('steven').score], ['Hard to pin down', -0.9, 3.5]);
   assert.match(r('seb').line, /cancelled before it was confirmed/);
   assert.strictEqual(r('doug').word, 'Not rated yet'); // his own challenge never got a date
   assert.deepStrictEqual([r('lev').word, r('fran').word], ['Not rated yet', 'Not rated yet']); // a match day alone isn't enough
   assert.deepStrictEqual([r('nobody').word, r('nobody').line], ['No challenges yet', 'hasn’t been in a ladder challenge yet']);
   assert.strictEqual(r('doug').pts, null);
-  assert.deepStrictEqual([r('noah').word, r('noah').score], ['Steady', 7.7]); // 3 days to confirm, not played yet
+  assert.deepStrictEqual([r('noah').word, r('noah').score], ['Steady', 7.4]); // 3 days to confirm, not played yet
   // A forfeit counts against the player who forfeited, not the other.
   assert.ok(r('pat').score < r('sam').score, `${r('pat').score} ${r('sam').score}`);
   assert.strictEqual(r('y').word, 'Not rated yet');
+  // One match confirmed, then cancelled, doesn't sink either player.
+  assert.deepStrictEqual([r('ann').word, r('bob').word, r('bob').score], ['Steady', 'Steady', 7.9]);
 });
 
 test('the Checks tab asks for Confirmed On where a ladder challenge has a date but no confirm day', () => {
