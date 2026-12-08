@@ -623,7 +623,6 @@
       ${s ? `<span class="pw-soon ${s[0]}">${s[0] === 'live' ? '<span class="live-dot"></span>' : ''}${s[1]}</span>` : ''}
       <span class="pw-main"><span class="pw-day">${fmtDate(f.matchDate)}</span>${f.time ? `<span class="pw-time">${esc(niceTime(f.time))}</span>` : ''}</span>
       ${f.venue ? `<span class="pw-venue">${esc(f.venue)}</span>` : ''}
-      ${courtState(f) ? '' : wxTag('line', f.venue, f.matchDate, f.time)}
     </p>`;
   }
   // A Requested challenge waits on the player challenged: a small clock after their name.
@@ -688,7 +687,6 @@
         <span class="bn-p"><span class="bn-rank">#${d.rank || '–'}</span>${link(f.defender)}${live ? srvBall(f, 1) : ''}</span>
         ${live ? liveChip(f) : ''}
         ${info ? `<span class="bn-info">${info}</span>` : ''}
-        ${!past && !live && wxTag('line', f.venue, f.matchDate, f.time) ? `<span class="bn-wx">${wxTag('line', f.venue, f.matchDate, f.time)}</span>` : ''}
         ${feature ? '<span class="bn-more">Tale of the tape</span>' : ''}
       </span>${feature ? '' : '<span class="bn-chev" aria-hidden="true"></span>'}`;
     if (!feature) return `<li class="bn-x"><details>
@@ -708,7 +706,7 @@
     const stakes = f.placement ? 'Placement match: the Ladder Director places the winner'
       : cr && dr && cr > dr ? `A win for ${first(c)} takes #${dr}; a win for ${first(d)} keeps the order`
       : '';
-    return `<div class="bn-det">${lcBlock(f)}${courtState(f) ? '' : wxTag('box', f.venue, f.matchDate, f.time)}
+    return `<div class="bn-det">${lcBlock(f)}
         ${tape(f.challenger, f.defender, ['Record', 'Win rate', 'Form'])}
         <p class="bn-det-line">${headToHead(f)}${stakes ? ` · ${stakes}` : ''}</p>
       </div>`;
