@@ -28,6 +28,7 @@ const COLS = {
   venue: ['venue'], format: ['format'], winner: ['winner'], score: ['score'], type: ['type'], event: ['event'], notes: ['notes'],
   confirmed: ['confirmedon', 'confirmed'], // the day the two players agreed a day and time
   balls: ['balls', 'ballsused'], // the balls a match was played with: "Dunlop Fort, new tin"
+  temp: ['tempc', 'temp', 'temperature'], wind: ['windkmh', 'wind'], // the weather it was played in (weather.js)
 };
 
 // The balls a match was played with, as the player says it on his result (optional): the approved brands, or

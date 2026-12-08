@@ -623,6 +623,7 @@
       ${s ? `<span class="pw-soon ${s[0]}">${s[0] === 'live' ? '<span class="live-dot"></span>' : ''}${s[1]}</span>` : ''}
       <span class="pw-main"><span class="pw-day">${fmtDate(f.matchDate)}</span>${f.time ? `<span class="pw-time">${esc(niceTime(f.time))}</span>` : ''}</span>
       ${f.venue ? `<span class="pw-venue">${esc(f.venue)}</span>` : ''}
+      ${courtState(f) ? '' : wxTag('line', f.venue, f.matchDate, f.time)}
     </p>`;
   }
   // A Requested challenge waits on the player challenged: a small clock after their name.
@@ -685,6 +686,7 @@
         <span class="bn-p"><span class="bn-rank">#${d.rank || '–'}</span>${link(f.defender)}${live ? srvBall(f, 1) : ''}</span>
         ${live ? liveChip(f) : ''}
         ${info ? `<span class="bn-info">${info}</span>` : ''}
+        ${!past && !live && wxTag('line', f.venue, f.matchDate, f.time) ? `<span class="bn-wx">${wxTag('line', f.venue, f.matchDate, f.time)}</span>` : ''}
         ${feature ? '<span class="bn-more">Tale of the tape</span>' : ''}
       </span>${feature ? '' : '<span class="bn-chev" aria-hidden="true"></span>'}`;
     if (!feature) return `<li class="bn-x"><details>
@@ -704,7 +706,7 @@
     const stakes = f.placement ? 'Placement match: the Ladder Director places the winner'
       : cr && dr && cr > dr ? `A win for ${first(c)} takes #${dr}; a win for ${first(d)} keeps the order`
       : '';
-    return `<div class="bn-det">${lcBlock(f)}
+    return `<div class="bn-det">${lcBlock(f)}${courtState(f) ? '' : wxTag('box', f.venue, f.matchDate, f.time)}
         ${tape(f.challenger, f.defender, ['Record', 'Win rate', 'Form'])}
         <p class="bn-det-line">${headToHead(f)}${stakes ? ` · ${stakes}` : ''}</p>
       </div>`;
@@ -934,6 +936,7 @@
     return `<li class="bn rb${m.counts || m.drawn ? '' : ' nc'}${m.moved ? ' up' : ''}${title ? ' tm' : ''}">
       <div class="sb" style="--sets:${sets.length || (m.type === 'forfeit' ? 1 : 0)}">${row('w')}${row('l')}</div>
       ${info ? `<span class="bn-info">${info}</span>` : ''}
+      ${m.temp != null && m.wind != null ? `<span class="bn-wx">${wxLine({ t: m.temp, w: m.wind }, true)}</span>` : ''}
     </li>`;
   }
   function resultsByDay(list) {
@@ -2503,6 +2506,142 @@ To: `)}">Ask for a freeze</a></p></div>`;
     });
   }
 
+  // ---------- the weather (from the server's /api/weather, which asks Open-Meteo) ----------
+  // The forecast at a venue's courts: { venue, known, from (the first hour), days: { date: [[temp, wind, from,
+  // gusts, rain %], …] } }, asked for again after half an hour. null when there's none.
+  const wxCache = {};
+  const wxFor = venue => {
+    const k = String(venue || '').trim().toLowerCase(), hit = wxCache[k];
+    if (hit && Date.now() - hit.at < 30 * 60000) return hit.p;
+    const p = fetch(`/api/weather?venue=${encodeURIComponent(k)}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    wxCache[k] = { at: Date.now(), p };
+    return p;
+  };
+  const hourOf = t => { const m = String(niceTime(t) || '').match(/^(\d{1,2}):\d{2}$/); return m ? +m[1] : null; };
+  // A match's weather: the hour it starts and the one after (as the server keeps it once played): { t, w, d, g, r }.
+  const wxSlot = (p, date, hour) => {
+    const day = p && p.days[date], a = day && day[hour - p.from], b = day && day[hour + 1 - p.from];
+    if (!a || !b || a[0] == null || b[0] == null || a[1] == null || b[1] == null) return null;
+    const max = (x, y) => (x == null ? y : y == null ? x : Math.max(x, y));
+    return { t: Math.round((a[0] + b[0]) / 2), w: Math.round((a[1] + b[1]) / 2), d: a[2], g: max(a[3], b[3]), r: max(a[4], b[4]) };
+  };
+  const WX_ICON = {
+    temp: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.6V3.2a1.5 1.5 0 0 1 3 0v6.4a2.9 2.9 0 1 1-3 0z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="12" r="1.3" fill="currentColor"/></svg>',
+    wind: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h8.2a2 2 0 1 0-2-2M2 9.5h11a2 2 0 1 1-2 2M2 13h5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
+    rain: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2S4 7 4 9.6a4 4 0 0 0 8 0C12 7 8 2.2 8 2.2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>',
+  };
+  // Wind: under 20 km/h fine, 20 or more breezy, 34 or more very windy (the windiest 2% of playing hours).
+  const windLvl = w => (w >= 34 ? 'vhi' : w >= 20 ? 'hi' : '');
+  const tempWord = t => (t >= 30 ? 'hot' : t >= 25 ? 'warm' : t >= 18 ? 'mild' : 'cool');
+  const windWord = s => (s.w >= 20 && s.d === 'SE' ? 'south-easter' : s.w >= 34 ? 'very windy' : s.w >= 20 ? 'breezy' : s.w >= 10 ? 'light' : 'calm');
+  // One line: 27° · 36 km/h SE · 5%. played: what it was ("Played in"), from the Fixtures tab.
+  const wxLine = (s, played) => `<span class="wx">${played ? '<span class="wx-tag">Played in</span>' : ''}<span title="Temperature">${WX_ICON.temp}<b>${s.t}°</b></span><span class="${windLvl(s.w)}" title="Wind">${WX_ICON.wind}<b>${s.w}</b> km/h${s.d ? ` ${s.d}` : ''}</span>${s.r == null ? '' : `<span class="${s.r >= 40 ? 'wet' : ''}" title="Chance of rain">${WX_ICON.rain}<b>${s.r}%</b></span>`}</span>`;
+  const wxBox = (s, title, p) => {
+    const word = windWord(s);
+    return `<div class="wx-box"><h5>${title}</h5><div class="wx-cells">
+      <div><b>${s.t}°C</b><span>${tempWord(s.t)}</span></div>
+      <div class="${windLvl(s.w)}"><b>${s.w} km/h</b><span>${word}${s.d && word !== 'south-easter' ? ` from the ${s.d}` : ''}</span></div>
+      <div class="${s.r >= 40 ? 'wet' : ''}"><b>${s.r ?? '–'}%</b><span>chance of rain</span></div></div>
+      <p class="wx-foot">${p.known ? '' : `${esc(p.venue)}’s weather (that venue isn’t on the map) · `}Forecast from Open-Meteo · it can still change</p></div>`;
+  };
+  // A place for a match's forecast, filled in once it's on the page (fillWx): a line, or a box with more. Only for
+  // a match from today to 15 days ahead, with a time.
+  const wxSoon = date => !!date && date >= D.today && date <= Ladder.addDays(D.today, 15);
+  const wxTag = (kind, venue, date, time) => {
+    if (!wxSoon(date) || hourOf(time) == null) return '';
+    const tag = kind === 'box' ? 'div' : 'span';
+    return `<${tag} class="wx-ph" data-wx="${kind}" data-v="${esc(venue || '')}" data-d="${esc(date)}" data-t="${hourOf(time)}" data-at="${esc(niceTime(time))}"></${tag}>`;
+  };
+  // The weather table on the offer and challenge forms: each day he could play (today to the last day of the
+  // window), morning, afternoon and evening. Days in a week he can't use are greyed. It can be hidden, and stays
+  // hidden on this device until it's opened again.
+  const OL_SLOTS = [[8, 'Morning', '8–10'], [13, 'Afternoon', '1–3'], [17, 'Evening', '5–7']];
+  const outlook = (play, o) => {
+    const last = [o.deadline || Ladder.addDays(play.today, D.settings.matchWindowDays || 10), Ladder.addDays(play.today, 15)].sort()[0];
+    return `<details class="ol" data-ol data-from="${play.today}" data-to="${last}"${o.weeks ? ` data-weeks="${esc(JSON.stringify(o.weeks))}"` : ''}${store.get('ladder-outlook') === 'shut' ? '' : ' open'}>
+      <summary><b>Weather</b><span class="ol-span">today to ${esc(fmtDate(last))}</span><span class="ol-tog" aria-hidden="true"></span></summary>
+      <div class="ol-body"><p class="small muted">Getting the forecast…</p></div></details>`;
+  };
+  const capeHour = () => +new Date().toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg', hour: '2-digit', hour12: false }).slice(0, 2);
+  function drawOutlook(ol) {
+    ol.dataset.done = '1';
+    if (!ol.dataset.bound) {
+      ol.dataset.bound = '1';
+      ol.addEventListener('toggle', () => store.set('ladder-outlook', ol.open ? '' : 'shut'));
+    }
+    const f = ol.closest('form'), venue = (f && f.querySelector('[name=venue0]') || {}).value || D.settings.homeClub || '';
+    const weeks = ol.dataset.weeks ? JSON.parse(ol.dataset.weeks) : null;
+    const free = d => !weeks || weeks.some(w => d >= w.from && d <= w.to);
+    wxFor(venue).then(p => {
+      const body = ol.querySelector('.ol-body');
+      if (!p) { body.innerHTML = '<p class="small muted">No forecast just now.</p>'; return; }
+      const list = [];
+      for (let d = ol.dataset.from; d <= ol.dataset.to && p.days[d]; d = Ladder.addDays(d, 1)) list.push(d);
+      const now = capeHour();
+      const rows = list.map(d => {
+        const wd = dt(d).toLocaleDateString('en-ZA', { weekday: 'short', timeZone: 'UTC' }), off = !free(d);
+        const cells = OL_SLOTS.map(([h]) => {
+          const s = wxSlot(p, d, h);
+          if (!s || (d === D.today && h <= now)) return '<td></td>';
+          return `<td><button type="button" class="c w${windLvl(s.w) === 'vhi' ? 3 : windLvl(s.w) ? 2 : 1}${s.r >= 40 ? ' wet' : ''}" data-d="${d}" data-h="${h}"${off ? ' disabled' : ''} title="${esc(`${fmtDate(d)} ${h}:00: ${s.t}°C, wind ${s.w} km/h${s.d ? ` from the ${s.d}` : ''}${s.r != null ? `, ${s.r}% chance of rain` : ''}`)}"><b>${s.t}°</b><span><b>${s.w}</b><i> km/h ${s.d || ''}</i></span></button></td>`;
+        }).join('');
+        if (!cells.includes('<button')) return ''; // nothing left of the day
+        return `<tr class="${off ? 'off' : ''}"><td class="d${/^(Sat|Sun)/.test(wd) ? ' we' : ''}">${wd}<small>${esc(shortDate(d))}</small></td>${cells}</tr>`;
+      }).join('');
+      body.innerHTML = `<p class="ol-head">°C · wind km/h · ${esc(p.venue)}${p.known ? '' : ' (that venue isn’t on the map)'}</p>
+        <table><thead><tr><th class="d"></th>${OL_SLOTS.map(([, n, span]) => `<th>${n}<small>${span}</small></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
+        <p class="ol-key"><span><i class="w1"></i>Under 20 km/h</span><span><i class="w2"></i>Breezy 20+</span><span><i class="w3"></i>Very windy 34+</span><span><i class="wet"></i>Rain likely</span></p>
+        <p class="small muted ol-msg">Tap a time to put it in the next empty day below${weeks && list.some(d => !free(d)) ? '. Greyed days are in a week you can’t use (one challenge made and one received a week)' : ''}.</p>`;
+    });
+  }
+  // The forecast under each time on an offer or challenge form, once it has a day and a time.
+  function slotWx(f) {
+    let venue = '';
+    f.querySelectorAll('.pl-slot-wx').forEach(el => {
+      const i = el.dataset.i, val = n => (f.querySelector(`[name=${n}${i}]`) || {}).value || '';
+      venue = val('venue').trim() || venue || D.settings.homeClub || '';
+      const date = val('date'), time = val('time');
+      el.dataset.done = '1';
+      if (!wxSoon(date) || hourOf(time) == null) { el.innerHTML = ''; return; }
+      wxFor(venue).then(p => { const s = wxSlot(p, date, hourOf(time)); el.innerHTML = s ? wxLine(s) : ''; });
+    });
+  }
+  let wxQueued = false;
+  function fillWx() {
+    wxQueued = false;
+    document.querySelectorAll('.wx-ph:not([data-done])').forEach(el => {
+      el.dataset.done = '1';
+      wxFor(el.dataset.v).then(p => {
+        const s = wxSlot(p, el.dataset.d, +el.dataset.t);
+        if (!s) return;
+        const at = el.dataset.at, end = `${String(+at.slice(0, 2) + 2).padStart(2, '0')}${at.slice(2)}`;
+        el.innerHTML = el.dataset.wx === 'box' ? wxBox(s, `Forecast · ${esc(at)} to ${esc(end)} · ${esc(p.venue)}`, p) : wxLine(s);
+      });
+    });
+    document.querySelectorAll('.ol[data-ol]:not([data-done])').forEach(drawOutlook);
+    document.querySelectorAll('form[data-pl-form]').forEach(f => { if (f.querySelector('.pl-slot-wx:not([data-done])')) slotWx(f); });
+  }
+  new MutationObserver(() => { if (!wxQueued) { wxQueued = true; requestAnimationFrame(fillWx); } }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('change', e => {
+    const f = e.target.closest('form[data-pl-form]');
+    if (!f || !/^(date|time|venue)\d$/.test(e.target.name || '')) return;
+    slotWx(f);
+    const ol = f.querySelector('.ol[data-ol]');
+    if (ol && e.target.name === 'venue0') drawOutlook(ol);
+  });
+  // Tapping a time in the weather table puts it in the first empty day on the form.
+  document.addEventListener('click', e => {
+    const b = e.target.closest('.ol button.c');
+    if (!b) return;
+    const f = b.closest('form'), i = [0, 1, 2].find(n => !(f.querySelector(`[name=date${n}]`) || {}).value);
+    const msg = f.querySelector('.ol-msg');
+    if (i == null) { if (msg) msg.textContent = 'All three times are filled in: clear one first.'; return; }
+    f.querySelector(`[name=date${i}]`).value = b.dataset.d;
+    f.querySelector(`[name=time${i}]`).value = `${String(b.dataset.h).padStart(2, '0')}:00`;
+    b.classList.add('on');
+    slotWx(f);
+  });
+
   // ---------- online challenges (on the player's own page) ----------
 
   const isoText = t => String(t).replace(/\d{4}-\d{2}-\d{2}/g, m => shortDate(m));
@@ -2528,9 +2667,10 @@ To: `)}">Ask for a freeze</a></p></div>`;
         <label class="pf-field"><span>Day ${i + 1}</span><input type="date" name="date${i}" min="${play.today}"${o.deadline ? ` max="${o.deadline}"` : ''}></label>
         <label class="pf-field"><span>Time</span><input type="time" name="time${i}" step="900"></label>
         <label class="pf-field"><span>Venue</span><input name="venue${i}" list="pl-venues-${uid}" maxlength="60" value="${i === 0 ? esc(o.venue || D.settings.homeClub || '') : ''}"></label>
-      </div>`;
+      </div><p class="pl-slot-wx" data-i="${i}"></p>`;
     return `<form class="pl-form" data-pl-form="${o.kind}" ${o.attrs}>
       ${o.lead || ''}<p class="small muted">Offer up to three times${o.deadline ? `, up to ${fmtDate(o.deadline)}` : ''}. ${esc(o.who)} picks one. A venue left blank is the same as the one above.</p>
+      ${outlook(play, o)}
       ${[0, 1, 2].map(row).join('')}${venues}
       <label class="pf-field pl-format"><span>3rd set</span><select name="format"><option value="">Pick…</option>${play.formats.map(f => `<option${f === o.format ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
       <p class="btns"><button class="btn" type="submit">${o.button}</button>${o.cancel ? ' <button type="button" class="btn ghost" data-pl="cancel">Cancel</button>' : ''}</p>
@@ -2549,11 +2689,13 @@ To: `)}">Ask for a freeze</a></p></div>`;
   const offerForm = (c, play) => timesForm(play, {
     lead: c.kind ? '' : weeksNote(c.challenger, c.defender, { skip: c.id, end: c.deadline }, play.today, c.deadline),
     kind: 'offer', uid: c.id, attrs: `data-id="${esc(c.id)}"`, deadline: c.deadline, venue: c.venue, format: c.format,
+    weeks: c.kind ? null : Ladder.openWeeks(D, c.challenger, c.defender, { skip: c.id, end: c.deadline }),
     who: P(c.you === 'challenger' ? c.defender : c.challenger).name, button: 'Send these times',
   });
   // viaWA: the opponent isn't on the site, so the challenge and its times go to the Ladder Director on WhatsApp.
   const challengeForm = (k, play, viaWA) => timesForm(play, {
     kind: 'challenge', uid: `new-${k}`, attrs: `data-opp="${esc(k)}"${viaWA ? ' data-wa="1"' : ''}`, deadline: play.newDeadline, who: P(k).name, cancel: true,
+    weeks: Ladder.openWeeks(D, play.me, k, {}),
     lead: `<p><b>Challenge ${esc(P(k).name)}</b></p>${weeksNote(play.me, k, {}, play.today, play.newDeadline)}${viaWA ? `<p class="small">${esc(P(k).name)} isn't on the site yet, so this goes to the Ladder Director on WhatsApp, with your times, for him to check and activate.</p>` : ''}`,
     button: viaWA ? 'Confirm challenge to Ladder Director' : 'Send the challenge',
   });
@@ -2600,7 +2742,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
   function whenLine(c, opp, play, cal = true) {
     const when = c.matchDate ? `<b>${fmtDate(c.matchDate)}</b>${c.time ? ` · ${esc(niceTime(c.time))}` : ''}` : 'Date to be arranged';
     const ics = cal && c.matchDate && c.matchDate >= play.today ? icsLink(c, opp) : '';
-    return `<div class="pl-when"><p class="pl-booked">${when}${c.venue ? ` · ${esc(c.venue)}` : ''}${c.format ? `<span class="pl-fmt">3rd set: ${thirdSet(c)}</span>` : ''}</p>${ics}</div>`;
+    const wx = c.matchDate && !c.report && ['confirmed', 'approval'].includes(c.status) ? wxTag('box', c.venue, c.matchDate, c.time) : '';
+    return `<div class="pl-when"><p class="pl-booked">${when}${c.venue ? ` · ${esc(c.venue)}` : ''}${c.format ? `<span class="pl-fmt">3rd set: ${thirdSet(c)}</span>` : ''}</p>${ics}</div>${wx}`;
   }
 
   // One of the player's challenges, with what happens next.
@@ -2719,11 +2862,11 @@ To: `)}">Ask for a freeze</a></p></div>`;
         body += `<p>${on} isn't on the site yet, so the Ladder Director arranges this match with him.</p>`;
       } else if (of && !of.byYou) {
         body += `<form class="pl-form" data-pl-form="accept" data-id="${esc(c.id)}"><p><b>${c.you === 'defender' ? `${on} has challenged you and offered these times` : `${on} offered these times`}</b> (3rd set: ${esc(of.format)}). Pick one to book it:</p>
-          <div class="pl-picks">${of.slots.map((s, i) => `<label class="pl-pick"><input type="radio" name="slot" value="${i}"${s.date < play.today ? ' disabled' : ''}> ${slotText(s)}</label>`).join('')}</div>
+          <div class="pl-picks">${of.slots.map((s, i) => `<label class="pl-pick"><input type="radio" name="slot" value="${i}"${s.date < play.today ? ' disabled' : ''}> ${slotText(s)}${wxTag('line', s.venue, s.date, s.time)}</label>`).join('')}</div>
           <p><button class="btn" type="submit">Book this time</button></p></form>
           <details class="pl-more"><summary>None of these work? Offer other times</summary>${offerForm(c, play)}</details>`;
       } else if (of) {
-        body += `<p>You offered:</p><ul class="pl-offered">${of.slots.map(s => `<li>${slotText(s)}</li>`).join('')}</ul><p class="small muted">3rd set: ${esc(of.format)}. Waiting for ${on} to pick one.</p>
+        body += `<p>You offered:</p><ul class="pl-offered">${of.slots.map(s => `<li>${slotText(s)} ${wxTag('line', s.venue, s.date, s.time)}</li>`).join('')}</ul><p class="small muted">3rd set: ${esc(of.format)}. Waiting for ${on} to pick one.</p>
           <p class="btns">${remind(`a reminder about our ladder match: I've offered some times. Please pick one on your ladder page:`).trim()}</p>
           <details class="pl-more"><summary>Offer different times</summary>${offerForm(c, play)}</details>`;
       } else if (c.you === 'defender') {

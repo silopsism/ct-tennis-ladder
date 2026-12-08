@@ -11,6 +11,7 @@ const Rules = require('./rules.js');
 const Ask = require('./ask.js');
 const Awards = require('./awards.js');
 const Bookings = require('./bookings.js');
+const Weather = require('./weather');
 const Traffic = require('./traffic.js');
 const Commentary = require('./commentary.js');
 const vm = require('vm');
@@ -816,6 +817,7 @@ async function data(fresh) {
         const badges = badgesFor(model, tabs, startsOn || day);
         prepareBadges(model, startsOn || day);
         fillConfirmed(tabs, model, day);
+        fillWeather(tabs, day);
         cache = { at: Date.now(), day, tabs, opts, model, badges, view: { ...view, pages: pagesOf(tabs), example }, rulesDoc: settingOf(tabs, 'Rules Doc') };
         lastError = '';
       } catch (e) {
@@ -838,6 +840,33 @@ function fillConfirmed(tabs, model, day) {
   writeCells(due.map(f => ({ tab: 'Fixtures', row: f.row, col, value: day })))
     .then(() => { if (cache) cache.at = 0; }) // read it back next time
     .catch(e => console.error('Filling Confirmed On:', e.message));
+}
+
+// The weather each match was played in: the Fixtures tab's Temp °C and Wind km/h, filled in the day after it was
+// played (the hour it started and the one after, at its venue: weather.js). Up to 90 days back; a row with either
+// filled in by hand is left alone.
+let weatherBusy = false;
+function fillWeather(tabs, day) {
+  if (source === 'sample' || !canAddPlayers || weatherBusy) return;
+  const rows = tabs.Fixtures || [], c = Bookings.columns(rows[0]);
+  if (c.temp < 0 || c.wind < 0 || c.date < 0 || c.time < 0) return;
+  const since = Ladder.addDays(day, -90), due = [];
+  rows.slice(1).forEach((r, i) => {
+    const v = k => (c[k] >= 0 ? String(r[c[k]] ?? '').trim() : '');
+    const date = Ladder.parseDate(v('date')), t = Bookings.minutesOf(v('time'));
+    if (!date || date >= day || date < since || t == null || !(v('winner') || v('score')) || v('temp') || v('wind')) return;
+    due.push({ row: i + 2, date, hour: Math.floor(t / 60), venue: v('venue') });
+  });
+  if (!due.length) return;
+  weatherBusy = true;
+  (async () => {
+    const cells = [];
+    for (const f of due.slice(0, 40)) {
+      const s = Weather.slot((await Weather.hours(f.venue))[f.date], f.hour);
+      if (s) cells.push({ tab: 'Fixtures', row: f.row, col: c.temp, value: s.t }, { tab: 'Fixtures', row: f.row, col: c.wind, value: s.w });
+    }
+    if (cells.length) { await writeCells(cells); if (cache) cache.at = 0; } // read it back next time
+  })().catch(e => console.error('Filling the weather:', e.message)).finally(() => { weatherBusy = false; });
 }
 
 // A Settings row's value, for settings the ladder rules don't use (e.g. "Rules Doc").
@@ -1791,6 +1820,19 @@ const server = http.createServer(async (req, res) => {
     }
     // Designing the badge frames (local only): tools/medal-gallery.html, with placeholder art.
     if (url.pathname === '/tools/medal-gallery.html' && process.env.NODE_ENV !== 'production') return send(res, 200, fs.readFileSync(path.join(ROOT, 'tools/medal-gallery.html')), 'text/html; charset=utf-8');
+    // The forecast at a venue's courts, for the booking forms and the fixtures: every hour from 05:00 to 21:00
+    // (from: 5), today to 16 days ahead, as weather.js gives it. The same for everyone, so it can be cached.
+    if (url.pathname === '/api/weather') {
+      const venue = String(url.searchParams.get('venue') || '').slice(0, 60), at = Weather.place(venue);
+      try {
+        const all = await Weather.hours(venue), from = today(), to = Ladder.addDays(from, 16), days = {};
+        for (const [d, h] of Object.entries(all)) if (d >= from && d <= to) days[d] = h.slice(5, 22);
+        return send(res, 200, { venue: at.name, known: at.known, from: 5, days }, undefined, { 'Cache-Control': 'public, max-age=900' });
+      } catch (e) {
+        console.error('Weather:', e.message);
+        return send(res, 502, { error: 'No forecast just now.' });
+      }
+    }
     if (url.pathname === '/health') return send(res, 200, { ok: true });
     if (url.pathname === '/' || url.pathname === '/index.html') return send(res, 200, indexHTML(), 'text/html; charset=utf-8');
     const type = FILES[url.pathname];

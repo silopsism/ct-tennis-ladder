@@ -96,6 +96,9 @@ function iso(y, mo, d) {
 }
 
 // Turns a tab (array of rows, first row headers) into objects keyed by squashed header names.
+// A number typed in a cell ("26", "34 km/h"), or null.
+const numOrNull = v => { const m = String(v ?? '').match(/-?\d+(\.\d+)?/); return m ? Math.round(+m[0]) : null; };
+
 function table(rows, required) {
   if (!rows || !rows.length) return [];
   const headers = rows[0].map(key);
@@ -143,7 +146,8 @@ function splitFixtures(rows) {
     if (r.winner && /request|final|confirm|accept|booked|agreed|approv|rain/.test(clean(r.status).toLowerCase())) stale.push({ row: r._row, p1, p2, status: clean(r.status), date });
     if (noResult ? r.score : r.winner) {
       matches.push({ _row: r._row, _sameRow: !!isChallenge, noResult, date, player1: p1, player2: p2, winner: noResult ? '' : r.winner, score: r.score || '',
-        type: r.type || '', event: r.event || '', notes: r.notes || '', time: r.time || '', venue: r.venue || '' });
+        type: r.type || '', event: r.event || '', notes: r.notes || '', time: r.time || '', venue: r.venue || '',
+        tempc: r.tempc || r.temp || r.temperature || '', windkmh: r.windkmh || r.wind || '' });
     }
   }
   return { challenges, matches, stale };
@@ -422,6 +426,7 @@ function build(tabs, today, opts = {}) {
     const m = {
       row: r._row, date, w, l: w === a ? b : a, type, counts: MATCH_TYPES[type].counts,
       score: parseScore(r.score), scoreRaw: r.score || '', event: r.event || '', time: r.time || '', venue: r.venue || '',
+      temp: numOrNull(r.tempc), wind: numOrNull(r.windkmh), // the weather it was played in, once the site has filled it in
       challenge: r._sameRow ? challengeByRow.get(r._row) || null : r.challenge ? challengeById.get(r.challenge.toLowerCase()) || null : null,
     };
     // No result: no winner. w and l are just its two sides, the one whose games the score lists first on top.
@@ -1166,6 +1171,7 @@ function publicView(model, extra = {}) {
     .map(m => ({
       date: m.date, w: k(m.w), l: k(m.l), type: m.type, label: m.drawn ? 'No result' : MATCH_TYPES[m.type].label, counts: m.counts, drawn: m.drawn || undefined,
       score: m.score ? m.score.text : m.scoreRaw, event: m.event, wRank: m.wRank, lRank: m.lRank, moved: m.moved || 0,
+      temp: m.temp ?? undefined, wind: m.wind ?? undefined,
     }));
   out.fixtures = model.challenges
     .slice().sort((a, b) => (a.matchDate || a.deadline).localeCompare(b.matchDate || b.deadline))
