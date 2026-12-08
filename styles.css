@@ -429,6 +429,7 @@ h3.day-head.live { color: var(--ball); }
 .lc-form textarea { resize: vertical; min-height: 54px; }
 .lc-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .lc-msg { font-size: 12.5px; color: var(--muted); }
+.lc-keep { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 8px 0 4px; }
 .lc-feed { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 340px; overflow-y: auto; }
 .lc-feed li { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: baseline; font-size: 14px; line-height: 1.4; }
 .lc-t { font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }

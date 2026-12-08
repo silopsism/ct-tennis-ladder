@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-08', title: 'Anyone at the courts can keep a live score', link: ['#/fixtures', 'Open Fixtures'],
+    text: 'The live score is no longer just David’s. When a match is on court now, opening its banner on Fixtures shows a Keep the score button to everyone, players or not. Tapping it asks the phone for its location: within about 200 m of the courts, the score pad appears and that person can tap in games, pick who’s serving and undo their last tap. Every tap checks the location again, so a phone that leaves the courts can’t change the score. Someone far away, or who doesn’t share their location, gets a short line saying why. It works at every venue on the site’s map; a venue that isn’t on it shows no button. Anyone at the courts can only undo the latest update; you and David can still score from anywhere and remove any update.' },
   { date: '2026-12-08', title: 'Your Behind The Rankings tab is on the site', link: ['#/rankings', 'Open Behind the rankings'],
     text: 'The new Behind The Rankings tab in the sheet is now a page of its own, Behind the rankings, with a card for it on the Guide next to Mission. It shows your words as you write them in the tab, one paragraph per row with a blank row between, the same way as your About and Join tabs, and it updates when you change the tab.' },
   { date: '2026-12-08', title: 'A deciding match tiebreak now counts as a game',

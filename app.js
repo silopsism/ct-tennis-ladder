@@ -358,24 +358,17 @@
     const textEl = form.querySelector('[name=text]'), scoreEl = form.querySelector('[name=score]');
     const text = textEl ? textEl.value.trim() : '', score = scoreEl.value.trim() === liveScore(P2(fid)) ? '' : scoreEl.value.trim();
     if (!text && !score) { msg.textContent = 'That’s the score already.'; return; }
-    btn.disabled = true; msg.textContent = text ? 'Checking where you are…' : 'Saving…';
-    const pos = !text ? null : await new Promise(res => {
-      if (!navigator.geolocation) return res(null);
-      navigator.geolocation.getCurrentPosition(p => res(p.coords), () => res(null), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
-    });
-    msg.textContent = 'Posting…';
+    btn.disabled = true; msg.textContent = 'Saving…';
     try {
-      const r = await fetch(`/api/live/${encodeURIComponent(fid)}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-badges-key': deskKey.get() },
-        body: JSON.stringify({ text, score, serve: liveServe(P2(fid)), third: liveThird(P2(fid)) || undefined, lat: pos ? pos.latitude : null, lon: pos ? pos.longitude : null }) });
+      const r = await liveSend(encodeURIComponent(fid), 'POST', { text, score, serve: liveServe(P2(fid)), third: liveThird(P2(fid)) || undefined });
+      if (!r) { msg.textContent = 'No connection: try again.'; return; }
       const j = await r.json().catch(() => ({}));
-      if (!r.ok) { msg.textContent = j.error || 'That didn’t post: try again.'; return; }
+      if (!r.ok) { msg.textContent = j.error || 'That didn’t save: try again.'; return; }
       if (textEl) textEl.value = '';
       await fetchLive(); patchLive();
-      const where = !pos ? 'Your location wasn’t shared.' : j.metres == null ? 'This venue has no map pin.'
-        : `You’re ${j.metres} m from the nearest court${pos.accuracy ? ` (give or take ${Math.round(pos.accuracy)} m)` : ''}.`;
       const m2 = main.querySelector(`[data-lc-form="${CSS.escape(fid)}"] .lc-msg`);
-      if (m2) m2.textContent = text ? `Posted. ${where}` : 'Score saved.';
-    } catch { msg.textContent = 'No connection: try again.'; } finally { btn.disabled = false; }
+      if (m2) m2.textContent = 'Score saved.';
+    } finally { btn.disabled = false; }
   });
   const P2 = fid => D.fixtures.find(x => x.id === fid) || {};
   main.addEventListener('click', async e => {
@@ -383,29 +376,44 @@
     if (!tap) return;
     const box = tap.closest('[data-pad]'), f = P2(box.dataset.pad);
     box.querySelectorAll('button').forEach(b => { b.disabled = true; });
-    const hdrs = { 'Content-Type': 'application/json', 'x-badges-key': deskKey.get() };
-    let r = null;
+    const id = encodeURIComponent(f.id);
+    let r;
     if (tap.dataset.padWho !== undefined) {
       const next = padNext(f, +tap.dataset.padWho);
-      if (next) r = await fetch(`/api/live/${encodeURIComponent(f.id)}`, { method: 'POST', headers: hdrs, body: JSON.stringify(next) }).catch(() => null);
+      if (next) r = await liveSend(id, 'POST', next);
     } else if (tap.dataset.padServe !== undefined) {
       const sets = padSets(f).length ? padSets(f) : [[0, 0]];
-      if (liveServe(f) !== +tap.dataset.padServe) r = await fetch(`/api/live/${encodeURIComponent(f.id)}`, { method: 'POST', headers: hdrs, body: JSON.stringify({ sets, serve: +tap.dataset.padServe, third: liveThird(f) || undefined }) }).catch(() => null);
+      if (liveServe(f) !== +tap.dataset.padServe) r = await liveSend(id, 'POST', { sets, serve: +tap.dataset.padServe, third: liveThird(f) || undefined });
     } else if (tap.dataset.padThird !== undefined) {
-      r = await fetch(`/api/live/${encodeURIComponent(f.id)}`, { method: 'POST', headers: hdrs, body: JSON.stringify({ sets: padSets(f), serve: liveServe(f), third: tap.dataset.padThird }) }).catch(() => null);
+      r = await liveSend(id, 'POST', { sets: padSets(f), serve: liveServe(f), third: tap.dataset.padThird });
     } else {
       const last = lastPadPost(f);
-      if (last) r = await fetch(`/api/live/${encodeURIComponent(f.id)}/${last.id}`, { method: 'DELETE', headers: hdrs }).catch(() => null);
+      if (last) r = await liveSend(`${id}/${last.id}`, 'DELETE');
     }
     if (r && !r.ok) { const j = await r.json().catch(() => ({})); alert(j.error || 'That didn’t go through: try again.'); }
-    if (r === null && tap.dataset.padWho !== undefined) alert('No connection: try again.');
+    if (r === null) alert('No connection: try again.');
     await fetchLive(); patchLive();
+  });
+  // "Keep the score": the site checks this phone is at the courts, then shows it the score pad.
+  main.addEventListener('click', async e => {
+    const keep = e.target.closest('[data-lc-keep]');
+    if (!keep) return;
+    const fid = keep.dataset.lcKeep, msg = keep.parentNode.querySelector('.lc-msg');
+    keep.disabled = true; msg.textContent = 'Checking you’re at the courts…';
+    const r = await liveSend(encodeURIComponent(fid), 'POST', { check: true });
+    const j = r ? await r.json().catch(() => ({})) : {};
+    keep.disabled = false;
+    if (!r) { msg.textContent = 'No connection: try again.'; return; }
+    if (!r.ok) { msg.textContent = j.error || 'That didn’t work: try again.'; return; }
+    scoring.add(fid);
+    const box = keep.closest('.lc');
+    if (box) box.outerHTML = lcBlock(P2(fid));
   });
   main.addEventListener('click', async e => {
     const del = e.target.closest('[data-lc-del]');
     if (!del) return;
     if (!confirm('Remove this post?')) return;
-    const r = await fetch(`/api/live/${del.dataset.lcDel}`, { method: 'DELETE', headers: { 'x-badges-key': deskKey.get() } }).catch(() => null);
+    const r = await liveSend(del.dataset.lcDel, 'DELETE');
     if (!r || !r.ok) { alert('Couldn’t remove it: try again.'); return; }
     await fetchLive(); patchLive();
   });
@@ -461,12 +469,26 @@
   // On a live match's banner, a small ball after the name of whoever is serving (kept up to date with the score).
   const srvBall = (f, w) => `<i class="ball-dot bn-srv" data-srv="${esc(f.id)}" data-w="${w}" title="Serving" aria-label="serving"${liveServe(f) === w ? '' : ' hidden'}></i>`;
   // Posts on a match being played, opened from its banner on Fixtures. Read by everyone, refreshed every 15 seconds
-  // while Fixtures is open. While it's being tried out only the site admin can post (on a device unlocked on the admin
-  // page); the phone's location is sent so the site can say how far it is from the courts (and isn't kept).
+  // while Fixtures is open. Anyone at the courts can keep the score: "Keep the score" checks the phone's location
+  // with the site, and each update sends it again (checked, never kept). The site admin (on a device unlocked on
+  // the admin page) can score from anywhere.
   let LIVE = {}, liveAt = 0;
   const canPost = () => deskRole.get() === 'owner' && !!deskKey.get();
+  // The matches this phone has been let keep the score of today (after "Keep the score" found it at the courts).
+  const scoring = {
+    get: () => { try { const v = JSON.parse(sessionStorage.getItem('live-scoring') || '{}'); return v.day === saNow().day ? v.ids : []; } catch { return []; } },
+    add(id) { try { sessionStorage.setItem('live-scoring', JSON.stringify({ day: saNow().day, ids: [...new Set([...scoring.get(), id])] })); } catch {} },
+  };
+  const canScore = f => canPost() || scoring.get().includes(f.id);
+  const pinned = f => (D.pins || []).some(k => k.toLowerCase() === String(f.venue || '').trim().toLowerCase());
+  // Where the phone is, for each update (a fix up to a minute old will do): { lat, lon, acc }, or {} if it can't say.
+  const herePos = () => new Promise(res => {
+    if (deskKey.get() || !navigator.geolocation) return res({});
+    navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }), () => res({}), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+  });
+  const liveSend = async (path, method, body) => fetch(`/api/live/${path}`, { method, headers: { 'Content-Type': 'application/json', 'x-badges-key': deskKey.get(), 'x-admin-key': deskKey.get() }, body: JSON.stringify({ ...(body || {}), ...(await herePos()) }) }).catch(() => null);
   const liveScore = f => { const ps = LIVE[f.id] || []; for (let i = ps.length - 1; i >= 0; i--) if (ps[i].score) return ps[i].score; return ''; };
-  const showsCommentary = f => (LIVE[f.id] || []).length > 0 || (canPost() && f.status === 'confirmed' && f.matchDate === D.today && !!courtState(f));
+  const showsCommentary = f => (LIVE[f.id] || []).length > 0 || ((canPost() || pinned(f)) && f.status === 'confirmed' && f.matchDate === D.today && !!courtState(f));
   const lcTime = iso => new Date(iso).toLocaleTimeString('en-ZA', { timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit' });
   const lcFeed = f => {
     // A tap on the score pad isn't a line of its own, unless it finished a set.
@@ -477,8 +499,9 @@
   // Live score only for now: the written commentary (the text box and the feed, lcFeed) is switched off.
   const lcBlock = f => !showsCommentary(f) ? '' : `<section class="lc" data-fid="${esc(f.id)}">
       <h4><span class="live-dot"></span>Live score</h4>
-      ${!canPost() ? `<p class="lc-now"><b>${esc(liveScore(f) || 'Not started')}</b><span>${esc(P(f.challenger).name)} first</span><span class="lc-srv"${liveServe(f) === null ? ' hidden' : ''}><i class="ball-dot"></i><span>${liveServe(f) === null ? '' : esc(P(liveServe(f) ? f.defender : f.challenger).name)}</span> serving</span></p>` : ''}
-      ${canPost() ? `${scorePad(f)}<form class="lc-form" data-lc-form="${esc(f.id)}">
+      ${!canScore(f) ? `<p class="lc-now"><b>${esc(liveScore(f) || 'Not started')}</b><span>${esc(P(f.challenger).name)} first</span><span class="lc-srv"${liveServe(f) === null ? ' hidden' : ''}><i class="ball-dot"></i><span>${liveServe(f) === null ? '' : esc(P(liveServe(f) ? f.defender : f.challenger).name)}</span> serving</span></p>` : ''}
+      ${!canScore(f) && pinned(f) && courtState(f) ? `<div class="lc-keep"><button type="button" class="btn small-btn" data-lc-keep="${esc(f.id)}">Keep the score</button><span class="lc-msg" role="status">At the courts? Anyone there can keep the live score.</span></div>` : ''}
+      ${canScore(f) ? `${scorePad(f)}<form class="lc-form" data-lc-form="${esc(f.id)}">
         <details class="lc-fix"><summary>Fix the score by typing it</summary>
           <input name="score" maxlength="30" value="${esc(liveScore(f))}" placeholder="Games, challenger first: 6-4 2-1" autocomplete="off" aria-label="Score">
           <div class="lc-row"><button class="btn small-btn" type="submit">Save score</button><span class="lc-msg" role="status"></span></div>
@@ -566,7 +589,7 @@
       }
       const pad = box && box.querySelector('.pad');
       if (pad) pad.outerHTML = scorePad(f);
-      else if (showsCommentary(f) && courtState(f) === 'live') missing = true;
+      else if (canScore(f) && showsCommentary(f) && courtState(f) === 'live') missing = true;
     }
     if (missing && !main.querySelector('details[open]')) render(false);
   }

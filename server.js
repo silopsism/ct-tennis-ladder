@@ -893,6 +893,17 @@ const liveWindow = (f, day) => {
   const start = +t[1] * 60 + +t[2], now = nowMins();
   return now >= start + LIVE_FROM && now <= start + LIVE_TO;
 };
+// Whether a phone is at the match's courts, for keeping its live score: '' if it is, else why not. Within NEAR_M of
+// the nearest court, allowing for what the phone says its accuracy is (up to 100 m of it).
+const NEAR_M = 200;
+const venueKnown = v => !!Object.keys(VENUES).find(k => k.toLowerCase() === String(v || '').trim().toLowerCase());
+const atCourts = (f, b, metres) => {
+  if (!venueKnown(f.venue)) return `${f.venue || 'This venue'} isn’t on the site’s map yet, so its live score can’t be kept from a phone.`;
+  if (metres == null) return 'Share your location: the live score can only be kept from the courts.';
+  const acc = Math.min(Math.max(Number(b && b.acc) || 0, 0), 100);
+  if (metres - acc > NEAR_M) return `You’re ${metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${metres} m`} from the courts at ${f.venue}: the live score can only be kept from there.`;
+  return '';
+};
 const onlineMode = d => Bookings.mode(settingOf(d.tabs, 'Online Challenges'));
 const OPEN = ['requested', 'finalising', 'approval', 'confirmed', 'rain'];
 // Fin approves each step that counts: a time the players agree ("Awaiting approval" until he does; he books the
@@ -1405,9 +1416,9 @@ const server = http.createServer(async (req, res) => {
       writeFeedback(items);
       return send(res, 200, { ok: true });
     }
-    // Live commentary. Reading is open to all: today's posts by match. Posting is the site admin's only while it's
-    // being tried out (later: players with their link, at the courts). Where the poster is, sent by the phone, is
-    // checked against the venue's courts and said back, never kept.
+    // Live commentary. Reading is open to all: today's posts by match. Anyone at the courts can keep the score:
+    // their phone sends where it is with each update ({ lat, lon, acc }), checked against the venue's courts and
+    // never kept. The site admin and the Ladder Director can score from anywhere, and remove any post.
     if (url.pathname === '/api/live' && req.method === 'GET') {
       if (!commentary) return send(res, 200, { posts: {} });
       return send(res, 200, { posts: commentary.day(today()) });
@@ -1415,11 +1426,9 @@ const server = http.createServer(async (req, res) => {
     const lm = /^\/api\/live\/([\w-]{1,20})(?:\/([0-9a-f]{8}))?$/.exec(url.pathname);
     if (lm && (req.method === 'POST' || req.method === 'DELETE')) {
       if (!commentary) return send(res, 503, { error: 'Live score isn’t switched on here.' });
-      if (req.method === 'DELETE') {
-        if (!isBadgeOwner(req) && !isAdmin(req)) return send(res, 403, { error: 'Only the site admin or the Ladder Director can remove a post.' });
-        return commentary.remove(lm[1], lm[2] || '') ? send(res, 200, { ok: true }) : send(res, 404, { error: 'No such post' });
-      }
-      if (!isBadgeOwner(req)) return send(res, 403, { error: 'Live score is being tried out: only the site admin can keep the score for now.' });
+      const anywhere = isBadgeOwner(req) || isAdmin(req);
+      // The admins remove any post, from anywhere, whatever the match.
+      if (req.method === 'DELETE' && anywhere) return commentary.remove(lm[1], lm[2] || '') ? send(res, 200, { ok: true }) : send(res, 404, { error: 'No such post' });
       if (tooMany(`live:${clientIP(req)}`, 120)) return send(res, 429, { error: 'That’s a lot of score updates: try again in a while.' });
       const b = await readJSON(req, 4096).catch(() => null);
       if (!b) return send(res, 400, { error: 'Couldn’t read that.' });
@@ -1428,10 +1437,20 @@ const server = http.createServer(async (req, res) => {
       if (!f) return send(res, 404, { error: 'No such match' });
       if (!liveWindow(f, d.day)) return send(res, 409, { error: 'The live score can be kept from half an hour before the match until five hours after it starts.' });
       const metres = Commentary.distance(VENUES, f.venue, Number(b.lat), Number(b.lon));
+      const near = anywhere ? '' : atCourts(f, b, metres);
+      if (near) return send(res, 403, { error: near });
+      if (req.method === 'DELETE') {
+        // At the courts, only the latest update can be taken back (the pad's Undo).
+        const ps = commentary.posts(f.id), last = ps[ps.length - 1];
+        if (!last || last.id !== lm[2]) return send(res, 409, { error: 'Only the last update can be undone.' });
+        return commentary.remove(f.id, lm[2]) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'No such post' });
+      }
+      // A phone asking whether it can keep the score here (before showing the pad): yes, and how far it is.
+      if (b.check) return send(res, 200, { ok: true, metres });
       // Live score only for now: any written commentary is dropped.
       const post = commentary.add(f.id, d.day, { text: '', score: b.score, sets: b.sets, serve: b.serve, third: b.third });
       if (!post) return send(res, 400, { error: 'Put in the score.' });
-      return send(res, 200, { ok: true, post, metres, known: !!Object.keys(VENUES).find(k => k.toLowerCase() === String(f.venue || '').trim().toLowerCase()) });
+      return send(res, 200, { ok: true, post, metres, known: venueKnown(f.venue) });
     }
     // A page opened, from the browser ({ page, arg, phone }): counted for the Traffic tab, nothing kept about who.
     if (url.pathname === '/api/hit' && req.method === 'POST') {
@@ -1575,7 +1594,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/ladder') {
       const d = await data(url.searchParams.has('fresh'));
       const md = onlineMode(d);
-      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined });
+      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined, pins: Object.keys(VENUES) });
     }
     // The full rules from the Director's doc (fetched by the Rules page only, as they're long).
     if (url.pathname === '/api/rules') return rulesDoc ? send(res, 200, { html: rulesDoc.html, at: rulesDoc.at }) : send(res, 404, { error: 'No rules doc read yet' });
