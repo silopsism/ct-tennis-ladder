@@ -99,7 +99,7 @@
     }
     const c = headCount.code === l.code ? headCount : { n: 0, items: [] };
     a.href = `#/me/${encodeURIComponent(l.code)}`; a.dataset.nav = 'me'; a.className = 'hbtn mine' + (route().page === 'me' ? ' on' : '');
-    a.innerHTML = `My ladder page${c.n ? ` <span class="cnt" aria-hidden="true">${c.n}</span>` : ''}`;
+    a.innerHTML = `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M8 3v18M16 3v18M8 7h8M8 12h8M8 17h8"/></svg>My ladder page${c.n ? ` <span class="cnt" aria-hidden="true">${c.n}</span>` : ''}`;
     a.setAttribute('aria-label', c.n ? `My ladder page: ${plural(c.n, 'thing')} waiting on you` : 'My ladder page');
     if (c.n) a.title = c.items.join('\n'); else a.removeAttribute('title');
     if (headCount.code !== l.code || Date.now() - headCount.at > 60e3) refreshCount(l.code);

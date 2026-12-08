@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-08', title: 'My ladder page has a quieter button',
+    text: 'On a phone that has opened a player’s link, the My ladder page button at the top of every page is no longer the bright yellow of Join the ladder. It’s now a dark green button with a gold edge, a small gold ladder and a gold count of what’s waiting on him, like the site’s panels. Join the ladder stays bright yellow for new visitors.' },
   { date: '2026-12-08', title: 'Anyone at the courts can update a live score', link: ['#/fixtures', 'Open Fixtures'],
     text: 'The live score is no longer just David’s. When a match is on court now, opening its banner on Fixtures shows an Update the score button to everyone, players or not. Tapping it asks the phone for its location: within about 200 m of the courts, the score pad appears and that person can tap in games, pick who’s serving and undo their last tap. Every tap checks the location again, so a phone that leaves the courts can’t change the score. Someone far away, or who doesn’t share their location, gets a short line saying why. It works at every venue on the site’s map; a venue that isn’t on it shows no button. Anyone at the courts can only undo the latest update; you and David can still score from anywhere and remove any update.' },
   { date: '2026-12-08', title: 'Your Behind The Rankings tab is on the site', link: ['#/rankings', 'Open Behind the rankings'],

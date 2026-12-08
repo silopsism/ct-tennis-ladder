@@ -94,6 +94,11 @@ a { color: inherit; }
 /* "My ladder page", with how many things are waiting on him */
 .hbtn.mine { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 .hbtn .cnt { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: #17301f; color: var(--ball); font-size: 12px; font-weight: 800; line-height: 1; }
+/* ...in a quieter style than Join (a feature for players, not a sign-up): a gold-edged chip like the site's panels. */
+.hbtn.mine { border-radius: 6px; background: #1e3a2c; border: 1px solid var(--gold); color: #f1e3c2; font-weight: 600; box-shadow: none; }
+.hbtn.mine:hover { filter: none; background: #244535; }
+.hbtn.mine .ic { width: 16px; height: 16px; flex: none; color: var(--gold); }
+.hbtn.mine .cnt { background: var(--gold); color: #1e3a2c; }
 .status { grid-column: 1 / -1; margin: 4px 0 0; font-size: 13px; opacity: .92; }
 .status:empty { display: none; }
 @media (max-width: 560px) {
