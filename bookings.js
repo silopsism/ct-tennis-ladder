@@ -194,10 +194,18 @@ function makeStore(file) {
     },
     unreport(id) { if (db.items[id]) { delete db.items[id].report; delete db.items[id].dispute; save(); } },
     dispute(id, by, why) { Object.assign(item(id), { dispute: { by, why, at: now() } }); save(); },
-    settle(id) { if (db.items[id]) { delete db.items[id].report; delete db.items[id].dispute; delete db.items[id].offers; save(); } },
+    settle(id) { if (db.items[id]) { delete db.items[id].report; delete db.items[id].dispute; delete db.items[id].offers; delete db.items[id].move; save(); } },
+    // Moving a booked match: the time it has stands until a new one is agreed (and, once it's Confirmed, approved).
+    // move: { by (who asked), why, at, offer: { by, slots, at } (the times on the table, from either player),
+    // agreed: { date, time, venue, by, at } (picked, for the Director to approve) }.
+    move(id, by, slots, why) { item(id).move = { by, why: why || '', at: now(), offer: { by, slots, at: now() } }; save(); },
+    moveOffer(id, by, slots) { const m = db.items[id] && db.items[id].move; if (m) { m.offer = { by, slots, at: now() }; save(); } },
+    moveAgree(id, by, slot) { const m = db.items[id] && db.items[id].move; if (m) { m.agreed = { date: slot.date, time: slot.time, venue: slot.venue, by, at: now() }; save(); } },
+    unmove(id) { if (db.items[id] && db.items[id].move) { delete db.items[id].move; save(); } },
     rename(from, to) {
       for (const it of Object.values(db.items)) {
-        for (const k of ['offers', 'report', 'dispute']) if (it[k] && it[k].by === from) it[k].by = to;
+        for (const k of ['offers', 'report', 'dispute', 'move']) if (it[k] && it[k].by === from) it[k].by = to;
+        if (it.move) for (const k of ['offer', 'agreed']) if (it.move[k] && it.move[k].by === from) it.move[k].by = to;
         if (it.report && it.report.winner === from) it.report.winner = to;
         for (const l of it.log) if (l.by === from) l.by = to;
       }
@@ -207,6 +215,9 @@ function makeStore(file) {
 }
 
 // For the Director's checks: results waiting to be confirmed for more than two days, and disputed ones.
+// Why a player is moving a match, as he picked it: in words for the other player and the Director.
+const MOVE_WHY = { clash: 'a clash', injury: 'injured or ill', weather: 'the weather', other: 'something came up' };
+
 function checks(store, list, nm, today) {
   const out = [];
   const won = r => r.winner ? `${nm(r.winner)} won ${r.score}` : `no result at ${r.score}`;
@@ -256,4 +267,4 @@ function shown(list, md, id) {
   return out;
 }
 
-module.exports = { mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };
+module.exports = { MOVE_WHY, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };

@@ -670,11 +670,13 @@
   const dated = f => !!f.matchDate && f.status !== 'rain';
   function banner(f, feature, past, live) {
     const c = P(f.challenger), d = P(f.defender);
-    const pen = arranging(f);
+    const moved = (D.moving || []).includes(f.id);
+    const pen = arranging(f) || moved;
     const info = [
       past ? fmtDate(f.matchDate) : '',
-      pen ? (f.status === 'requested' ? `${waiting(d.name)} Waiting for ${esc(d.name)} to reply` : `<span class="bn-ic">${ICON.pencil}</span> Pencilled in`) : '',
+      arranging(f) ? (f.status === 'requested' ? `${waiting(d.name)} Waiting for ${esc(d.name)} to reply` : `<span class="bn-ic">${ICON.pencil}</span> Pencilled in`) : '',
       f.venue ? esc(f.venue) : '',
+      moved ? `<span class="rs-tag">${ICON.pencil}Being moved</span>` : '',
       f.format ? `3rd set: ${thirdSet(f)}` : '',
       f.placement ? 'Placement' : '',
     ].filter(Boolean).join(' · ');
@@ -1812,7 +1814,10 @@ To: `)}">Ask for a freeze</a></p></div>`;
     try { ({ approvals: list, canWrite } = await api('/api/admin/approvals')); }
     catch (e) { box.innerHTML = `<p class="pf-error">The approvals couldn't be loaded (${esc(e.message)}). Try again in a minute.</p>`; return; }
     const card = (a, i) => {
-      const what = a.stage === 'booking'
+      const what = a.stage === 'move'
+        ? `<p class="jr-tennis"><span class="rs-was">${fmtDate(a.matchDate)}${a.time ? ` at ${esc(niceTime(a.time))}` : ''}</span> → <b>${fmtDate(a.to.date)}</b> at ${esc(niceTime(a.to.time))}, ${esc(a.to.venue)}${a.format ? ` <span class="muted">· 3rd set: ${esc(a.format)}</span>` : ''}</p>
+           <p class="jr-phone">Asked by ${esc(a.by)}${a.why ? ` (${esc(a.why)})` : ''}, ${(() => { const n = days(a.asked, a.matchDate); return n <= 0 ? '<b>on the day</b>' : n === 1 ? '<b>the day before</b>' : `${n} days before`; })()}.${/claremont/i.test(`${a.venue} ${a.to.venue}`) ? ' At Claremont: move the court booking, then approve.' : ''}</p>`
+        : a.stage === 'booking'
         ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}${a.format ? ` <span class="muted">· 3rd set: ${esc(a.format)}</span>` : ''}</p>
            ${/claremont/i.test(a.venue || '') ? '<p class="jr-phone">At Claremont: book the court, then approve.</p>' : ''}`
         : `<p class="jr-tennis"><b>${a.winner ? `${esc(a.winner)} won ${esc(a.score)}` : `No result at ${esc(a.score)}`}</b>${a.winner ? '' : ` <span class="muted">(${esc(a.challenger)}'s games first; nobody moves)</span>`} <span class="muted">· played ${shortDate(a.played)}</span>${a.balls ? ` <span class="muted">· balls: ${esc(a.balls)}</span>` : ''}</p>
@@ -1822,10 +1827,10 @@ To: `)}">Ask for a freeze</a></p></div>`;
              : a.dispute ? 'Sort it out with them, then finalise it or send it back.'
              : `Waiting for ${esc((a.players.find(p => !p.confirmed) || {}).name || '')} to confirm. Once you've checked it with him, you can finalise it now.`}</p>`;
       return `<li class="jr">
-          <div class="jr-top"><b>${esc(a.challenger)} v ${esc(a.defender)}</b> <span class="chip">${a.stage === 'booking' ? 'Match time' : 'Result'}</span>${a.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${a.row}</span></div>
+          <div class="jr-top"><b>${esc(a.challenger)} v ${esc(a.defender)}</b> <span class="chip">${a.stage === 'booking' ? 'Match time' : a.stage === 'move' ? 'Moved' : 'Result'}</span>${a.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${a.row}</span></div>
           ${what}
           ${canWrite ? `<div class="btns"><button type="button" class="btn btn-small" data-ok="1" data-i="${i}">${a.stage === 'result' ? 'Finalise: send to the sheet' : 'Approve'}</button>
-            <button type="button" class="btn ghost btn-small" data-ok="0" data-i="${i}">Not approved</button></div>` : ''}
+            <button type="button" class="btn ghost btn-small" data-ok="0" data-i="${i}">${a.stage === 'move' ? `Not approved: keep ${esc(fmtDate(a.matchDate).replace(',', ''))}` : 'Not approved'}</button></div>` : ''}
         </li>`;
     };
     const enteredWhen = iso => iso ? new Date(iso).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
@@ -1840,7 +1845,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         ${done.map(x => `<div class="pl-flash" role="status"><p>${esc(x.said)}</p><p class="btns">${x.messages.map(m => `<a class="btn small-btn" target="_blank" rel="noopener" href="${esc(m.whatsapp)}">Tell ${esc(m.to)} on WhatsApp</a>`).join(' ')}</p></div>`).join('')}
         ${section('Results', results, 'When a player enters a result on his page, it shows up here straight away, with a tick for each player who has confirmed it.')}
         ${section('Match times', times, 'When two players agree a match time on their pages, it shows up here.')}
-        <p class="small muted">${canWrite ? 'Finalising a result writes it into its Fixtures row (Winner, Score, Status Played) and the ladder moves. Approving a match time sets it to Confirmed.' : "The site can't write to the sheet just now, so change the Fixtures tab by hand."}</p>`;
+        <p class="small muted">${canWrite ? 'Finalising a result writes it into its Fixtures row (Winner, Score, Status Played) and the ladder moves. Approving a match time sets it to Confirmed; approving a move changes its day, time and venue.' : "The site can't write to the sheet just now, so change the Fixtures tab by hand."}</p>`;
     };
     draw();
     box.addEventListener('click', async e => {
@@ -2669,11 +2674,13 @@ To: `)}">Ask for a freeze</a></p></div>`;
         <label class="pf-field"><span>Venue</span><input name="venue${i}" list="pl-venues-${uid}" maxlength="60" value="${i === 0 ? esc(o.venue || D.settings.homeClub || '') : ''}"></label>
       </div><p class="pl-slot-wx" data-i="${i}"></p>`;
     return `<form class="pl-form" data-pl-form="${o.kind}" ${o.attrs}>
-      ${o.lead || ''}<p class="small muted">Offer up to three times${o.deadline ? `, up to ${fmtDate(o.deadline)}` : ''}. ${esc(o.who)} picks one. A venue left blank is the same as the one above.</p>
+      ${o.lead || ''}<p class="small muted">${o.intro || `Offer up to three times${o.deadline ? `, up to ${fmtDate(o.deadline)}` : ''}. ${esc(o.who)} picks one. A venue left blank is the same as the one above.`}</p>
       ${outlook(play, o)}
       ${[0, 1, 2].map(row).join('')}${venues}
-      <label class="pf-field pl-format"><span>3rd set</span><select name="format"><option value="">Pick…</option>${play.formats.map(f => `<option${f === o.format ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+      ${o.move ? '' : `<label class="pf-field pl-format"><span>3rd set</span><select name="format"><option value="">Pick…</option>${play.formats.map(f => `<option${f === o.format ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></label>`}
+      ${o.why ? `<label class="pf-field pl-why"><span>Why <span class="muted">(optional, ${esc(o.who)} sees it)</span></span><select name="why"><option value="">Not saying</option><option value="clash">A clash (work, family)</option><option value="injury">Injured or ill</option><option value="weather">The weather</option><option value="other">Something else</option></select></label>` : ''}
       <p class="btns"><button class="btn" type="submit">${o.button}</button>${o.cancel ? ' <button type="button" class="btn ghost" data-pl="cancel">Cancel</button>' : ''}</p>
+      ${o.foot || ''}
     </form>`;
   }
   // The weekly limits (one challenge made and one received a week): when a week in the window is ruled out, the
@@ -2692,6 +2699,40 @@ To: `)}">Ask for a freeze</a></p></div>`;
     weeks: c.kind ? null : Ladder.openWeeks(D, c.challenger, c.defender, { skip: c.id, end: c.deadline }),
     who: P(c.you === 'challenger' ? c.defender : c.challenger).name, button: 'Send these times',
   });
+  // Moving a booked match: new times up to the end of the match window; the time it has stands until one's agreed.
+  const oldTime = c => `${fmtDate(c.matchDate)}${c.time ? ` at ${esc(niceTime(c.time))}` : ''}`;
+  const moveForm = (c, play) => {
+    const who = P(c.you === 'challenger' ? c.defender : c.challenger).name, first = !c.move;
+    return timesForm(play, {
+      kind: 'move', uid: `mv-${c.id}`, attrs: `data-id="${esc(c.id)}"`, deadline: c.deadline, venue: c.venue, who, move: true, why: first,
+      weeks: Ladder.openWeeks(D, c.challenger, c.defender, { skip: c.id, end: c.deadline }),
+      intro: `Offer up to three new times${c.deadline ? `, up to ${fmtDate(c.deadline)}` : ''}. ${esc(who)} picks one${c.status === 'confirmed' ? ', then the Ladder Director approves it' : ''}. Until then, <b>${oldTime(c)} stands</b>.`,
+      button: 'Send the new times', foot: c.deadline ? `<p class="small muted">To go later than ${fmtDate(c.deadline)}, ask the Ladder Director.</p>` : '',
+    });
+  };
+  // A move under way, on the card: picked and with the Director; new times waiting on the other player; or new
+  // times for him to pick from.
+  function moveBlock(c, play, btn, remind) {
+    const mv = c.move, o = P(c.you === 'challenger' ? c.defender : c.challenger), on = esc(o.name), first = esc(o.name.split(' ')[0]);
+    const why = mv.why ? ` <span class="muted">(${esc(mv.why)})</span>` : '';
+    const keepLabel = `Keep ${esc(fmtDate(c.matchDate).replace(',', ''))}`;
+    const opts = s => `${slotText(s)} ${wxTag('line', s.venue, s.date, s.time)}`;
+    if (mv.agreed) return `<p class="pl-move"><span class="rs-tag">${ICON.pencil}Moving</span> to <b>${slotText(mv.agreed)}</b>: with the Ladder Director to approve. Until then it stays ${oldTime(c)}.</p>`;
+    const of = mv.offer;
+    if (of && of.byYou) {
+      return `<div class="pl-move"><p>${mv.byYou ? `You asked to move this match${why}.` : `You offered other times for moving this match.`} You offered:</p>
+        <ul class="pl-offered">${of.slots.map(s => `<li>${opts(s)}</li>`).join('')}</ul>
+        <p class="small muted">Until ${on} picks one, it stays ${oldTime(c)}.</p>
+        <p class="btns">${remind(`a reminder: I need to move our ladder match on ${fmtDate(c.matchDate)}. Please pick a new time on your ladder page:`).trim()} ${btn('move-keep', `${keepLabel}${mv.byYou ? ' after all' : ''}`, true)}</p></div>`;
+    }
+    return `<div class="pl-ask pl-move"><form class="pl-form" data-pl-form="move-pick" data-id="${esc(c.id)}">
+        <p>${mv.byYou ? `<b>${on} offered other times</b> for moving your match from ${oldTime(c)}. Pick one:` : `<b>${on} needs to move your match</b> on <span class="rs-was">${oldTime(c)}</span>${why}. Pick a new time:`}</p>
+        <div class="pl-picks">${of.slots.map((s, i) => `<label class="pl-pick"><input type="radio" name="slot" value="${i}"${s.date < play.today ? ' disabled' : ''}> ${slotText(s)}${wxTag('line', s.venue, s.date, s.time)}</label>`).join('')}</div>
+        <p><button class="btn" type="submit">Move it to this time</button></p></form>
+      <details class="pl-more"><summary>None of these work? Offer other times</summary>${moveForm(c, play)}</details>
+      <p class="btns">${btn('move-keep', keepLabel, true)}</p>
+      <p class="small muted">${mv.byYou ? `Keep it if none of these suit you after all.` : `Keep it if you can’t move it. If no time works for you both, the Ladder Director can cancel it with no penalty.`}</p></div>`;
+  }
   // viaWA: the opponent isn't on the site, so the challenge and its times go to the Ladder Director on WhatsApp.
   const challengeForm = (k, play, viaWA) => timesForm(play, {
     kind: 'challenge', uid: `new-${k}`, attrs: `data-opp="${esc(k)}"${viaWA ? ' data-wa="1"' : ''}`, deadline: play.newDeadline, who: P(k).name, cancel: true,
@@ -2753,6 +2794,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
   // It follows the steps in cardBody.
   function moveOf(c) {
     const rp = c.report;
+    if (c.move && !c.move.agreed && c.move.offer && !c.move.offer.byYou && !rp) return 'pick';
     if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && rp)) {
       if (rp && rp.agreed) return 'booked';
       if (rp && !rp.byYou) return c.dispute && c.dispute.byYou ? 'booked' : 'confirm';
@@ -2793,7 +2835,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       : `<span class="bn-time on-day">${c.matchDate ? `<small>${esc(fmtDate(c.matchDate).replace(/,.*$/, ''))} ${+c.matchDate.slice(8, 10)}</small>` : ''}${c.time ? esc(niceTime(c.time)) : '–'}</span>`;
     const rp = c.report;
     const info = {
-      pick: `${plural(n, 'time')} offered · pick one, or offer others`,
+      pick: c.move ? (c.move.byYou ? `${first} offered other times · pick one` : `${first} wants to move it · pick a new time`) : `${plural(n, 'time')} offered · pick one, or offer others`,
       offer: `Offer up to three times${by}`,
       result: `Played ${fmtDate(c.matchDate)} · enter the score`,
       confirm: `${first} entered the result · check it`,
@@ -2801,7 +2843,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
         : c.offers ? `You offered ${plural(n, 'time')} · for ${first} to pick${by}` : `For ${first} to offer times${by}`,
     }[m] || [
       c.matchDate ? fmtDate(c.matchDate) : '',
-      c.status === 'approval' ? `<span class="bn-ic">${ICON.pencil}</span> With the Ladder Director to approve`
+      c.move ? `<span class="rs-tag">${ICON.pencil}Moving</span> ${c.move.agreed ? 'with the Ladder Director' : `for ${first} to pick a new time`}`
+      : c.status === 'approval' ? `<span class="bn-ic">${ICON.pencil}</span> With the Ladder Director to approve`
         : rp && rp.agreed ? 'Result with the Ladder Director' : rp && rp.byYou ? `For ${first} to confirm the result` : '',
       c.venue ? esc(c.venue) : '',
       c.format && !rp ? `3rd set: ${thirdSet(c)}` : '',
@@ -2826,8 +2869,12 @@ To: `)}">Ask for a freeze</a></p></div>`;
     // Remind: the same WhatsApp the site offered after the step, again, for when the other player goes quiet.
     const remind = text => solo ? '' : ` <a class="btn ghost small-btn" target="_blank" rel="noopener" href="https://wa.me/${esc(c.waOpp || '')}?text=${encodeURIComponent(`Hi ${o.name.split(' ')[0]}, ${text}\n${location.origin}/#/my`)}">Remind ${on}</a>`;
     let body = '';
+    // A booked ladder match can be moved until a result is entered.
+    const movable = !c.resultOnly && !c.kind && !c.report && ['confirmed', 'approval'].includes(c.status);
+    const moving = movable && c.move ? moveBlock(c, play, btn, remind) : '';
+    const moveLink = movable && !c.move ? `<details class="pl-more"><summary>Need to move it? Reschedule this match</summary>${moveForm(c, play)}</details>` : '';
     if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && c.report)) {
-      body += whenLine(c, opp, play);
+      body += whenLine(c, opp, play) + moving;
       const rp = c.report;
       if (rp && rp.agreed && rp.solo) {
         body += `<p>Result sent: <b>${rpText(rp, c)}</b> (${shortDate(rp.date)}).</p><p class="small muted">The Ladder Director checks it with ${on}, then approves it. ${rp.winner ? 'The ladder updates then.' : 'It goes into the stats then. Nobody moves.'}</p>`;
@@ -2852,7 +2899,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         body += `<p class="small muted pl-next">Enter the result here ${from}. ${solo ? `The Ladder Director checks it with ${on}, then approves it.` : `${on} confirms it, then the Ladder Director approves it.`}</p>`;
       }
     } else if (c.status === 'approval') {
-      body += `${whenLine(c, opp, play, false)}
+      body += `${whenLine(c, opp, play, false)}${moving}
         <p class="small muted pl-next">You've both agreed this time. The Ladder Director approves it next${/claremont/i.test(c.venue || '') ? ' and books the court' : ''}, then it's confirmed.</p>`;
       if (c.you === 'challenger') body += `<p class="pl-withdraw">${btn('withdraw', 'Withdraw this challenge', true)}</p>`;
     } else {
@@ -2876,6 +2923,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       }
       if (c.you === 'challenger' && ['requested', 'finalising'].includes(c.status)) body += `<p class="pl-withdraw">${btn('withdraw', 'Withdraw this challenge', true)}</p>`;
     }
+    body += moveLink;
     // On every card: for whatever doesn't fit the steps (no reply, rain, injury, a move, a no-show), with the match filled in.
     const where = c.matchDate ? `, ${fmtDate(c.matchDate)}${c.time ? ` at ${niceTime(c.time)}` : ''}${c.venue ? `, ${c.venue}` : ''}` : '';
     const about = `Hi ${first()}, about my ladder match: ${P(c.challenger).name} (#${P(c.challenger).rank || '–'}) v ${P(c.defender).name} (#${P(c.defender).rank || '–'}). ${c.kind ? 'Scheduled' : STATUS[c.status] || ''}${where}.\n`;
@@ -3014,6 +3062,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
       } else if (a === 'confirm') {
         const ask = b.closest('.pl-ask'), pick = n => (ask && ask.querySelector(`[name=${n}]`) || {}).value || '';
         if (confirm('Confirm this result? It goes into the sheet and the ladder updates.')) act('confirm', { id: b.dataset.id, ballBrand: pick('ballBrand'), ballState: pick('ballState') }, b);
+      } else if (a === 'move-keep') {
+        act('move-keep', { id: b.dataset.id }, b);
       } else if (a === 'dispute') {
         const why = prompt(`What's wrong with it? The Ladder Director will see this.`);
         if (why !== null) act('dispute', { id: b.dataset.id, why }, b);
@@ -3036,6 +3086,13 @@ To: `)}">Ask for a freeze</a></p></div>`;
           act('whatsapp-challenge', { opponent: f.dataset.opp, slots, format: v.get('format') }, btn);
         } else if (kind === 'challenge') act('challenge', { opponent: f.dataset.opp, slots, format: v.get('format') }, btn);
         else act('offer', { id, slots, format: v.get('format') }, btn);
+      } else if (kind === 'move') {
+        const slots = [0, 1, 2].map(i => ({ date: v.get(`date${i}`), time: v.get(`time${i}`), venue: String(v.get(`venue${i}`) || '').trim() })).filter(s => s.date || s.time);
+        slots.forEach((s, i) => { if (!s.venue && i) s.venue = slots[i - 1].venue; });
+        act('move', { id, slots, why: v.get('why') || '' }, btn);
+      } else if (kind === 'move-pick') {
+        if (v.get('slot') === null) { showErr('Pick one of the times.', btn.closest('p')); return; }
+        act('move-pick', { id, slot: +v.get('slot') }, btn);
       } else if (kind === 'accept') {
         if (v.get('slot') === null) { showErr('Pick one of the times.', btn.closest('p')); return; }
         act('accept', { id, slot: +v.get('slot') }, btn);

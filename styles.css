@@ -1337,3 +1337,10 @@ details.sec[open] { padding-bottom: 14px; }
   .ol button.c i { display: inline; }
   .ol th.d { width: 16%; }
 }
+
+/* ---------- moving a booked match ---------- */
+.rs-tag { display: inline-flex; align-items: center; gap: 4px; color: var(--gold); }
+.rs-tag svg { width: 13px; height: 13px; }
+.rs-was { text-decoration: line-through; color: var(--faint); }
+.pl-move { margin: 8px 0; }
+.pl-why { margin: 6px 0 12px; }

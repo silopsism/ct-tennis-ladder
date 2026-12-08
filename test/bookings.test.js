@@ -313,3 +313,26 @@ test('confirming a result adds the balls only when the first player left them ou
   assert.strictEqual(s.get('8').report.balls, 'Wilson US Open, new tin');
   assert.strictEqual(B.checkBalls('other', 'new'), 'Other brand, new tin');
 });
+
+test('moving a booked match: asked, other times offered, picked, kept or settled', () => {
+  const s = B.makeStore('');
+  const a = [{ date: '2026-12-14', time: '18:00', venue: 'Claremont' }], b = [{ date: '2026-12-16', time: '17:30', venue: 'Claremont' }];
+  s.move('9', 'P2', a, 'clash');
+  assert.strictEqual(s.get('9').move.by, 'P2');
+  assert.strictEqual(s.get('9').move.why, 'clash');
+  assert.deepStrictEqual(s.get('9').move.offer.slots, a);
+  s.moveOffer('9', 'P6', b); // the other player offers others; it's still P2's move
+  assert.strictEqual(s.get('9').move.by, 'P2');
+  assert.strictEqual(s.get('9').move.offer.by, 'P6');
+  s.moveAgree('9', 'P2', b[0]);
+  assert.strictEqual(s.get('9').move.agreed.date, '2026-12-16');
+  s.rename('P2', 'P3');
+  assert.strictEqual(s.get('9').move.by, 'P3');
+  assert.strictEqual(s.get('9').move.agreed.by, 'P3');
+  s.unmove('9');
+  assert.strictEqual(s.get('9').move, undefined);
+  s.move('9', 'P6', a, '');
+  s.settle('9');
+  assert.strictEqual(s.get('9').move, undefined);
+  assert.strictEqual(B.MOVE_WHY.clash, 'a clash');
+});
