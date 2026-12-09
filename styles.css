@@ -1372,3 +1372,5 @@ details.sec[open] { padding-bottom: 14px; }
 .trk-steps { margin: 0 0 8px; padding: 0 0 0 2.6em; font-size: 13px; list-style: none; }
 .trk-steps li { margin: 2px 0; }
 
+.pl-agree { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; font-weight: 600; }
+.pl-agree input { width: 18px; height: 18px; accent-color: var(--accent); }

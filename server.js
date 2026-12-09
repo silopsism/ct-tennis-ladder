@@ -1129,6 +1129,7 @@ function playState(d, p) {
       placement: f.placement || undefined, resultOnly: resultOnly || undefined,
       // Why an agreed time is with the Director, and who books the court for one booked without him.
       held: f.status === 'approval' && !f.outside ? (heldWhy(d, f, f.venue, f.matchDate) || {}).text : undefined,
+      toConfirm: !!(it.review && it.review.booking && it.review.booking.how === 'whatsapp') || undefined,
       court: f.status === 'confirmed' && !f.outside && f.matchDate >= d.day ? (courtLines(d, f, f.venue, p.id, String(d.model.settings.director || 'the Ladder Director').split(' ')[0]) || {}).mine : undefined,
       kind: f.outside ? f.kind : undefined, event: f.outside ? f.event || undefined : undefined,
       resultFrom: from, resultOpen: !from || now >= from,
@@ -1343,11 +1344,13 @@ async function playAction(req, res, code, action) {
     if (deadline && slot.date > deadline) return fail(`The match has to be played by ${dayText(deadline)}. Ask the Ladder Director for more time.`);
     const format = String(body.format || '');
     if (!Bookings.FORMATS.includes(format)) return fail('Pick the 3rd-set format.');
+    if (body.agreed !== true) return fail(`Tick the box to say ${nm(other)} agreed to this on WhatsApp.`);
     if (slot.date >= d.day) {
       const clash = weekClash(d, f, [slot], p.id, { skip: f.id, end: slot.date });
       if (clash) return fail(clash.replace(/ Pick times from .*| There's no free .*/, ''));
     }
     const r = await book(slot, format, 'whatsapp');
+    await writeCells(cellsFor(f, { notes: `${f.notes ? `${f.notes}. ` : ''}Put in by ${Bookings.fullName(p)}, who says ${Bookings.fullName(otherP)} agreed it on WhatsApp${r.held ? '' : `: for ${director} to confirm with him`}` }));
     const mineGone = r.gone && p.id === f.challenger ? ` Your other ${r.gone}` : '';
     if (r.held) {
       return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} agreed their ladder match on WhatsApp: ${r.when} (3rd set: ${format}). It needs you first: ${r.held.text}. Please approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
@@ -1355,8 +1358,8 @@ async function playAction(req, res, code, action) {
     }
     const c = r.court;
     return done(waTo(otherP, `Hi ${firstOf(other)}, I've put our ladder match on the site: ${r.when} (3rd set: ${format}).${c ? ` ${c.msg}` : ''}`),
-      `Booked: ${r.when}. ${slot.date <= d.day ? 'Enter the result once you’ve played. ' : ''}${c ? c.mine : ''}${mineGone}`.trim(), nm(other),
-      { whatsapp: directorWA(s, `Hi ${director}, for your info: ${nm(f.challenger)} and ${nm(f.defender)} agreed their ladder match on WhatsApp and it's on the site now: ${r.when} (3rd set: ${format}).${c ? c.fin : ''}`), to: director });
+      `Booked: ${r.when}. The Ladder Director confirms it with ${firstOf(other)}. ${slot.date <= d.day ? 'Enter the result once you’ve played. ' : ''}${c ? c.mine : ''}${mineGone}`.trim(), nm(other),
+      { whatsapp: directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} agreed their ladder match on WhatsApp and I've put it on the site: ${r.when} (3rd set: ${format}). ${nm(other)} isn't on the site, so please confirm it with him:\n${siteURL(req)}/#/admin/approvals${c ? `\n${c.fin.trim()}` : ''}`), to: director });
   }
 
   // Moving a booked match (Confirmed, or agreed and waiting for the Director): either player offers new times, up
@@ -1494,8 +1497,9 @@ async function playAction(req, res, code, action) {
     if (!profiles.hasLink(other)) {
       bookings.log(f.id, p.id, `${other} isn't on the site: in the sheet straight away, for ${director} to check`);
       await putResult(d, f, bookings.get(f.id).report, { by: p.id, solo: true });
-      return done(waTo(otherP, `Hi ${firstOf(other)}, I've put our ladder result on the site: ${res} (${dayText(date)}). If that's not right, please tell ${director}.`),
-        `Result in: ${res}. ${none ? 'It goes into the stats; nobody moves.' : 'The ladder is updated.'} The Ladder Director checks it with ${nm(other)} later.`, nm(other));
+      return done(waTo(otherP, `Hi ${firstOf(other)}, I've put our ladder result on the site: ${res} (${dayText(date)}). ${director} will confirm it with you. If it's not right, please tell him.`),
+        `Result in: ${res}. ${none ? 'It goes into the stats; nobody moves.' : 'The ladder is updated.'} The Ladder Director confirms it with ${firstOf(other)}.`, nm(other),
+        { whatsapp: directorWA(s, `Hi ${director}, ladder result: ${nm(f.challenger)} v ${nm(f.defender)}: ${res} (${dayText(date)}). ${nm(other)} isn't on the site, so please confirm it with him:\n${siteURL(req)}/#/admin/approvals`), to: director });
     }
     return done(waTo(otherP, `Hi ${firstOf(other)}, I've entered our ladder result: ${res}. Please confirm it on your ladder page:\n${myPageURL}`), `Result sent to ${nm(other)} to confirm.`, nm(other));
   }
@@ -1588,17 +1592,19 @@ function toCheck(d) {
     const it = bookings.get(f.id) || {}, rv = it.review;
     if (!rv) continue;
     const base = { id: f.id, row: f.row, challenger: nm(f.challenger), defender: nm(f.defender), matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format, placement: f.placement || undefined };
-    if (rv.booking) out.push({ ...base, stage: 'booking', at: rv.booking.at, by: nm(rv.booking.by), how: rv.booking.how,
+    // must: only one player vouched for it (the other isn't on the site), so the Director confirms it with him.
+    const other = id => nm(id === f.challenger ? f.defender : f.challenger);
+    if (rv.booking) out.push({ ...base, stage: 'booking', at: rv.booking.at, by: nm(rv.booking.by), how: rv.booking.how, must: rv.booking.how === 'whatsapp', other: other(rv.booking.by),
       undo: f.status === 'confirmed' && !it.report && !rv.result });
     if (rv.move) out.push({ ...base, stage: 'move', at: rv.move.at, by: nm(rv.move.by), askedBy: nm(rv.move.askedBy), why: Bookings.MOVE_WHY[rv.move.why] || '', from: rv.move.from, to: rv.move.to,
       undo: f.status === 'confirmed' && !it.report && f.matchDate === rv.move.to.date && f.time === rv.move.to.time });
     if (rv.result) {
-      const r = rv.result, other = r.by === f.challenger ? f.defender : f.challenger;
-      out.push({ ...base, stage: 'result', at: r.at, winner: r.winner ? nm(r.winner) : '', score: r.score, played: r.date, by: nm(r.by), confirmedBy: r.confirmedBy ? nm(r.confirmedBy) : '', solo: !!r.solo, other: nm(other),
+      const r = rv.result;
+      out.push({ ...base, stage: 'result', at: r.at, winner: r.winner ? nm(r.winner) : '', score: r.score, played: r.date, by: nm(r.by), confirmedBy: r.confirmedBy ? nm(r.confirmedBy) : '', solo: !!r.solo, must: !!r.solo, other: other(r.by),
         undo: f.status === 'played' && f.score === r.score && (f.winner || '') === (r.winner || '') });
     }
   }
-  return out.sort((a, b) => a.at.localeCompare(b.at));
+  return out.sort((a, b) => (b.must - a.must) || a.at.localeCompare(b.at));
 }
 
 // The Director on one of them: OK (signed off: it goes from the list), or not OK, which undoes it: a booking goes
@@ -1608,7 +1614,7 @@ async function signOff(d, c, ok, why) {
   const f = Bookings.fixtures(d.tabs, d.model).find(x => x.id === c.id);
   if (ok || !c.undo) {
     bookings.signOff(c.id, c.stage);
-    bookings.log(c.id, 'director', `checked the ${c.stage}: OK`);
+    bookings.log(c.id, 'director', c.must ? `confirmed the ${c.stage} with ${c.other}` : `checked the ${c.stage}: OK`);
     return { ok: true, said: '', messages: [] };
   }
   const cols = Bookings.columns((d.tabs.Fixtures || [])[0]);
@@ -1998,7 +2004,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readJSON(req, 4096);
       const d = await data('now');
       const list = toCheck(d);
-      if (b.all) { for (const c of list) await signOff(d, c, true); return send(res, 200, { ok: true, said: `${list.length} checked.`, messages: [] }); }
+      if (b.all) { const easy = list.filter(c => !c.must); for (const c of easy) await signOff(d, c, true); return send(res, 200, { ok: true, said: `${easy.length} checked.`, messages: [] }); }
       const c = list.find(x => x.id === String(b.id || '') && x.stage === b.stage);
       if (!c) return send(res, 409, { error: 'That has changed since the page loaded. Reload it and try again.' });
       if (!b.ok && !canAddPlayers) return send(res, 400, { error: "The site can't write to the sheet, so change the Fixtures tab by hand." });
@@ -2117,7 +2123,8 @@ const server = http.createServer(async (req, res) => {
       const all = [...online, ...d.model.warnings].map(w => ({ ...w, key: checksCleared.key(w) }));
       checksCleared.seen(all.map(w => w.key), d.day);
       const sheet = SHEET_ID ? { url: `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`, tabs: await sheetTabs() } : null;
-      return send(res, 200, { approvals: approvals(d).length, toCheck: toCheck(d).length, source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined,
+      const tc = toCheck(d);
+      return send(res, 200, { approvals: approvals(d).length, toConfirm: tc.filter(c => c.must).length, toCheck: tc.filter(c => !c.must).length, source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined,
         warnings: all.filter(w => !checksCleared.has(w.key)), cleared: all.filter(w => checksCleared.has(w.key)), sheet, off, joins, rules: { ...rulesStatus(), linked: !!Rules.docId(process.env.RULES_DOC || d.rulesDoc) } });
     }
     // The owner's page of every badge: secret, so not even the Director's key opens it.

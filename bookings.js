@@ -340,11 +340,11 @@ function tracker(list, store, nm, today, when = iso => iso) {
     else if (end === 'declined') now = 'Declined (in the sheet)';
     else if (end === 'cancelled') now = siteCut ? 'Cancelled by the site: another challenge was booked' : 'Cancelled';
     else if (f.status === 'forfeit') now = 'Forfeit';
-    else if (played) now = `${f.winner ? `${nm(f.winner)} won ${f.score}` : `No result${f.score ? `: ${f.score}` : ''}`}${it.review && it.review.result ? ' · for you to check' : ''}`;
+    else if (played) now = `${f.winner ? `${nm(f.winner)} won ${f.score}` : `No result${f.score ? `: ${f.score}` : ''}`}${it.review && it.review.result ? (it.review.result.solo ? ' · for you to confirm' : ' · for you to check') : ''}`;
     else if (it.report) now = it.report.agreed ? 'Result with you to approve' : `Result entered by ${nm(it.report.by)}, for ${waitOn(it.report.by === f.challenger ? f.defender : f.challenger)} to confirm`;
     else if (it.move) now = it.move.agreed ? `Move with you to approve: ${when2(it.move.agreed.date, it.move.agreed.time)}` : 'Being moved';
     else if (f.status === 'rain') now = 'Rained out: to be replayed';
-    else if (f.status === 'confirmed') now = `Booked: ${when2(f.matchDate, f.time)}${it.review && (it.review.booking || it.review.move) ? ' · for you to check' : ''}`;
+    else if (f.status === 'confirmed') now = `Booked: ${when2(f.matchDate, f.time)}${it.review && it.review.booking && it.review.booking.how === 'whatsapp' ? ' · agreed on WhatsApp, for you to confirm' : it.review && (it.review.booking || it.review.move) ? ' · for you to check' : ''}`;
     else if (f.status === 'approval') now = `With you to approve: ${when2(f.matchDate, f.time)}`;
     else if (it.offers) now = `Waiting on ${waitOn(it.offers.by === f.challenger ? f.defender : f.challenger)} to pick a time`;
     else if (made && /^opened a WhatsApp/.test(made.what)) now = 'WhatsApp challenge: being arranged';
