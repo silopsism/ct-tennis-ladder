@@ -115,12 +115,13 @@
   };
 
   // quiet: no visible heading (the menu already says where you are); screen readers still hear the title.
-  // big: the page's name drawn in big faint capitals across the whole board, fading behind its first rows: true
-  // for the title itself, or other words (THE FIXTURES). The real heading stays for screen readers, or in sight
-  // with bigKeep (a profile keeps the player's name). fitBig() sizes the letters to the board's width.
+  // big: the page's name drawn in big faint capitals at the top of the board, fading behind its first rows: true
+  // for the title itself, filling the width (THE LADDER), or a word (FIXTURES) at the same size, from the left.
+  // The real heading stays for screen readers, or in sight with bigKeep (a profile keeps the player's name).
+  // fitBig() sizes the letters to the board's width.
   function panel({ kicker = '', title, tools = '', body, cls = '', quiet = false, big = false, bigKeep = false }) {
     const bigText = big === true ? title : big;
-    const bigEl = big ? `<div class="big-title" aria-hidden="true"><span>${bigText}</span></div>` : '';
+    const bigEl = big ? `<div class="big-title${big === true ? '' : ' left'}" aria-hidden="true"><span>${bigText}</span></div>` : '';
     if (quiet) return `<section class="panel ${cls}${big ? ' has-big big-bare' : ''}">${bigEl}<h2 class="sr-only">${title}</h2><div class="panel-body">${body}</div></section>`;
     const bare = big && !bigKeep && !kicker && !tools; // nothing left in the head: the big title is the head
     return `<section class="panel ${cls}${big ? ' has-big' : ''}${bare ? ' big-bare' : ''}">${bigEl}
@@ -129,11 +130,15 @@
     </section>`;
   }
   // The big title fills the board edge to edge: measured at 100px, then scaled to the board's width.
+  // Every page's word is the same size: the size at which THE LADDER fills its board. The Ladder's own title
+  // fills the width; the other words are shorter and start from the left.
   function fitBig() {
     for (const b of document.querySelectorAll('.big-title')) {
-      const s = b.firstElementChild, sec = b.parentElement;
+      const s = b.firstElementChild, sec = b.parentElement, text = s.textContent;
       b.style.fontSize = '100px'; // on the box, so its letter-spacing (in em) scales too
+      s.textContent = 'The Ladder';
       const w = s.getBoundingClientRect().width;
+      s.textContent = text;
       b.style.fontSize = '';
       if (w) sec.style.setProperty('--big', `${(100 * (sec.clientWidth - 6) / w).toFixed(1)}px`);
     }
@@ -988,7 +993,7 @@
     if (Date.now() - liveAt > 10e3 && D.fixtures.some(f => f.status === 'confirmed' && f.matchDate === D.today)) fetchLive().then(ok => { if (ok) patchLive(); });
     main.innerHTML = panel({
       title: 'Fixtures',
-      big: 'The Fixtures',
+      big: 'Fixtures',
       body: byDay(list, featureMatch()) + `<p class="foot-note">To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
     });
     // Closing the poster brings its banner back; if the page was scrolled down the poster, the banner comes into view.
@@ -1068,7 +1073,7 @@
     main.innerHTML = panel({
       kicker: `${plural(D.matches.filter(m => m.counts).length, 'ladder result')}`,
       title: 'Results',
-      big: 'The Results',
+      big: 'Results',
       tools: hasIncomplete ? `<label class="check"><input type="checkbox" id="all-results"${showAll.results ? ' checked' : ''}> Include incomplete matches</label>` : '',
       body: list.length ? `${resultsByDay(list.slice((page - 1) * per, page * per))}${pager('#/results', page, pages)}` : '<p class="empty">No results yet.</p>',
     });
@@ -1351,7 +1356,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const sel = (id, label, opts, val) => `<label class="flt"><span>${label}</span><select id="${id}"><option value="">All</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
     main.innerHTML = panel({
       title: 'Stats',
-      big: 'The Stats',
+      big: 'Stats',
       tools: `<nav class="tabs">${TABLES.map(x => `<a href="#/stats/${x.key}" class="${x === t ? 'on' : ''}">${x.label}</a>`).join('')}</nav>
         <div class="filters">${sel('f-club', 'Club', clubs.map(c => [c, c]), filters.club)}${sel('f-member', 'Players', [['member', 'Claremont members'], ['visitor', 'Visitors']], filters.member)}</div>`,
       body: !D.matches.some(m => m.counts) ? '<p class="empty">The tables fill up once the first ladder results are in.</p>'
@@ -1491,7 +1496,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const titles = { rules: short ? [toGuide, 'How it works, in full'] : [toGuide, 'Rules'], about: [toGuide, 'Mission'], rankings: [toGuide, 'Behind the rankings'], join: r.arg === 'more' ? [toGuide, 'Who can join'] : [r.arg ? toGuide : 'Men\'s singles, all clubs', 'Join the ladder'], credits: [toGuide, 'Credits'] };
     let [kicker, title] = titles[r.page];
     const tools = ''; // How it works and Rules each have their own menu item now
-    const bigRules = r.page === 'rules' && !short ? 'The Rules' : false;
+    const bigRules = r.page === 'rules' && !short ? 'Rules' : false;
     // About, Join and How it works come from the Director's tabs in the sheet when they're there.
     if (r.page === 'join' && r.arg !== 'more') { main.innerHTML = panel({ kicker, title, body: joinPage() }); joinWire(); return; }
     const key = short ? 'how' : r.page;
@@ -1535,7 +1540,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const open = (r && r.arg === 'activate') || !!(was && was.open);
     let quickOpen = true;
     try { quickOpen = localStorage.getItem('guide-quick') !== 'hidden'; } catch {}
-    main.innerHTML = panel({ title: 'Guide', big: 'The Guide', quiet: true, body: window.Pages.guide(D.settings, { online: D.online, action: activateAction(), open, quickOpen, activated: !!myPage() }) });
+    main.innerHTML = panel({ title: 'Guide', big: 'Guide', quiet: true, body: window.Pages.guide(D.settings, { online: D.online, action: activateAction(), open, quickOpen, activated: !!myPage() }) });
     const q = $('.g-quick');
     if (q) q.addEventListener('toggle', () => { try { localStorage.setItem('guide-quick', q.open ? 'shown' : 'hidden'); } catch {} });
     // #/guide/activate (the ladder's "Why?"): straight to that part.
