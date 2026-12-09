@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-09', title: 'Big titles on every main page', link: ['#/fixtures', 'Open Fixtures'],
+    text: 'The big faint title from the Ladder page is now on the other main pages too: THE FIXTURES, THE RESULTS, THE STATS, THE GUIDE and THE RULES, each filling the top of its board and fading away behind the first rows. Player profiles have PROFILE behind the header; the player’s name and rank stay in front, as before.' },
   { date: '2026-12-09', title: 'A new look for the top of the Ladder page', link: ['#/', 'Open the ladder'],
     text: 'The Ladder page now has “THE LADDER” in big faint letters across the top of the board, fading away behind the first rows. The top is the same for everyone: just the Detailed / Simple switch. The “Viewing as” picker and the Activate your profile button have moved to a small dotted box under the ladder (“On the ladder? Pick your name to see who you can challenge”), with “Not you? Change” to pick someone else. Players who have opened their own link don’t see it at all. If this look works, the other pages will get it next.' },
   { date: '2026-12-09', title: 'A weekly round-up for WhatsApp groups',
