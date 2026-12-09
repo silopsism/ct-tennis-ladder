@@ -636,6 +636,9 @@ h3.day-head.live { color: var(--ball); }
 .ck-log li { padding: 10px 14px; border-top: 1px solid var(--line); font-size: 14px; }
 .ck-log li:first-child { border-top: 0; }
 .ck-d { display: block; font-size: 12.5px; color: var(--muted); }
+.ck-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.ck-log li.ck-chg { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ck-chg .ck-ok { flex: none; }
 .ck-back { margin-left: 6px; }
 .ck-cleared summary { cursor: pointer; color: var(--muted); font-size: 14px; margin-bottom: 8px; }
 

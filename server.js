@@ -1898,12 +1898,14 @@ const server = http.createServer(async (req, res) => {
       console.log(`Badges: ${on ? 'now shown on profiles' : 'now hidden from players'} (owner's switch)`);
       return send(res, 200, { public: badgesPublic() });
     }
-    // "OK, clear" on a check, or bringing a cleared one back: { key, back }.
+    // "OK, clear" on a check or a change in the sheet, or bringing a cleared one back: { key, back }, or
+    // { keys } to clear several at once (Clear all on the changes).
     if (url.pathname === '/api/checks/clear' && req.method === 'POST') {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
-      const b = await readJSON(req, 1024).catch(() => ({}));
-      if (!/^[0-9a-f]{12}$/.test(String(b.key || ''))) return send(res, 400, { error: 'No such check' });
-      checksCleared.set(b.key, !b.back, today());
+      const b = await readJSON(req, 16 * 1024).catch(() => ({}));
+      const keys = Array.isArray(b.keys) ? b.keys.slice(0, 500).map(String) : [String(b.key || '')];
+      if (!keys.length || keys.some(k => !/^[0-9a-f]{12}$/.test(k))) return send(res, 400, { error: 'No such check' });
+      for (const k of keys) checksCleared.set(k, !b.back, today());
       return send(res, 200, { ok: true });
     }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, { error: 'Read only' });
@@ -1928,7 +1930,7 @@ const server = http.createServer(async (req, res) => {
       checksCleared.seen(all.map(w => w.key), d.day);
       const sheet = SHEET_ID ? { url: `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit`, tabs: await sheetTabs() } : null;
       return send(res, 200, { approvals: approvals(d).length, source, loadedAt: new Date(d.at).toISOString(), error: lastError || undefined,
-        warnings: all.filter(w => w.kind === 'change' || !checksCleared.has(w.key)), cleared: all.filter(w => w.kind !== 'change' && checksCleared.has(w.key)), sheet, off, joins, rules: { ...rulesStatus(), linked: !!Rules.docId(process.env.RULES_DOC || d.rulesDoc) } });
+        warnings: all.filter(w => !checksCleared.has(w.key)), cleared: all.filter(w => checksCleared.has(w.key)), sheet, off, joins, rules: { ...rulesStatus(), linked: !!Rules.docId(process.env.RULES_DOC || d.rulesDoc) } });
     }
     // The owner's page of every badge: secret, so not even the Director's key opens it.
     if (url.pathname === '/api/badges') {

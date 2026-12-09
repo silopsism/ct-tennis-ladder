@@ -1738,16 +1738,17 @@ To: `)}">Ask for a freeze</a></p></div>`;
     // "OK, clear" takes a check off the list (on every device); "Bring back" in Cleared puts it back.
     let ck = null;
     out.addEventListener('click', async e => {
-        const b = e.target.closest('[data-ck-clear], [data-ck-back]');
+        const b = e.target.closest('[data-ck-clear], [data-ck-back], [data-ck-clear-changes]');
         if (!b || !ck) return;
         const { k, body } = ck;
-        const key = b.dataset.ckClear || b.dataset.ckBack, back = !!b.dataset.ckBack;
+        const back = !!b.dataset.ckBack;
+        // Clear all: every change in the sheet listed now.
+        const keys = b.dataset.ckClearChanges !== undefined ? body.warnings.filter(w => w.kind === 'change').map(w => w.key) : [b.dataset.ckClear || b.dataset.ckBack];
         b.disabled = true;
-        const r = await fetch('/api/checks/clear', { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify({ key, back }) }).catch(() => null);
+        const r = await fetch('/api/checks/clear', { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify({ keys, back }) }).catch(() => null);
         if (!r || !r.ok) { b.disabled = false; alert('That didn’t go through: try again.'); return; }
         const from = back ? body.cleared : body.warnings, to = back ? body.warnings : body.cleared;
-        const i = from.findIndex(w => w.key === key);
-        if (i >= 0) to.push(...from.splice(i, 1));
+        for (const key of keys) { const i = from.findIndex(w => w.key === key); if (i >= 0) to.push(...from.splice(i, 1)); }
         body.warnings.sort((a, c) => (c.date || '').localeCompare(a.date || ''));
         drawChecks();
       });
@@ -1789,9 +1790,9 @@ To: `)}">Ask for a freeze</a></p></div>`;
             <ul class="ck-list">${act.map(card).join('')}</ul>` : '<p class="empty">Nothing in the sheet breaks the rules.</p>'}
         </section>
         ${changes.length ? `<section class="desk-section">
-          <h3 class="ck-h">Changed in the sheet <span class="ck-sub">· last 2 weeks</span></h3>
-          <p class="ck-hint">Just so you know. If one wasn’t meant, put the old value back.</p>
-          <ul class="ck-log">${changes.map(w => `<li><span class="ck-d">${shortDate(w.date)}${w.where ? ` · ${esc(w.where)}` : ''}</span>${esc(w.text)}</li>`).join('')}</ul>
+          <div class="ck-head"><h3 class="ck-h">Changed in the sheet <span class="ck-sub">· last 2 weeks</span></h3>${changes.length > 1 ? '<button type="button" class="ck-ok" data-ck-clear-changes>Clear all</button>' : ''}</div>
+          <p class="ck-hint">Just so you know. If one wasn’t meant, put the old value back. Once you’ve seen one, clear it (it goes under Cleared); otherwise it goes by itself after two weeks.</p>
+          <ul class="ck-log">${changes.map(w => `<li class="ck-chg"><span><span class="ck-d">${shortDate(w.date)}${w.where ? ` · ${esc(w.where)}` : ''}</span>${esc(w.text)}</span><button type="button" class="ck-ok" data-ck-clear="${esc(w.key)}">Clear</button></li>`).join('')}</ul>
         </section>` : ''}
         ${off.length ? `<section class="desk-section">
           <h3 class="ck-h">Off the ladder</h3>

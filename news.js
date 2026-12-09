@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-09', title: 'Changes in the sheet can be cleared', link: ['#/admin', 'Open Checks'],
+    text: 'On the Checks tab, each line under Changed in the sheet now has a Clear button, and there’s a Clear all when there’s more than one. A cleared change goes under Cleared at the bottom, with Bring back if you tapped it by mistake. Ones you don’t clear still go by themselves after two weeks.' },
   { date: '2026-12-09', title: 'A Challenges tab shows where every challenge is', link: ['#/admin/tracker', 'Open Challenges'],
     text: 'Your admin page has a new Challenges tab: one line per challenge from the last 45 days (open ones first), with its five steps as dots: challenged, times offered, time picked, approved, played. A gold dot was done on the site, a faint one in the sheet by hand, and a red ✕ is where it was declined, withdrawn or cancelled. Each line ends with where it is now, for example “Waiting on Michal B to pick a time” or “Declined by Michal B: away or travelling”. Tap a line to see who did each step and when.' },
   { date: '2026-12-09', title: 'A player can decline a challenge, and either player can call one off with a reason',
