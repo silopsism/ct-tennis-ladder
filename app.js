@@ -313,7 +313,7 @@
       const marks = [
         p.frozen ? `<span class="ic frozen" title="${esc(uaText(p.frozen))}">${UNAVAIL}</span>` : '',
         // Gold: a confirmed match. Grey in a dashed ring: a challenge waiting for the Director to confirm it.
-        pend ? `<span class="ic match${arranging(pend) ? ' pending' : ''}" title="${arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : 'Match lined up'} v ${esc(P(opp).name)}">⚔</span>` : '',
+        pend ? `<span class="ic match${arranging(pend) || isMoving(pend) ? ' pending' : ''}" title="${arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : isMoving(pend) ? 'Being moved' : 'Match lined up'} v ${esc(P(opp).name)}">⚔</span>` : '',
         p.placementDue ? '<span class="ic new" title="New: placement match due">New</span>' : '',
         can?.ok ? challengeBall(k, can.why) : '',
       ].join('');
@@ -330,7 +330,7 @@
       const tags = [
         p.frozen ? `<span class="chip frozen">${UNAVAIL} ${esc(uaText(p.frozen))}</span>` : '',
         // The date only once the Director has confirmed it.
-        pend ? `<span class="chip match${arranging(pend) ? ' pending' : ''}" title="${arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : 'Match lined up'}">⚔ v ${esc(P(opp).name)}${arranging(pend) ? ' · being arranged' : pend.matchDate ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
+        pend ? `<span class="chip match${arranging(pend) || isMoving(pend) ? ' pending' : ''}" title="${arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : isMoving(pend) ? 'Being moved' : 'Match lined up'}">⚔ v ${esc(P(opp).name)}${arranging(pend) ? ' · being arranged' : isMoving(pend) ? ' · being moved' : pend.matchDate ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
         p.placementDue ? '<span class="chip new">New: placement match due</span>' : '',
       ].join('');
       return `<tr class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}" data-href="#/p/${k}">
@@ -490,7 +490,7 @@
   };
   // 'live' while it's being played, 'done' once its time is up (still no result), '' otherwise.
   const courtState = f => {
-    if (!f || f.status !== 'confirmed' || !f.matchDate) return '';
+    if (!f || f.status !== 'confirmed' || !f.matchDate || (D.moving || []).includes(f.id)) return ''; // being moved: not on at its old time
     const t = niceTime(f.time), now = saNow();
     if (f.matchDate !== now.day || !/^\d\d:\d\d$/.test(t)) return '';
     const start = +t.slice(0, 2) * 60 + +t.slice(3);
@@ -643,6 +643,11 @@
     const when = f.status === 'rain' ? `Replay by <b>${fmtDate(f.deadline)}</b>`
       : f.matchDate ? `${arranging(f) ? 'Proposed: ' : ''}<b>${fmtDate(f.matchDate)}</b>${f.time ? `, ${esc(niceTime(f.time))}` : ''}${f.venue ? ` · ${esc(f.venue)}` : ''}`
       : `${f.status === 'requested' ? 'Waiting on other player' : 'Date to be arranged'}${f.venue ? ` · ${esc(f.venue)}` : ''}`;
+    // Being moved: the old time struck out, and no countdown to it (as on the Fixtures page).
+    if (isMoving(f)) {
+      const old = `${fmtDate(f.matchDate)}${f.time ? `, ${esc(niceTime(f.time))}` : ''}`;
+      return `${grouped ? '' : `<span class="st st-finalising">Being moved</span>`}<span><span class="rs-was">${old}</span> · new time to be agreed${f.venue ? ` · ${esc(f.venue)}` : ''}</span>`;
+    }
     const s = f.status === 'confirmed' ? soonText(f) : null; // no countdown to a date that isn't fixed
     const soon = s ? `<span class="due ${s[0]}">${s[0] === 'live' ? '<span class="live-dot"></span>' : ''}${s[1]}</span>` : '';
     const third = f.format ? `<span class="fx-format">3rd set: ${thirdSet(f)}</span>` : '';
