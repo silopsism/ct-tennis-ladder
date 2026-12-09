@@ -115,13 +115,28 @@
   };
 
   // quiet: no visible heading (the menu already says where you are); screen readers still hear the title.
-  function panel({ kicker = '', title, tools = '', body, cls = '', quiet = false }) {
+  // big: the title is drawn in big faint capitals across the whole board, fading behind its first rows (the
+  // real heading stays, for screen readers). fitBig() sizes the letters to the board's width.
+  function panel({ kicker = '', title, tools = '', body, cls = '', quiet = false, big = false }) {
     if (quiet) return `<section class="panel ${cls}"><h2 class="sr-only">${title}</h2><div class="panel-body">${body}</div></section>`;
-    return `<section class="panel ${cls}">
-      <div class="panel-head"><div class="title">${kicker ? `<p class="kicker">${kicker}</p>` : ''}<h2>${title}</h2></div>${tools}</div>
+    return `<section class="panel ${cls}${big ? ' has-big' : ''}">${big ? `<div class="big-title" aria-hidden="true"><span>${title}</span></div>` : ''}
+      <div class="panel-head"><div class="title">${kicker ? `<p class="kicker">${kicker}</p>` : ''}<h2${big ? ' class="sr-only"' : ''}>${title}</h2></div>${tools}</div>
       <div class="panel-body">${body}</div>
     </section>`;
   }
+  // The big title fills the board edge to edge: measured at 100px, then scaled to the board's width.
+  function fitBig() {
+    for (const b of document.querySelectorAll('.big-title')) {
+      const s = b.firstElementChild, sec = b.parentElement;
+      b.style.fontSize = '100px'; // on the box, so its letter-spacing (in em) scales too
+      const w = s.getBoundingClientRect().width;
+      b.style.fontSize = '';
+      if (w) sec.style.setProperty('--big', `${(100 * (sec.clientWidth - 6) / w).toFixed(1)}px`);
+    }
+  }
+  window.addEventListener('resize', fitBig);
+  document.fonts?.ready.then(fitBig);
+  document.fonts?.addEventListener?.('loadingdone', fitBig);
 
   // ---------- loading ----------
 
@@ -206,6 +221,7 @@
     const tabsWas = lastRoute?.split('/')[0] === r.page ? main.querySelector('.tabs')?.scrollLeft : 0;
     exampleNow = !!ex;
     try { (pages[r.page] || ladder)(r); } finally { D = real; exampleNow = false; }
+    fitBig();
     const tabs = main.querySelector('.tabs');
     if (tabs) { tabs.scrollLeft = tabsWas || 0; inView(tabs); }
     if (ex) main.insertAdjacentHTML('afterbegin', `<p class="example-note"><b>Example results, not real ones.</b> Until the first ladder match is lined up, these fixtures, results and stats are made up, to show how the site will work. They'll be cleared when the ladder starts. The <a href="#/">ladder</a> itself is the real one.</p>`);
@@ -262,6 +278,12 @@
   }
   document.addEventListener('change', e => {
     if (e.target.matches('[data-me]')) { me = e.target.value; store.set('ladder-me', me); render(false); }
+  });
+  document.addEventListener('click', e => {
+    if (!e.target.closest('[data-me-clear]')) return;
+    me = ''; store.set('ladder-me', '');
+    render(false);
+    main.querySelector('.me-box [data-me]')?.focus();
   });
 
   // ---------- ladder ----------
@@ -384,7 +406,7 @@
       if (mine.frozen && !mine.frozen.canIssue) return `You're marked unavailable (${esc(frozenText(mine.frozen))}).`;
       // Who you can challenge is shown by the tennis balls on the ladder itself, so nothing is said here.
       return targets.length ? '' : 'Nobody above you can be challenged right now. Tap a player to see why.';
-    })() : 'Pick yourself to see who you can challenge.';
+    })() : '';
     const lined = D.fixtures.filter(live).length;
     const mvBy = m => {
       const r = m.kind === 'climb' ? m.text.match(/#(\d+) → #(\d+)/) : /^(decay|drop)$/.test(m.kind) ? m.text.match(/(?:down|dropped) (\d+)/) : null;
@@ -399,19 +421,25 @@
     const ribbon = tm ? `<a class="tm-ribbon" href="#/fixtures"><span class="tm-ribbon-k">★ Title Match</span>
       <span>${esc(P(tm.challenger).name)} <small>#${P(tm.challenger).rank || '–'}</small> v ${esc(P(tm.defender).name)} <small>#1</small></span>
       <span class="tm-ribbon-when">${courtState(tm) === 'live' ? '<span class="live-dot"></span>On court now' : tm.matchDate ? fmtDate(tm.matchDate) : 'Date to be confirmed'} →</span></a>` : '';
+    // Who's looking, under the ladder (the top of the board is the same for everyone). Once his phone has opened
+    // his link it's his: no picker, just a note if there's something to say.
+    const myBitP = myBit ? `<p class="me-box-note">${myBit}</p>` : '';
+    const meBox = myPage() ? (myBit ? `<div class="me-box plain">${myBitP}</div>` : '')
+      : me && P(me) ? `<div class="me-box"><p class="me-who">Viewing as <b>${esc(P(me).name)}</b>${P(me).rank ? ` (#${P(me).rank})` : ''}</p>
+        <a class="btn small-btn" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a> <a class="me-why" href="#/guide/activate">Why?</a>
+        <button type="button" class="linkish me-change" data-me-clear>Not you? Change</button>${myBitP}</div>`
+      : `<div class="me-box">${mePicker('On the ladder? Pick your name to see who you can challenge')}${myBitP}</div>`;
     main.innerHTML = ribbon + panel({
       title: 'The Ladder',
       cls: 'board-ladder',
-      // Once his phone has opened his link, it's his: no Viewing as, and his page is the header's button.
-      tools: `<div class="me-row">${myPage() ? '' : `<div class="me-line">${mePicker()}</div>`}${myBit ? `<p class="me-note">${myBit}</p>` : ''}${myPage() ? ''
-        : me && P(me) ? `<p class="me-note me-btn"><a class="btn small-btn" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a> <a class="me-why" href="#/guide/activate">Why?</a></p>` : ''}</div>
-        <div class="seg" role="group" aria-label="Ladder view"><button type="button" data-view="detail" class="${view === 'detail' ? 'on' : ''}">Detailed</button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">Simple</button></div>`,
+      big: true,
+      tools: `<div class="seg" role="group" aria-label="Ladder view"><button type="button" data-view="detail" class="${view === 'detail' ? 'on' : ''}">Detailed</button><button type="button" data-view="list" class="${view === 'list' ? 'on' : ''}">Simple</button></div>`,
       body: notice + (!D.ladder.length ? '' : view === 'list'
         ? `<ol class="ladder-list">${items}</ol>`
         : `<table class="ladder">
         <thead><tr><th>#</th><th class="mvc"><span class="sr">Move</span></th><th>Player</th>${played ? '<th class="hide-sm">Form</th><th class="num">W–L</th>' : ''}<th class="cc"></th></tr></thead>
         <tbody>${rows}</tbody></table>`) +
-        (!D.ladder.length ? '' : ladderKey(view, me)),
+        (!D.ladder.length ? '' : meBox + ladderKey(view, me)),
     }) + `<div class="duo">
       ${panel({ title: 'Movements', body: moves ? `<ul class="moves">${moves}</ul>` : '<p class="empty">No movement yet.</p>' })}
       ${panel({ title: lined ? `${plural(lined, 'challenge')} lined up` : 'Challenges', body: upcoming(4) + '<p class="more"><a href="#/fixtures">All fixtures →</a> · <a href="#/results">Results →</a></p>' })}

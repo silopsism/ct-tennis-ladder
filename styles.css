@@ -259,13 +259,30 @@ h3.sub { font: 700 17px/1.2 var(--serif); color: var(--gold); margin: 26px 0 8px
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button.on { background: var(--gold); color: var(--accent-ink); }
 
-.me-row { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 100%; }
 .me-pick { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); max-width: 100%; }
-.me-note { margin: 0; font-size: 13px; color: var(--muted); text-align: right; }
-.me-note a { color: var(--gold); }
-.me-note a.btn { color: var(--accent-ink); } /* a button keeps its own ink, not the gold link colour (gold on gold) */
-.me-line { display: flex; align-items: center; gap: 8px; }
+
+/* Who's looking, under the ladder: a dotted box with the name picker, or Viewing as … and Activate your profile. */
+.me-box { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0 4px; padding: 12px 14px; border: 1px dashed color-mix(in srgb, var(--gold) 45%, transparent); border-radius: 10px; font-size: 14px; color: var(--muted); }
+.me-box.plain { border: 0; padding: 0; }
+.me-box p { margin: 0; }
+.me-box b { color: var(--ink); }
+.me-box .me-pick { display: flex; flex-wrap: wrap; gap: 8px 12px; font-size: 14px; }
+.me-box a { color: var(--gold); }
+.me-box a.btn { color: var(--accent-ink); } /* a button keeps its own ink, not the gold link colour (gold on gold) */
+.me-box .small-btn { display: inline-block; padding: 6px 12px; font-size: 13px; }
+.me-box .me-why { margin-left: 0; }
+.me-change { color: var(--gold); font-size: 13px; }
+.me-box-note { flex-basis: 100%; }
+
+/* A board's title in big faint capitals across its whole width, fading out behind its first rows. fitBig() in
+   app.js sets --big, the size that fills the width. */
+.has-big { position: relative; isolation: isolate; padding-top: calc(var(--big, 0px) * .42); }
+.has-big > :not(.big-title) { position: relative; z-index: 1; }
+.big-title { position: absolute; z-index: 0; left: 0; right: 0; top: calc(var(--big, 0px) * .06); text-align: center; pointer-events: none; user-select: none;
+  font: 800 var(--big, 0px)/.8 'Work Sans', sans-serif; text-transform: uppercase; letter-spacing: -.035em; white-space: nowrap; color: var(--chalk); opacity: .12;
+  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent); mask-image: linear-gradient(to bottom, #000 35%, transparent); }
+.big-title span { display: inline-block; }
 
 .duo { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
 .duo .panel { margin-bottom: 22px; }
@@ -710,27 +727,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 
 .foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-top: 6px; padding-bottom: 30px; font-size: 13px; color: var(--muted); }
 
-/* The ladder's header on a wider screen: picker, Activate your profile and the view switch on one line with the
-   title. A note (Pick yourself…, You're frozen…) goes on its own line underneath. */
-@media (min-width: 721px) {
-  .board-ladder .panel-head { align-items: center; }
-  .board-ladder .panel-head > .seg { align-self: center; margin-left: auto; } /* on the right even when it wraps */
-  .board-ladder .me-row { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 12px; }
-  .board-ladder .me-row > .me-note:not(.me-btn) { flex-basis: 100%; order: 3; }
-}
+/* The ladder's header: just the view switch, on the right, over the big title. */
+.board-ladder .panel-head { align-items: center; }
+.board-ladder .panel-head > .seg { align-self: center; margin-left: auto; }
 
 /* ---------- phones ---------- */
 @media (max-width: 720px) {
   .duo { grid-template-columns: 1fr; gap: 0; }
   .tiles { grid-template-columns: repeat(2, 1fr); }
-  .me-row { align-items: flex-start; }
-  .me-note { text-align: left; }
-  /* The ladder's header: Detailed / Simple on the right of the title (on its own line, still on the right, if the
-     phone is too narrow for both); Viewing as and Activate on lines below. */
-  .board-ladder .panel-head { align-items: center; gap: 12px; }
-  .board-ladder .panel-head > .seg { order: 1; margin-left: auto; align-self: center; }
-  .board-ladder .me-row { display: contents; }
-  .board-ladder .me-row > * { order: 2; flex-basis: 100%; }
+  .has-big { padding-top: calc(var(--big, 0px) * .30); }
+  .big-title { top: calc(var(--big, 0px) * .12); opacity: .14; -webkit-mask-image: linear-gradient(to bottom, #000 25%, transparent); mask-image: linear-gradient(to bottom, #000 25%, transparent); }
 }
 @media (max-width: 560px) {
   .panel { margin-left: -8px; margin-right: -8px; }
@@ -1053,7 +1059,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .me-page .paper-sheet .pf-field :is(input, select, textarea) { background: #fff; color-scheme: light; }
 .me-page .pf-error { color: var(--loss); }
 .me-page .paper-sheet .pf-error { color: #a1301b; }
-.play .small-btn, .me-note .small-btn { display: inline-block; padding: 6px 12px; font-size: 13px; }
+.play .small-btn { display: inline-block; padding: 6px 12px; font-size: 13px; }
 .play .btn[disabled] { opacity: .6; cursor: default; }
 
 /* Stats → Giant-killers: the biggest jump drawn on the ladder, totals, the table (a row opens that player's

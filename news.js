@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-09', title: 'A new look for the top of the Ladder page', link: ['#/', 'Open the ladder'],
+    text: 'The Ladder page now has “THE LADDER” in big faint letters across the top of the board, fading away behind the first rows. The top is the same for everyone: just the Detailed / Simple switch. The “Viewing as” picker and the Activate your profile button have moved to a small dotted box under the ladder (“On the ladder? Pick your name to see who you can challenge”), with “Not you? Change” to pick someone else. Players who have opened their own link don’t see it at all. If this look works, the other pages will get it next.' },
   { date: '2026-12-09', title: 'A weekly round-up for WhatsApp groups',
     text: 'The admin page has a new Round-up tab: a ready-made message for club and league WhatsApp groups. It leads with the feature match (so the message shows its picture), then the week’s results with the climbers first, the closest match, the matches coming up, new players and the join link. Pick the dates, edit anything, then tap Copy or Send in WhatsApp.' },
   { date: '2026-12-09', title: 'Shared links get their own picture',
