@@ -49,6 +49,7 @@ function statusOf(s, winner) {
   const t = tidy(s).toLowerCase().replace(/[^a-z]/g, '');
   if (winner || /played|done|complete/.test(t) || Ladder.isNoResult(s)) return 'played'; // No result: over too
   if (/cancel|void|drop/.test(t)) return 'cancelled';
+  if (/declin/.test(t)) return 'declined';
   if (/forfeit|walk/.test(t)) return 'forfeit';
   if (/rain/.test(t)) return 'rain';
   if (/approv/.test(t)) return 'approval'; // "Awaiting approval": a time agreed on the site, for the Director to approve
@@ -194,6 +195,10 @@ function makeStore(file) {
     },
     unreport(id) { if (db.items[id]) { delete db.items[id].report; delete db.items[id].dispute; save(); } },
     dispute(id, by, why) { Object.assign(item(id), { dispute: { by, why, at: now() } }); save(); },
+    // Called off on the site before it was booked: declined by the player challenged, or withdrawn by the challenger.
+    // Kept (settle leaves it) so the other player's page can say so for a few days. how: 'declined' or 'withdrew';
+    // why: a key of END_WHY ('' for rather not say); note: his own words; stage: a key of stageOf.
+    end(id, by, how, why, note, stage) { item(id).ended = { by, how, why, note, stage, at: now() }; save(); },
     settle(id) { if (db.items[id]) { delete db.items[id].report; delete db.items[id].dispute; delete db.items[id].offers; delete db.items[id].move; save(); } },
     // Moving a booked match: the time it has stands until a new one is agreed (and, once it's Confirmed, approved).
     // move: { by (who asked), why, at, offer: { by, slots, at } (the times on the table, from either player),
@@ -204,7 +209,7 @@ function makeStore(file) {
     unmove(id) { if (db.items[id] && db.items[id].move) { delete db.items[id].move; save(); } },
     rename(from, to) {
       for (const it of Object.values(db.items)) {
-        for (const k of ['offers', 'report', 'dispute', 'move']) if (it[k] && it[k].by === from) it[k].by = to;
+        for (const k of ['offers', 'report', 'dispute', 'move', 'ended']) if (it[k] && it[k].by === from) it[k].by = to;
         if (it.move) for (const k of ['offer', 'agreed']) if (it.move[k] && it.move[k].by === from) it.move[k].by = to;
         if (it.report && it.report.winner === from) it.report.winner = to;
         for (const l of it.log) if (l.by === from) l.by = to;
@@ -217,6 +222,12 @@ function makeStore(file) {
 // For the Director's checks: results waiting to be confirmed for more than two days, and disputed ones.
 // Why a player is moving a match, as he picked it: in words for the other player and the Director.
 const MOVE_WHY = { clash: 'a clash', injury: 'injured or ill', weather: 'the weather', other: 'something came up' };
+// Why a player calls off a challenge before it's booked (declines it, or withdraws it), as he picked it. Not
+// saying is fine too.
+const END_WHY = { injury: 'injured or ill', away: 'away or travelling', busy: 'no time in the match window', break: 'taking a break from the ladder', other: 'something else' };
+// Where a challenge was when a player called it off: no times offered yet, the other player's times waiting for him,
+// his own times waiting for the other player, or a time agreed and waiting for the Director's approval.
+const stageOf = (f, it, by) => (f.status === 'approval' ? 'agreed' : it && it.offers ? (it.offers.by === by ? 'own' : 'theirs') : 'none');
 
 function checks(store, list, nm, today) {
   const out = [];
@@ -267,4 +278,4 @@ function shown(list, md, id) {
   return out;
 }
 
-module.exports = { MOVE_WHY, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };
+module.exports = { MOVE_WHY, END_WHY, stageOf, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };

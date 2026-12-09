@@ -63,7 +63,8 @@ const FREEZES = {
 
 // A challenge's stages (the Fixtures tab's Status): Requested (a player has challenged; the other hasn't replied),
 // Finalising (both agreed, sorting out the details), Confirmed, Rain (rained out, to be replayed), then Played,
-// Cancelled or Forfeit. The first two are still being arranged: they don't stop anyone being challenged.
+// Cancelled, Declined (the player challenged turned it down, with no penalty) or Forfeit. The first two are still
+// being arranged: they don't stop anyone being challenged.
 // An old "Open" reads as Requested.
 const OPEN_STATUSES = new Set(['requested', 'finalising', 'confirmed', 'rain']);
 const ARRANGING = new Set(['requested', 'finalising']);
@@ -395,13 +396,14 @@ function build(tabs, today, opts = {}) {
     if (!issued) { warn('', 'Challenge has no OpenedDate.', where, { who: `${clean(r.challenger)} v ${clean(r.defender)}`, fix: 'Add the day it was made.' }); continue; }
     if (c.status === 'played' || c.status === 'done' || c.status === 'complete') c.status = 'played';
     if (/cancel|void|drop/.test(c.status)) c.status = 'cancelled';
+    if (/declin/.test(c.status)) c.status = 'declined';
     if (/forfeit|walk/.test(c.status)) c.status = 'forfeit';
     if (/confirm|accept|booked|agreed/.test(c.status)) c.status = 'confirmed';
     if (/rain/.test(c.status)) c.status = 'rain';
     if (isNoResult(c.status)) { c.status = 'played'; c.noResult = true; } // over, with no result: see splitFixtures
     if (/final/.test(c.status)) c.status = 'finalising'; // Finalising or Finalizing
     if (/approv/.test(c.status)) { c.status = 'finalising'; c.agreed = true; } // Awaiting approval: a time agreed on the site, not approved yet (it holds its week)
-    if (!['requested', 'finalising', 'confirmed', 'rain', 'played', 'cancelled', 'forfeit'].includes(c.status)) c.status = 'requested'; // Requested, Open, anything else
+    if (!['requested', 'finalising', 'confirmed', 'rain', 'played', 'cancelled', 'declined', 'forfeit'].includes(c.status)) c.status = 'requested'; // Requested, Open, anything else
     // Rained out: the replay window runs from the day it was rained out, which is its Match Date (an old
     // Challenges tab could give a separate Rain Date).
     const rainedOn = c.rainDate || c.matchDate;
@@ -440,7 +442,7 @@ function build(tabs, today, opts = {}) {
   const used = new Set(matches.map(m => m.challenge).filter(Boolean));
   for (const m of matches.slice().sort((a, b) => a.date.localeCompare(b.date))) {
     if (m.challenge || !['challenge', 'placement', 'forfeit'].includes(m.type)) continue;
-    const c = challenges.find(c => !used.has(c) && c.status !== 'cancelled' && c.issued <= m.date && daysBetween(c.issued, m.date) <= 45 &&
+    const c = challenges.find(c => !used.has(c) && !['cancelled', 'declined'].includes(c.status) && c.issued <= m.date && daysBetween(c.issued, m.date) <= 45 &&
       [c.challenger, c.defender].sort().join('|') === [m.w, m.l].sort().join('|'));
     if (c) { m.challenge = c; used.add(c); }
   }
@@ -660,7 +662,7 @@ function build(tabs, today, opts = {}) {
         warn(d, off ? `${full(off)} is off the ladder.` : 'One of them isn’t on the ladder yet.', where, { who: `${full(c.challenger)} v ${full(c.defender)}`, fix: `Cancel the challenge, ${ALLOW}` });
         continue;
       }
-      if (c.status === 'cancelled') continue;
+      if (c.status === 'cancelled' || c.status === 'declined') continue;
       const isPlacement = !placementUsed.has(c.challenger) && needsPlacement(c.challenger);
       const cx = { who: full(c.challenger), fix: `Cancel the challenge, ${ALLOW}` };
       if (dr >= cr) warn(d, `Challenged ${full(c.defender)} (#${dr}), who isn’t above him (#${cr}).`, where, cx);
@@ -1015,6 +1017,7 @@ const PICK = { climb: 3, reply: 3, rusty: 1.5, free: 1.5, form: 0.5, fresh: 0.5,
 //   days (a little): the days from the challenge to its match day.
 // A part that isn't known (no Confirmed On yet, not played yet) is left out; his score out of 10 pools the rest by
 // weight, so a challenge known only by its match day hardly counts, and that alone isn't enough to rate him.
+// A challenge he declined (Declined) doesn't count either way: declining is allowed, with no penalty.
 // Every rated player also starts with one typical challenge's worth (prior: 7 out of 10, the weight of a confirm), so
 // one bad challenge doesn't define him (nor one good one), and it matters less the more he's played.
 // Words: Reliable (8+), Steady (6 to 8), then Slow to confirm or Hit and miss (whichever part pulls him down);
@@ -1031,6 +1034,7 @@ function replyRating(state, k) {
   for (const f of state.fixtures || []) {
     if ((f.challenger !== k && f.defender !== k) || !f.issued || f.issued < from || f.issued > today) continue;
     involved++;
+    if (f.status === 'declined') continue;
     const role = f.challenger === k ? 'challenger' : 'defender';
     const e = { id: f.id, other: role === 'challenger' ? f.defender : f.challenger, role, issued: f.issued, status: f.status, matchDate: f.matchDate || '', confirmedOn: f.confirmedOn || '' };
     const dated = !!(f.matchDate || f.confirmedOn || ['confirmed', 'played', 'forfeit', 'rain'].includes(f.status));

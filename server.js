@@ -1115,6 +1115,12 @@ function playState(d, p) {
     // Of those, who hasn't opened his link yet: a challenge still reaches his page, but he may not look.
     unopened: online ? [...d.model.players.values()].filter(x => x.id !== p.id && profiles.hasLink(x.id) && !profiles.hasOpened(x.id)).map(x => x.key) : undefined,
     canWrite: canAddPlayers,
+    // Challenges the other player called off in the last week (declined, or withdrew), to say so on his page.
+    ended: list.filter(f => [f.challenger, f.defender].includes(p.id) && ['cancelled', 'declined'].includes(f.status)).map(f => {
+      const e = (bookings.get(f.id) || {}).ended;
+      if (!e || e.by === p.id || !d.model.players.get(e.by) || Ladder.daysBetween(localOf(e.at).slice(0, 10), d.day) > 7) return null;
+      return { id: f.id, opp: k(e.by), how: e.how, why: Bookings.END_WHY[e.why] || '', note: e.note || '', stage: e.stage, at: localOf(e.at).slice(0, 10), you: f.challenger === p.id ? 'challenger' : 'defender' };
+    }).filter(Boolean),
   };
 }
 
@@ -1337,17 +1343,32 @@ async function playAction(req, res, code, action) {
       `It stays ${was}.`, nm(other));
   }
 
-  if (action === 'withdraw') {
-    if (f.challenger !== p.id) return fail('Only the player who made the challenge can withdraw it.');
-    if (!['requested', 'finalising', 'approval'].includes(f.status)) return fail(`A booked match can't be withdrawn here: ask the Ladder Director.`);
-    await writeCells(cellsFor(f, { status: 'Cancelled' }));
+  // Calling off a challenge before it's booked: the challenger withdraws it (Cancelled), or the player challenged
+  // declines it (Declined: allowed, with no penalty). Either can, at any step up to the Director's approval. The
+  // sheet's Notes say who, at what step and why, and the other player's page says so for a few days.
+  if (action === 'withdraw' || action === 'decline') {
+    const declining = action === 'decline';
+    if (declining ? f.defender !== p.id : f.challenger !== p.id) return fail(declining ? 'Only the player who was challenged can decline it.' : 'Only the player who made the challenge can withdraw it.');
+    if (f.outside || !['requested', 'finalising', 'approval'].includes(f.status)) return fail(`A booked match can't be ${declining ? 'declined' : 'withdrawn'} here: ask the Ladder Director.`);
+    const whyKey = Bookings.END_WHY[body.why] ? String(body.why) : '';
+    const extra = tidy(body.note).slice(0, 80);
+    const why = [whyKey === 'other' && extra ? '' : Bookings.END_WHY[whyKey], extra].filter(Boolean).join(': ');
+    const stage = Bookings.stageOf(f, it, p.id);
+    const agreedAt = `${dayText(f.matchDate)}${f.time ? ` at ${f.time}` : ''}`;
+    const words = { none: 'before any times were offered', theirs: `with ${Bookings.fullName(otherP)}'s times offered`, own: 'after offering times', agreed: `after ${agreedAt} was agreed, before approval` }[stage];
+    const note = `${f.notes ? `${f.notes}. ` : ''}${declining ? 'Declined' : 'Withdrawn'} by ${Bookings.fullName(p)} on the site, ${words}${why ? ` (${why})` : ''}`;
+    await writeCells(cellsFor(f, { status: declining ? 'Declined' : 'Cancelled', notes: note }));
     bookings.settle(f.id);
-    bookings.log(f.id, p.id, 'withdrew');
+    bookings.end(f.id, p.id, declining ? 'declined' : 'withdrew', whyKey, extra, stage);
+    bookings.log(f.id, p.id, `${declining ? 'declined' : 'withdrew'}, ${words}${why ? ` (${why})` : ''}`);
     // Once a time was agreed, the Director may already have booked the court: he hears too.
     const toDirector = f.status === 'approval'
-      ? { whatsapp: directorWA(s, `Hi ${director}, I've withdrawn my ladder challenge: ${nm(f.challenger)} v ${nm(f.defender)}${f.matchDate ? `, agreed for ${dayText(f.matchDate)}${f.time ? ` at ${f.time}` : ''}${f.venue ? `, ${f.venue}` : ''}` : ''}. Please cancel the court if you've booked it.`), to: director }
+      ? { whatsapp: directorWA(s, `Hi ${director}, I've ${declining ? 'declined' : 'withdrawn'} a ladder challenge: ${nm(f.challenger)} v ${nm(f.defender)}, agreed for ${agreedAt}${f.venue ? `, ${f.venue}` : ''}. Please cancel the court if you've booked it.`), to: director }
       : undefined;
-    return done(waTo(otherP, `Hi ${firstOf(other)}, I've withdrawn my ladder challenge. Sorry!`), 'Challenge withdrawn.', nm(other), toDirector);
+    const said = why ? ` (${why})` : '';
+    return declining
+      ? done(waTo(otherP, `Hi ${firstOf(other)}, sorry, I have to decline your ladder challenge${said}.`), `Challenge declined. No penalty: nobody moves, and ${nm(other)} can challenge again.`, nm(other), toDirector)
+      : done(waTo(otherP, `Hi ${firstOf(other)}, I've withdrawn my ladder challenge${said}. Sorry!`), 'Challenge withdrawn.', nm(other), toDirector);
   }
 
   if (action === 'report') {

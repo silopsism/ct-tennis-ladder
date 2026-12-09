@@ -336,3 +336,28 @@ test('moving a booked match: asked, other times offered, picked, kept or settled
   assert.strictEqual(s.get('9').move, undefined);
   assert.strictEqual(B.MOVE_WHY.clash, 'a clash');
 });
+
+test('calling off a challenge: Declined is its own status; the step and reason are kept, and survive settling', () => {
+  const t = tabs([['1', '2026-11-08', 'First2 Last2', 'First1 Last1', 'Declined'], ['2', '2026-11-08', 'First3 Last3', 'First2 Last2', 'Cancelled']]), v = L.build(t, TODAY);
+  assert.deepStrictEqual(v.challenges.map(c => c.status), ['declined', 'cancelled']);
+  assert.deepStrictEqual(B.fixtures(t, v).map(f => f.status), ['declined', 'cancelled']);
+  // the step it was at, for the player calling it off
+  const f = { status: 'finalising' };
+  assert.deepStrictEqual([B.stageOf(f, {}, 'a'), B.stageOf(f, { offers: { by: 'b' } }, 'a'), B.stageOf(f, { offers: { by: 'a' } }, 'a'), B.stageOf({ status: 'approval' }, {}, 'a')], ['none', 'theirs', 'own', 'agreed']);
+  const s = B.makeStore('');
+  s.offer('7', 'a', [{ date: '2026-11-12', time: '17:00', venue: 'X' }], 'Full 3rd set');
+  s.settle('7');
+  s.end('7', 'b', 'declined', 'away', 'back on the 20th', 'theirs');
+  s.rename('b', 'bb');
+  assert.deepStrictEqual({ ...s.get('7').ended, at: undefined }, { by: 'bb', how: 'declined', why: 'away', note: 'back on the 20th', stage: 'theirs', at: undefined });
+  assert.strictEqual(s.get('7').offers, undefined);
+  assert.strictEqual(B.END_WHY.away, 'away or travelling');
+});
+
+test('reliability: a challenge he declined does not count either way', () => {
+  const fx = (id, issued, challenger, defender, status, matchDate = '', confirmedOn = '') => ({ id, issued, challenger, defender, status, matchDate, confirmedOn });
+  const state = { today: '2026-12-08', fixtures: [fx('1', '2026-11-20', 'a', 'b', 'declined'), fx('2', '2026-11-20', 'c', 'b', 'cancelled')] };
+  const r = L.replyRating(state, 'b');
+  assert.strictEqual(r.never, 1, 'only the cancelled one counts against him');
+  assert.strictEqual(L.replyRating({ ...state, fixtures: state.fixtures.slice(0, 1) }, 'b').word, 'Not rated yet');
+});
