@@ -1782,6 +1782,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       out.innerHTML = `
         ${lockOnly(sheetLine)}
         ${body.approvals ? `<p class="jr-alert"><a href="#/admin/approvals">${body.approvals} ${body.approvals === 1 ? 'match or result' : 'matches and results'} to approve</a></p>` : ''}
+        ${body.toCheck ? `<p class="small"><a href="#/admin/approvals">${body.toCheck} booked or played without you, to check when you like</a></p>` : ''}
         ${body.joins ? `<p class="jr-alert"><a href="#/admin/joins">${body.joins} new join ${body.joins === 1 ? 'request' : 'requests'}</a></p>` : ''}
         <p class="ck-sum">${bits.join(' · ')}</p>
         <section class="desk-section">
@@ -1843,9 +1844,9 @@ To: `)}">Ask for a freeze</a></p></div>`;
   async function approvalAdmin(box, k, approvalCount) {
     const api = (path, body) => fetch(path, body ? { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { 'x-admin-key': k } })
       .then(async x => { const b = await x.json().catch(() => ({})); if (!x.ok) throw new Error(b.error || x.status); return b; });
-    let list = [], canWrite = false;
+    let list = [], checks = [], canWrite = false;
     const done = []; // answered on this visit, with their messages
-    try { ({ approvals: list, canWrite } = await api('/api/admin/approvals')); }
+    try { ({ approvals: list, checks = [], canWrite } = await api('/api/admin/approvals')); }
     catch (e) { box.innerHTML = `<p class="pf-error">The approvals couldn't be loaded (${esc(e.message)}). Try again in a minute.</p>`; return; }
     const card = (a, i) => {
       const what = a.stage === 'move'
@@ -1853,7 +1854,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
            <p class="jr-phone">Asked by ${esc(a.by)}${a.why ? ` (${esc(a.why)})` : ''}, ${(() => { const n = days(a.asked, a.matchDate); return n <= 0 ? '<b>on the day</b>' : n === 1 ? '<b>the day before</b>' : `${n} days before`; })()}.${/claremont/i.test(`${a.venue} ${a.to.venue}`) ? ' At Claremont: move the court booking, then approve.' : ''}</p>`
         : a.stage === 'booking'
         ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}${a.format ? ` <span class="muted">· 3rd set: ${esc(a.format)}</span>` : ''}</p>
-           ${/claremont/i.test(a.venue || '') ? '<p class="jr-phone">At Claremont: book the court, then approve.</p>' : ''}`
+           ${a.held ? `<p class="jr-phone">Needs you: ${esc(a.held)}.</p>` : /claremont/i.test(a.venue || '') ? '<p class="jr-phone">At Claremont: book the court, then approve.</p>' : ''}`
         : `<p class="jr-tennis"><b>${a.winner ? `${esc(a.winner)} won ${esc(a.score)}` : `No result at ${esc(a.score)}`}</b>${a.winner ? '' : ` <span class="muted">(${esc(a.challenger)}'s games first; nobody moves)</span>`} <span class="muted">· played ${shortDate(a.played)}</span>${a.balls ? ` <span class="muted">· balls: ${esc(a.balls)}</span>` : ''}</p>
            <ul class="jr-cfs">${a.players.map(p => `<li class="jr-cf${p.confirmed ? ' yes' : ''}"><span class="jr-box" aria-hidden="true">${p.confirmed ? '✓' : ''}</span>${p.wl ? `<b class="jr-wl">${p.wl}</b>` : ''}<span class="jr-who">${esc(p.name)}</span>
              <span class="muted">${p.entered ? `entered it ${enteredWhen(a.enteredAt)}` : p.confirmed ? 'confirmed it' : a.dispute ? `says it's wrong${a.dispute.why ? `: “${esc(a.dispute.why)}”` : ''}` : p.onSite ? "hasn't confirmed yet" : "isn't on the site"}</span><span class="sr-only">${p.confirmed ? ' (confirmed)' : ' (not confirmed)'}</span></li>`).join('')}</ul>
@@ -1867,6 +1868,24 @@ To: `)}">Ask for a freeze</a></p></div>`;
             <button type="button" class="btn ghost btn-small" data-ok="0" data-i="${i}">${a.stage === 'move' ? `Not approved: keep ${esc(fmtDate(a.matchDate).replace(',', ''))}` : 'Not approved'}</button></div>` : ''}
         </li>`;
     };
+    // What went through on the site without him: OK, or Not OK (undone, with a message for each player).
+    const chk = (c, i) => {
+      const what = c.stage === 'booking'
+        ? `<p class="jr-tennis"><b>${fmtDate(c.matchDate)}</b>${c.time ? ` at ${esc(niceTime(c.time))}` : ''}${c.venue ? `, ${esc(c.venue)}` : ''}${c.format ? ` <span class="muted">· 3rd set: ${esc(c.format)}</span>` : ''}</p>
+           <p class="jr-phone">${c.how === 'whatsapp' ? `Agreed on WhatsApp and put in by ${esc(c.by)}` : `Picked on the site by ${esc(c.by)}`}, ${enteredWhen(c.at)}.</p>`
+        : c.stage === 'move'
+        ? `<p class="jr-tennis"><span class="rs-was">${fmtDate(c.from.date)}${c.from.time ? ` at ${esc(niceTime(c.from.time))}` : ''}</span> → <b>${fmtDate(c.to.date)}</b> at ${esc(niceTime(c.to.time))}, ${esc(c.to.venue)}</p>
+           <p class="jr-phone">Asked by ${esc(c.askedBy)}${c.why ? ` (${esc(c.why)})` : ''}; the new time picked by ${esc(c.by)}, ${enteredWhen(c.at)}.</p>`
+        : `<p class="jr-tennis"><b>${c.winner ? `${esc(c.winner)} won ${esc(c.score)}` : `No result at ${esc(c.score)}`}</b> <span class="muted">· played ${shortDate(c.played)}</span></p>
+           <p class="jr-phone">Entered by ${esc(c.by)}${c.solo ? `; ${esc(c.other)} isn't on the site, so check it with him` : c.confirmedBy ? `, confirmed by ${esc(c.confirmedBy)}` : ''}. In the ladder since ${enteredWhen(c.at)}.</p>`;
+      const undo = c.stage === 'booking' ? 'Not OK: take it back' : c.stage === 'move' ? `Not OK: back to ${esc(fmtDate(c.from.date).replace(',', ''))}` : 'Not OK: take it out';
+      return `<li class="jr">
+          <div class="jr-top"><b>${esc(c.challenger)} v ${esc(c.defender)}</b> <span class="chip">${c.stage === 'booking' ? 'Booked' : c.stage === 'move' ? 'Moved' : 'Result'}</span>${c.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${c.row}</span></div>
+          ${what}
+          <div class="btns"><button type="button" class="btn btn-small" data-so="1" data-i="${i}">OK</button>${c.undo && canWrite ? ` <button type="button" class="btn ghost btn-small" data-so="0" data-i="${i}">${undo}</button>` : ''}</div>
+          ${c.undo ? '' : '<p class="small muted">It has moved on since (played, or changed in the sheet), so here it can only be marked OK.</p>'}
+        </li>`;
+    };
     const enteredWhen = iso => iso ? new Date(iso).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     const section = (title, items, empty) => `<section class="desk-section">
           <h3 class="desk-count">${title}${items.length ? ` · ${items.length} waiting` : ''}</h3>
@@ -1877,12 +1896,31 @@ To: `)}">Ask for a freeze</a></p></div>`;
       const results = list.filter(a => a.stage === 'result'), times = list.filter(a => a.stage !== 'result');
       box.innerHTML = `
         ${done.map(x => `<div class="pl-flash" role="status"><p>${esc(x.said)}</p><p class="btns">${x.messages.map(m => `<a class="btn small-btn" target="_blank" rel="noopener" href="${esc(m.whatsapp)}">Tell ${esc(m.to)} on WhatsApp</a>`).join(' ')}</p></div>`).join('')}
-        ${section('Results', results, 'When a player enters a result on his page, it shows up here straight away, with a tick for each player who has confirmed it.')}
-        ${section('Match times', times, 'When two players agree a match time on their pages, it shows up here.')}
+        ${section('Results', results, 'A result one player has entered shows here until the other confirms it (then it goes in by itself), with a tick for each player who has. Disputed ones stay here for you.')}
+        ${section('Match times', times, 'Times and moves only wait for you when you’re needed: a visitor without a pass for the day, or two visitors at Claremont (you book the court).')}
+        <section class="desk-section">
+          <div class="ck-head"><h3 class="desk-count">To check${checks.length ? ` · ${checks.length}` : ''}</h3>${checks.length > 1 ? '<button type="button" class="btn ghost btn-small" data-so-all>All OK</button>' : ''}</div>
+          ${checks.length ? `<p class="small muted">Booked, moved or played on the site without you. Nothing waits on these: check them when you like. OK takes one off the list; Not OK undoes it, with a message for each player.</p>
+            <ul class="jr-list">${checks.map(chk).join('')}</ul>` : '<p class="empty">Nothing to check. Times booked, matches moved and results put in on the site without you show up here.</p>'}
+        </section>
         <p class="small muted">${canWrite ? 'Finalising a result writes it into its Fixtures row (Winner, Score, Status Played) and the ladder moves. Approving a match time sets it to Confirmed; approving a move changes its day, time and venue.' : "The site can't write to the sheet just now, so change the Fixtures tab by hand."}</p>`;
     };
     draw();
     box.addEventListener('click', async e => {
+      const so = e.target.closest('[data-so], [data-so-all]');
+      if (so) {
+        const all = so.dataset.soAll !== undefined, c = all ? null : checks[+so.dataset.i], ok = all || so.dataset.so === '1';
+        let why = '';
+        if (!ok) { why = prompt(`Why? This goes in the message to ${c.challenger} and ${c.defender} (you can leave it blank).`); if (why === null) return; }
+        so.disabled = true;
+        try {
+          const r = await api('/api/admin/signoff', all ? { all: true } : { id: c.id, stage: c.stage, ok, why });
+          if (r.said) done.unshift(r);
+          checks = all ? [] : checks.filter(x => x !== c);
+          draw();
+        } catch (err) { so.disabled = false; so.insertAdjacentHTML('afterend', ` <span class="pf-error-inline">${esc(err.message)}</span>`); }
+        return;
+      }
       const b = e.target.closest('[data-ok]');
       if (!b) return;
       const a = list[+b.dataset.i], ok = b.dataset.ok === '1';
@@ -2727,6 +2765,21 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const spans = weeks.map(w => w.from === w.to ? fmtDate(w.from) : `${fmtDate(w.from)} to ${fmtDate(w.to)}`).join(', or ');
     return `<p class="small">${weeks.length ? `<b>Pick times from ${esc(spans)}</b>, a week you're both free` : '<b>There’s no free week left to play it in</b>'} (one challenge made and one received a week).</p>`;
   };
+  // A time agreed on WhatsApp with a player who isn't on the site: put in here, it's booked (the Ladder Director
+  // checks it later). It can be a day just gone, for a match already played: its result goes in next.
+  const putForm = (c, play) => {
+    const uid = esc(c.id), min = [c.opened || '', Ladder.addDays(play.today, -14)].sort().pop();
+    return `<form class="pl-form" data-pl-form="put-time" data-id="${uid}">
+      <p class="small muted">The day, time and venue you agreed${c.deadline ? `, up to ${fmtDate(c.deadline)}` : ''}. Already played? Put in the day you played, then enter the result.</p>
+      <div class="pl-slot">
+        <label class="pf-field"><span>Day</span><input type="date" name="date" min="${min}"${c.deadline ? ` max="${c.deadline}"` : ''}></label>
+        <label class="pf-field"><span>Time</span><input type="time" name="time" step="900"></label>
+        <label class="pf-field"><span>Venue</span><input name="venue" list="pl-venues-put-${uid}" maxlength="60" value="${esc(c.venue || D.settings.homeClub || '')}"></label>
+      </div><datalist id="pl-venues-put-${uid}">${play.venues.map(v => `<option value="${esc(v)}">`).join('')}</datalist>
+      <label class="pf-field pl-format"><span>3rd set</span><select name="format"><option value="">Pick…</option>${play.formats.map(f => `<option${f === c.format ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
+      <p class="btns"><button class="btn" type="submit">Book it</button></p>
+    </form>`;
+  };
   const offerForm = (c, play) => timesForm(play, {
     lead: c.kind ? '' : weeksNote(c.challenger, c.defender, { skip: c.id, end: c.deadline }, play.today, c.deadline),
     kind: 'offer', uid: c.id, attrs: `data-id="${esc(c.id)}"`, deadline: c.deadline, venue: c.venue, format: c.format,
@@ -2851,11 +2904,11 @@ To: `)}">Ask for a freeze</a></p></div>`;
       return c.resultOpen ? 'result' : 'booked';
     }
     if (c.status === 'approval') return 'booked';
-    if (!c.oppLinked && !c.kind) return 'waiting'; // the Director arranges it with him
+    if (!c.oppLinked && !c.kind) return 'arrange'; // agree it with him on WhatsApp, then put it in
     if (c.offers) return c.offers.byYou ? 'waiting' : 'pick';
     return c.you === 'defender' ? 'offer' : 'waiting';
   }
-  const MOVE_GROUP = { pick: 'you', offer: 'you', result: 'you', confirm: 'you', booked: 'booked', waiting: 'waiting' };
+  const MOVE_GROUP = { pick: 'you', offer: 'you', arrange: 'you', result: 'you', confirm: 'you', booked: 'booked', waiting: 'waiting' };
   // The number on the Challenges tab: what's waiting on him.
   const moveCount = play => {
     const n = play.mine.filter(c => MOVE_GROUP[moveOf(c)] === 'you').length, el = $('.me-tabs .n');
@@ -2878,7 +2931,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
       + (c.placement ? ' · placement match' : '') + (c.status === 'rain' ? ' · rained out' : '');
     const n = c.offers ? c.offers.slots.length : 0, by = c.deadline ? ` · by ${shortDate(c.deadline)}` : '';
     const col = {
-      pick: ['ball', 'Pick'], offer: ['ball', 'Offer'], result: ['score', 'Result'], confirm: ['tick', 'Confirm'], waiting: ['clock', 'Waiting'],
+      pick: ['ball', 'Pick'], offer: ['ball', 'Offer'], arrange: ['ball', 'Arrange'], result: ['score', 'Result'], confirm: ['tick', 'Confirm'], waiting: ['clock', 'Waiting'],
     }[m];
     const left = col ? `<span class="bn-time mv ${m === 'waiting' ? 'mv-them' : 'mv-you'}">${MV_ICON[col[0]]}${col[1]}</span>`
       : `<span class="bn-time on-day">${c.matchDate ? `<small>${esc(fmtDate(c.matchDate).replace(/,.*$/, ''))} ${+c.matchDate.slice(8, 10)}</small>` : ''}${c.time ? esc(niceTime(c.time)) : '–'}</span>`;
@@ -2886,6 +2939,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const info = {
       pick: c.move ? (c.move.byYou ? `${first} offered other times · pick one` : `${first} wants to move it · pick a new time`) : `${plural(n, 'time')} offered · pick one, or offer others`,
       offer: `Offer up to three times${by}`,
+      arrange: `Agree a time with ${first} on WhatsApp, then put it in${by}`,
       result: `Played ${fmtDate(c.matchDate)} · enter the score`,
       confirm: `${first} entered the result · check it`,
       waiting: !c.oppLinked && !c.kind ? `The Ladder Director is arranging it with ${on}`
@@ -2924,6 +2978,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const moveLink = movable && !c.move ? `<details class="pl-more"><summary>Need to move it? Reschedule this match</summary>${moveForm(c, play)}</details>` : '';
     if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && c.report)) {
       body += whenLine(c, opp, play) + moving;
+      if (c.court && !c.report) body += `<p class="small pl-court">${esc(c.court)}</p>`;
       const rp = c.report;
       if (rp && rp.agreed && rp.solo) {
         body += `<p>Result sent: <b>${rpText(rp, c)}</b> (${shortDate(rp.date)}).</p><p class="small muted">The Ladder Director checks it with ${on}, then approves it. ${rp.winner ? 'The ladder updates then.' : 'It goes into the stats then. Nobody moves.'}</p>`;
@@ -2945,17 +3000,17 @@ To: `)}">Ask for a freeze</a></p></div>`;
         // From an hour before the start (from the start of the day when the sheet has no time).
         const [day, at] = c.resultFrom.split('T');
         const from = day === c.matchDate ? (at === '00:00' ? 'on the day' : `from ${at} on the day`) : `from ${at === '00:00' ? '' : `${at} on `}${fmtDate(day)}`;
-        body += `<p class="small muted pl-next">Enter the result here ${from}. ${solo ? `The Ladder Director checks it with ${on}, then approves it.` : `${on} confirms it, then the Ladder Director approves it.`}</p>`;
+        body += `<p class="small muted pl-next">Enter the result here ${from}. ${solo ? `It goes in straight away, and the Ladder Director checks it with ${on} later.` : `${on} confirms it, and it goes in.`}</p>`;
       }
     } else if (c.status === 'approval') {
       body += `${whenLine(c, opp, play, false)}${moving}
-        <p class="small muted pl-next">You've both agreed this time. The Ladder Director approves it next${/claremont/i.test(c.venue || '') ? ' and books the court' : ''}, then it's confirmed.</p>`;
+        <p class="small muted pl-next">You've agreed this time. ${c.held ? `It needs the Ladder Director first: ${esc(c.held)}. He approves it, then it's confirmed.` : `The Ladder Director approves it next, then it's confirmed.`}</p>`;
       body += endForm(c);
     } else {
       const of = c.offers;
       if (c.deadline) body += `<p class="small muted">To be played by ${fmtDate(c.deadline)}.</p>`;
       if (solo) {
-        body += `<p>${on} isn't on the site yet, so the Ladder Director arranges this match with him.</p>`;
+        body += `<p>${on} isn't on the site yet, so agree a time with him on WhatsApp${c.waOpp ? ` (<a href="https://wa.me/${esc(c.waOpp)}" target="_blank" rel="noopener">message ${esc(o.name.split(' ')[0])}</a>)` : ''}. Then put it in here and it's booked.</p>${putForm(c, play)}`;
       } else if (of && !of.byYou) {
         body += `<form class="pl-form" data-pl-form="accept" data-id="${esc(c.id)}"><p><b>${c.you === 'defender' ? `${on} has challenged you and offered these times` : `${on} offered these times`}</b> (3rd set: ${esc(of.format)}). Pick one to book it:</p>
           <div class="pl-picks">${of.slots.map((s, i) => `<label class="pl-pick"><input type="radio" name="slot" value="${i}"${s.date < play.today ? ' disabled' : ''}> ${slotText(s)}${wxTag('line', s.venue, s.date, s.time)}</label>`).join('')}</div>
@@ -3155,6 +3210,9 @@ To: `)}">Ask for a freeze</a></p></div>`;
       } else if (kind === 'move-pick') {
         if (v.get('slot') === null) { showErr('Pick one of the times.', btn.closest('p')); return; }
         act('move-pick', { id, slot: +v.get('slot') }, btn);
+      } else if (kind === 'put-time') {
+        if (!v.get('date') || !v.get('time')) { showErr('Put in the day and the time.', btn.closest('p')); return; }
+        act('put-time', { id, slot: { date: v.get('date'), time: v.get('time'), venue: String(v.get('venue') || '').trim() }, format: v.get('format') }, btn);
       } else if (kind === 'accept') {
         if (v.get('slot') === null) { showErr('Pick one of the times.', btn.closest('p')); return; }
         act('accept', { id, slot: +v.get('slot') }, btn);

@@ -485,8 +485,8 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
         <li><span><b>Challenge anyone up to ${range(s)} places above you.</b></span></li>
         <li><span><b>Win and you take his place.</b> Everyone in between drops one.</span></li>
         <li><span><b>Best of three sets,</b> at ${esc(s.homeClub || 'Claremont')} or an agreed alternate location.</span></li>
-        <li><span><b>Agree a time with him,</b> then tell the Ladder Director so it goes on Fixtures.</span></li>
-        <li><span><b>Both send the Ladder Director the score.</b> The ladder moves.</span></li>
+        <li><span><b>Agree a time with him</b> on your ladder page (or on WhatsApp, then put it in there). It goes on Fixtures.</span></li>
+        <li><span><b>Enter the score on your ladder page.</b> Once he confirms it, the ladder moves.</span></li>
       </ol>
     </details>
     ${o.activated ? '' : activate(s, { ...o, fold: true })}
@@ -583,8 +583,8 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
       <ol class="tl">
         <li><span class="tl-i">${ICONS.msg}</span><b>Message him</b><span>The challenger gets in touch. Visitors: ask the Ladder Director for the number.</span></li>
         <li><span class="tl-i">${ICONS.pin}</span><b>Pick a venue</b><span>${home} is home. Anywhere else, you settle that club's fees.</span></li>
-        <li><span class="tl-i">${ICONS.cal}</span><b>Tell the Ladder Director</b><span>Date, time, venue and the 3rd-set format, so it goes on Fixtures.</span></li>
-        <li><span class="tl-i">${ICONS.score}</span><b>Play, then report</b><span>Both players send the Ladder Director the score.</span></li>
+        <li><span class="tl-i">${ICONS.cal}</span><b>Book it</b><span>Date, time, venue and the 3rd-set format, on your ladder page: it goes on Fixtures. No link yet? Tell the Ladder Director.</span></li>
+        <li><span class="tl-i">${ICONS.score}</span><b>Play, then report</b><span>One of you enters the score on his ladder page, the other confirms it, and the ladder moves.</span></li>
       </ol>
     </section>
 

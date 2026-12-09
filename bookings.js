@@ -182,8 +182,8 @@ function makeStore(file) {
     offer(id, by, slots, format) { Object.assign(item(id), { offers: { by, slots, format, at: now() } }); save(); },
     clearOffers(id) { if (db.items[id]) { delete db.items[id].offers; save(); } },
     report(id, by, winner, score, date, balls) { Object.assign(item(id), { report: { by, winner, score, date, ...(balls ? { balls } : {}), at: now() } }); delete item(id).dispute; save(); },
-    // Both players agree the result: it waits for the Director to approve it before it goes into the sheet.
-    // solo: only the player who entered it could (the other isn't on the site), so the Director checks it with him.
+    // Both players agree the result (it then goes into the sheet, for the Director to check later).
+    // solo: only the player who entered it could (the other isn't on the site); kept for results from before.
     // balls: the other player's, when he confirms a result entered without them.
     agree(id, solo, balls) {
       const rp = db.items[id] && db.items[id].report;
@@ -200,6 +200,18 @@ function makeStore(file) {
     // why: a key of END_WHY ('' for rather not say); note: his own words; stage: a key of stageOf.
     end(id, by, how, why, note, stage) { item(id).ended = { by, how, why, note, stage, at: now() }; save(); },
     settle(id) { if (db.items[id]) { delete db.items[id].report; delete db.items[id].dispute; delete db.items[id].offers; delete db.items[id].move; save(); } },
+    // What went through on the site without the Director (a time booked, a move, a result in the sheet), for him to
+    // check when he likes: review[stage] = { by, at, … }, kept (settle leaves it) until he signs it off.
+    // stage: 'booking', 'move' or 'result'.
+    review(id, stage, info) { const it = item(id); it.review = { ...(it.review || {}), [stage]: { ...info, at: now() } }; save(); },
+    signOff(id, stage) {
+      const it = db.items[id];
+      if (!it || !it.review || !it.review[stage]) return false;
+      delete it.review[stage];
+      if (!Object.keys(it.review).length) delete it.review;
+      save();
+      return true;
+    },
     // Moving a booked match: the time it has stands until a new one is agreed (and, once it's Confirmed, approved).
     // move: { by (who asked), why, at, offer: { by, slots, at } (the times on the table, from either player),
     // agreed: { date, time, venue, by, at } (picked, for the Director to approve) }.
@@ -211,6 +223,7 @@ function makeStore(file) {
       for (const it of Object.values(db.items)) {
         for (const k of ['offers', 'report', 'dispute', 'move', 'ended']) if (it[k] && it[k].by === from) it[k].by = to;
         if (it.move) for (const k of ['offer', 'agreed']) if (it.move[k] && it.move[k].by === from) it.move[k].by = to;
+        for (const r of Object.values(it.review || {})) for (const k of ['by', 'confirmedBy', 'askedBy']) if (r[k] === from) r[k] = to;
         if (it.report && it.report.winner === from) it.report.winner = to;
         for (const l of it.log) if (l.by === from) l.by = to;
       }
@@ -225,6 +238,18 @@ const MOVE_WHY = { clash: 'a clash', injury: 'injured or ill', weather: 'the wea
 // Why a player calls off a challenge before it's booked (declines it, or withdraws it), as he picked it. Not
 // saying is fine too.
 const END_WHY = { injury: 'injured or ill', away: 'away or travelling', busy: 'no time in the match window', break: 'taking a break from the ladder', other: 'something else' };
+// Whether a time agreed on the site still needs the Director before it's booked, or can be Confirmed straight away.
+// It needs him when a visitor's pass doesn't cover the day (the pass is paid before you play; the same rule as the
+// sheet check), or when both players are visitors at the home club (he books the court for them). players: the
+// two from the model ({ name, member, passUntil }). Returns { why: 'pass' | 'court', who } or null.
+function heldFor(venue, date, players, home) {
+  const noPass = players.find(p => p && !p.member && (!p.passUntil || p.passUntil < date));
+  if (noPass) return { why: 'pass', who: noPass };
+  const atHome = !!home && String(venue || '').toLowerCase().includes(String(home).toLowerCase());
+  if (atHome && players.every(p => p && !p.member)) return { why: 'court' };
+  return null;
+}
+
 // Where a challenge was when a player called it off: no times offered yet, the other player's times waiting for him,
 // his own times waiting for the other player, or a time agreed and waiting for the Director's approval.
 const stageOf = (f, it, by) => (f.status === 'approval' ? 'agreed' : it && it.offers ? (it.offers.by === by ? 'own' : 'theirs') : 'none');
@@ -283,7 +308,7 @@ function shown(list, md, id) {
 // done in the sheet (typed in by hand) has no who: it shows as done by hand. Plus how it ended, if it did, and one
 // line on where it is now. nm: a player's name; when: a stored moment as local time.
 const TRACK_DAYS = 45;
-const TRACK_STEPS = ['Challenged', 'Times offered', 'Time picked', 'Approved', 'Played'];
+const TRACK_STEPS = ['Challenged', 'Times offered', 'Time picked', 'Booked', 'Played'];
 function tracker(list, store, nm, today, when = iso => iso) {
   const from = Ladder.addDays(today, -TRACK_DAYS), dm = Ladder.shortDay;
   const rows = [];
@@ -302,7 +327,7 @@ function tracker(list, store, nm, today, when = iso => iso) {
       made ? step(made) : { done: true, at: f.opened, hand: true },
       step(find(/^(challenged .*offering|offered )/), agreed),
       step(find(/^agreed /), agreed, f.confirmedOn),
-      step(find(/^approved the booking/), booked),
+      step(find(/^(approved the booking|booked )/), booked),
       step(played ? find(/^entered /) : null, played, f.matchDate),
     ];
     // How it ended, before being played.
@@ -315,18 +340,18 @@ function tracker(list, store, nm, today, when = iso => iso) {
     else if (end === 'declined') now = 'Declined (in the sheet)';
     else if (end === 'cancelled') now = siteCut ? 'Cancelled by the site: another challenge was booked' : 'Cancelled';
     else if (f.status === 'forfeit') now = 'Forfeit';
-    else if (played) now = f.winner ? `${nm(f.winner)} won ${f.score}` : `No result${f.score ? `: ${f.score}` : ''}`;
+    else if (played) now = `${f.winner ? `${nm(f.winner)} won ${f.score}` : `No result${f.score ? `: ${f.score}` : ''}`}${it.review && it.review.result ? ' · for you to check' : ''}`;
     else if (it.report) now = it.report.agreed ? 'Result with you to approve' : `Result entered by ${nm(it.report.by)}, for ${waitOn(it.report.by === f.challenger ? f.defender : f.challenger)} to confirm`;
     else if (it.move) now = it.move.agreed ? `Move with you to approve: ${when2(it.move.agreed.date, it.move.agreed.time)}` : 'Being moved';
     else if (f.status === 'rain') now = 'Rained out: to be replayed';
-    else if (f.status === 'confirmed') now = `Booked: ${when2(f.matchDate, f.time)}`;
+    else if (f.status === 'confirmed') now = `Booked: ${when2(f.matchDate, f.time)}${it.review && (it.review.booking || it.review.move) ? ' · for you to check' : ''}`;
     else if (f.status === 'approval') now = `With you to approve: ${when2(f.matchDate, f.time)}`;
     else if (it.offers) now = `Waiting on ${waitOn(it.offers.by === f.challenger ? f.defender : f.challenger)} to pick a time`;
-    else if (made && /^opened a WhatsApp/.test(made.what)) now = 'WhatsApp challenge: with you to arrange';
+    else if (made && /^opened a WhatsApp/.test(made.what)) now = 'WhatsApp challenge: being arranged';
     else now = `Waiting on ${waitOn(f.defender)} to offer times`;
     rows.push({ id: f.id, challenger: nm(f.challenger), defender: nm(f.defender), opened: f.opened, open, site: !!made, steps, end: end || undefined, endBy: e ? nm(e.by) : siteCut ? 'the site' : undefined, endAt: e ? when(e.at) : siteCut ? when(siteCut.at) : undefined, now });
   }
   return rows.sort((a, b) => (b.open - a.open) || (b.opened || '').localeCompare(a.opened || '') || (+b.id || 0) - (+a.id || 0));
 }
 
-module.exports = { MOVE_WHY, END_WHY, stageOf, tracker, TRACK_STEPS, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };
+module.exports = { MOVE_WHY, END_WHY, stageOf, heldFor, tracker, TRACK_STEPS, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };

@@ -375,3 +375,30 @@ test('the challenge tracker: five steps with who and when, by hand or on the sit
   assert.deepStrictEqual(rows.map(r => r.now), ['Waiting on B to pick a time', 'B won 6-4 6-4', 'Declined by B: no time in the match window']);
   assert.deepStrictEqual([rows[2].end, rows[2].endBy, rows[0].end], ['declined', 'B', undefined]);
 });
+
+test('heldFor: Fin is needed for a visitor without a pass, or two visitors at the home club', () => {
+  const m = { name: 'M', member: true }, v = { name: 'V', member: false, passUntil: '2027-06-01' }, v2 = { name: 'W', member: false, passUntil: '2027-06-01' };
+  const noPass = { name: 'N', member: false }, ran = { name: 'R', member: false, passUntil: '2026-12-01' };
+  assert.equal(B.heldFor('Claremont', '2026-12-12', [m, v], 'Claremont'), null);
+  assert.equal(B.heldFor('Claremont', '2026-12-12', [m, m], 'Claremont'), null);
+  assert.deepEqual(B.heldFor('Claremont TC', '2026-12-12', [v, v2], 'Claremont'), { why: 'court' });
+  assert.equal(B.heldFor('Meadowridge', '2026-12-12', [v, v2], 'Claremont'), null);
+  assert.equal(B.heldFor('Meadowridge', '2026-12-12', [m, noPass], 'Claremont').why, 'pass');
+  assert.equal(B.heldFor('Claremont', '2026-12-12', [ran, m], 'Claremont').who, ran);
+  assert.equal(B.heldFor('Claremont', '2026-11-30', [ran, m], 'Claremont'), null);
+});
+
+test('store: what went through without the Director is kept until he signs it off', () => {
+  const st = B.makeStore('');
+  st.review('7', 'booking', { by: 'a', how: 'site' });
+  st.review('7', 'result', { by: 'a', confirmedBy: 'b', score: '6-4 6-4' });
+  st.settle('7');
+  assert.equal(st.get('7').review.booking.by, 'a');
+  st.rename('b', 'c');
+  assert.equal(st.get('7').review.result.confirmedBy, 'c');
+  assert.equal(st.signOff('7', 'booking'), true);
+  assert.equal(st.signOff('7', 'booking'), false);
+  assert.ok(st.get('7').review.result);
+  st.signOff('7', 'result');
+  assert.equal(st.get('7').review, undefined);
+});
