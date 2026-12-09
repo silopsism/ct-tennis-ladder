@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-09', title: 'A tidier top to Results', link: ['#/results', 'Open Results'],
+    text: 'The “7 ladder results” count has gone from the top of Results: the results now start straight under the big RESULTS title. The Include incomplete matches tick-box still shows on the right when there’s an unfinished match.' },
   { date: '2026-12-09', title: 'Big titles on every main page', link: ['#/fixtures', 'Open Fixtures'],
     text: 'The big faint title from the Ladder page is now on the other main pages too: FIXTURES, RESULTS, STATS, GUIDE and RULES, at the same size as THE LADDER, starting from the left and fading away behind the first rows. Player profiles have PROFILE behind the header; the player’s name and rank stay in front, as before.' },
   { date: '2026-12-09', title: 'A new look for the top of the Ladder page', link: ['#/', 'Open the ladder'],

@@ -1071,7 +1071,6 @@
     const at = shared ? list.findIndex(m => mKey(m) === shared) : -1;
     const page = at >= 0 ? Math.floor(at / per) + 1 : Math.min(Math.max(+r.arg || 1, 1), pages);
     main.innerHTML = panel({
-      kicker: `${plural(D.matches.filter(m => m.counts).length, 'ladder result')}`,
       title: 'Results',
       big: 'Results',
       tools: hasIncomplete ? `<label class="check"><input type="checkbox" id="all-results"${showAll.results ? ' checked' : ''}> Include incomplete matches</label>` : '',
