@@ -106,7 +106,7 @@ window.Pages = (() => {
         <li>Beat them and you take their place; everyone in between moves down one.</li>
         <li>Matches are best of three sets, played within ${s.matchWindowDays} days of the challenge, usually at Claremont.</li>
         <li>Results from the Cape Town Singles League, TSA tournaments, club champs and club ladders count too when both players are on the ladder.</li>
-        <li>Going on holiday, injured or playing a tournament? The Ladder Director can freeze your spot.</li>
+        <li>Going on holiday, injured or playing a tournament? Tell the Ladder Director and he marks you unavailable (a freeze), so nobody can challenge you meanwhile.</li>
       </ul>
       <h3>Who runs it</h3>
       <p>The ladder is run by ${s.director}, the Ladder Director, who seeds new players, approves freezes and settles disputes. It's hosted by <a href="https://claremonttennis.co.za/" target="_blank" rel="noopener">Claremont Tennis Club</a>, which also runs Sunday Singles.</p>
@@ -177,6 +177,7 @@ window.Pages = (() => {
       </ul>
 
       <h3 id="freezes">8. Freezes</h3>
+      <p>A frozen player shows on the site as <b>Unavailable</b>.</p>
       <ul>
         <li><b>Event freezes</b> (no drop): official CT Singles League fixtures, TSA tournaments, and club champs at any Cape Town club. You can't challenge or be challenged until it ends, but the event's own matches against other ladder players still count (see below). Others can still pass you by beating someone above you.</li>
         <li><b>Injury:</b> tell the Ladder Director before accepting or confirming a match. Injured players can't be challenged or play. Nothing changes for the first 2 weeks. Then you drop 2 places at 4 weeks, 2 more at 6, 8 and 10 weeks (8 in all), then 1 more every 2 weeks until you're fit.</li>

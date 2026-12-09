@@ -60,6 +60,9 @@
     ? { ok: false, why: `Challenges open when the ladder starts on ${fmtDate(D.startsOn)}` }
     : Ladder.canChallenge(D, a, b);
   const frozenText = f => f ? `${f.label}${f.until ? ` until ${shortDate(f.until)}` : ''}` : '';
+  // A freeze (the rules' and the sheet's word) shows as Unavailable, with a red no-entry sign.
+  const UNAVAIL = '<svg class="ua-ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.7 12.3 12.3 3.7" stroke="currentColor" stroke-width="2"/></svg>';
+  const uaText = f => f ? `Unavailable${f.label === 'Unavailable' ? '' : ` · ${f.label}`}${f.until ? ` until ${shortDate(f.until)}` : ''}` : '';
   const wa = text => window.Pages.wa(D.settings, text);
   // "Activate your profile": a WhatsApp to the Director asking for the player's personal link, for a device that
   // hasn't opened it (the ladder's button, and the button on his own profile).
@@ -278,12 +281,20 @@
   // The key under the ladder: a row of its marks, a few words each. Detailed rows already spell out frozen, matches
   // and New, so that view only needs the arrows and the ball; Simple shows bare icons, so it lists them all. The
   // ball only shows for someone picked as Viewing as, and New only while a placement match is due.
+  function tabsFade(nav) {
+    if (!nav) return;
+    const on = nav.querySelector('.on');
+    if (on && on.offsetLeft + on.offsetWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - 24;
+    const set = () => { nav.classList.toggle('more', nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 4); nav.classList.toggle('less', nav.scrollLeft > 4); };
+    set(); nav.addEventListener('scroll', set, { passive: true });
+  }
+
   function ladderKey(view, me) {
     const item = (mark, text) => `<li>${mark} ${text}</li>`;
     const ball = me ? item(`<span class="can-tag ball static" aria-hidden="true">${BALL_ICON}</span>`, 'You can challenge them') : '';
     const arrows = item('<span class="mv up">▲</span><span class="mv down">▼</span>', view === 'list' ? 'Places won or lost, last 30 days' : 'Places won or lost in their own matches, last 30 days');
     const marks = view === 'list' ? [
-      item('<span class="ic frozen">❄</span>', 'Frozen'),
+      item(`<span class="ic frozen">${UNAVAIL}</span>`, 'Unavailable'),
       item('<span class="ic match">⚔</span>', 'Match booked'),
       item('<span class="ic match pending">⚔</span>', 'Being arranged'),
       ball,
@@ -300,7 +311,7 @@
       const opp = pend ? (pend.challenger === k ? pend.defender : pend.challenger) : '';
       const can = me && me !== k ? canChallenge(me, k) : null;
       const marks = [
-        p.frozen ? `<span class="ic frozen" title="${esc(frozenText(p.frozen))}">❄</span>` : '',
+        p.frozen ? `<span class="ic frozen" title="${esc(uaText(p.frozen))}">${UNAVAIL}</span>` : '',
         // Gold: a confirmed match. Grey in a dashed ring: a challenge waiting for the Director to confirm it.
         pend ? `<span class="ic match${arranging(pend) ? ' pending' : ''}" title="${arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : 'Match lined up'} v ${esc(P(opp).name)}">⚔</span>` : '',
         p.placementDue ? '<span class="ic new" title="New: placement match due">New</span>' : '',
@@ -317,9 +328,9 @@
       const opp = pend ? (pend.challenger === k ? pend.defender : pend.challenger) : '';
       const can = me && me !== k ? canChallenge(me, k) : null;
       const tags = [
-        p.frozen ? `<span class="chip frozen" title="${esc(frozenText(p.frozen))}">❄ ${esc(frozenText(p.frozen))}</span>` : '',
+        p.frozen ? `<span class="chip frozen">${UNAVAIL} ${esc(uaText(p.frozen))}</span>` : '',
         // The date only once the Director has confirmed it.
-        pend ? `<span class="chip match${arranging(pend) ? ' pending' : ''}" title="${arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : 'Match lined up'}">⚔ v ${esc(P(opp).name)}${pend.matchDate && !arranging(pend) ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
+        pend ? `<span class="chip match${arranging(pend) ? ' pending' : ''}" title="${arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : 'Match lined up'}">⚔ v ${esc(P(opp).name)}${arranging(pend) ? ' · being arranged' : pend.matchDate ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
         p.placementDue ? '<span class="chip new">New: placement match due</span>' : '',
       ].join('');
       return `<tr class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}" data-href="#/p/${k}">
@@ -336,12 +347,17 @@
       const mine = P(me);
       if (shownFixture(me)) return ''; // his row on the ladder shows his match
       if (D.pending[me]) return `Your challenge is with the Ladder Director to confirm.`;
-      if (mine.frozen && !mine.frozen.canIssue) return `You're frozen (${esc(frozenText(mine.frozen))}).`;
+      if (mine.frozen && !mine.frozen.canIssue) return `You're marked unavailable (${esc(frozenText(mine.frozen))}).`;
       // Who you can challenge is shown by the tennis balls on the ladder itself, so nothing is said here.
       return targets.length ? '' : 'Nobody above you can be challenged right now. Tap a player to see why.';
     })() : 'Pick yourself to see who you can challenge.';
     const lined = D.fixtures.filter(live).length;
-    const moves = D.movements.slice(0, 10).map(m => `<li><span class="when">${shortDate(m.date)}</span> <span>${link(m.p)} ${esc(m.text).replace(esc(m.other ? P(m.other).name : '\u0000'), m.other ? link(m.other) : '')}</span></li>`).join('');
+    const mvBy = m => {
+      const r = m.kind === 'climb' ? m.text.match(/#(\d+) → #(\d+)/) : /^(decay|drop)$/.test(m.kind) ? m.text.match(/(?:down|dropped) (\d+)/) : null;
+      const n = !r ? 0 : m.kind === 'climb' ? r[1] - r[2] : -r[1];
+      return `<span class="mv ${n > 0 ? 'up' : n < 0 ? 'down' : 'same'}">${n > 0 ? `▲${n}` : n < 0 ? `▼${-n}` : m.kind === 'join' ? '+' : '–'}</span>`;
+    };
+    const moves = D.movements.slice(0, 10).map(m => `<li><span class="when">${shortDate(m.date)}</span>${mvBy(m)}<span>${link(m.p)} ${esc(m.text).replace(esc(m.other ? P(m.other).name : '\u0000'), m.other ? link(m.other) : '')}</span></li>`).join('');
     const notice = !D.ladder.length ? '<p class="empty">Nobody is on the ladder yet: the Ladder Director is setting it up.</p>'
       : D.startsOn ? `<div class="banner new">The ladder starts on <b>${fmtDate(D.startsOn)}</b>. This is the starting order; challenges open on the day.</div>` : '';
     // A Title Match lined up gets a gold ribbon above the ladder, pointing to its poster on Fixtures.
@@ -1018,15 +1034,15 @@
     if (me === k && myPage()) {
       return `<div class="cbox mine"><p><b>This is you.</b> ${D.online ? 'Challenges, bookings, results and your profile are all' : 'Your match results and your profile are'} on your own page.</p>
         <p class="btns"><a class="btn" href="${myPage()}">Your ladder page</a>
-        <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'd like to freeze my ladder spot (${p.name}).
+        <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'll be unavailable for the ladder (${p.name}).
 Reason (holiday / injury / tournament): 
 From: 
-To: `)}">Ask for a freeze</a></p></div>`;
+To: `)}">Mark me unavailable</a></p></div>`;
     }
     if (me === k) {
-      return `<div class="cbox mine"><p><b>This is you.</b> Send results and freeze requests to the Ladder Director:</p>
+      return `<div class="cbox mine"><p><b>This is you.</b> Send results, and say when you'll be unavailable, to the Ladder Director:</p>
         <p class="btns"><a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, ladder result:\n${p.name} v \nWinner: \nScore: \nDate: \nType (challenge / league / TSA / club champs): \nBalls (brand, new tin or used): `)}">Report a result</a>
-        <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'd like to freeze my ladder spot (${p.name}).\nReason (holiday / injury / tournament): \nFrom: \nTo: `)}">Ask for a freeze</a>
+        <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'll be unavailable for the ladder (${p.name}).\nReason (holiday / injury / tournament): \nFrom: \nTo: `)}">Mark me unavailable</a>
         <a class="btn ghost" target="_blank" rel="noopener" href="${activateLink(p)}">Activate your profile</a></p></div>`;
     }
     const c = canChallenge(me, k);
@@ -1109,10 +1125,9 @@ To: `)}">Ask for a freeze</a></p></div>`;
       kicker: `<a href="#/">← Ladder</a>`,
       title: esc(p.name),
       cls: 'profile',
-      tools: `<div class="big-rank${p.rank ? '' : ' off'}"><span>${p.rank ? `#${p.rank}` : 'Off'}</span><small>${p.rank ? moveTag(p.mv30) + ' 30 days' : 'the ladder'}</small></div>`,
-      body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${p.member ? 'Claremont member' : 'Visitor'}</span>${p.joined && p.joined > D.today ? `<span class="muted">joins ${shortDate(p.joined)}</span>` : D.startsOn ? `<span class="muted">starts ${shortDate(D.startsOn)}</span>` : !p.rank ? '<span class="muted">not on the ladder at the moment</span>' : p.joined ? `<span class="muted">on the ladder since ${shortDate(p.joined)}</span>` : ''}</div>
-        ${rpLine}
-        ${p.frozen ? `<div class="banner frozen">❄ <b>${esc(p.frozen.label)}</b>${p.frozen.until ? ` until ${fmtDate(p.frozen.until)}` : ' (open-ended)'}.${['injury', 'illness'].includes(p.frozen.reason) ? ' Injury breaks over 2 weeks cost places.' : ''}</div>` : ''}
+      tools: `<div class="big-rank${p.rank ? '' : ' off'}"><span>${p.rank ? `#${p.rank}` : 'Off'}</span><small>${p.rank ? (p.mv30 ? `${moveTag(p.mv30)} in 30 days` : '') : 'the ladder'}</small></div>`,
+      body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${!p.member ? 'Visitor' : p.club === (D.settings.homeClub || 'Claremont') ? 'Member' : `${esc(D.settings.homeClub || 'Claremont')} member`}</span>${p.joined && p.joined > D.today ? `<span class="muted">joins ${shortDate(p.joined)}</span>` : D.startsOn ? `<span class="muted">starts ${shortDate(D.startsOn)}</span>` : !p.rank ? '<span class="muted">not on the ladder at the moment</span>' : p.joined ? `<span class="muted">on the ladder since ${shortDate(p.joined)}</span>` : ''}</div>
+        ${p.frozen ? `<div class="banner frozen">${UNAVAIL} <b>Unavailable</b>${p.frozen.label === 'Unavailable' ? '' : `: ${esc(p.frozen.label.toLowerCase().replace(/^tsa/, 'TSA').replace(/^singles league/, 'Singles League').replace(/^club champs/, 'Club Champs'))}`}${p.frozen.until ? ` until ${fmtDate(p.frozen.until)}` : ' (open-ended)'}.${['injury', 'illness'].includes(p.frozen.reason) ? ' Injury breaks over 2 weeks cost places.' : ''}</div>` : ''}
         ${p.placementDue ? '<div class="banner new">New to the ladder: placement match due (one challenge, capped at #2, approved by the Director).</div>' : ''}
         ${profileCard(k, p)}
         ${D.badges ? badgeShelf(k, p) : ''}
@@ -1257,7 +1272,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     }).join('') + (others.length ? `<tr class="below-line"><td colspan="5">${t.below}: not ranked yet</td></tr>${others.map(r => row(r, 0)).join('')}` : '');
     const sel = (id, label, opts, val) => `<label class="flt"><span>${label}</span><select id="${id}"><option value="">All</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
     main.innerHTML = panel({
-      title: t.label,
+      title: 'Stats',
       tools: `<nav class="tabs">${TABLES.map(x => `<a href="#/stats/${x.key}" class="${x === t ? 'on' : ''}">${x.label}</a>`).join('')}</nav>
         <div class="filters">${sel('f-club', 'Club', clubs.map(c => [c, c]), filters.club)}${sel('f-member', 'Players', [['member', 'Claremont members'], ['visitor', 'Visitors']], filters.member)}</div>`,
       body: !D.matches.some(m => m.counts) ? '<p class="empty">The tables fill up once the first ladder results are in.</p>'
@@ -1265,6 +1280,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         : rows.length || others.length ? `<table class="ladder stats"><thead><tr><th>#</th><th>Player</th><th class="num">${t.label}</th><th class="num hide-sm"></th><th class="num">Ladder</th></tr></thead><tbody>${body}</tbody></table><p class="foot-note">${t.note}</p>`
         : '<p class="empty">Nobody qualifies for this table yet with these filters.</p>',
     });
+    tabsFade($('.tabs'));
     for (const [id, f] of [['f-club', 'club'], ['f-member', 'member']]) {
       $(`#${id}`)?.addEventListener('change', e => { filters[f] = e.target.value; store.set('ladder-filters', JSON.stringify(filters)); render(false); });
     }
@@ -2846,8 +2862,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
   const putForm = (c, play) => {
     const uid = esc(c.id), min = [c.opened || '', Ladder.addDays(play.today, -14)].sort().pop();
     return `<form class="pl-form" data-pl-form="put-time" data-id="${uid}">
-      <p><b>Confirm the fixture you agreed with ${esc(P(c.you === 'challenger' ? c.defender : c.challenger).name)} on WhatsApp</b></p>
-      <p class="small muted">The day, time and venue${c.deadline ? `, up to ${fmtDate(c.deadline)}` : ''}. Already played? Put in the day you played, then enter the result.</p>
+      <p class="small muted">${c.deadline ? `Up to ${fmtDate(c.deadline)}. ` : ''}Already played? Put in the day you played, then enter the result.</p>
       <div class="pl-slot">
         <label class="pf-field"><span>Day</span><input type="date" name="date" min="${min}"${c.deadline ? ` max="${c.deadline}"` : ''}></label>
         <label class="pf-field"><span>Time</span><input type="time" name="time" step="900"></label>
@@ -2876,7 +2891,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
         <p class="small muted">${dec ? `Declining is allowed, with no penalty: nobody moves. ${on} sees your reason, and can challenge again.` : `${on} sees your reason.`}${c.status === 'approval' ? ' The Ladder Director hears too, in case the court is booked.' : ''}</p>
         <label class="pf-field"><span>Why</span><select name="why">${END_WHY.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
         <label class="pf-field"><span>Anything to add <span class="muted">(optional, ${on} sees it)</span></span><input name="note" maxlength="80"></label>
-        ${dec ? '<p class="small muted">Injured, or taking a break? Ask the Ladder Director for a freeze too, so new challenges stop meanwhile.</p>' : ''}
+        ${dec ? '<p class="small muted">Injured, or taking a break? Tell the Ladder Director you’re unavailable too, so new challenges stop meanwhile.</p>' : ''}
         <p class="btns"><button class="btn ghost" type="submit">${dec ? 'Decline the challenge' : 'Withdraw the challenge'}</button></p>
       </form></details>`;
   };
@@ -3012,7 +3027,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
     // An outside match (league, TSA, …) isn't a challenge: it's "League v X".
     const lead = (c.kind ? `${esc(c.event || KIND[c.kind] || 'Match')} v` : c.you === 'challenger' ? 'You challenged' : 'Challenged you')
       + (c.placement ? ' · placement match' : '') + (c.status === 'rain' ? ' · rained out' : '');
-    const n = c.offers ? c.offers.slots.length : 0, by = c.deadline ? ` · by ${shortDate(c.deadline)}` : '';
+    const n = c.offers ? c.offers.slots.length : 0;
+    const by = overdue(c) ? ` · <span class="due over">window ended ${shortDate(c.deadline)}</span>` : c.deadline ? ` · by ${shortDate(c.deadline)}` : '';
     const col = {
       pick: ['ball', 'Pick'], offer: ['ball', 'Offer'], arrange: ['ball', 'Arrange'], result: ['score', 'Result'], confirm: ['tick', 'Confirm'], waiting: ['clock', 'Waiting'],
     }[m];
@@ -3095,9 +3111,10 @@ To: `)}">Ask for a freeze</a></p></div>`;
       body += endForm(c);
     } else {
       const of = c.offers;
-      if (c.deadline) body += `<p class="small muted">To be played by ${fmtDate(c.deadline)}.</p>`;
+      if (overdue(c)) body += `<p class="pl-over">The window to play this ended on ${fmtDate(c.deadline)}. Message the Ladder Director: he can extend it or cancel it.</p>`;
+      else if (c.deadline && !solo) body += `<p class="small muted">To be played by ${fmtDate(c.deadline)}.</p>`;
       if (solo) {
-        body += `<p>${on} isn't on the site yet, so agree a time with him on WhatsApp${c.waOpp ? ` (<a href="https://wa.me/${esc(c.waOpp)}" target="_blank" rel="noopener">message ${esc(o.name.split(' ')[0])}</a>)` : ''}. Then put it in here and it's booked.</p>${putForm(c, play)}`;
+        body += `<p>${esc(o.name.split(' ')[0])} isn't on the site: agree a time on WhatsApp${c.waOpp ? ` (<a href="https://wa.me/${esc(c.waOpp)}" target="_blank" rel="noopener">message ${esc(o.name.split(' ')[0])}</a>)` : ''}, then put it in here.</p>${putForm(c, play)}`;
       } else if (of && !of.byYou) {
         body += `<form class="pl-form" data-pl-form="accept" data-id="${esc(c.id)}"><p><b>${c.you === 'defender' ? `${on} has challenged you and offered these times` : `${on} offered these times`}</b> (3rd set: ${esc(of.format)}). Pick one to book it:</p>
           <div class="pl-picks">${of.slots.map((s, i) => `<label class="pl-pick"><input type="radio" name="slot" value="${i}"${s.date < play.today ? ' disabled' : ''}> ${slotText(s)}${wxTag('line', s.venue, s.date, s.time)}</label>`).join('')}</div>
@@ -3122,6 +3139,9 @@ To: `)}">Ask for a freeze</a></p></div>`;
     return body;
   }
 
+  // Still being arranged after its window has ended: the Ladder Director extends it or cancels it.
+  const overdue = c => !!c.deadline && c.deadline < D.today && ['requested', 'finalising'].includes(c.status) && !c.kind;
+
   // Your week: the two weekly slots (one challenge made, one received), this week and next, and who fills them.
   // A solid dot: confirmed or played; dashed: agreed, with the Ladder Director to approve.
   function weekStrip(k) {
@@ -3130,7 +3150,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
     const slot = (w, side, label) => {
       const f = D.fixtures.find(x => x[side] === k && Ladder.holdsWeek(x) && Ladder.weekOf(x.matchDate) === w);
       const opp = f && (side === 'challenger' ? f.defender : f.challenger);
-      return `<p><i class="${f ? (f.agreed ? 'pen' : 'on') : ''}"></i>${label}: ${f ? `v ${esc(P(opp).name)}` : '<span>free</span>'}</p>`;
+      return f ? `<p><i class="${f.agreed ? 'pen' : 'on'}"></i>${side === 'challenger' ? 'You play' : 'Challenged by'} ${esc(P(opp).name)}</p>`
+        : `<p class="free"><i>✓</i>${side === 'challenger' ? 'You can still challenge someone' : 'You can still be challenged'}</p>`;
     };
     return `<div class="wk" title="Each week you can play one challenge you made and one you received">${weeks.map(([w, label]) => `<div><h4>${label} <small>${span(w)}</small></h4>${slot(w, 'challenger', 'Made')}${slot(w, 'defender', 'Received')}</div>`).join('')}</div>`;
   }

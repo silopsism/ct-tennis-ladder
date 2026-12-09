@@ -894,8 +894,10 @@ function canChallenge(state, me, them) {
   if (!b || !b.rank) return no(`${b ? b.name : 'They'} isn't on the ladder`, true);
   if (me === them) return no("That's you", true);
   if (b.rank >= a.rank) return no(`Challenges go up the ladder: ${b.name} is below you`, true);
-  if (a.frozen && !a.frozen.canIssue) return no(`You're frozen (${a.frozen.label.toLowerCase()})`, !a.frozen.until);
-  if (b.frozen) return no(`${b.name} is frozen (${b.frozen.label.toLowerCase()})${b.frozen.until ? ` until ${b.frozen.until}` : ''}`, !b.frozen.until);
+  // A freeze shows on the site as Unavailable.
+  const uaWhy = f => f.label === 'Unavailable' ? '' : ` (${f.label.toLowerCase().replace(/^tsa/, 'TSA')})`;
+  if (a.frozen && !a.frozen.canIssue) return no(`You're marked unavailable${uaWhy(a.frozen)}`, !a.frozen.until);
+  if (b.frozen) return no(`${b.name} is unavailable${uaWhy(b.frozen)}${b.frozen.until ? ` until ${b.frozen.until}` : ''}`, !b.frozen.until);
   const s = state.settings, many = s.openRequestsMax || 4;
   const asking = (state.fixtures || []).filter(f => f.challenger === me && ARRANGING.has(f.status) && !f.agreed).length;
   if (asking >= many) return no(`You already have ${many} challenges being arranged: once one is booked, the others are cancelled`, true);
