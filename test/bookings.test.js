@@ -402,3 +402,29 @@ test('store: what went through without the Director is kept until he signs it of
   st.signOff('7', 'result');
   assert.equal(st.get('7').review, undefined);
 });
+
+test('board: each open challenge by whose move it is', () => {
+  const nm = x => ({ a: 'Al B', b: 'Bo C', f: 'Fin M' }[x] || x);
+  const o = { today: '2026-12-09', windowDays: 10, onSite: id => id !== 'x', opened: id => id !== 'b' };
+  const f = (status, extra = {}) => ({ id: '1', status, opened: '2026-12-08', challenger: 'a', defender: 'b', matchDate: '', time: '', venue: 'Claremont', ...extra });
+  const offers = at => ({ offers: { by: 'a', slots: [], at } });
+  let r = B.board(f('finalising'), offers('2026-12-08T10:00:00Z'), nm, o);
+  assert.deepStrictEqual([r.group, r.b, r.act && r.act.kind], ['player', 'Bo to pick one of Al’s times.', 'link'], 'not opened his page: resend his link');
+  r = B.board(f('finalising'), offers('2026-12-05T10:00:00Z'), nm, { ...o, opened: () => true });
+  assert.deepStrictEqual([r.group, r.tags.map(t => t.t)], ['you', ['Waiting 4 days']]);
+  r = B.board(f('finalising', { opened: '2026-11-30' }), offers('2026-12-08T10:00:00Z'), nm, { ...o, opened: () => true });
+  assert.deepStrictEqual([r.group, r.tags.map(t => t.t)], ['you', ['Ends 10 Dec']], 'the window nearly over');
+  r = B.board(f('requested', { challenger: 'x', defender: 'y' }), {}, nm, { ...o, onSite: () => false });
+  assert.deepStrictEqual([r.group, r.b, r.act.kind], ['you', 'No time agreed yet.', 'wa-both']);
+  r = B.board(f('requested', { challenger: 'f', defender: 'x' }), {}, nm, { ...o, me: 'f' });
+  assert.deepStrictEqual([r.group, r.b, r.tags[0].t], ['you', 'Agree a time with x on WhatsApp.', 'You’re playing']);
+  r = B.board(f('confirmed', { matchDate: '2026-12-12' }), {}, nm, o);
+  assert.deepStrictEqual([r.group, r.tags.length], ['booked', 0]);
+  r = B.board(f('confirmed', { matchDate: '2026-12-09' }), {}, nm, o);
+  assert.deepStrictEqual(r.tags.map(t => t.t), ['Result due today']);
+  r = B.board(f('confirmed', { matchDate: '2026-12-06' }), {}, nm, o);
+  assert.deepStrictEqual([r.group, r.act.msg], ['you', 'result']);
+  r = B.board(f('approval', { matchDate: '2026-12-12' }), {}, nm, { ...o, held: () => 'Bo has no pass' });
+  assert.deepStrictEqual([r.group, r.act.kind], ['you', 'approvals']);
+  assert.strictEqual(B.board(f('played'), {}, nm, o), null);
+});

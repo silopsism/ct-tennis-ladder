@@ -1817,29 +1817,80 @@ To: `)}">Ask for a freeze</a></p></div>`;
   // The challenge tracker: a line per challenge, its five steps as dots (filled: done on the site; hollow-filled:
   // done in the sheet by hand; a cross where it was called off), and where it is now. Tapping a line shows who did
   // each step and when.
+  // The Challenges tab: every open challenge in one of three groups, by whose move it is. For you (he has
+  // something to do: approve, confirm, sort out, chase or decide, or it's his own match), Waiting on a player, and
+  // Booked (just to be played). One line each: when, who, what happens next, and a button only where he can act.
+  // Tapping a line opens its steps (who did each, and when) and its row in the sheet. Finished ones fold away.
   async function trackerAdmin(box, k) {
     const res = await fetch('/api/admin/tracker', { headers: { 'x-admin-key': k } });
     if (!res.ok) { box.innerHTML = '<p class="empty">The tracker isn’t available just now.</p>'; return; }
-    const { rows, steps } = await res.json();
+    const { rows, steps, sheet } = await res.json();
     const at = iso => iso ? (iso.length > 10 ? `${shortDate(iso.slice(0, 10))}, ${iso.slice(11, 16)}` : shortDate(iso)) : '';
-    const line = r => {
+    const day = iso => iso === D.today ? 'Today' : fmtDate(iso).replace(/,.*$/, '') + ` ${+iso.slice(8, 10)}`;
+    const ends = r => r.end === 'declined' ? 'Declined' : r.end === 'withdrew' ? 'Withdrawn' : 'Cancelled';
+    // The steps as a line of dots with who and when under each.
+    const stepLine = r => {
       const last = r.steps.reduce((n, x, i) => (x.done ? i : n), -1);
-      const dots = r.steps.map((x, i) => {
-        if (x.done) return `<i class="trk-d ${x.hand ? 'hand' : 'on'}" title="${esc(steps[i])}"></i>`;
-        if (r.end && i === last + 1) return `<i class="trk-d end" title="${esc(r.end === 'declined' ? 'Declined' : r.end === 'withdrew' ? 'Withdrawn' : 'Cancelled')}">✕</i>`;
-        return r.end ? '' : `<i class="trk-d" title="${esc(steps[i])}"></i>`;
-      }).join('');
-      const detail = r.steps.map((x, i) => x.done ? `<li><b>${esc(steps[i])}</b> ${x.hand ? `<span class="muted">in the sheet${x.at ? `, ${at(x.at)}` : ''}</span>` : `${esc(x.by)} · <span class="muted">${at(x.at)}</span>`}</li>` : '').join('')
-        + (r.end ? `<li><b>${r.end === 'declined' ? 'Declined' : r.end === 'withdrew' ? 'Withdrawn' : 'Cancelled'}</b>${r.endBy ? ` ${esc(r.endBy)} ·` : ''}${r.endAt ? ` <span class="muted">${at(r.endAt)}</span>` : ' <span class="muted">in the sheet</span>'}</li>` : '');
-      return `<li><details><summary class="trk-row${r.open ? '' : ' past'}">
-          <span class="trk-id">#${esc(r.id)}</span><span class="trk-who">${esc(r.challenger)} → ${esc(r.defender)}</span>
-          <span class="trk-pipe">${dots}</span><span class="trk-now">${esc(r.now)}</span></summary>
-        <ol class="trk-steps">${detail}</ol>${r.site ? '' : '<p class="small muted">Made in the sheet, not on the site.</p>'}</details></li>`;
+      return `<ol class="trk-tl">${r.steps.map((x, i) => {
+        const cur = !r.end && r.open && i === last + 1, cut = r.end && i === last + 1;
+        if (r.end && i > last + 1) return '';
+        const sub = cut ? `${esc(r.endBy || 'in the sheet')}${r.endAt ? `<br>${at(r.endAt)}` : ''}` : x.done ? (x.hand ? `in the sheet${x.at ? `<br>${at(x.at)}` : ''}` : `${esc(x.by)}<br>${at(x.at)}`) : cur ? 'next' : '';
+        return `<li class="${cut ? 'x' : x.done ? (x.hand ? 'h' : 'd') : cur ? 'cur' : ''}">${cut ? ends(r) : esc(steps[i])}<em>${sub}</em></li>`;
+      }).join('')}</ol>`;
     };
-    const open = rows.filter(r => r.open), done = rows.filter(r => !r.open);
-    box.innerHTML = `<p class="small muted">Each challenge’s steps: ${steps.map(esc).join(' → ')}. A filled dot was done on the site, a grey one in the sheet; ✕ is where it was called off. Tap a line to see who and when. The last ${45} days, and anything still open.</p>
-      ${open.length ? `<h3 class="day-head">Open (${open.length})</h3><ul class="trk">${open.map(line).join('')}</ul>` : '<p class="empty">No challenges open.</p>'}
-      ${done.length ? `<h3 class="day-head">Finished (${done.length})</h3><ul class="trk">${done.map(line).join('')}</ul>` : ''}`;
+    const rowLink = r => sheet && r.row ? `<a class="trk-sheet" href="${esc(sheet)}${sheet.includes('#gid') ? `&range=A${r.row}` : ''}" target="_blank" rel="noopener">Fixtures row ${r.row} ↗</a>` : '';
+    const btn = (a, i) => {
+      if (!a) return '';
+      if (a.kind === 'approvals') return `<a class="btn btn-small" href="#/admin/approvals">${esc(a.label)}</a>`;
+      if (a.kind === 'link') return `<button type="button" class="btn ghost btn-small" data-trk-link="${esc(a.key)}" data-name="${esc(a.name)}">${esc(a.label)}</button>`;
+      if (a.wa && a.wa.length) return a.wa.length === 1 ? `<a class="btn ghost btn-small" target="_blank" rel="noopener" href="${esc(a.wa[0].url)}">${esc(a.label)} ${esc(a.wa[0].to.split(' ')[0])}</a>`
+        : `<details class="trk-wa"><summary class="btn ghost btn-small">${esc(a.label)}</summary>${a.wa.map(w => `<a target="_blank" rel="noopener" href="${esc(w.url)}">${WA_ICON}${esc(w.to)}</a>`).join('')}</details>`;
+      return '';
+    };
+    const tag = t => `<span class="trk-tag ${esc(t.k)}">${esc(t.t)}</span>`;
+    const card = (r, group) => {
+      const b = r.board;
+      const left = group === 'booked'
+        ? `<b>${day(r.matchDate)}</b>${r.time ? esc(niceTime(r.time)) : ''}`
+        : group === 'player' ? `<b>${r.board.since ? plural(r.board.since, 'day') : 'Today'}</b>waiting`
+        : ['requested', 'finalising', 'rain'].includes(r.status) && b.left !== null && b.left !== undefined ? `<b>${b.left < 0 ? 'Over' : b.left === 0 ? 'Last day' : plural(b.left, 'day')}</b>${b.left < 0 ? 'window ended' : 'left in window'}`
+        : r.matchDate ? `<b>${day(r.matchDate)}</b>${r.time ? esc(niceTime(r.time)) : ''}` : '<b>–</b>';
+      const next = [b.b ? `<b>${esc(b.b)}</b>` : '', esc(b.t || '')].filter(Boolean).join(' ');
+      return `<li class="trk-c trk-${group}"><details><summary>
+          <span class="trk-when">${left}</span>
+          <span class="trk-mid"><span class="trk-who"><span class="trk-id">#${esc(r.id)}</span>${esc(r.challenger)} → ${esc(r.defender)}${b.tags.map(tag).join('')}</span>
+            <span class="trk-next">${next}</span></span>
+          </summary>
+        <div class="trk-more">${stepLine(r)}<p class="small muted">${r.site ? 'Made on the site.' : 'Made in the sheet.'}${b.deadline ? ` To be played by ${fmtDate(b.deadline)}.` : ''} ${rowLink(r)}</p></div>
+      </details>${b.act ? `<span class="trk-act">${btn(b.act)}</span>` : ''}</li>`;
+    };
+    const by = g => rows.filter(r => r.board && r.board.group === g);
+    const you = by('you').sort((a, b) => a.board.urgent - b.board.urgent);
+    const wait = by('player').sort((a, b) => b.board.since - a.board.since);
+    const booked = by('booked').sort((a, b) => (a.matchDate || '9').localeCompare(b.matchDate || '9') || (a.time || '').localeCompare(b.time || ''));
+    const done = rows.filter(r => !r.open && !(r.board && r.board.group === 'you'));
+    const count = done.reduce((o, r) => { const w = r.end ? ends(r).toLowerCase() : /^No result/.test(r.now) ? 'no result' : r.status === 'forfeit' ? 'forfeit' : 'played'; o[w] = (o[w] || 0) + 1; return o; }, {});
+    const tile = (n, label, cls = '') => `<div class="trk-tile${cls}"><b>${n}</b><span>${label}</span></div>`;
+    const group = (title, sub, hint, list, g, empty) => `<section class="trk-g">
+        <h3 class="ck-h trk-h">${title} <small>${sub}</small></h3><p class="ck-hint">${hint}</p>
+        ${list.length ? `<ul class="trk-list">${list.map(r => card(r, g)).join('')}</ul>` : `<p class="empty">${empty}</p>`}</section>`;
+    const finished = r => `<li><span class="trk-id">#${esc(r.id)}</span>${esc(r.challenger)} → ${esc(r.defender)} <span class="muted">· ${esc(r.now)}</span></li>`;
+    box.innerHTML = `
+      <div class="trk-tiles">${tile(you.length, 'For you to do', you.length ? ' you' : '')}${tile(wait.length, 'Waiting on a player')}${tile(booked.length, 'Booked, to be played')}</div>
+      ${group('For you', 'most urgent first', 'Only what needs you: approve, confirm, chase or decide. Your own matches are marked as yours. Tap a line for its steps.', you, 'you', 'Nothing needs you.')}
+      ${group('Waiting on a player', 'longest waiting first', `Nothing for you unless it drags: after ${3} days, or with the window nearly over, it moves up to For you.`, wait, 'player', 'Nobody is waiting on anyone.')}
+      ${group('Booked', 'soonest first', 'Nothing to do. A match with no result 2 days after its day moves up to For you.', booked, 'booked', 'Nothing booked.')}
+      ${done.length ? `<details class="trk-done"><summary>Finished, last 45 days (${done.length}): ${Object.entries(count).map(([w, n]) => `${n} ${w}`).join(', ')}</summary><ul>${done.map(finished).join('')}</ul></details>` : ''}`;
+    box.onclick = async e => {
+      const b = e.target.closest('[data-trk-link]');
+      if (!b) return;
+      if (!confirm(`Send ${b.dataset.name} a new link? His old one stops working.`)) return;
+      b.disabled = true;
+      const r = await fetch(`/api/admin/link/${encodeURIComponent(b.dataset.trkLink)}`, { method: 'POST', headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).catch(() => null);
+      if (!r) { b.disabled = false; alert('That didn’t go through: try again.'); return; }
+      window.open(r.whatsapp, '_blank', 'noopener');
+      b.textContent = 'Link made: send the WhatsApp';
+    };
   }
 
   async function approvalAdmin(box, k, approvalCount) {

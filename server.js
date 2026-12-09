@@ -1980,7 +1980,31 @@ const server = http.createServer(async (req, res) => {
       if (!bookings) return send(res, 200, { rows: [], steps: Bookings.TRACK_STEPS });
       const d = await data('now');
       const nm = x => (d.model.players.get(x) || { name: x }).name;
-      return send(res, 200, { rows: Bookings.tracker(Bookings.fixtures(d.tabs, d.model), bookings, nm, d.day, localOf), steps: Bookings.TRACK_STEPS });
+      const st = d.model.settings, director = String(st.director || 'the Ladder Director').split(' ')[0];
+      // The Director's own player ID, when he plays on the ladder too: his challenges are marked as his.
+      const me = ([...d.model.players.values()].find(p => Bookings.fullName(p).toLowerCase() === String(st.director || '').trim().toLowerCase()) || {}).id || '';
+      const rows = Bookings.tracker(Bookings.fixtures(d.tabs, d.model), bookings, nm, d.day, localOf, {
+        windowDays: st.matchWindowDays, rainDays: st.rainWindowDays, me, onSite: id => profiles.hasLink(id), opened: id => profiles.hasOpened(id),
+        held: f => (heldWhy(d, f, f.venue, f.matchDate) || {}).text || '',
+      });
+      // Each button's WhatsApp, written for him to send: to both players, or to the one it waits on.
+      const pl = id => d.model.players.get(id);
+      for (const r of rows) {
+        const a = r.board && r.board.act;
+        if (!a) continue;
+        const [c, df] = r.ids, opp = id => nm(id === c ? df : c);
+        const hi = id => `Hi ${tidy(pl(id).first)}, it's ${director}. `;
+        const say = id => a.msg === 'result'
+          ? `${hi(id)}How did your ladder match against ${opp(id)} on ${dayText(r.matchDate)} go? ${profiles.hasLink(id) ? 'Please enter the result on your ladder page.' : 'Please send me the score.'}`
+          : `${hi(id)}About your ladder challenge, ${nm(c)} v ${nm(df)} (#${r.id}): it has to be played by ${dayText(r.board.deadline)}. Have you agreed a time?${profiles.hasLink(id) ? ' You can book it on your ladder page.' : ''}`;
+        if (a.kind === 'wa-both') a.wa = r.ids.filter(pl).map(id => ({ to: nm(id), url: waTo(pl(id), say(id)) }));
+        if (a.kind === 'wa' && pl(a.to)) a.wa = [{ to: nm(a.to), url: waTo(pl(a.to), `${hi(a.to)}${opp(a.to)} has entered your ladder result. Please confirm it (or say it's wrong) on your ladder page:\n${siteURL(req)}/#/my`) }];
+        if (a.kind === 'link' && pl(a.to)) { a.key = pl(a.to).key; a.name = nm(a.to); }
+        delete a.to;
+      }
+      const tabs = SHEET_ID ? await sheetTabs().catch(() => ({})) : {};
+      const gid = Object.entries(tabs || {}).find(([t]) => t.toLowerCase() === 'fixtures');
+      return send(res, 200, { rows, steps: Bookings.TRACK_STEPS, sheet: SHEET_ID ? `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit${gid ? `#gid=${gid[1]}` : ''}` : '' });
     }
     if (url.pathname === '/api/admin/approvals' && req.method === 'GET') {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });

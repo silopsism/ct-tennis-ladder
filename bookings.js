@@ -309,7 +309,94 @@ function shown(list, md, id) {
 // line on where it is now. nm: a player's name; when: a stored moment as local time.
 const TRACK_DAYS = 45;
 const TRACK_STEPS = ['Challenged', 'Times offered', 'Time picked', 'Booked', 'Played'];
-function tracker(list, store, nm, today, when = iso => iso) {
+
+// Where a challenge stands for the Director, by whose move it is: group 'you' (he has something to do: approve,
+// confirm, sort out, chase or decide, or it's his own match), 'player' (a player has to answer) or 'booked' (just to
+// be played). b and t: one line on what happens next (b in bold); tags; act: what he can do about it (approvals,
+// wa-both, wa (to one player, `to`), link (resend `to`'s link)); urgent: how soon, for sorting (lower first);
+// since: days a player has been waiting. null for a challenge that's over, unless it still needs him.
+// o: { today, windowDays, rainDays, me (the Director's own player ID, if he plays), onSite(id), opened(id),
+// held(f) (why an agreed time waits for him) }.
+const BOARD = { wait: 3, late: 2, ending: 2 };
+function board(f, it, nm, o) {
+  const today = o.today, dm = Ladder.shortDay;
+  const ago = iso => (iso ? Ladder.daysBetween(String(iso).slice(0, 10), today) : 0);
+  const other = id => (id === f.challenger ? f.defender : f.challenger);
+  const first = id => String(nm(id)).split(' ')[0];
+  const me = o.me || '', mine = !!me && [f.challenger, f.defender].includes(me);
+  const onSite = o.onSite || (() => true), opened = o.opened || (() => true);
+  // "Michal to pick one of Noah's times", or for the Director himself "Pick one of Noah's times".
+  const to = (id, what) => (id === me ? `${what.charAt(0).toUpperCase()}${what.slice(1)}.` : `${first(id)} to ${what}.`);
+  const tags = mine ? [{ t: 'You’re playing', k: 'me' }] : [];
+  const deadline = f.status === 'rain' && f.matchDate ? Ladder.addDays(f.matchDate, o.rainDays || 7) : f.opened ? Ladder.addDays(f.opened, o.windowDays || 10) : '';
+  const left = deadline ? Ladder.daysBetween(today, deadline) : null;
+  const when = `${dm(f.matchDate)}${f.time ? ` ${f.time}` : ''}`;
+  const won = r => (r.winner ? `${nm(r.winner)} won ${r.score}` : `no result at ${r.score}`);
+  const row = (group, b, t, act, x = {}) => ({ group, b, t, act, tags, deadline, left, urgent: 50, since: 0, ...x });
+  const rv = it.review || {};
+
+  // Over, but put in by one player only: he confirms it with the other.
+  if (['played', 'forfeit'].includes(f.status)) {
+    if (rv.result && rv.result.solo) return row('you', `Confirm the result with ${first(other(rv.result.by))}.`, `${nm(rv.result.by)} put in ${won(rv.result)}; ${nm(other(rv.result.by))} isn’t on the site.`, { kind: 'approvals', label: 'Confirm' }, { urgent: 1 });
+    return null;
+  }
+  if (!['requested', 'finalising', 'approval', 'confirmed', 'rain'].includes(f.status)) return null;
+
+  if (it.dispute && it.report) return row('you', 'Result disputed.', `${nm(it.dispute.by)} says ${won(it.report)} is wrong${it.dispute.why ? `: “${it.dispute.why}”` : ''}.`, { kind: 'approvals', label: 'Sort it out' }, { urgent: 0 });
+  if (it.report && !it.report.agreed) {
+    const w = other(it.report.by), n = ago(it.report.at);
+    if (n >= BOARD.wait) return row('you', `Result not confirmed for ${n} days.`, `${nm(it.report.by)} entered “${won(it.report)}”; ${nm(w)} hasn’t confirmed it. Check it with him, then finalise it.`, { kind: 'approvals', label: 'Finalise' }, { urgent: 2 });
+    return row('player', to(w, 'confirm the result'), `${nm(it.report.by)} entered “${won(it.report)}”${n ? `, ${n === 1 ? 'yesterday' : `${n} days ago`}` : ' today'}.`, w === me ? null : { kind: 'wa', to: w, label: 'Remind' }, { since: n });
+  }
+  if (f.status === 'approval') {
+    const h = o.held ? o.held(f) : '';
+    return row('you', 'Waiting for your approval.', `${when}, ${f.venue || ''}${h ? `: ${h}` : ''}.`, { kind: 'approvals', label: 'Approve' }, { urgent: Math.max(0, ago(today) - ago(f.matchDate)) });
+  }
+  if (it.move && it.move.agreed) return row('you', 'Move waiting for your approval.', `From ${when} to ${dm(it.move.agreed.date)} ${it.move.agreed.time}, ${it.move.agreed.venue}.`, { kind: 'approvals', label: 'Approve' }, { urgent: 1 });
+  if (rv.booking && rv.booking.how === 'whatsapp') return row('you', `Confirm it with ${first(other(rv.booking.by))}.`, `Booked for ${when} by ${nm(rv.booking.by)} only; ${nm(other(rv.booking.by))} isn’t on the site.`, { kind: 'approvals', label: 'Confirm' }, { urgent: 1 });
+
+  // Booked: to be played, or played with no result yet.
+  if (f.status === 'confirmed') {
+    const past = f.matchDate ? ago(f.matchDate) : 0;
+    if (f.matchDate && past >= BOARD.late) return row('you', `No result ${past} days after the match.`, `Played ${dm(f.matchDate)}? Ask them how it went.`, { kind: 'wa-both', msg: 'result', label: 'WhatsApp both' }, { urgent: 3 });
+    const x = { urgent: 0, date: f.matchDate || '9999' };
+    if (it.move) {
+      const w = it.move.offer ? other(it.move.offer.by) : other(it.move.by);
+      return row('booked', `Being moved: ${to(w, 'pick a new time')}`, [f.venue, f.format].filter(Boolean).join(' · '), null, x);
+    }
+    if (f.matchDate && past >= 0) tags.push({ t: past ? 'Result due' : 'Result due today', k: 'ok' });
+    return row('booked', '', [f.venue, f.format].filter(Boolean).join(' · '), null, x);
+  }
+
+  // Still being arranged: who it waits on, and since when.
+  let w, b, t = '', since;
+  const nobody = !onSite(f.challenger) && !onSite(f.defender);
+  if (it.offers) {
+    w = other(it.offers.by); since = ago(it.offers.at);
+    b = to(w, `pick one of ${it.offers.by === me ? 'your' : `${first(it.offers.by)}’s`} times`);
+  } else if (nobody) {
+    b = 'No time agreed yet.'; t = 'Neither is on the site, so it’s arranged on WhatsApp.'; since = ago(f.opened);
+  } else if (onSite(f.challenger) !== onSite(f.defender)) {
+    w = onSite(f.challenger) ? f.challenger : f.defender; since = ago(f.opened);
+    b = to(w, `agree a time with ${first(other(w))} on WhatsApp`); t = `Then put it in on ${w === me ? 'your' : 'his'} ladder page; ${first(other(w))} isn’t on the site.`;
+  } else {
+    w = f.defender; since = ago(f.opened);
+    b = to(w, 'offer times');
+  }
+  const unopened = w && w !== me && onSite(w) && !opened(w);
+  if (unopened) { tags.push({ t: 'Hasn’t opened his page', k: 'due' }); t = t || 'He hasn’t opened his ladder page yet.'; }
+  const ending = left !== null && left <= BOARD.ending;
+  if (ending) tags.push({ t: left < 0 ? `Window ended ${dm(deadline)}` : `Ends ${dm(deadline)}`, k: 'due' });
+  if (w === me || mine && nobody) return row('you', b, t, null, { urgent: 4 + Math.max(left ?? 9, 0), since });
+  if (nobody) return row('you', b, t, { kind: 'wa-both', msg: 'arrange', label: 'WhatsApp both' }, { urgent: 4 + Math.max(left ?? 9, 0), since });
+  if (ending || since >= BOARD.wait) {
+    if (!ending) tags.push({ t: `Waiting ${since} days`, k: 'due' });
+    return row('you', b, t, unopened ? { kind: 'link', to: w, label: `Resend ${first(w)}’s link` } : { kind: 'wa-both', msg: 'arrange', label: 'WhatsApp both' }, { urgent: 4 + Math.max(left ?? 9, 0), since });
+  }
+  return row('player', b, t, unopened ? { kind: 'link', to: w, label: `Resend ${first(w)}’s link` } : null, { since });
+}
+
+function tracker(list, store, nm, today, when = iso => iso, o = {}) {
   const from = Ladder.addDays(today, -TRACK_DAYS), dm = Ladder.shortDay;
   const rows = [];
   for (const f of list) {
@@ -349,9 +436,11 @@ function tracker(list, store, nm, today, when = iso => iso) {
     else if (it.offers) now = `Waiting on ${waitOn(it.offers.by === f.challenger ? f.defender : f.challenger)} to pick a time`;
     else if (made && /^opened a WhatsApp/.test(made.what)) now = 'WhatsApp challenge: being arranged';
     else now = `Waiting on ${waitOn(f.defender)} to offer times`;
-    rows.push({ id: f.id, challenger: nm(f.challenger), defender: nm(f.defender), opened: f.opened, open, site: !!made, steps, end: end || undefined, endBy: e ? nm(e.by) : siteCut ? 'the site' : undefined, endAt: e ? when(e.at) : siteCut ? when(siteCut.at) : undefined, now });
+    const bd = board(f, it, nm, { today, ...o });
+    rows.push({ id: f.id, row: f.row, challenger: nm(f.challenger), defender: nm(f.defender), ids: [f.challenger, f.defender], opened: f.opened, open, site: !!made, steps, end: end || undefined, endBy: e ? nm(e.by) : siteCut ? 'the site' : undefined, endAt: e ? when(e.at) : siteCut ? when(siteCut.at) : undefined, now,
+      matchDate: f.matchDate || undefined, time: f.time || undefined, venue: f.venue || undefined, status: f.status, board: bd || undefined });
   }
   return rows.sort((a, b) => (b.open - a.open) || (b.opened || '').localeCompare(a.opened || '') || (+b.id || 0) - (+a.id || 0));
 }
 
-module.exports = { MOVE_WHY, END_WHY, stageOf, heldFor, tracker, TRACK_STEPS, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };
+module.exports = { MOVE_WHY, END_WHY, stageOf, heldFor, board, BOARD, tracker, TRACK_STEPS, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };

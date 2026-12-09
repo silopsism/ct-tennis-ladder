@@ -1353,24 +1353,64 @@ details.sec[open] { padding-bottom: 14px; }
 .pl-move { margin: 8px 0; }
 .pl-why { margin: 6px 0 12px; }
 
-/* The challenge tracker (admin): a line per challenge, its steps as dots */
-.trk { list-style: none; margin: 0 0 16px; padding: 0; }
-.trk > li { border-bottom: 1px solid var(--line); }
-.trk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 7px 2px; cursor: pointer; list-style: none; font-size: 14px; }
-.trk-row::-webkit-details-marker { display: none; }
-.trk-row.past { opacity: .75; }
-.trk-id { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2.6em; }
-.trk-who { font-weight: 600; min-width: 12em; }
-.trk-pipe { display: inline-flex; align-items: center; gap: 0; }
-.trk-d { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); display: inline-block; font-style: normal; position: relative; }
-.trk-d + .trk-d { margin-left: 10px; }
-.trk-d + .trk-d::before { content: ''; position: absolute; right: 100%; top: 50%; width: 10px; border-top: 1.5px solid var(--line); margin-right: 1.5px; }
-.trk-d.on { background: var(--accent); border-color: var(--accent); }
-.trk-d.hand { background: color-mix(in srgb, var(--muted) 35%, transparent); border-color: color-mix(in srgb, var(--muted) 70%, transparent); }
-.trk-d.end { border: 0; width: auto; height: auto; line-height: 1; font-size: 12px; font-weight: 700; color: #d0605a; }
-.trk-now { color: var(--muted); font-size: 13px; flex: 1 1 14em; }
-.trk-steps { margin: 0 0 8px; padding: 0 0 0 2.6em; font-size: 13px; list-style: none; }
-.trk-steps li { margin: 2px 0; }
+/* The Challenges tab (admin): counts, then For you / Waiting on a player / Booked, a line each; tap for the steps */
+.trk-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 6px; }
+.trk-tile { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.trk-tile b { display: block; font: 700 26px/1.1 var(--serif); }
+.trk-tile span { font-size: 12.5px; color: var(--muted); }
+.trk-tile.you { border-color: var(--ball); }
+.trk-tile.you b { color: var(--ball); }
+.trk-g { margin-top: 18px; }
+.trk-h { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.trk-h small { font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--muted); font-size: 12.5px; }
+.trk-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.trk-c { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 6px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 6px; padding: 0 12px 0 0; }
+.trk-c.trk-you { border-left: 3px solid var(--ball); }
+.trk-c > details > summary { display: grid; grid-template-columns: 84px 1fr; gap: 2px 12px; padding: 10px 0 10px 12px; cursor: pointer; list-style: none; }
+.trk-c > details > summary::-webkit-details-marker { display: none; }
+.trk-c details[open] > summary { padding-bottom: 4px; }
+.trk-when { font-size: 12px; color: var(--muted); line-height: 1.25; }
+.trk-when b { display: block; color: var(--ink); font-size: 15px; }
+.trk-mid { min-width: 0; }
+.trk-who { font-weight: 600; display: block; }
+.trk-id { color: var(--muted); font-weight: 400; font-size: 12.5px; margin-right: 5px; font-variant-numeric: tabular-nums; }
+.trk-next { display: block; font-size: 13.5px; color: var(--muted); }
+.trk-next b { color: var(--ink); font-weight: 600; }
+.trk-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 999px; margin-left: 6px; border: 1px solid currentColor; vertical-align: 1px; white-space: nowrap; }
+.trk-tag.due { color: #e7a35a; }
+.trk-tag.me { color: var(--ball); }
+.trk-tag.ok { color: var(--muted); }
+.trk-act { padding-top: 10px; display: flex; justify-content: flex-end; }
+.trk-act .btn { white-space: nowrap; }
+.trk-wa { position: relative; }
+.trk-wa > summary { list-style: none; cursor: pointer; }
+.trk-wa > summary::-webkit-details-marker { display: none; }
+.trk-wa a { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 13px; white-space: nowrap; }
+.trk-more { padding: 0 0 10px 12px; }
+.trk-tl { list-style: none; display: flex; margin: 4px 0 6px; padding: 8px 0 0; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.trk-tl li { flex: 1; position: relative; padding-top: 16px; text-align: center; line-height: 1.25; }
+.trk-tl li em { display: block; font-style: normal; font-size: 11px; }
+.trk-tl li::before { content: ''; position: absolute; top: 3px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; border: 1.5px solid var(--muted); background: var(--surface); z-index: 1; }
+.trk-tl li::after { content: ''; position: absolute; top: 8px; left: -50%; width: 100%; border-top: 1.5px solid var(--line); }
+.trk-tl li:first-child::after { display: none; }
+.trk-tl li.d::before { background: var(--accent); border-color: var(--accent); }
+.trk-tl li.h::before { background: color-mix(in srgb, var(--muted) 45%, transparent); border-color: color-mix(in srgb, var(--muted) 70%, transparent); }
+.trk-tl li.cur { color: var(--ink); font-weight: 600; }
+.trk-tl li.cur::before { border-color: var(--ball); box-shadow: 0 0 0 3px rgb(217 230 74 / .25); }
+.trk-tl li.x { color: #d0605a; font-weight: 700; }
+.trk-tl li.x::before { border-color: #d0605a; background: #d0605a; }
+.trk-sheet { white-space: nowrap; }
+.trk-done { margin-top: 18px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 13.5px; }
+.trk-done summary { cursor: pointer; }
+.trk-done ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.trk-done li { padding: 3px 0; }
+@media (max-width: 560px) {
+  .trk-c { grid-template-columns: 1fr; padding-right: 0; }
+  .trk-c > details > summary { grid-template-columns: 66px 1fr; }
+  .trk-act { justify-content: flex-start; padding: 0 12px 10px; }
+  .trk-tiles { gap: 6px; }
+  .trk-tile b { font-size: 22px; }
+}
 
 .pl-agree { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; font-weight: 600; }
 .pl-agree input { width: 18px; height: 18px; accent-color: var(--accent); }
