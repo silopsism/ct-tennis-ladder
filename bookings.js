@@ -355,15 +355,28 @@ function board(f, it, nm, o) {
   if (it.move && it.move.agreed) return row('you', 'Move waiting for your approval.', `From ${when} to ${dm(it.move.agreed.date)} ${it.move.agreed.time}, ${it.move.agreed.venue}.`, { kind: 'approvals', label: 'Approve' }, { urgent: 1 });
   if (rv.booking && rv.booking.how === 'whatsapp') return row('you', `Confirm it with ${first(other(rv.booking.by))}.`, `Booked for ${when} by ${nm(rv.booking.by)} only; ${nm(other(rv.booking.by))} isn’t on the site.`, { kind: 'approvals', label: 'Confirm' }, { urgent: 1 });
 
+  // Being moved: not booked any more until a new time is picked. It waits on whoever has the new times to pick from,
+  // and comes to the Director the same way as one still being arranged (kept waiting, or the window nearly over).
+  if (f.status === 'confirmed' && it.move && !it.move.agreed && !it.report) {
+    const mv = it.move, w = mv.offer ? other(mv.offer.by) : other(mv.by), since = ago(mv.offer ? mv.offer.at : mv.at);
+    const gone = !!f.matchDate && f.matchDate < today;
+    const b = to(w, 'pick a new time'), t = `${nm(mv.by)} asked to move it${MOVE_WHY[mv.why] ? ` (${MOVE_WHY[mv.why]})` : ''}${f.matchDate ? `${gone ? '; it was' : ' from'} ${when}` : ''}.`;
+    tags.push({ t: 'Being moved', k: 'ok' });
+    const ending = left !== null && left <= BOARD.ending;
+    if (ending) tags.push({ t: left < 0 ? `Window ended ${dm(deadline)}` : `Ends ${dm(deadline)}`, k: 'due' });
+    if (w === me) return row('you', b, t, null, { urgent: 4 + Math.max(left ?? 9, 0), since });
+    if (ending || since >= BOARD.wait) {
+      if (!ending) tags.push({ t: `Waiting ${since} days`, k: 'due' });
+      return row('you', b, t, { kind: 'wa-both', msg: 'arrange', label: 'WhatsApp both' }, { urgent: 4 + Math.max(left ?? 9, 0), since });
+    }
+    return row('player', b, t, { kind: 'wa', to: w, msg: 'move', label: 'Remind' }, { since });
+  }
+
   // Booked: to be played, or played with no result yet.
   if (f.status === 'confirmed') {
     const past = f.matchDate ? ago(f.matchDate) : 0;
     if (f.matchDate && past >= BOARD.late) return row('you', `No result ${past} days after the match.`, `Played ${dm(f.matchDate)}? Ask them how it went.`, { kind: 'wa-both', msg: 'result', label: 'WhatsApp both' }, { urgent: 3 });
     const x = { urgent: 0, date: f.matchDate || '9999' };
-    if (it.move) {
-      const w = it.move.offer ? other(it.move.offer.by) : other(it.move.by);
-      return row('booked', `Being moved: ${to(w, 'pick a new time')}`, [f.venue, f.format].filter(Boolean).join(' · '), null, x);
-    }
     if (f.matchDate && past >= 0) tags.push({ t: past ? 'Result due' : 'Result due today', k: 'ok' });
     return row('booked', '', [f.venue, f.format].filter(Boolean).join(' · '), null, x);
   }

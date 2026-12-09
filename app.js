@@ -2879,15 +2879,17 @@ To: `)}">Ask for a freeze</a></p></div>`;
   function moveBlock(c, play, btn, remind) {
     const mv = c.move, o = P(c.you === 'challenger' ? c.defender : c.challenger), on = esc(o.name), first = esc(o.name.split(' ')[0]);
     const why = mv.why ? ` <span class="muted">(${esc(mv.why)})</span>` : '';
-    const keepLabel = `Keep ${esc(fmtDate(c.matchDate).replace(',', ''))}`;
+    const gone = c.matchDate < play.today || (c.matchDate === play.today && c.resultOpen);
+    const keepLabel = gone ? `We played ${esc(fmtDate(c.matchDate).replace(',', ''))} after all` : `Keep ${esc(fmtDate(c.matchDate).replace(',', ''))}`;
+    const stays = gone ? `It has no time until ${on} picks one (it was ${oldTime(c)}).` : `Until ${on} picks one, it stays ${oldTime(c)}.`;
     const opts = s => `${slotText(s)} ${wxTag('line', s.venue, s.date, s.time)}`;
     if (mv.agreed) return `<p class="pl-move"><span class="rs-tag">${ICON.pencil}Moving</span> to <b>${slotText(mv.agreed)}</b>: with the Ladder Director to approve. Until then it stays ${oldTime(c)}.</p>`;
     const of = mv.offer;
     if (of && of.byYou) {
       return `<div class="pl-move"><p>${mv.byYou ? `You asked to move this match${why}.` : `You offered other times for moving this match.`} You offered:</p>
         <ul class="pl-offered">${of.slots.map(s => `<li>${opts(s)}</li>`).join('')}</ul>
-        <p class="small muted">Until ${on} picks one, it stays ${oldTime(c)}.</p>
-        <p class="btns">${remind(`a reminder: I need to move our ladder match on ${fmtDate(c.matchDate)}. Please pick a new time on your ladder page:`).trim()} ${btn('move-keep', `${keepLabel}${mv.byYou ? ' after all' : ''}`, true)}</p></div>`;
+        <p class="small muted">${stays}</p>
+        <p class="btns">${remind(`a reminder: I need to move our ladder match on ${fmtDate(c.matchDate)}. Please pick a new time on your ladder page:`).trim()} ${btn('move-keep', `${keepLabel}${mv.byYou && !gone ? ' after all' : ''}`, true)}</p></div>`;
     }
     return `<div class="pl-ask pl-move"><form class="pl-form" data-pl-form="move-pick" data-id="${esc(c.id)}">
         <p>${mv.byYou ? `<b>${on} offered other times</b> for moving your match from ${oldTime(c)}. Pick one:` : `<b>${on} needs to move your match</b> on <span class="rs-was">${oldTime(c)}</span>${why}. Pick a new time:`}</p>
@@ -2945,9 +2947,10 @@ To: `)}">Ask for a freeze</a></p></div>`;
 
   // A match's day, time and venue in one line, the 3rd set under it, and (for one still to come) Add to calendar on the right.
   function whenLine(c, opp, play, cal = true) {
-    const when = c.matchDate ? `<b>${fmtDate(c.matchDate)}</b>${c.time ? ` · ${esc(niceTime(c.time))}` : ''}` : 'Date to be arranged';
-    const ics = cal && c.matchDate && c.matchDate >= play.today ? icsLink(c, opp) : '';
-    const wx = c.matchDate && !c.report && ['confirmed', 'approval'].includes(c.status) ? wxTag('box', c.venue, c.matchDate, c.time) : '';
+    const moving = !!(c.move && !c.move.agreed && !c.report); // its time is being changed: show the old one struck out
+    const when = c.matchDate ? `<b${moving ? ' class="rs-was"' : ''}>${fmtDate(c.matchDate)}${c.time ? ` · ${esc(niceTime(c.time))}` : ''}</b>` : 'Date to be arranged';
+    const ics = cal && !moving && c.matchDate && c.matchDate >= play.today ? icsLink(c, opp) : '';
+    const wx = c.matchDate && !moving && !c.report && ['confirmed', 'approval'].includes(c.status) ? wxTag('box', c.venue, c.matchDate, c.time) : '';
     return `<div class="pl-when"><p class="pl-booked">${when}${c.venue ? ` · ${esc(c.venue)}` : ''}${c.format ? `<span class="pl-fmt">3rd set: ${thirdSet(c)}</span>` : ''}</p>${ics}</div>${wx}`;
   }
 
@@ -2959,6 +2962,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
   function moveOf(c) {
     const rp = c.report;
     if (c.move && !c.move.agreed && c.move.offer && !c.move.offer.byYou && !rp) return 'pick';
+    if (c.move && !c.move.agreed && !rp) return 'waiting'; // being moved: not booked until the other player picks a time
     if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && rp)) {
       if (rp && rp.agreed) return 'booked';
       if (rp && !rp.byYou) return c.dispute && c.dispute.byYou ? 'booked' : 'confirm';
@@ -3004,7 +3008,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
       arrange: `Agree a time with ${first} on WhatsApp, then put it in${by}`,
       result: `Played ${fmtDate(c.matchDate)} · enter the score`,
       confirm: `${first} entered the result · check it`,
-      waiting: !c.oppLinked && !c.kind ? `The Ladder Director is arranging it with ${on}`
+      waiting: c.move ? `<span class="rs-tag">${ICON.pencil}Moving</span> for ${first} to pick a new time`
+        : !c.oppLinked && !c.kind ? `The Ladder Director is arranging it with ${on}`
         : c.offers ? `You offered ${plural(n, 'time')} · for ${first} to pick${by}` : `For ${first} to offer times${by}`,
     }[m] || [
       c.matchDate ? fmtDate(c.matchDate) : '',
@@ -3041,7 +3046,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
     if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && c.report)) {
       body += whenLine(c, opp, play) + moving;
       if (c.toConfirm && !c.report) body += `<p class="small muted">Agreed on WhatsApp. The Ladder Director confirms it with ${on}.</p>`;
-      if (c.court && !c.report) body += `<p class="small pl-court">${esc(c.court)}</p>`;
+      if (c.court && !c.report && !(c.move && !c.move.agreed)) body += `<p class="small pl-court">${esc(c.court)}</p>`;
       const rp = c.report;
       if (rp && rp.agreed && rp.solo) {
         body += `<p>Result sent: <b>${rpText(rp, c)}</b> (${shortDate(rp.date)}).</p><p class="small muted">The Ladder Director checks it with ${on}, then approves it. ${rp.winner ? 'The ladder updates then.' : 'It goes into the stats then. Nobody moves.'}</p>`;
@@ -3057,6 +3062,8 @@ To: `)}">Ask for a freeze</a></p></div>`;
         if (!c.dispute && remind('')) body += `<p class="btns">${remind(`a reminder to confirm our ladder result (${rp.winner ? `${P(rp.winner).name} won ${rp.score}` : `no result at ${rp.score}`}) on your ladder page:`).trim()}</p>`;
         if (c.dispute) body += `<div class="banner new">${on} says that's wrong${c.dispute.why ? `: “${esc(c.dispute.why)}”` : ''}. The Ladder Director will sort it out.</div>`;
         body += `<details class="pl-more"><summary>Change the result</summary>${resultForm(c, play)}</details>`;
+      } else if (c.move && !c.move.agreed) {
+        // Being moved: no result until it's played at its new time (or kept at the old one).
       } else if (c.resultOpen) {
         body += `<h4 class="pl-sub">Enter the result</h4>${resultForm(c, play)}`;
       } else {

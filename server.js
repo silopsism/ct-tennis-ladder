@@ -1998,7 +1998,9 @@ const server = http.createServer(async (req, res) => {
           ? `${hi(id)}How did your ladder match against ${opp(id)} on ${dayText(r.matchDate)} go? ${profiles.hasLink(id) ? 'Please enter the result on your ladder page.' : 'Please send me the score.'}`
           : `${hi(id)}About your ladder challenge, ${nm(c)} v ${nm(df)} (#${r.id}): it has to be played by ${dayText(r.board.deadline)}. Have you agreed a time?${profiles.hasLink(id) ? ' You can book it on your ladder page.' : ''}`;
         if (a.kind === 'wa-both') a.wa = r.ids.filter(pl).map(id => ({ to: nm(id), url: waTo(pl(id), say(id)) }));
-        if (a.kind === 'wa' && pl(a.to)) a.wa = [{ to: nm(a.to), url: waTo(pl(a.to), `${hi(a.to)}${opp(a.to)} has entered your ladder result. Please confirm it (or say it's wrong) on your ladder page:\n${siteURL(req)}/#/my`) }];
+        if (a.kind === 'wa' && pl(a.to)) a.wa = [{ to: nm(a.to), url: waTo(pl(a.to), a.msg === 'move'
+          ? `${hi(a.to)}Your ladder match against ${opp(a.to)} (#${r.id}) is being moved. Please pick one of the new times on your ladder page, or offer others:\n${siteURL(req)}/#/my`
+          : `${hi(a.to)}${opp(a.to)} has entered your ladder result. Please confirm it (or say it's wrong) on your ladder page:\n${siteURL(req)}/#/my`) }];
         if (a.kind === 'link' && pl(a.to)) { a.key = pl(a.to).key; a.name = nm(a.to); }
         delete a.to;
       }

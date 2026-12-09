@@ -428,3 +428,15 @@ test('board: each open challenge by whose move it is', () => {
   assert.deepStrictEqual([r.group, r.act.kind], ['you', 'approvals']);
   assert.strictEqual(B.board(f('played'), {}, nm, o), null);
 });
+
+test('board: a booked match being moved is waiting on a player, not booked', () => {
+  const nm = x => ({ a: 'Al B', b: 'Bo C' }[x] || x);
+  const o = { today: '2026-12-09', windowDays: 10 };
+  const f = { id: '15', status: 'confirmed', opened: '2026-12-06', challenger: 'a', defender: 'b', matchDate: '2026-12-09', time: '17:00', venue: 'Claremont' };
+  const it = { move: { by: 'a', why: 'clash', at: '2026-12-09T08:00:00Z', offer: { by: 'a', slots: [], at: '2026-12-09T08:00:00Z' } } };
+  let r = B.board(f, it, nm, o);
+  assert.deepStrictEqual([r.group, r.b, r.tags.map(t => t.t)], ['player', 'Bo to pick a new time.', ['Being moved']]);
+  r = B.board({ ...f, matchDate: '2026-12-01' }, { move: { ...it.move, at: '2026-12-05T08:00:00Z', offer: { ...it.move.offer, at: '2026-12-05T08:00:00Z' } } }, nm, o);
+  assert.strictEqual(r.group, 'you', 'kept waiting 4 days, not "no result 8 days after the match"');
+  assert.match(r.t, /it was/);
+});
