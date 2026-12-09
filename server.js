@@ -1006,7 +1006,9 @@ const waNumber = phone => {
   return d.startsWith('27') ? d : d.startsWith('0') ? `27${d.slice(1)}` : d;
 };
 // The site's own address, for the links Fin sends (behind Cloudflare and Coolify the original is forwarded).
-const siteURL = req => `${String(req.headers['x-forwarded-proto'] || '').split(',')[0] || (/^localhost|^127\.|^192\.168\./.test(req.headers.host || '') ? 'http' : 'https')}://${req.headers.host}`;
+// The site's own address, for links it sends out. Anything but a local address is https: the proxy in front
+// (Cloudflare, then Coolify's) reaches the server over http and says so, but people and WhatsApp use https.
+const siteURL = req => `${/^localhost|^127\.|^192\.168\./.test(req.headers.host || '') ? String(req.headers['x-forwarded-proto'] || 'http').split(',')[0] : 'https'}://${req.headers.host}`;
 
 // ---------- online challenges (bookings.js) ----------
 // Players challenge, offer and pick times, and enter results on their own page (#/me/<code>). The sheet's
