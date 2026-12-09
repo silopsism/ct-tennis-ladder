@@ -1702,7 +1702,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
 
   // Locked: one sentence on what the tab is for, a key, Unlock. The key says who it is: the Ladder Director's opens
   // his tabs; the site admin's (the owner key) opens those and his own. Unlocked: a status line with Lock, then the tab.
-  const FIN_TABS = { checks: 'Checks', approvals: 'Approvals', tracker: 'Challenges', joins: 'Join requests', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
+  const FIN_TABS = { checks: 'Checks', approvals: 'Approvals', tracker: 'Challenges', roundup: 'Round-up', joins: 'Join requests', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
   const OWNER_TABS = { traffic: 'Traffic', feedback: 'Site feedback', badges: 'All badges' };
   const whoIs = k => fetch('/api/admin/whoami', { headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).then(b => b && b.role).catch(() => null);
   async function admin(r) {
@@ -1771,6 +1771,12 @@ To: `)}">Mark me unavailable</a></p></div>`;
         out.innerHTML = lockOnly() + '<div id="trk-admin"><p class="empty">Loading…</p></div>';
         $('#desk-lock').addEventListener('click', lock);
         trackerAdmin($('#trk-admin'), k);
+        return;
+      }
+      if (tab === 'roundup') {
+        out.innerHTML = lockOnly() + '<div id="ru-admin"></div>';
+        $('#desk-lock').addEventListener('click', lock);
+        roundupAdmin($('#ru-admin'));
         return;
       }
       if (tab === 'joins') {
@@ -1897,6 +1903,105 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // something to do: approve, confirm, sort out, chase or decide, or it's his own match), Waiting on a player, and
   // Booked (just to be played). One line each: when, who, what happens next, and a button only where he can act.
   // Tapping a line opens its steps (who did each, and when) and its row in the sheet. Finished ones fold away.
+  // ---------- weekly round-up (admin) ----------
+  // A message for club and league WhatsApp groups: the feature match first (WhatsApp shows a picture for the first
+  // link in a message only, so the message arrives with the match's picture), then the results, the closest match,
+  // what's coming up, new players and the join link. Made from the site's own data; Fin can edit it before copying.
+  const RU_DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const RU_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const ruDay = iso => { const d = dt(iso); return `${RU_DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${RU_MONTHS[d.getUTCMonth()].slice(0, 3)}`; };
+  function ruRange(a, b) {
+    const x = dt(a), y = dt(b);
+    if (a === b) return `${RU_DAYS[x.getUTCDay()]} ${x.getUTCDate()} ${RU_MONTHS[x.getUTCMonth()]}`;
+    return x.getUTCMonth() === y.getUTCMonth()
+      ? `${RU_DAYS[x.getUTCDay()]} ${x.getUTCDate()} – ${RU_DAYS[y.getUTCDay()]} ${y.getUTCDate()} ${RU_MONTHS[y.getUTCMonth()]}`
+      : `${ruDay(a)} – ${ruDay(b)}`;
+  }
+  const andList = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
+  function roundupText(from, until) {
+    const N = k => P(k).name, site = location.origin;
+    const lines = [`🎾 *${D.settings.ladderName} – the week*`, `_${ruRange(from, D.today)}_`];
+    // The feature match, first: its link is the message's picture.
+    const ft = featureMatch();
+    if (ft) {
+      const c = P(ft.challenger), d = P(ft.defender);
+      const what = (d.rank || ft.dRank) === 1 ? 'Title match' : 'Feature match';
+      lines.push('', `⭐ *${what}: ${[ft.matchDate ? ruDay(ft.matchDate) : '', ft.time ? niceTime(ft.time) : '', ft.venue].filter(Boolean).join(', ')}*`,
+        `#${c.rank} ${c.name} v #${d.rank} ${d.name}`, `${site}/s/f/${encodeURIComponent(ft.id)}`);
+    }
+    // Results: the climbs first, then the rest, newest first.
+    const res = D.matches.filter(m => m.counts && m.date >= from && m.date <= D.today)
+      .sort((a, b) => (b.moved ? 1 : 0) - (a.moved ? 1 : 0) || b.date.localeCompare(a.date));
+    if (res.length) {
+      lines.push('', '*Results*');
+      for (const m of res) {
+        const score = m.type === 'forfeit' ? 'by walkover' : m.score || '';
+        const kind = m.type === 'challenge' || m.type === 'forfeit' ? '' : ` (${String(m.label || '').toLowerCase()})`;
+        lines.push(m.moved
+          ? `▲ ${N(m.w)} (#${m.wRank}) beat ${N(m.l)} ${score} – ${m.lRank === 1 ? 'the new #1' : `climbs to #${m.lRank}`}${kind}`
+          : `• ${N(m.w)} beat ${N(m.l)} ${score}${m.type === 'challenge' && m.wRank && m.lRank && m.wRank < m.lRank ? ` – holds #${m.wRank}` : ''}${kind}`);
+      }
+      // The closest match: one that went to a deciding set or a tiebreak, the tightest of them.
+      const close = res.filter(m => m.type !== 'forfeit').map(m => {
+        const r = readScore(m.score), sets = r ? r.sets : [];
+        const games = sets.reduce((t, x) => t + x.w - x.l, 0);
+        const decider = sets.length >= 3 || /\[\d+-\d+\]/.test(m.score);
+        return { m, decider, tb: sets.some(x => (x.w === 7 && x.l === 6) || (x.w === 6 && x.l === 7)), score: (decider ? 100 : 0) - games };
+      }).filter(x => x.decider || x.tb).sort((a, b) => b.score - a.score)[0];
+      if (close) {
+        const m = close.m, mtb = String(m.score).match(/\[(\d+)-(\d+)\]/);
+        const won = m.moved ? `took #${m.lRank}` : `beat ${N(m.l)}`;
+        lines.push('', `🔥 *Closest match:* ${N(m.w)} ${mtb ? `${won} in a match tie-break, ${mtb[1]}-${mtb[2]}` : close.decider ? `${won} in three sets, ${m.score}` : `${won} ${m.score}`}`);
+      }
+    }
+    // Coming up: confirmed matches not yet on court, to the chosen day; the ones still being arranged, counted.
+    const next = D.fixtures.filter(f => f !== ft && f.status === 'confirmed' && !isMoving(f) && f.matchDate && f.matchDate >= D.today && f.matchDate <= until && !courtState(f))
+      .sort((a, b) => a.matchDate.localeCompare(b.matchDate) || (niceTime(a.time) || '99').localeCompare(niceTime(b.time) || '99'));
+    const arranging = D.fixtures.filter(f => ['requested', 'finalising'].includes(f.status) || (f.status === 'confirmed' && isMoving(f))).length;
+    if (next.length || arranging) {
+      lines.push('', '*Coming up*');
+      for (const f of next) {
+        const c = P(f.challenger), d = P(f.defender);
+        lines.push(`${ruDay(f.matchDate)}${f.time ? `, ${niceTime(f.time)}` : ''} – #${c.rank} ${c.name} v #${d.rank} ${d.name}${f.venue ? ` (${f.venue})` : ''}`);
+      }
+      if (arranging) lines.push(`${next.length ? 'Plus ' : ''}${plural(arranging, `${next.length ? 'more ' : ''}challenge`)} being arranged.`);
+    }
+    const fresh = Object.values(D.players).filter(p => p.rank && p.joined && p.joined >= from && p.joined <= D.today).map(p => p.name);
+    if (fresh.length) lines.push('', `👋 *Welcome* ${andList(fresh)}`);
+    const on = Object.values(D.players).filter(p => p.rank);
+    const clubs = new Set(on.map(p => p.club).filter(Boolean)).size;
+    lines.push('', `${on.length} players from ${plural(clubs, 'club')}. Year-round men’s singles, players from every club welcome.`,
+      `Join: ${site}/#/join`, `Full ladder: ${site}`);
+    return lines.join('\n');
+  }
+  function roundupAdmin(box) {
+    const from0 = Ladder.addDays(D.today, -6), until0 = Ladder.addDays(D.today, 7);
+    box.innerHTML = `<div class="ru">
+        <p class="small muted">A message for club and league WhatsApp groups, made from the site. The feature match goes first: WhatsApp shows a picture for the first link in a message, so the message arrives with the match’s picture. Edit it as you like before copying.</p>
+        <div class="ru-dates">
+          <label>Results from <input type="date" id="ru-from" value="${from0}" max="${D.today}"></label>
+          <label>Matches up to <input type="date" id="ru-until" value="${until0}" min="${D.today}"></label>
+        </div>
+        <textarea id="ru-text" class="ru-text" rows="22" aria-label="The round-up message"></textarea>
+        <p class="small muted">Changing the dates writes the message afresh.</p>
+        <p class="btns"><button type="button" class="btn" id="ru-copy">Copy</button>
+          <a class="btn ghost" id="ru-wa" target="_blank" rel="noopener">Send in WhatsApp</a></p>
+      </div>`;
+    const text = $('#ru-text'), from = $('#ru-from'), until = $('#ru-until'), waBtn = $('#ru-wa');
+    const sync = () => { waBtn.href = `https://wa.me/?text=${encodeURIComponent(text.value)}`; };
+    const write = () => { text.value = roundupText(from.value || from0, until.value || until0); sync(); };
+    from.addEventListener('change', write);
+    until.addEventListener('change', write);
+    text.addEventListener('input', sync);
+    $('#ru-copy').addEventListener('click', async e => {
+      const b = e.currentTarget;
+      try { await navigator.clipboard.writeText(text.value); } catch { text.select(); document.execCommand('copy'); }
+      b.textContent = 'Copied';
+      setTimeout(() => { b.textContent = 'Copy'; }, 2000);
+    });
+    write();
+  }
+
   async function trackerAdmin(box, k) {
     const res = await fetch('/api/admin/tracker', { headers: { 'x-admin-key': k } });
     if (!res.ok) { box.innerHTML = '<p class="empty">The tracker isn’t available just now.</p>'; return; }

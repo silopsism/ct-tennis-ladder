@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-09', title: 'A weekly round-up for WhatsApp groups',
+    text: 'The admin page has a new Round-up tab: a ready-made message for club and league WhatsApp groups. It leads with the feature match (so the message shows its picture), then the week’s results with the climbers first, the closest match, the matches coming up, new players and the join link. Pick the dates, edit anything, then tap Copy or Send in WhatsApp.' },
   { date: '2026-12-09', title: 'Shared links get their own picture',
     text: 'A shared profile, match or result now shows a picture made for it in WhatsApp. A profile shows the player’s photo, rank and name with their record, win rate and best rank. A match shows both players side by side with the day, time and venue (and “★ Feature match” on the big one). A result shows who beat whom and the score. Players without a photo get their initials.' },
   { date: '2026-12-09', title: 'Shared links say more',

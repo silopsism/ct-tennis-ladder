@@ -1458,3 +1458,8 @@ details.sec[open] { padding-bottom: 14px; }
 .flash { animation: flash 2.6s ease-out 1; border-radius: 6px; }
 @keyframes flash { 0%, 45% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
 @media (prefers-reduced-motion: reduce) { .flash { animation: none; box-shadow: 0 0 0 3px var(--accent); } }
+
+/* Admin: the weekly round-up */
+.ru-dates { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 12px 0; font-size: 14px; }
+.ru-dates label { display: flex; align-items: center; gap: 8px; }
+.ru-text { width: 100%; box-sizing: border-box; min-height: 420px; padding: 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 14px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; resize: vertical; }
