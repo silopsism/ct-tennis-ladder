@@ -1444,3 +1444,17 @@ details.sec[open] { padding-bottom: 14px; }
 
 .pl-agree { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; font-weight: 600; }
 .pl-agree input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+/* Share: a link whose WhatsApp preview shows the player, match or result. */
+.share-btn { display: inline-flex; align-items: center; gap: 6px; }
+.share-btn.small-btn { padding: 6px 12px; font-size: 13px; }
+.share-btn svg { width: 14px; height: 14px; flex: none; fill: currentColor; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; }
+.who-line .share-btn { margin-left: auto; }
+.bn-det-share, .feature-share { margin: 8px 0 0; text-align: center; }
+.bn.rb:has(.rb-share) { position: relative; padding-right: 44px; }
+.rb .rb-share { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); padding: 7px; border-color: transparent; color: var(--faint); background: none; }
+.rb .rb-share:hover, .rb .rb-share:focus-visible { color: var(--accent); border-color: var(--line); }
+.rb .rb-share.done { color: var(--win); }
+.flash { animation: flash 2.6s ease-out 1; border-radius: 6px; }
+@keyframes flash { 0%, 45% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { .flash { animation: none; box-shadow: 0 0 0 3px var(--accent); } }

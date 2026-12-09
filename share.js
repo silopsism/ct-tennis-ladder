@@ -1,0 +1,114 @@
+'use strict';
+// Share links: /s/p/<player>, /s/f/<fixture id> and /s/r/<date>/<winner>/<loser>. Each answers with a page
+// whose only job is the preview WhatsApp (and the rest) draw from its tags: a title, a line under it and a
+// picture. A person who opens the link is sent straight on to the page on the site; the apps that draw the
+// preview don't run scripts, so they stay and read the tags.
+
+const SITE = 'Cape Town Challengers Ladder';
+const DEFAULT_LINE = "Year-round men's singles. Players from every club welcome.";
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const day = iso => { const d = new Date(`${iso}T12:00:00Z`); return isNaN(d) ? '' : `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`; };
+// "5pm", "17h00", "5:30 pm" → "17:00", "17:30"; anything else as written.
+function time(t) {
+  const m = String(t || '').trim().toLowerCase().match(/^(\d{1,2})(?:[:h.](\d{2}))?\s*(am|pm)?$/);
+  if (!m) return String(t || '').trim();
+  let h = +m[1];
+  if (m[3] === 'pm' && h < 12) h += 12;
+  if (m[3] === 'am' && h === 12) h = 0;
+  return `${String(h).padStart(2, '0')}:${m[2] || '00'}`;
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : w.endsWith('s') ? 'es' : 's'}`;
+const rankName = (p, rank) => `${rank || p.rank ? `#${rank || p.rank} ` : ''}${p.name}`;
+
+// The preview for a share link, or null when there's nothing by that name (the link then opens the site).
+// view: the public ladder (players with their approved profiles), moving: ids of matches being moved.
+function card(parts, view, moving) {
+  const [kind, a, b, c] = parts;
+  const P = k => view.players[k];
+  if (kind === 'p' && P(a)) {
+    const p = P(a), s = p.stats || {};
+    const line = [
+      p.frozen ? 'Unavailable for now' : '',
+      s.played ? `${plural(s.wins, 'win')}, ${plural(s.losses, 'loss')}` : 'No matches yet',
+      p.bestRank && p.bestRank !== p.rank ? `best #${p.bestRank}` : '',
+    ].filter(Boolean).join(' · ');
+    return {
+      title: `${rankName(p)}${p.club ? ` · ${p.club}` : ''}`,
+      line: `${line} · ${SITE}`,
+      photo: p.profile && p.profile.photo,
+      to: `#/p/${a}`,
+    };
+  }
+  if (kind === 'f') {
+    const f = view.fixtures.find(x => x.id === a);
+    if (!f || !P(f.challenger) || !P(f.defender)) return null;
+    if (['played', 'forfeit'].includes(f.status)) {
+      const m = view.matches.filter(x => [x.w, x.l].sort().join() === [f.challenger, f.defender].sort().join() && x.date >= (f.issued || ''))
+        .sort((x, y) => x.date.localeCompare(y.date))[0];
+      if (m) return result(m, P);
+    }
+    const cp = P(f.challenger), dp = P(f.defender);
+    const title = (dp.rank || f.dRank) === 1 && ['confirmed', 'finalising', 'requested'].includes(f.status);
+    const when = moving.includes(f.id) ? 'Being moved: new time to be agreed'
+      : f.status === 'rain' ? `Rained out${f.deadline ? `: replay by ${day(f.deadline)}` : ''}`
+      : f.status === 'confirmed' && f.matchDate ? `${day(f.matchDate)}${f.time ? `, ${time(f.time)}` : ''}`
+      : ['requested', 'finalising'].includes(f.status) ? 'Challenge being arranged'
+      : f.status === 'cancelled' ? 'Cancelled' : '';
+    return {
+      title: `${title ? 'Title match: ' : ''}${rankName(cp, cp.rank)} v ${rankName(dp, dp.rank)}`,
+      line: [when, f.venue, SITE].filter(Boolean).join(' · '),
+      to: `#/fixtures/${encodeURIComponent(f.id)}`,
+    };
+  }
+  if (kind === 'r') {
+    const m = view.matches.find(x => x.date === a && x.w === b && x.l === c);
+    return m && P(m.w) && P(m.l) ? result(m, P) : null;
+  }
+  return null;
+}
+
+function result(m, P) {
+  const w = P(m.w), l = P(m.l);
+  const title = m.drawn ? `${w.name} v ${l.name}${m.score ? ` ${m.score}` : ''}`
+    : m.type === 'forfeit' ? `${w.name} beat ${l.name} by walkover`
+    : `${w.name} beat ${l.name}${m.score ? ` ${m.score}` : ''}`;
+  const what = m.drawn ? 'Match to be finished' : !m.counts ? m.label || 'Friendly'
+    : m.moved ? (m.lRank === 1 ? `${w.name} is the new #1` : `${w.name} climbs to #${m.lRank}`)
+    : m.wRank && m.lRank && m.wRank < m.lRank ? `${w.name} holds #${m.wRank}` : '';
+  return {
+    title,
+    line: [day(m.date), what, SITE].filter(Boolean).join(' · '),
+    photo: !m.drawn && w.profile && w.profile.photo,
+    to: `#/results/m/${encodeURIComponent(`${m.date}~${m.w}~${m.l}`)}`,
+  };
+}
+
+// The page for a share link. site: "https://challengersladder.co.za"; picture: the site's own card's path.
+function page(c, site, self, picture) {
+  c = c || { title: SITE, line: DEFAULT_LINE, to: '' };
+  const img = c.photo ? `${site}${c.photo}` : `${site}${picture}`;
+  const to = `/${c.to}`;
+  return `<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(c.title)}</title>
+<meta name="description" content="${esc(c.line)}">
+<meta property="og:site_name" content="${SITE}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${esc(c.title)}">
+<meta property="og:description" content="${esc(c.line)}">
+<meta property="og:url" content="${esc(site + self)}">
+<meta property="og:image" content="${esc(img)}">
+${c.photo ? '' : '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n'}<meta property="og:image:alt" content="${esc(c.photo ? c.title : SITE)}">
+<meta name="twitter:card" content="${c.photo ? 'summary' : 'summary_large_image'}">
+<meta name="theme-color" content="#24503a">
+<script>location.replace(${JSON.stringify(to).replace(/</g, '\\u003c')});</script>
+<style>body{background:#24503a;color:#fff8ee;font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0}a{color:#d9e64a}</style>
+</head><body><p><a href="${esc(to)}">Open the ${SITE}</a></p></body></html>`;
+}
+
+module.exports = { card, page, SITE, DEFAULT_LINE, time, day };

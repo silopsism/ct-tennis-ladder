@@ -14,6 +14,7 @@ const Bookings = require('./bookings.js');
 const Weather = require('./weather');
 const Traffic = require('./traffic.js');
 const Commentary = require('./commentary.js');
+const Share = require('./share.js');
 const vm = require('vm');
 
 const PORT = +process.env.PORT || 8419;
@@ -943,6 +944,7 @@ const FILES = {
   '/favicon.svg': 'image/svg+xml',
   '/logo.webp': 'image/webp',
   '/hero-player.webp': 'image/webp',
+  '/card.jpg': 'image/jpeg',
 };
 
 // The page links each file with a fingerprint of its contents ("app.js?v=3f9c…"), so phones pick up a
@@ -957,8 +959,11 @@ function fingerprint(file) {
   prints[file] = { mtime: stat.mtimeMs, hash };
   return hash;
 }
-function indexHTML() {
+// The picture a shared link to the site shows (WhatsApp's preview), and the rest of the preview's tags.
+const cardPath = () => `/card.jpg?v=${fingerprint('card.jpg')}`;
+function indexHTML(req) {
   return fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+    .replace(/\{\{site\}\}/g, siteURL(req)).replace(/\{\{card\}\}/g, cardPath())
     .replace(/(href|src)="(styles\.css|app\.js|pages\.js|medal\.js|ladder\.js|favicon\.svg|logo\.webp|hero-player\.webp)"/g, (m, attr, f) => `${attr}="${f}?v=${fingerprint(f)}"`);
 }
 
@@ -2185,7 +2190,14 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (url.pathname === '/health') return send(res, 200, { ok: true });
-    if (url.pathname === '/' || url.pathname === '/index.html') return send(res, 200, indexHTML(), 'text/html; charset=utf-8');
+    if (url.pathname === '/' || url.pathname === '/index.html') return send(res, 200, indexHTML(req), 'text/html; charset=utf-8');
+    // A share link: a page of preview tags for WhatsApp and the like, which sends people on to the site.
+    if (url.pathname.startsWith('/s/')) {
+      const parts = url.pathname.slice(3).split('/').filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
+      let c = null;
+      try { const d = await data(); c = Share.card(parts, { ...d.view, players: withProfiles(d) }, movingIds() || []); } catch (e) { console.error('Share link:', e.message); }
+      return send(res, 200, Share.page(c, siteURL(req), url.pathname, cardPath()), 'text/html; charset=utf-8', { 'Cache-Control': 'public, max-age=300' });
+    }
     const type = FILES[url.pathname];
     if (!type) return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
     const cacheControl = url.searchParams.has('v') ? 'public, max-age=31536000, immutable' : 'no-cache';

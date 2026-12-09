@@ -170,6 +170,20 @@
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
     return { page: parts[0] || 'ladder', arg: parts[1] || '', arg2: parts[2] || '' };
   }
+  // A shared link to a match (#/fixtures/<id>) or a result (#/results/m/<date~winner~loser>): open it, bring it
+  // into view and light it up for a moment.
+  function focusShared(r) {
+    let el = null;
+    if (r.page === 'fixtures' && r.arg) {
+      el = main.querySelector(`[data-fx="${CSS.escape(r.arg)}"]`);
+      const d = el && el.querySelector('details');
+      if (d) d.open = true;
+    } else if (r.page === 'results' && r.arg === 'm' && r.arg2) el = main.querySelector(`[data-m="${CSS.escape(r.arg2)}"]`);
+    if (!el) return false;
+    requestAnimationFrame(() => el.scrollIntoView({ block: 'center' }));
+    el.classList.add('flash');
+    return true;
+  }
   function render(navigated = true) {
     if (!D) return;
     headerBtn();
@@ -190,7 +204,8 @@
     if (ex) D = D.example;
     // A page's own tab row (Stats, Admin) is rebuilt on every pick; keep it where it was scrolled to, not back at the start.
     const tabsWas = lastRoute?.split('/')[0] === r.page ? main.querySelector('.tabs')?.scrollLeft : 0;
-    try { (pages[r.page] || ladder)(r); } finally { D = real; }
+    exampleNow = !!ex;
+    try { (pages[r.page] || ladder)(r); } finally { D = real; exampleNow = false; }
     const tabs = main.querySelector('.tabs');
     if (tabs) { tabs.scrollLeft = tabsWas || 0; inView(tabs); }
     if (ex) main.insertAdjacentHTML('afterbegin', `<p class="example-note"><b>Example results, not real ones.</b> Until the first ladder match is lined up, these fixtures, results and stats are made up, to show how the site will work. They'll be cleared when the ladder starts. The <a href="#/">ladder</a> itself is the real one.</p>`);
@@ -198,9 +213,10 @@
     if (key !== lastRoute) countVisit(r);
     if (navigated && key !== lastRoute) {
       if (r.page === 'rules' && r.arg && r.arg !== 'how-it-works') openSection(r.arg, true);
+      else if (focusShared(r)) { /* a shared match or result, opened and in view */ }
       // A new page starts at its own top, just under the header (the menu bar is sticky, so its offsetTop moves as you scroll: measure the header).
       else if (lastRoute) window.scrollTo({ top: Math.min(window.scrollY, document.querySelector('.hero').offsetHeight) });
-    }
+    } else if (!lastRoute) focusShared(r); // the site opened from a shared link
     lastRoute = key;
   }
   window.addEventListener('hashchange', () => render(true));
@@ -267,6 +283,24 @@
     const attrs = tag === 'a' ? ` href="${go || `#/p/${k}`}"` : go ? ` data-go="${go}" role="link" tabindex="0"` : '';
     return `<${tag}${attrs} class="can-tag ball${go ? ' go' : ''}" title="${esc(go ? `Challenge ${P(k).name}` : why)}" aria-label="Challenge ${esc(P(k).name)}">${BALL_ICON}</${tag}>`;
   };
+  // Share: a link whose preview (in WhatsApp and the like) shows this player, match or result. On a phone, the
+  // phone's own share sheet; where there's none, the link is copied (or, if it can't be, WhatsApp opens with it).
+  const SHARE_IC = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="12" cy="3.5" r="2"/><circle cx="12" cy="12.5" r="2"/><circle cx="4" cy="8" r="2"/><path d="M5.8 7.1l4.4-2.6M5.8 8.9l4.4 2.6"/></svg>';
+  let exampleNow = false; // made-up example data has nothing to share
+  const shareBtn = (path, title, label = 'Share', cls = '') => exampleNow ? ''
+    : `<button type="button" class="btn ghost small-btn share-btn${cls ? ` ${cls}` : ''}" data-share="${esc(path)}" data-share-title="${esc(title)}"${label ? '' : ` aria-label="Share ${esc(title)}" title="Share"`}>${SHARE_IC}${label ? `<span>${label}</span>` : ''}</button>`;
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-share]');
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const url = location.origin + b.dataset.share;
+    if (navigator.share) { try { await navigator.share({ title: b.dataset.shareTitle, url }); } catch { /* closed */ } return; }
+    const said = b.querySelector('span');
+    try { await navigator.clipboard.writeText(url); } catch { window.open(`https://wa.me/?text=${encodeURIComponent(url)}`, '_blank', 'noopener'); return; }
+    if (said) { const was = said.textContent; said.textContent = 'Link copied'; setTimeout(() => { said.textContent = was; }, 2000); }
+    else { b.classList.add('done'); b.title = 'Link copied'; setTimeout(() => b.classList.remove('done'), 2000); }
+  });
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-go]');
     if (!b) return;
@@ -669,7 +703,7 @@
   // otherwise show the same player at two different numbers. (Results keep the ranks at the time of the match.)
   function fixtureCard(f, grouped) {
     const c = P(f.challenger), d = P(f.defender);
-    return `<li class="fx ${f.status}">
+    return `<li class="fx ${f.status}" data-fx="${esc(f.id)}">
       <div class="fx-players">
         <span class="fx-p"><span class="fx-rank">#${c.rank || '–'}</span> ${link(f.challenger)}${badge(c.club)}</span>
         <span class="v">v</span>
@@ -728,11 +762,11 @@
         ${info ? `<span class="bn-info">${info}</span>` : ''}
         ${feature ? '<span class="bn-more">Tale of the tape</span>' : ''}
       </span>${feature ? '' : '<span class="bn-chev" aria-hidden="true"></span>'}`;
-    if (!feature) return `<li class="bn-x"><details>
+    if (!feature) return `<li class="bn-x" data-fx="${esc(f.id)}"><details>
       <summary class="bn${pen ? ' pen' : ''}${past ? ' past' : ''}${live ? ' live' : ''}">${body}</summary>
       ${matchPanel(f)}
     </details></li>`;
-    return `<li class="bn-feature${title ? ' tm' : ''}"><details${title ? ' open' : ''}>
+    return `<li class="bn-feature${title ? ' tm' : ''}" data-fx="${esc(f.id)}"><details${title ? ' open' : ''}>
       <summary class="bn ft${live ? ' live' : ''}">${body}</summary>
       ${lcBlock(f) ? `<div class="bn-det lc-ft">${lcBlock(f)}</div>` : ''}${poster(f)}
     </details></li>`;
@@ -748,6 +782,7 @@
     return `<div class="bn-det">${lcBlock(f)}
         ${tape(f.challenger, f.defender, ['Record', 'Win rate', 'Form'])}
         <p class="bn-det-line">${headToHead(f)}${stakes ? ` · ${stakes}` : ''}</p>
+        <p class="bn-det-share">${shareBtn(`/s/f/${encodeURIComponent(f.id)}`, `${c.name} v ${d.name}`, 'Share this match')}</p>
       </div>`;
   }
   function byDay(list, top) {
@@ -772,7 +807,7 @@
         : f.status === 'rain' ? [`<span class="bn-ic rain">${ICON.rain}</span>`, `Rained out · replay by ${fmtDate(f.deadline)}`]
         : f.status === 'requested' ? [waiting(d.name), 'Waiting for a reply']
         : [`<span class="bn-ic">${ICON.pencil}</span>`, 'Date to be agreed'];
-      return `<li>${icon}<span><span class="bn-rank">#${c.rank || '–'}</span>${link(f.challenger)} challenged <span class="bn-rank">#${d.rank || '–'}</span>${link(f.defender)} <small>· ${note}</small></span></li>`;
+      return `<li data-fx="${esc(f.id)}">${icon}<span><span class="bn-rank">#${c.rank || '–'}</span>${link(f.challenger)} challenged <span class="bn-rank">#${d.rank || '–'}</span>${link(f.defender)} <small>· ${note}</small></span></li>`;
     }).join('');
     const pens = list.some(f => dated(f) && arranging(f));
     const key = pens || open.length ? `<p class="bn-key"><span><i class="k-solid"></i>Confirmed</span>${pens ? '<span><i class="k-pen"></i>Pencilled in</span>' : ''}${list.some(f => f.status === 'requested') ? `<span>${waiting('the other player')} Waiting for a reply</span>` : ''}</p>` : '';
@@ -884,6 +919,7 @@
   }
   // Under the poster: head to head and the agreed 3rd set.
   const posterFoot = f => `<p class="feature-h2h">${headToHead(f)}${f.format ? ` · 3rd set: ${thirdSet(f)}` : ''}</p>`
+    + `<p class="feature-share">${shareBtn(`/s/f/${encodeURIComponent(f.id)}`, `${P(f.challenger).name} v ${P(f.defender).name}`, 'Share this match')}</p>`
     + '<button type="button" class="poster-close">Close <span aria-hidden="true">▴</span></button>';
   // The poster opens in place of its banner on Fixtures; × (top) and Close (bottom) fold it back.
   const POSTER_X = '<button type="button" class="poster-close poster-x" aria-label="Close the poster">×</button>';
@@ -950,6 +986,7 @@
     }
     return sets.length ? { sets, notes } : null;
   }
+  const mKey = m => `${m.date}~${m.w}~${m.l}`;
   const matchWhat = m => m.event && m.event.toLowerCase().includes(m.label.toLowerCase().split(' ').pop()) ? m.event : [m.label, m.event].filter(Boolean).join(' · ');
   function resultBanner(m) {
     const read = m.type === 'forfeit' ? null : readScore(m.score);
@@ -973,9 +1010,10 @@
       !read && m.type !== 'forfeit' && m.score ? esc(m.score) : '',
       m.drawn ? 'No result – match to be continued' : !m.counts ? `${esc(m.label)} · doesn't count` : m.type !== 'challenge' && m.type !== 'forfeit' ? esc(matchWhat(m)) : '',
     ].filter(Boolean).join(' · ');
-    return `<li class="bn rb${m.counts || m.drawn ? '' : ' nc'}${m.moved ? ' up' : ''}${title ? ' tm' : ''}">
+    const share = shareBtn(`/s/r/${[m.date, m.w, m.l].map(encodeURIComponent).join('/')}`, `${P(m.w).name} v ${P(m.l).name}`, '', 'rb-share');
+    return `<li class="bn rb${m.counts || m.drawn ? '' : ' nc'}${m.moved ? ' up' : ''}${title ? ' tm' : ''}" data-m="${esc(mKey(m))}">
       <div class="sb" style="--sets:${sets.length || (m.type === 'forfeit' ? 1 : 0)}">${row('w')}${row('l')}</div>
-      ${info ? `<span class="bn-info">${info}</span>` : ''}
+      ${info ? `<span class="bn-info">${info}</span>` : ''}${share}
     </li>`;
   }
   function resultsByDay(list) {
@@ -992,9 +1030,12 @@
     const per = 15;
     // A no-result match (play stopped, its sets in the stats) shows with the rest; other non-counting ones on request.
     const hasIncomplete = D.matches.some(m => !m.counts && !m.drawn);
-    const list = D.matches.filter(m => showAll.results || m.counts || m.drawn);
+    // A shared result (#/results/m/<key>) opens on its page, even when it's one of the hidden incomplete ones.
+    const shared = r.arg === 'm' ? r.arg2 : '';
+    const list = D.matches.filter(m => showAll.results || m.counts || m.drawn || mKey(m) === shared);
     const pages = Math.max(1, Math.ceil(list.length / per));
-    const page = Math.min(Math.max(+r.arg || 1, 1), pages);
+    const at = shared ? list.findIndex(m => mKey(m) === shared) : -1;
+    const page = at >= 0 ? Math.floor(at / per) + 1 : Math.min(Math.max(+r.arg || 1, 1), pages);
     main.innerHTML = panel({
       kicker: `${plural(D.matches.filter(m => m.counts).length, 'ladder result')}`,
       title: 'Results',
@@ -1131,7 +1172,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       title: esc(p.name),
       cls: 'profile',
       tools: `<div class="big-rank${p.rank ? '' : ' off'}"><span>${p.rank ? `#${p.rank}` : 'Off'}</span><small>${p.rank ? (p.mv30 ? `${moveTag(p.mv30)} in 30 days` : '') : 'the ladder'}</small></div>`,
-      body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${!p.member ? 'Visitor' : p.club === (D.settings.homeClub || 'Claremont') ? 'Member' : `${esc(D.settings.homeClub || 'Claremont')} member`}</span>${p.joined && p.joined > D.today ? `<span class="muted">joins ${shortDate(p.joined)}</span>` : D.startsOn ? `<span class="muted">starts ${shortDate(D.startsOn)}</span>` : !p.rank ? '<span class="muted">not on the ladder at the moment</span>' : p.joined ? `<span class="muted">on the ladder since ${shortDate(p.joined)}</span>` : ''}</div>
+      body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${!p.member ? 'Visitor' : p.club === (D.settings.homeClub || 'Claremont') ? 'Member' : `${esc(D.settings.homeClub || 'Claremont')} member`}</span>${p.joined && p.joined > D.today ? `<span class="muted">joins ${shortDate(p.joined)}</span>` : D.startsOn ? `<span class="muted">starts ${shortDate(D.startsOn)}</span>` : !p.rank ? '<span class="muted">not on the ladder at the moment</span>' : p.joined ? `<span class="muted">on the ladder since ${shortDate(p.joined)}</span>` : ''}
+        ${shareBtn(`/s/p/${encodeURIComponent(k)}`, p.name, own ? 'Share your profile' : 'Share')}</div>
         ${p.frozen ? `<div class="banner frozen">${UNAVAIL} <b>Unavailable</b>${p.frozen.label === 'Unavailable' ? '' : `: ${esc(p.frozen.label.toLowerCase().replace(/^tsa/, 'TSA').replace(/^singles league/, 'Singles League').replace(/^club champs/, 'Club Champs'))}`}${p.frozen.until ? ` until ${fmtDate(p.frozen.until)}` : ' (open-ended)'}.${['injury', 'illness'].includes(p.frozen.reason) ? ' Injury breaks over 2 weeks cost places.' : ''}</div>` : ''}
         ${p.placementDue ? '<div class="banner new">New to the ladder: placement match due (one challenge, capped at #2, approved by the Director).</div>' : ''}
         ${profileCard(k, p)}

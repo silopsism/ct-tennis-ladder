@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-09', title: 'Share a player, a match or a result',
+    text: 'Profiles, matches (open one on Fixtures) and results now have a Share button. In WhatsApp the link shows a preview: who it is and their rank, who’s playing and when, or who won and the score, with the player’s photo where there is one. A link to the site itself now shows the ladder’s picture too. Opening a shared match or result takes you straight to it.' },
   { date: '2026-12-09', title: 'A match being moved is never “On court now”',
     text: 'A booked match whose time is being moved no longer shows as On court now (or Today) at its old time in the challenges lined up on the Ladder page and on profiles: it says Being moved, with the old time struck out and a new time to be agreed, as the Fixtures page does. Its tag on the ladder says “being moved” instead of the old date.' },
   { date: '2026-12-09', title: 'Unavailable, and other small touches', link: ['#/', 'Open the ladder'],
