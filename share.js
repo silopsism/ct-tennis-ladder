@@ -22,6 +22,8 @@ function time(t) {
   return `${String(h).padStart(2, '0')}:${m[2] || '00'}`;
 }
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : w.endsWith('s') ? 'es' : 's'}`;
+const photoOf = p => (p.profile && p.profile.photo) || '';
+const side = (p, rank) => ({ name: p.name, rank: rank || p.rank || 0, club: p.club || '', photo: photoOf(p) });
 const rankName = (p, rank) => `${rank || p.rank ? `#${rank || p.rank} ` : ''}${p.name}`;
 
 // The preview for a share link, or null when there's nothing by that name (the link then opens the site).
@@ -41,11 +43,25 @@ function card(parts, view, moving) {
       p.bestRank && p.rank && p.bestRank < p.rank ? `best #${p.bestRank}` : '',
       s.upsets ? plural(s.upsets, 'upset') : '',
     ].filter(Boolean).join(' · ');
+    // The picture: photo, rank and name, then four tiles of numbers.
+    const home = (view.settings && view.settings.homeClub) || 'Claremont';
+    const tiles = s.played ? [
+      ['Record', `${s.wins}–${s.losses}`, false],
+      ['Win rate', `${Math.round((s.winRate || 0) * 100)}%`, true],
+      s.streak >= 2 ? ['Win streak', String(s.streak), true] : ['Sets', `${s.setsW || 0}–${s.setsL || 0}`, false],
+      ['Best rank', p.bestRank ? `#${p.bestRank}` : '–', false],
+    ] : [
+      ['Joined', p.joined ? day(p.joined).replace(/^\w+ /, '') : '–', false],
+      ['Matches', 'None yet', false],
+      ['Best rank', p.bestRank ? `#${p.bestRank}` : '–', false],
+    ];
     return {
       title: `${rankName(p)}${p.club ? ` · ${p.club}` : ''}`,
       line,
-      photo: p.profile && p.profile.photo,
+      photo: photoOf(p),
       to: `#/p/${a}`,
+      pic: { kind: 'player', name: p.name, rank: p.rank || 0, club: p.club || '', photo: photoOf(p), unavailable: !!p.frozen,
+        chip: !p.member ? 'Visitor' : p.club === home ? 'Member' : `${home} member`, tiles },
     };
   }
   if (kind === 'f') {
@@ -65,10 +81,21 @@ function card(parts, view, moving) {
       : f.status === 'confirmed' && f.matchDate ? `${day(f.matchDate)}${f.time ? `, ${time(f.time)}` : ''}`
       : ['requested', 'finalising'].includes(f.status) ? 'Challenge being arranged'
       : f.status === 'cancelled' ? 'Cancelled' : '';
+    const moved = moving.includes(f.id);
     return {
       title: `${label ? `★ ${label}: ` : ''}${rankName(cp, cp.rank)} v ${rankName(dp, dp.rank)}`,
       line: [when, f.venue, SITE].filter(Boolean).join(' · '),
       to: `#/fixtures/${encodeURIComponent(f.id)}`,
+      pic: {
+        kind: 'match',
+        kicker: label ? label.toUpperCase() : moved ? 'BEING MOVED' : f.status === 'rain' ? 'RAINED OUT' : 'LADDER CHALLENGE',
+        starred: !!label,
+        sides: [side(cp), side(dp)],
+        pill: moved ? 'New time to be agreed'
+          : f.status === 'rain' ? (f.deadline ? `Replay by ${day(f.deadline)}` : 'Replay to be arranged')
+          : f.status === 'confirmed' && f.matchDate ? [day(f.matchDate), f.time ? time(f.time) : '', f.venue].filter(Boolean).join(' · ')
+          : ['requested', 'finalising'].includes(f.status) ? 'Being arranged' : '',
+      },
     };
   }
   if (kind === 'r') {
@@ -89,15 +116,27 @@ function result(m, P) {
   return {
     title,
     line: [day(m.date), what, SITE].filter(Boolean).join(' · '),
-    photo: !m.drawn && w.profile && w.profile.photo,
+    photo: !m.drawn && photoOf(w),
     to: `#/results/m/${encodeURIComponent(`${m.date}~${m.w}~${m.l}`)}`,
+    // The ranks are the ones they had going into the match.
+    pic: {
+      kind: 'result',
+      kicker: `${m.drawn ? 'NO RESULT YET' : !m.counts ? String(m.label || 'Friendly').toUpperCase() : 'RESULT'} · ${day(m.date).toUpperCase()}`,
+      sides: [side(w, m.wRank), side(l, m.lRank)],
+      vs: m.drawn ? 'v' : 'beat',
+      dim: !m.drawn,
+      note: m.drawn ? '' : m.moved ? (m.lRank === 1 ? 'THE NEW #1' : `CLIMBS TO #${m.lRank}`) : 'WON',
+      score: m.type === 'forfeit' ? 'Walkover' : m.score || '',
+    },
   };
 }
 
 // The page for a share link. site: "https://challengersladder.co.za"; picture: the site's own card's path.
-function page(c, site, self, picture) {
+// drawn: the address of the card's own drawn picture, when the server can draw it.
+function page(c, site, self, picture, drawn) {
   c = c || { title: SITE, line: DEFAULT_LINE, to: '' };
-  const img = c.photo ? `${site}${c.photo}` : `${site}${picture}`;
+  const big = drawn || !c.photo;
+  const img = drawn ? `${site}${drawn}` : c.photo ? `${site}${c.photo}` : `${site}${picture}`;
   const to = `/${c.to}`;
   return `<!doctype html>
 <html lang="en"><head>
@@ -111,8 +150,8 @@ function page(c, site, self, picture) {
 <meta property="og:description" content="${esc(c.line)}">
 <meta property="og:url" content="${esc(site + self)}">
 <meta property="og:image" content="${esc(img)}">
-${c.photo ? '' : '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n'}<meta property="og:image:alt" content="${esc(c.photo ? c.title : SITE)}">
-<meta name="twitter:card" content="${c.photo ? 'summary' : 'summary_large_image'}">
+${big ? '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:type" content="image/jpeg">\n' : ''}<meta property="og:image:alt" content="${esc(drawn || c.photo ? c.title : SITE)}">
+<meta name="twitter:card" content="${big ? 'summary_large_image' : 'summary'}">
 <meta name="theme-color" content="#24503a">
 <script>location.replace(${JSON.stringify(to).replace(/</g, '\\u003c')});</script>
 <style>body{background:#24503a;color:#fff8ee;font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0}a{color:#d9e64a}</style>

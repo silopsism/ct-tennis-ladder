@@ -1,0 +1,263 @@
+"""Draw a share link's preview picture (1200 x 630, JPEG) for WhatsApp and the like.
+
+The server runs this with the card as JSON on stdin and the picture's path as the only argument:
+  {"kind": "player", "name", "rank", "club", "chip", "unavailable", "photo", "tiles": [[label, value, lit], ...]}
+  {"kind": "match",  "kicker", "starred", "sides": [{"name", "rank", "club", "photo"}, ...], "pill"}
+  {"kind": "result", "kicker", "sides": [winner, loser], "vs", "dim", "score", "note"}
+photo is a file path or empty. Fonts and the logo are found next to this file (../fonts, ../logo.webp).
+The look follows the mockups in drafts/share-cards: the court in green, gold for ranks and frames.
+"""
+import json
+import os
+import sys
+
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+W, H = 1200, 630
+RUNOFF, COURT, CHALK, GOLD, ACCENT, DEEP = (36, 80, 58), (28, 68, 48), (255, 248, 238), (233, 197, 94), (217, 230, 74), (16, 37, 26)
+RED = (239, 107, 94)
+
+
+def font(name, size, weight):
+    f = ImageFont.truetype(os.path.join(ROOT, 'fonts', name), size)
+    try:
+        f.set_variation_by_axes([weight])
+    except Exception:
+        pass
+    return f
+
+
+def serif(size, weight=700):
+    return font('LibreCaslonText[wght].ttf', size, weight)
+
+
+def sans(size, weight=600):
+    return font('WorkSans[wght].ttf', size, weight)
+
+
+def width(d, text, f, spacing=0):
+    return d.textlength(text, font=f) + spacing * max(len(text) - 1, 0)
+
+
+def fit(d, text, make, size, most, least=24):
+    """The biggest font (from size down) that fits text in most pixels."""
+    while size > least and width(d, text, make(size)) > most:
+        size -= 2
+    return make(size)
+
+
+def spaced(d, xy, text, f, fill, spacing, anchor='l'):
+    """Text with letter-spacing; anchor 'l' (left), 'm' (middle) or 'r' (right) of the line."""
+    x, y = xy
+    total = width(d, text, f, spacing)
+    x = x - total / 2 if anchor == 'm' else x - total if anchor == 'r' else x
+    for ch in text:
+        d.text((x, y), ch, font=f, fill=fill)
+        x += d.textlength(ch, font=f) + spacing
+
+
+def court():
+    """The site's header court, from above: green run-off, the court a shade darker, faint chalk lines."""
+    im = Image.new('RGB', (W, H), RUNOFF)
+    s = max(W / 3177, H / 1617)
+    ox, oy = (W - 3177 * s) / 2, (H - 1617 * s) / 2
+    X = lambda x: ox + (x + 400) * s
+    Y = lambda y: oy + (y + 468) * s
+    d = ImageDraw.Draw(im)
+    d.rectangle([X(0), Y(0), X(2377), Y(1097)], fill=COURT)
+    lines = Image.new('RGBA', (W, H), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(lines)
+    c = CHALK + (56,)
+    ld.rectangle([X(0), Y(0), X(2377), Y(1097)], outline=c, width=2)
+    for y in (137, 960):
+        ld.line([X(0), Y(y), X(2377), Y(y)], fill=c, width=2)
+    for x in (548.5, 1828.5):
+        ld.line([X(x), Y(137), X(x), Y(960)], fill=c, width=2)
+    ld.line([X(548.5), Y(548.5), X(1828.5), Y(548.5)], fill=c, width=2)
+    im.paste(lines, (0, 0), lines)
+    # A soft dark wash in the middle, so the writing stands off the lines.
+    g = ImageOps.invert(Image.radial_gradient('L').resize((int(W * 1.4), int(H * 1.6))))
+    g = g.crop(((g.width - W) // 2, (g.height - H) // 2, (g.width - W) // 2 + W, (g.height - H) // 2 + H))
+    wash = Image.new('RGB', (W, H), DEEP)
+    im.paste(wash, (0, 0), g.point(lambda v: int(v * 0.5)))
+    return im
+
+
+def shadow(im, box, radius, ellipse=False, blur=18, alpha=110, drop=12):
+    sh = Image.new('L', (W, H), 0)
+    sd = ImageDraw.Draw(sh)
+    x0, y0, x1, y1 = box
+    b = (x0, y0 + drop, x1, y1 + drop)
+    (sd.ellipse(b, fill=alpha) if ellipse else sd.rounded_rectangle(b, radius, fill=alpha))
+    im.paste(Image.new('RGB', (W, H), (0, 0, 0)), (0, 0), sh.filter(ImageFilter.GaussianBlur(blur)))
+
+
+def initials(name):
+    w = str(name).split()
+    return ((w[0][0] if w else '') + (w[-1][0] if len(w) > 1 else '')).upper()
+
+
+def portrait(im, box, photo, name, circle):
+    """A player's photo in a gold frame, a circle or a rounded square; their initials when there's no photo."""
+    x0, y0, x1, y1 = box
+    size = x1 - x0
+    radius = size // 2 if circle else 22
+    shadow(im, box, radius, ellipse=circle)
+    d = ImageDraw.Draw(im)
+    (d.ellipse if circle else lambda b, **k: d.rounded_rectangle(b, radius, **k))(box, fill=GOLD)
+    inner = (x0 + 5, y0 + 5, x1 - 5, y1 - 5)
+    n = size - 10
+    mask = Image.new('L', (n, n), 0)
+    md = ImageDraw.Draw(mask)
+    (md.ellipse((0, 0, n - 1, n - 1), fill=255) if circle else md.rounded_rectangle((0, 0, n - 1, n - 1), radius - 5, fill=255))
+    pic = None
+    if photo:
+        try:
+            pic = ImageOps.fit(Image.open(photo).convert('RGB'), (n, n), Image.LANCZOS)
+        except Exception:
+            pic = None
+    if pic is None:
+        pic = Image.new('RGB', (n, n), COURT)
+        pd = ImageDraw.Draw(pic)
+        f = serif(int(n * 0.4))
+        pd.text((n / 2, n / 2), initials(name), font=f, fill=CHALK, anchor='mm')
+    im.paste(pic, inner[:2], mask)
+
+
+def logo(im, w, right, top):
+    try:
+        lg = Image.open(os.path.join(ROOT, 'logo.webp')).convert('RGBA')
+    except Exception:
+        return  # no WebP support: the picture goes without the logo
+    lg = lg.resize((w, round(lg.height * w / lg.width)), Image.LANCZOS)
+    x = W - right - lg.width
+    sh = Image.new('L', (W, H), 0)
+    sh.paste(lg.getchannel('A').point(lambda v: v * 0.5), (x, top + 4))
+    im.paste(Image.new('RGB', (W, H), (0, 0, 0)), (0, 0), sh.filter(ImageFilter.GaussianBlur(6)))
+    im.paste(lg, (x, top), lg)
+
+
+def footer(im):
+    bar = Image.new('RGB', (W, 58), DEEP)
+    im.paste(bar, (0, H - 58), Image.new('L', (W, 58), 218))
+    d = ImageDraw.Draw(im)
+    spaced(d, (48, H - 44), 'CAPE TOWN CHALLENGERS LADDER', sans(22, 600), (226, 222, 212), 1)
+    d.text((W - 48, H - 29), 'challengersladder.co.za', font=sans(22, 700), fill=ACCENT, anchor='rm')
+
+
+def chip(d, x, y, text, colour, filled=False):
+    f = sans(18, 700)
+    w = width(d, text, f, 1) + 22
+    if filled:
+        d.rounded_rectangle((x, y, x + w, y + 32), 6, fill=colour)
+    else:
+        d.rounded_rectangle((x, y, x + w, y + 32), 6, outline=colour, width=2)
+    spaced(d, (x + 11, y + 5), text, f, DEEP if filled else colour, 1)
+    return x + w
+
+
+def player(c):
+    im = court()
+    logo(im, 210, 46, 34)
+    portrait(im, (64, 62, 484, 482), c.get('photo'), c['name'], circle=False)
+    d = ImageDraw.Draw(im)
+    left, most = 540, W - 540 - 46
+    d.text((left - 4, 70), f"#{c['rank']}" if c.get('rank') else 'Off', font=serif(132), fill=GOLD)
+    name = fit(d, c['name'], serif, 58, most)
+    d.text((left, 228), c['name'], font=name, fill=CHALK)
+    y = 302
+    x = left
+    if c.get('club'):
+        d.text((x, y + 1), c['club'], font=sans(24, 600), fill=CHALK)
+        x += width(d, c['club'], sans(24, 600)) + 14
+    if c.get('unavailable'):
+        chip(d, x, y, 'UNAVAILABLE', RED, filled=True)
+    elif c.get('chip'):
+        chip(d, x, y, c['chip'].upper(), (210, 205, 195))
+    tiles = c.get('tiles') or []
+    if tiles:
+        gap = 12
+        tw = (most - gap * (len(tiles) - 1)) / len(tiles)
+        for i, (label, value, lit) in enumerate(tiles):
+            x0 = left + i * (tw + gap)
+            box = Image.new('L', (W, H), 0)
+            ImageDraw.Draw(box).rounded_rectangle((x0, 368, x0 + tw, 456), 12, fill=190)
+            im.paste(Image.new('RGB', (W, H), DEEP), (0, 0), box)
+            d.rounded_rectangle((x0, 368, x0 + tw, 456), 12, outline=(70, 96, 80), width=1)
+            spaced(d, (x0 + 15, 382), str(label).upper(), sans(15, 600), (200, 196, 186), 1.2)
+            v = fit(d, str(value), lambda s: sans(s, 700), 36, tw - 28, 20)
+            d.text((x0 + 15, 410), str(value), font=v, fill=ACCENT if lit else CHALK)
+    footer(im)
+    return im
+
+
+def two_sides(c, im, labels=('', '')):
+    d = ImageDraw.Draw(im)
+    for i, s in enumerate(c['sides'][:2]):
+        cx = 280 if i == 0 else W - 280
+        portrait(im, (cx - 118, 112, cx + 118, 348), s.get('photo'), s['name'], circle=True)
+        d = ImageDraw.Draw(im)
+        dim = s.get('dim')
+        d.text((cx, 372), f"#{s['rank']}" if s.get('rank') else '', font=serif(44), fill=GOLD if not dim else (190, 165, 100), anchor='mt')
+        nf = fit(d, s['name'], serif, 50, 420)
+        d.text((cx, 420), s['name'], font=nf, fill=CHALK if not dim else (205, 200, 190), anchor='mt')
+        sub = labels[i] or s.get('club') or ''
+        if sub:
+            d.text((cx, 484), sub, font=sans(22, 700 if labels[i] else 600), fill=ACCENT if labels[i] else (200, 196, 186), anchor='mt')
+    return d
+
+
+def star(d, cx, cy, r, fill):
+    import math
+    pts = [(cx + (r if i % 2 == 0 else r * 0.42) * math.sin(i * math.pi / 5), cy - (r if i % 2 == 0 else r * 0.42) * math.cos(i * math.pi / 5)) for i in range(10)]
+    d.polygon(pts, fill=fill)
+
+
+def kicker(d, text, starred):
+    f = sans(30, 800)
+    spaced(d, (W / 2, 46), text, f, GOLD, 6.5, anchor='m')
+    if starred:
+        half = width(d, text, f, 6.5) / 2
+        star(d, W / 2 - half - 34, 64, 15, GOLD)
+        star(d, W / 2 + half + 34, 64, 15, GOLD)
+
+
+def pill(d, text, y=548):
+    f = sans(26, 800)
+    w = width(d, text, f) + 52
+    d.rounded_rectangle(((W - w) / 2, y, (W + w) / 2, y + 50), 25, fill=ACCENT)
+    d.text((W / 2, y + 25), text, font=f, fill=(23, 48, 31), anchor='mm')
+
+
+def match(c):
+    im = court()
+    logo(im, 150, 30, 22)
+    d = two_sides(c, im)
+    kicker(d, c.get('kicker') or 'LADDER CHALLENGE', c.get('starred'))
+    d.text((W / 2, 250), 'v', font=ImageFont.truetype(os.path.join(ROOT, 'fonts', 'LibreCaslonText[wght].ttf'), 72), fill=ACCENT, anchor='mm')
+    if c.get('pill'):
+        pill(d, c['pill'])
+    return im
+
+
+def result(c):
+    im = court()
+    logo(im, 150, 30, 22)
+    c['sides'][1]['dim'] = c.get('dim', True)  # the loser a shade quieter
+    d = two_sides(c, im, (c.get('note') or '', ''))
+    kicker(d, c.get('kicker') or 'RESULT', c.get('starred'))
+    d.text((W / 2, 250), c.get('vs') or 'beat', font=serif(46 if (c.get('vs') or 'beat') == 'beat' else 72, 400), fill=ACCENT, anchor='mm')
+    if c.get('score'):
+        pill(d, c['score'])
+    return im
+
+
+def main():
+    c = json.loads(sys.stdin.buffer.read().decode('utf-8'))
+    im = {'player': player, 'match': match, 'result': result}[c['kind']](c)
+    im.save(sys.argv[1], 'JPEG', quality=85, optimize=True, progressive=True)
+
+
+if __name__ == '__main__':
+    main()

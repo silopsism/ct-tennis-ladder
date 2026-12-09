@@ -1,8 +1,12 @@
 FROM node:24-alpine
 WORKDIR /app
+# Python and Pillow draw the pictures for shared links (tools/card.py)
+RUN apk add --no-cache python3 py3-pillow
 COPY server.js ladder.js profiles.js bookings.js traffic.js commentary.js share.js weather.js venues.json rules.js ask.js awards.js secret.enc app.js pages.js medal.js news.js index.html styles.css favicon.svg logo.webp hero-player.webp card.jpg ./
 COPY sample ./sample
-COPY tools/secret.js ./tools/
+COPY tools/secret.js tools/card.py ./tools/
+# Share links' pictures are drawn by tools/card.py in the site's own fonts
+COPY fonts ./fonts
 # Player profiles are kept in /app/profiles: mount a persistent volume there (Coolify: Persistent Storage)
 RUN mkdir -p /app/profiles
 # Without SHEET_ID the site shows the made-up sample ladder. Set in Coolify:

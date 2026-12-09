@@ -26,6 +26,8 @@ test('a player: rank, club, record, photo', () => {
   assert.equal(Share.card(['p', 'b'], view, []).line, 'No matches yet, on the ladder since 29 Nov');
   assert.equal(c.photo, '/photos/x.jpg');
   assert.equal(c.to, '#/p/a');
+  assert.deepEqual(c.pic.tiles.map(t => t[1]), ['1–1', '50%', '0–0', '#2']);
+  assert.equal(c.pic.chip, 'Visitor');
 });
 
 test('a match: the feature (here the Title match) says so; day and time; being moved', () => {
@@ -41,6 +43,8 @@ test('a played match shows its result; a result links to its place on Results', 
   assert.equal(c.title, 'Ann A. beat Ben B. 6-4 6-3');
   assert.match(c.line, /Ann A\. is the new #1/);
   assert.equal(c.to, '#/results/m/2026-12-03~a~b');
+  assert.equal(c.pic.note, 'THE NEW #1');
+  assert.deepEqual(c.pic.sides.map(x => x.rank), [3, 1]); // the ranks going into the match
   assert.deepEqual(Share.card(['r', '2026-12-03', 'a', 'b'], view, []), c);
 });
 
@@ -50,4 +54,7 @@ test('unknown links fall back to the site card, and the page escapes', () => {
   assert.match(html, /&lt;b&gt;&quot;x&quot;&lt;\/b&gt;/);
   assert.match(html, /og:image" content="https:\/\/s\/card.jpg"/);
   assert.match(Share.page(null, 'https://s', '/s/x', '/card.jpg'), /location.replace\("\/"\)/);
+  const drawn = Share.page({ title: 't', line: 'l', to: '#/p/a', photo: '/photos/x.jpg' }, 'https://s', '/s/p/a', '/card.jpg', '/s/p/a/pic.jpg?v=1');
+  assert.match(drawn, /og:image" content="https:\/\/s\/s\/p\/a\/pic.jpg\?v=1"/);
+  assert.match(drawn, /summary_large_image/);
 });

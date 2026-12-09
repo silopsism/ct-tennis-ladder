@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-09', title: 'Shared links get their own picture',
+    text: 'A shared profile, match or result now shows a picture made for it in WhatsApp. A profile shows the player’s photo, rank and name with their record, win rate and best rank. A match shows both players side by side with the day, time and venue (and “★ Feature match” on the big one). A result shows who beat whom and the score. Players without a photo get their initials.' },
   { date: '2026-12-09', title: 'Shared links say more',
     text: 'A shared link to the feature match now says “★ Feature match” (or “★ Title match” when it’s for #1). A shared profile shows the player’s numbers: matches won and win rate, a winning run, form, places climbed in the last 30 days, best rank and upsets.' },
   { date: '2026-12-09', title: 'Share a player, a match or a result',

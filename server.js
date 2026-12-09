@@ -959,6 +959,58 @@ function fingerprint(file) {
   prints[file] = { mtime: stat.mtimeMs, hash };
   return hash;
 }
+// ---------- share pictures ----------
+// A share link's picture (a player, a match, a result) is drawn by tools/card.py with Python's Pillow, once for
+// each version of the card: the file's name is a hash of what's on it, so a new rank or score is a new picture.
+// Kept in PROFILE_DIR/cards (the newest 400). Without Python and Pillow, links show the photo or the site's card.
+const CARD_DIR = path.join(PROFILE_DIR || require('os').tmpdir(), 'cards');
+const cardPython = (() => {
+  for (const cmd of [process.env.PYTHON, 'python3', 'python'].filter(Boolean)) {
+    try { if (require('child_process').spawnSync(cmd, ['-c', 'import PIL'], { timeout: 15000 }).status === 0) return cmd; } catch { /* not this one */ }
+  }
+  return null;
+})();
+console.log(cardPython ? `Share pictures: drawn with ${cardPython} and Pillow` : 'Share pictures: no Python with Pillow here, so shared links show photos or the site card');
+// What to draw, with photos as files, and its hash (which changes with the card, the drawing code or the logo).
+function cardJob(pic) {
+  const file = u => { const name = String(u || '').replace(/^\/photos\//, ''); return name && profiles ? profiles.photoFile(name) || '' : ''; };
+  const job = { ...pic, photo: file(pic.photo), sides: pic.sides && pic.sides.map(sd => ({ ...sd, photo: file(sd.photo) })) };
+  const json = JSON.stringify(job);
+  const hash = crypto.createHash('sha1').update(json + fingerprint('tools/card.py') + fingerprint('logo.webp')).digest('hex').slice(0, 16);
+  return { json, hash };
+}
+const drawing = new Map();
+function drawCard({ json, hash }) {
+  const out = path.join(CARD_DIR, `${hash}.jpg`);
+  if (fs.existsSync(out)) return Promise.resolve(out);
+  if (drawing.has(hash)) return drawing.get(hash);
+  const job = new Promise((resolve, reject) => {
+    fs.mkdirSync(CARD_DIR, { recursive: true });
+    const tmp = `${out}.${process.pid}.tmp`;
+    const py = require('child_process').spawn(cardPython, [path.join(ROOT, 'tools', 'card.py'), tmp], { stdio: ['pipe', 'ignore', 'pipe'] });
+    let err = '';
+    const timer = setTimeout(() => py.kill(), 30000);
+    py.stderr.on('data', b => { err += b; });
+    py.on('error', e => { clearTimeout(timer); reject(e); });
+    py.on('close', code => {
+      clearTimeout(timer);
+      if (code !== 0) { fs.rmSync(tmp, { force: true }); return reject(new Error(`card.py: ${err.trim().split('\n').pop() || `exit ${code}`}`)); }
+      fs.renameSync(tmp, out);
+      pruneCards();
+      resolve(out);
+    });
+    py.stdin.end(json);
+  }).finally(() => drawing.delete(hash));
+  drawing.set(hash, job);
+  return job;
+}
+function pruneCards() {
+  try {
+    const files = fs.readdirSync(CARD_DIR).filter(f => f.endsWith('.jpg')).map(f => ({ f, t: fs.statSync(path.join(CARD_DIR, f)).mtimeMs })).sort((a, b) => b.t - a.t);
+    for (const { f } of files.slice(400)) fs.rmSync(path.join(CARD_DIR, f), { force: true });
+  } catch { /* tidy next time */ }
+}
+
 // The picture a shared link to the site shows (WhatsApp's preview), and the rest of the preview's tags.
 const cardPath = () => `/card.jpg?v=${fingerprint('card.jpg')}`;
 function indexHTML(req) {
@@ -2194,11 +2246,26 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/health') return send(res, 200, { ok: true });
     if (url.pathname === '/' || url.pathname === '/index.html') return send(res, 200, indexHTML(req), 'text/html; charset=utf-8');
     // A share link: a page of preview tags for WhatsApp and the like, which sends people on to the site.
+    // The same link with /pic.jpg on the end is its picture, drawn for it (see drawCard).
     if (url.pathname.startsWith('/s/')) {
       const parts = url.pathname.slice(3).split('/').filter(Boolean).map(x => { try { return decodeURIComponent(x); } catch { return ''; } });
+      const wantsPic = parts[parts.length - 1] === 'pic.jpg';
+      if (wantsPic) parts.pop();
       let c = null;
       try { const d = await data(); c = Share.card(parts, { ...d.view, players: withProfiles(d) }, movingIds() || []); } catch (e) { console.error('Share link:', e.message); }
-      return send(res, 200, Share.page(c, siteURL(req), url.pathname, cardPath()), 'text/html; charset=utf-8', { 'Cache-Control': 'public, max-age=300' });
+      const pic = c && c.pic && cardPython ? cardJob(c.pic) : null;
+      if (wantsPic) {
+        if (!pic) { res.writeHead(302, { Location: c && c.photo ? c.photo : cardPath(), 'Cache-Control': 'no-store' }); return res.end(); }
+        try {
+          return send(res, 200, fs.readFileSync(await drawCard(pic)), 'image/jpeg', { 'Cache-Control': 'public, max-age=86400' });
+        } catch (e) {
+          console.error('Share picture:', e.message);
+          res.writeHead(302, { Location: cardPath(), 'Cache-Control': 'no-store' });
+          return res.end();
+        }
+      }
+      const self = `/s/${parts.map(encodeURIComponent).join('/')}`;
+      return send(res, 200, Share.page(c, siteURL(req), self, cardPath(), pic && `${self}/pic.jpg?v=${pic.hash}`), 'text/html; charset=utf-8', { 'Cache-Control': 'public, max-age=300' });
     }
     const type = FILES[url.pathname];
     if (!type) return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
