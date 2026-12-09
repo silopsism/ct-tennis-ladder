@@ -146,6 +146,15 @@ function notesStore(file) {
       m[k] = at;
       save();
     },
+    // Forgets a player's first use of a part if it was on or before upTo (a day), so their next use is kept
+    // instead. True if it forgot one.
+    forget(part, id, upTo) {
+      const m = (notes.uses || {})[part], k = String(id).toLowerCase();
+      if (!m || !m[k] || String(m[k]).slice(0, 10) > upTo) return false;
+      delete m[k];
+      save();
+      return true;
+    },
     renameUses(from, to) {
       from = String(from).toLowerCase(); to = String(to).toLowerCase();
       let changed = false;
