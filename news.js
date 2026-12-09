@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-09', title: 'Shared links say more',
+    text: 'A shared link to the feature match now says “★ Feature match” (or “★ Title match” when it’s for #1). A shared profile shows the player’s numbers: matches won and win rate, a winning run, form, places climbed in the last 30 days, best rank and upsets.' },
   { date: '2026-12-09', title: 'Share a player, a match or a result',
     text: 'Profiles, matches (open one on Fixtures) and results now have a Share button. In WhatsApp the link shows a preview: who it is and their rank, who’s playing and when, or who won and the score, with the player’s photo where there is one. A link to the site itself now shows the ladder’s picture too. Opening a shared match or result takes you straight to it.' },
   { date: '2026-12-09', title: 'A match being moved is never “On court now”',

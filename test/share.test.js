@@ -4,12 +4,16 @@ const assert = require('node:assert');
 const Share = require('../share.js');
 
 const view = {
+  today: '2026-12-09',
   players: {
-    a: { name: 'Ann A.', club: 'Claremont', rank: 3, bestRank: 2, stats: { played: 2, wins: 1, losses: 1 }, profile: { photo: '/photos/x.jpg' } },
-    b: { name: 'Ben B.', club: 'Wynberg', rank: 1, stats: { played: 0 } },
+    a: { name: 'Ann A.', club: 'Claremont', rank: 3, bestRank: 2, stats: { played: 2, wins: 1, losses: 1, winRate: 0.5, form: ['L', 'W'], streak: 1, upsets: 1 }, mv30: 2, profile: { photo: '/photos/x.jpg' } },
+    b: { name: 'Ben B.', club: 'Wynberg', rank: 1, joined: '2026-11-29', stats: { played: 0 } },
+    c: { name: 'Cal C.', rank: 7, stats: {} },
+    d: { name: 'Dan D.', rank: 6, stats: {} },
   },
   fixtures: [
     { id: 'C1', challenger: 'a', defender: 'b', status: 'confirmed', matchDate: '2026-12-13', time: '2pm', venue: 'Claremont' },
+    { id: 'C3', challenger: 'c', defender: 'd', status: 'confirmed', matchDate: '2026-12-12', time: '17:00' },
     { id: 'C2', challenger: 'b', defender: 'a', status: 'played', issued: '2026-12-01', matchDate: '2026-12-03' },
   ],
   matches: [{ date: '2026-12-03', w: 'a', l: 'b', score: '6-4 6-3', counts: true, moved: 2, wRank: 3, lRank: 1 }],
@@ -18,13 +22,16 @@ const view = {
 test('a player: rank, club, record, photo', () => {
   const c = Share.card(['p', 'a'], view, []);
   assert.equal(c.title, '#3 Ann A. · Claremont');
-  assert.match(c.line, /^1 win, 1 loss · best #2 · /);
+  assert.equal(c.line, 'Won 1 of 2 (50%) · form L W · up 2 in 30 days · best #2 · 1 upset');
+  assert.equal(Share.card(['p', 'b'], view, []).line, 'No matches yet, on the ladder since 29 Nov');
   assert.equal(c.photo, '/photos/x.jpg');
   assert.equal(c.to, '#/p/a');
 });
 
-test('a match: title match, day and time; being moved', () => {
-  assert.equal(Share.card(['f', 'C1'], view, []).title, 'Title match: #3 Ann A. v #1 Ben B.');
+test('a match: the feature (here the Title match) says so; day and time; being moved', () => {
+  assert.equal(Share.card(['f', 'C1'], view, []).title, '★ Title match: #3 Ann A. v #1 Ben B.');
+  assert.equal(Share.card(['f', 'C3'], view, []).title, '#7 Cal C. v #6 Dan D.');
+  assert.equal(Share.card(['f', 'C3'], view, ['C1']).title, '★ Feature match: #7 Cal C. v #6 Dan D.');
   assert.match(Share.card(['f', 'C1'], view, []).line, /^Sun 13 Dec, 14:00 · Claremont/);
   assert.match(Share.card(['f', 'C1'], view, ['C1']).line, /^Being moved/);
 });

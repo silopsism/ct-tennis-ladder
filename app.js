@@ -821,11 +821,7 @@
   // The feature match: the biggest challenge lined up, billed like a tournament headliner with a mini profile of
   // each player. Biggest = the best average ranking of the two players (so #20 v #21 beats #2 v #30); on a tie,
   // the one with the best-ranked player.
-  function featureMatch() {
-    const ranks = f => [P(f.challenger).rank || 999, P(f.defender).rank || 999].sort((a, b) => a - b);
-    const sum = r => r[0] + r[1];
-    return lined().filter(f => confirmed(f) && !isMoving(f) && !(f.matchDate && f.matchDate < D.today)).sort((a, b) => { const x = ranks(a), y = ranks(b); return sum(x) - sum(y) || x[0] - y[0]; })[0] || null;
-  }
+  function featureMatch() { return Ladder.featureMatch(D.fixtures, k => P(k).rank, D.today, D.moving); }
   // A poster's photo: the player's approved profile photo; if only the other player has one, a disc with
   // their initials keeps the two sides matched.
   const initials = name => { const w = String(name).trim().split(/\s+/); return (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); };

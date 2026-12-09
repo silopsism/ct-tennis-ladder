@@ -1087,6 +1087,17 @@ function replyRating(state, k) {
 // The order: the places a win gains count most, then someone who hasn't played for a while (likely keen), then
 // a weak run of form, a time you're both free, and a first meeting or a rematch to settle. Someone already
 // arranging another challenge goes down the list. Anyone you're already arranging a challenge with is left out.
+// The feature match (Fixtures' poster, and the "Feature match" on a shared link): of the confirmed matches not
+// yet past and not being moved, the one between the highest-ranked pair, by the sum of their two ranks, then the
+// higher of the two. rankOf(key) gives a player's rank today.
+function featureMatch(fixtures, rankOf, today, moving) {
+  const ranks = f => [rankOf(f.challenger) || 999, rankOf(f.defender) || 999].sort((a, b) => a - b);
+  const sum = r => r[0] + r[1];
+  return fixtures.filter(f => f.status === 'confirmed' && !(moving || []).includes(f.id) && !(f.matchDate && f.matchDate < today))
+    .sort((a, b) => (a.matchDate || a.deadline || '').localeCompare(b.matchDate || b.deadline || ''))
+    .sort((a, b) => { const x = ranks(a), y = ranks(b); return sum(x) - sum(y) || x[0] - y[0]; })[0] || null;
+}
+
 function suggest(state, me, opts = {}) {
   const a = state.players[me];
   if (!a || !a.rank) return [];
@@ -1226,6 +1237,6 @@ function nextFreeRow(rows) {
   return last + 1;
 }
 
-const api = { shortDay: dm, replyRating, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+const api = { shortDay: dm, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);

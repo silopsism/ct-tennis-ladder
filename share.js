@@ -1,4 +1,5 @@
 'use strict';
+const Ladder = require('./ladder.js');
 // Share links: /s/p/<player>, /s/f/<fixture id> and /s/r/<date>/<winner>/<loser>. Each answers with a page
 // whose only job is the preview WhatsApp (and the rest) draw from its tags: a title, a line under it and a
 // picture. A person who opens the link is sent straight on to the page on the site; the apps that draw the
@@ -29,15 +30,20 @@ function card(parts, view, moving) {
   const [kind, a, b, c] = parts;
   const P = k => view.players[k];
   if (kind === 'p' && P(a)) {
-    const p = P(a), s = p.stats || {};
+    // The player's numbers, most telling first: WhatsApp shows about two lines of this.
+    const p = P(a), s = p.stats || {}, form = (s.form || []).slice(-5);
     const line = [
       p.frozen ? 'Unavailable for now' : '',
-      s.played ? `${plural(s.wins, 'win')}, ${plural(s.losses, 'loss')}` : 'No matches yet',
-      p.bestRank && p.bestRank !== p.rank ? `best #${p.bestRank}` : '',
+      s.played ? `Won ${s.wins} of ${s.played} (${Math.round((s.winRate || 0) * 100)}%)` : `No matches yet${p.joined ? `, on the ladder since ${day(p.joined).replace(/^\w+ /, '')}` : ''}`,
+      s.streak >= 2 ? `${s.streak} wins in a row` : '',
+      form.length >= 2 ? `form ${form.join(' ')}` : '',
+      p.mv30 > 0 ? `up ${p.mv30} in 30 days` : '',
+      p.bestRank && p.rank && p.bestRank < p.rank ? `best #${p.bestRank}` : '',
+      s.upsets ? plural(s.upsets, 'upset') : '',
     ].filter(Boolean).join(' · ');
     return {
       title: `${rankName(p)}${p.club ? ` · ${p.club}` : ''}`,
-      line: `${line} · ${SITE}`,
+      line,
       photo: p.profile && p.profile.photo,
       to: `#/p/${a}`,
     };
@@ -51,14 +57,16 @@ function card(parts, view, moving) {
       if (m) return result(m, P);
     }
     const cp = P(f.challenger), dp = P(f.defender);
-    const title = (dp.rank || f.dRank) === 1 && ['confirmed', 'finalising', 'requested'].includes(f.status);
+    // The match Fixtures shows as its poster says so, as the poster does: the Title match when it's for #1.
+    const feature = Ladder.featureMatch(view.fixtures, k => P(k) && P(k).rank, view.today || new Date().toISOString().slice(0, 10), moving) === f;
+    const label = !feature ? '' : (dp.rank || f.dRank) === 1 ? 'Title match' : 'Feature match';
     const when = moving.includes(f.id) ? 'Being moved: new time to be agreed'
       : f.status === 'rain' ? `Rained out${f.deadline ? `: replay by ${day(f.deadline)}` : ''}`
       : f.status === 'confirmed' && f.matchDate ? `${day(f.matchDate)}${f.time ? `, ${time(f.time)}` : ''}`
       : ['requested', 'finalising'].includes(f.status) ? 'Challenge being arranged'
       : f.status === 'cancelled' ? 'Cancelled' : '';
     return {
-      title: `${title ? 'Title match: ' : ''}${rankName(cp, cp.rank)} v ${rankName(dp, dp.rank)}`,
+      title: `${label ? `★ ${label}: ` : ''}${rankName(cp, cp.rank)} v ${rankName(dp, dp.rank)}`,
       line: [when, f.venue, SITE].filter(Boolean).join(' · '),
       to: `#/fixtures/${encodeURIComponent(f.id)}`,
     };
