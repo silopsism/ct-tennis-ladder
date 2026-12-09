@@ -1349,3 +1349,23 @@ details.sec[open] { padding-bottom: 14px; }
 .rs-was { text-decoration: line-through; color: var(--faint); }
 .pl-move { margin: 8px 0; }
 .pl-why { margin: 6px 0 12px; }
+
+/* The challenge tracker (admin): a line per challenge, its steps as dots */
+.trk { list-style: none; margin: 0 0 16px; padding: 0; }
+.trk > li { border-bottom: 1px solid var(--line); }
+.trk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 7px 2px; cursor: pointer; list-style: none; font-size: 14px; }
+.trk-row::-webkit-details-marker { display: none; }
+.trk-row.past { opacity: .75; }
+.trk-id { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 2.6em; }
+.trk-who { font-weight: 600; min-width: 12em; }
+.trk-pipe { display: inline-flex; align-items: center; gap: 0; }
+.trk-d { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--muted); display: inline-block; font-style: normal; position: relative; }
+.trk-d + .trk-d { margin-left: 10px; }
+.trk-d + .trk-d::before { content: ''; position: absolute; right: 100%; top: 50%; width: 10px; border-top: 1.5px solid var(--line); margin-right: 1.5px; }
+.trk-d.on { background: var(--accent); border-color: var(--accent); }
+.trk-d.hand { background: color-mix(in srgb, var(--muted) 35%, transparent); border-color: color-mix(in srgb, var(--muted) 70%, transparent); }
+.trk-d.end { border: 0; width: auto; height: auto; line-height: 1; font-size: 12px; font-weight: 700; color: #d0605a; }
+.trk-now { color: var(--muted); font-size: 13px; flex: 1 1 14em; }
+.trk-steps { margin: 0 0 8px; padding: 0 0 0 2.6em; font-size: 13px; list-style: none; }
+.trk-steps li { margin: 2px 0; }
+

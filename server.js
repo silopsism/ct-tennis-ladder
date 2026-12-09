@@ -1794,6 +1794,14 @@ const server = http.createServer(async (req, res) => {
     }
     // The admin page's Approvals tab: times and results agreed on the site, and its Approve / Not approved buttons
     // ({ id, stage, ok, why }).
+    // The challenge tracker: each challenge's steps, who did them and when.
+    if (url.pathname === '/api/admin/tracker' && req.method === 'GET') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      if (!bookings) return send(res, 200, { rows: [], steps: Bookings.TRACK_STEPS });
+      const d = await data('now');
+      const nm = x => (d.model.players.get(x) || { name: x }).name;
+      return send(res, 200, { rows: Bookings.tracker(Bookings.fixtures(d.tabs, d.model), bookings, nm, d.day, localOf), steps: Bookings.TRACK_STEPS });
+    }
     if (url.pathname === '/api/admin/approvals' && req.method === 'GET') {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
       const d = await data('now');

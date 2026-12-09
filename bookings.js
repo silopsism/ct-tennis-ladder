@@ -278,4 +278,55 @@ function shown(list, md, id) {
   return out;
 }
 
-module.exports = { MOVE_WHY, END_WHY, stageOf, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };
+// The Director's challenge tracker: each ladder challenge from the last 45 days (and any still open), as five steps
+// (challenged, times offered, time picked, approved, played), each with who and when where the site saw it. A step
+// done in the sheet (typed in by hand) has no who: it shows as done by hand. Plus how it ended, if it did, and one
+// line on where it is now. nm: a player's name; when: a stored moment as local time.
+const TRACK_DAYS = 45;
+const TRACK_STEPS = ['Challenged', 'Times offered', 'Time picked', 'Approved', 'Played'];
+function tracker(list, store, nm, today, when = iso => iso) {
+  const from = Ladder.addDays(today, -TRACK_DAYS), dm = Ladder.shortDay;
+  const rows = [];
+  for (const f of list) {
+    if (f.outside) continue;
+    const open = ['requested', 'finalising', 'approval', 'confirmed', 'rain'].includes(f.status);
+    if (!open && (f.opened || '') < from) continue;
+    const it = store.get(f.id) || {}, log = it.log || [];
+    const find = re => log.find(l => re.test(l.what));
+    const who = by => (by === 'director' ? 'Ladder Director' : by === 'site' ? 'the site' : nm(by));
+    const step = (l, done, day) => (l ? { done: true, at: when(l.at), by: who(l.by) } : done ? { done: true, at: day || '', hand: true } : { done: false });
+    const played = ['played', 'forfeit'].includes(f.status), booked = played || ['confirmed', 'rain'].includes(f.status);
+    const agreed = booked || f.status === 'approval';
+    const made = find(/^(challenged |opened a WhatsApp challenge)/);
+    const steps = [
+      made ? step(made) : { done: true, at: f.opened, hand: true },
+      step(find(/^(challenged .*offering|offered )/), agreed),
+      step(find(/^agreed /), agreed, f.confirmedOn),
+      step(find(/^approved the booking/), booked),
+      step(played ? find(/^entered /) : null, played, f.matchDate),
+    ];
+    // How it ended, before being played.
+    const e = it.ended, siteCut = find(/^cancelled: /);
+    const end = e ? e.how : f.status === 'declined' ? 'declined' : f.status === 'cancelled' ? 'cancelled' : '';
+    const when2 = (d, t) => `${dm(d)}${t ? ` ${t}` : ''}`;
+    const waitOn = id => nm(id);
+    let now;
+    if (e) now = `${e.how === 'declined' ? 'Declined' : 'Withdrawn'} by ${nm(e.by)}${END_WHY[e.why] && e.why !== 'other' ? `: ${END_WHY[e.why]}` : ''}${e.note ? ` (“${e.note}”)` : ''}`;
+    else if (end === 'declined') now = 'Declined (in the sheet)';
+    else if (end === 'cancelled') now = siteCut ? 'Cancelled by the site: another challenge was booked' : 'Cancelled';
+    else if (f.status === 'forfeit') now = 'Forfeit';
+    else if (played) now = f.winner ? `${nm(f.winner)} won ${f.score}` : `No result${f.score ? `: ${f.score}` : ''}`;
+    else if (it.report) now = it.report.agreed ? 'Result with you to approve' : `Result entered by ${nm(it.report.by)}, for ${waitOn(it.report.by === f.challenger ? f.defender : f.challenger)} to confirm`;
+    else if (it.move) now = it.move.agreed ? `Move with you to approve: ${when2(it.move.agreed.date, it.move.agreed.time)}` : 'Being moved';
+    else if (f.status === 'rain') now = 'Rained out: to be replayed';
+    else if (f.status === 'confirmed') now = `Booked: ${when2(f.matchDate, f.time)}`;
+    else if (f.status === 'approval') now = `With you to approve: ${when2(f.matchDate, f.time)}`;
+    else if (it.offers) now = `Waiting on ${waitOn(it.offers.by === f.challenger ? f.defender : f.challenger)} to pick a time`;
+    else if (made && /^opened a WhatsApp/.test(made.what)) now = 'WhatsApp challenge: with you to arrange';
+    else now = `Waiting on ${waitOn(f.defender)} to offer times`;
+    rows.push({ id: f.id, challenger: nm(f.challenger), defender: nm(f.defender), opened: f.opened, open, site: !!made, steps, end: end || undefined, endBy: e ? nm(e.by) : siteCut ? 'the site' : undefined, endAt: e ? when(e.at) : siteCut ? when(siteCut.at) : undefined, now });
+  }
+  return rows.sort((a, b) => (b.open - a.open) || (b.opened || '').localeCompare(a.opened || '') || (+b.id || 0) - (+a.id || 0));
+}
+
+module.exports = { MOVE_WHY, END_WHY, stageOf, tracker, TRACK_STEPS, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };

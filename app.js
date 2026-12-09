@@ -1626,7 +1626,7 @@ To: `)}">Ask for a freeze</a></p></div>`;
 
   // Locked: one sentence on what the tab is for, a key, Unlock. The key says who it is: the Ladder Director's opens
   // his tabs; the site admin's (the owner key) opens those and his own. Unlocked: a status line with Lock, then the tab.
-  const FIN_TABS = { checks: 'Checks', approvals: 'Approvals', joins: 'Join requests', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
+  const FIN_TABS = { checks: 'Checks', approvals: 'Approvals', tracker: 'Challenges', joins: 'Join requests', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
   const OWNER_TABS = { traffic: 'Traffic', feedback: 'Site feedback', badges: 'All badges' };
   const whoIs = k => fetch('/api/admin/whoami', { headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).then(b => b && b.role).catch(() => null);
   async function admin(r) {
@@ -1689,6 +1689,12 @@ To: `)}">Ask for a freeze</a></p></div>`;
         out.innerHTML = lockOnly() + '<div id="ap-admin"><p class="empty">Loading…</p></div>';
         $('#desk-lock').addEventListener('click', lock);
         approvalAdmin($('#ap-admin'), k, approvalCount);
+        return;
+      }
+      if (tab === 'tracker') {
+        out.innerHTML = lockOnly() + '<div id="trk-admin"><p class="empty">Loading…</p></div>';
+        $('#desk-lock').addEventListener('click', lock);
+        trackerAdmin($('#trk-admin'), k);
         return;
       }
       if (tab === 'joins') {
@@ -1805,6 +1811,34 @@ To: `)}">Ask for a freeze</a></p></div>`;
   // has confirmed it), then match times they've agreed, oldest first. A result: Finalise (into the sheet, the
   // ladder moves) or Not approved (back to them to enter again). A time: Approve (Confirmed) or Not approved (back
   // to them to agree another). Then a WhatsApp to each player.
+  // The challenge tracker: a line per challenge, its five steps as dots (filled: done on the site; hollow-filled:
+  // done in the sheet by hand; a cross where it was called off), and where it is now. Tapping a line shows who did
+  // each step and when.
+  async function trackerAdmin(box, k) {
+    const res = await fetch('/api/admin/tracker', { headers: { 'x-admin-key': k } });
+    if (!res.ok) { box.innerHTML = '<p class="empty">The tracker isn’t available just now.</p>'; return; }
+    const { rows, steps } = await res.json();
+    const at = iso => iso ? (iso.length > 10 ? `${shortDate(iso.slice(0, 10))}, ${iso.slice(11, 16)}` : shortDate(iso)) : '';
+    const line = r => {
+      const last = r.steps.reduce((n, x, i) => (x.done ? i : n), -1);
+      const dots = r.steps.map((x, i) => {
+        if (x.done) return `<i class="trk-d ${x.hand ? 'hand' : 'on'}" title="${esc(steps[i])}"></i>`;
+        if (r.end && i === last + 1) return `<i class="trk-d end" title="${esc(r.end === 'declined' ? 'Declined' : r.end === 'withdrew' ? 'Withdrawn' : 'Cancelled')}">✕</i>`;
+        return r.end ? '' : `<i class="trk-d" title="${esc(steps[i])}"></i>`;
+      }).join('');
+      const detail = r.steps.map((x, i) => x.done ? `<li><b>${esc(steps[i])}</b> ${x.hand ? `<span class="muted">in the sheet${x.at ? `, ${at(x.at)}` : ''}</span>` : `${esc(x.by)} · <span class="muted">${at(x.at)}</span>`}</li>` : '').join('')
+        + (r.end ? `<li><b>${r.end === 'declined' ? 'Declined' : r.end === 'withdrew' ? 'Withdrawn' : 'Cancelled'}</b>${r.endBy ? ` ${esc(r.endBy)} ·` : ''}${r.endAt ? ` <span class="muted">${at(r.endAt)}</span>` : ' <span class="muted">in the sheet</span>'}</li>` : '');
+      return `<li><details><summary class="trk-row${r.open ? '' : ' past'}">
+          <span class="trk-id">#${esc(r.id)}</span><span class="trk-who">${esc(r.challenger)} → ${esc(r.defender)}</span>
+          <span class="trk-pipe">${dots}</span><span class="trk-now">${esc(r.now)}</span></summary>
+        <ol class="trk-steps">${detail}</ol>${r.site ? '' : '<p class="small muted">Made in the sheet, not on the site.</p>'}</details></li>`;
+    };
+    const open = rows.filter(r => r.open), done = rows.filter(r => !r.open);
+    box.innerHTML = `<p class="small muted">Each challenge’s steps: ${steps.map(esc).join(' → ')}. A filled dot was done on the site, a grey one in the sheet; ✕ is where it was called off. Tap a line to see who and when. The last ${45} days, and anything still open.</p>
+      ${open.length ? `<h3 class="day-head">Open (${open.length})</h3><ul class="trk">${open.map(line).join('')}</ul>` : '<p class="empty">No challenges open.</p>'}
+      ${done.length ? `<h3 class="day-head">Finished (${done.length})</h3><ul class="trk">${done.map(line).join('')}</ul>` : ''}`;
+  }
+
   async function approvalAdmin(box, k, approvalCount) {
     const api = (path, body) => fetch(path, body ? { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { 'x-admin-key': k } })
       .then(async x => { const b = await x.json().catch(() => ({})); if (!x.ok) throw new Error(b.error || x.status); return b; });

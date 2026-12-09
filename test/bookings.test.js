@@ -361,3 +361,17 @@ test('reliability: a challenge he declined does not count either way', () => {
   assert.strictEqual(r.never, 1, 'only the cancelled one counts against him');
   assert.strictEqual(L.replyRating({ ...state, fixtures: state.fixtures.slice(0, 1) }, 'b').word, 'Not rated yet');
 });
+
+test('the challenge tracker: five steps with who and when, by hand or on the site, and how it ended', () => {
+  const s = B.makeStore('');
+  const nm = x => x.toUpperCase();
+  const f = (id, status, extra = {}) => ({ id, status, opened: '2026-12-01', challenger: 'a', defender: 'b', matchDate: '', time: '', ...extra });
+  s.log('1', 'a', 'challenged b, offering 2026-12-05 17:00 X (Full 3rd set)'); s.offer('1', 'a', [{ date: '2026-12-05', time: '17:00', venue: 'X' }], 'Full 3rd set');
+  s.log('2', 'a', 'challenged b, offering 2026-12-05 17:00 X (Full 3rd set)'); s.end('2', 'b', 'declined', 'busy', '', 'theirs');
+  const rows = B.tracker([f('1', 'finalising'), f('2', 'declined'), f('3', 'played', { matchDate: '2026-12-04', winner: 'b', score: '6-4 6-4' }), f('4', 'played', { opened: '2026-09-01' }), { ...f('5', 'requested'), outside: true }], s, nm, '2026-12-09');
+  assert.deepStrictEqual(rows.map(r => r.id), ['1', '3', '2'], 'open first, then newest; old finished ones and outside matches left out');
+  const dots = r => r.steps.map(x => (x.done ? (x.hand ? 'h' : 'o') : '.')).join('');
+  assert.deepStrictEqual(rows.map(dots), ['oo...', 'hhhhh', 'oo...']);
+  assert.deepStrictEqual(rows.map(r => r.now), ['Waiting on B to pick a time', 'B won 6-4 6-4', 'Declined by B: no time in the match window']);
+  assert.deepStrictEqual([rows[2].end, rows[2].endBy, rows[0].end], ['declined', 'B', undefined]);
+});
