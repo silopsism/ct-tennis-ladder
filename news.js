@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-09', title: 'A player serving in the header',
+    text: 'The banner at the top of every page now has a player serving behind the tagline and the Join / My ladder page button, with the ball up in the top corner. A soft shadow behind the words keeps them easy to read.' },
   { date: '2026-12-09', title: 'A match being moved isn’t shown as booked', link: ['#/admin/tracker', 'Open Challenges'],
     text: 'When a player asks to move a booked match, it isn’t booked any more until the other player picks a new time. The Challenges tab now puts it under Waiting on a player (tagged Being moved), with a Remind button that sends a written WhatsApp, instead of under Booked. It moves up to For you if nobody picks a time for 3 days or the window is nearly over. On the players’ own pages it goes under Waiting on others, the old time is struck out, and there’s no result form, calendar link or court reminder for the old time.' },
   { date: '2026-12-09', title: 'The Challenges tab shows what needs you', link: ['#/admin/tracker', 'Open Challenges'],

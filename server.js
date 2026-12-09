@@ -942,6 +942,7 @@ const FILES = {
   '/ladder.js': 'text/javascript; charset=utf-8',
   '/favicon.svg': 'image/svg+xml',
   '/logo.webp': 'image/webp',
+  '/hero-player.webp': 'image/webp',
 };
 
 // The page links each file with a fingerprint of its contents ("app.js?v=3f9c…"), so phones pick up a
@@ -958,7 +959,7 @@ function fingerprint(file) {
 }
 function indexHTML() {
   return fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
-    .replace(/(href|src)="(styles\.css|app\.js|pages\.js|medal\.js|ladder\.js|favicon\.svg|logo\.webp)"/g, (m, attr, f) => `${attr}="${f}?v=${fingerprint(f)}"`);
+    .replace(/(href|src)="(styles\.css|app\.js|pages\.js|medal\.js|ladder\.js|favicon\.svg|logo\.webp|hero-player\.webp)"/g, (m, attr, f) => `${attr}="${f}?v=${fingerprint(f)}"`);
 }
 
 function send(res, status, body, type = 'application/json; charset=utf-8', headers = {}) {

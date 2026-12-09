@@ -71,6 +71,10 @@ a { color: inherit; }
 .court .net { stroke: var(--court-line); stroke-width: 7; opacity: .35; }
 /* Darker behind the logo, and fading into the page at the bottom so the court runs on without a seam. */
 .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, var(--bg)), linear-gradient(90deg, rgb(12 30 20 / .85), rgb(12 30 20 / .35) 70%, transparent); }
+/* A player serving, behind the tagline and button: big, cut off at the thighs by the fade, the ball up in the
+   top corner. He stands at the right of the court (into the run-off on wide screens). */
+.hero-player { position: absolute; right: max(-10px, calc(50% - 500px)); top: -2%; height: 190%; width: auto; pointer-events: none; user-select: none; }
+@media (max-width: 640px) { .hero-player { height: 215%; right: -6px; top: -4%; } }
 .hero-inner { position: relative; z-index: 1; padding-top: 14px; padding-bottom: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 20px; }
 .brand-h { margin: 0; line-height: 0; }
 .brand { display: inline-block; }
@@ -78,14 +82,17 @@ a { color: inherit; }
 /* Bigger on wider screens, where the banner has the room: up to twice the phone size. */
 @media (min-width: 641px) { .logo { height: clamp(150px, 28vw, 300px); } }
 /* Beside the logo: the tagline across from its middle, and "Join" low down, just above the menu. */
-.hero-side { justify-self: end; align-self: stretch; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 10px; text-align: right; }
+.hero-side { position: relative; justify-self: end; align-self: stretch; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 10px; text-align: right; }
 .eyebrow { margin: 0; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 600; opacity: .85; }
+/* A soft dark patch behind the tagline and button, so they read over the player. */
+.hero-side::before { content: ""; position: absolute; inset: -10px -14px; background: radial-gradient(closest-side, rgb(10 26 17 / .78), rgb(10 26 17 / 0)); z-index: -1; pointer-events: none; }
+.eyebrow { text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 2px 12px rgb(0 0 0 / .7); }
 .eyebrow br { display: none; } /* two set lines on wider screens only; phones wrap it as before */
 .hero-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .hbtn { padding: 9px 18px; border-radius: 999px; background: var(--ball); color: #17301f; border: 2px solid var(--ball); font-weight: 700; font-size: 14px; text-decoration: none; white-space: nowrap; box-shadow: 0 3px 0 rgb(0 0 0 / .25); }
 @media (min-width: 641px) {
   .hero-side { justify-content: flex-end; gap: 0; padding: 4px 0 6px; }
-  .eyebrow { margin: auto 0; font-size: clamp(15px, 2.1vw, 21px); line-height: 1.35; letter-spacing: .12em; font-weight: 700; opacity: .95; text-shadow: 0 2px 8px rgb(0 0 0 / .35); }
+  .eyebrow { margin: auto 0; font-size: clamp(15px, 2.1vw, 21px); line-height: 1.35; letter-spacing: .12em; font-weight: 700; opacity: .95; text-shadow: 0 1px 2px rgb(0 0 0 / .8), 0 2px 12px rgb(0 0 0 / .7); }
   .eyebrow br { display: inline; }
   .hbtn { padding: 11px 24px; font-size: 15px; }
 }
