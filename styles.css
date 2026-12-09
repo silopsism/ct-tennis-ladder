@@ -151,6 +151,16 @@ main { padding-top: 22px; padding-bottom: 8px; }
 /* In the serif's italic: Work Sans is only loaded in 800 italic (the posters'), which made these shout. */
 .empty { color: var(--muted); font: italic 400 15px/1.5 var(--serif); margin: 12px 0; }
 .foot-note { color: var(--muted); font-size: 12.5px; margin: 12px 0 0; }
+/* The ladder's key: its marks in a row, a few words each. */
+.key-row { list-style: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; margin: 14px 0 0; padding: 10px 0 0; border-top: 1px solid var(--line); font-size: 12.5px; color: var(--muted); }
+.key-row li { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.key-row .ic { line-height: 1; }
+.key-row .ic.frozen { color: var(--frost); }
+.key-row .ic.match:not(.pending) { color: var(--gold); font-size: 14px; }
+.key-row .ic.new { font-size: 10.5px; font-weight: 700; color: var(--new); border: 1px solid color-mix(in srgb, var(--new) 45%, transparent); border-radius: 3px; padding: 1px 3px; }
+.key-row .can-tag.ball.static { margin: 0; }
+.key-row .more { margin-left: auto; }
+.key-row .more a { color: var(--gold); }
 .more { margin: 12px 0 0; font-size: 14px; }
 .more a { color: var(--accent); font-weight: 600; text-decoration: none; }
 h3.sub { font: 700 17px/1.2 var(--serif); color: var(--gold); margin: 26px 0 8px; }

@@ -275,6 +275,23 @@
     if (b) { e.preventDefault(); location.hash = b.dataset.go; }
   });
 
+  // The key under the ladder: a row of its marks, a few words each. Detailed rows already spell out frozen, matches
+  // and New, so that view only needs the arrows and the ball; Simple shows bare icons, so it lists them all. The
+  // ball only shows for someone picked as Viewing as, and New only while a placement match is due.
+  function ladderKey(view, me) {
+    const item = (mark, text) => `<li>${mark} ${text}</li>`;
+    const ball = me ? item(`<span class="can-tag ball static" aria-hidden="true">${BALL_ICON}</span>`, 'You can challenge them') : '';
+    const arrows = item('<span class="mv up">▲</span><span class="mv down">▼</span>', view === 'list' ? 'Places won or lost, last 30 days' : 'Places won or lost in their own matches, last 30 days');
+    const marks = view === 'list' ? [
+      item('<span class="ic frozen">❄</span>', 'Frozen'),
+      item('<span class="ic match">⚔</span>', 'Match booked'),
+      item('<span class="ic match pending">⚔</span>', 'Being arranged'),
+      ball,
+      D.ladder.some(k => P(k).placementDue) ? item('<span class="ic new">New</span>', 'Placement match due') : '',
+    ] : [ball];
+    return `<ul class="key-row">${arrows}${marks.join('')}<li class="more">Tap a player for their profile · <a href="#/rules">More in the Rules</a></li></ul>`;
+  }
+
   function ladder() {
     // Compact: the whole ladder at a glance, in columns on a wide screen.
     const items = D.ladder.map(k => {
@@ -344,7 +361,7 @@
         : `<table class="ladder">
         <thead><tr><th>#</th><th class="mvc"><span class="sr">Move</span></th><th>Player</th>${played ? '<th class="hide-sm">Form</th><th class="num">W–L</th>' : ''}<th class="cc"></th></tr></thead>
         <tbody>${rows}</tbody></table>`) +
-        (!D.ladder.length ? '' : `<p class="foot-note">▲▼ is places won or lost in a player's own matches over the last 30 days. Moving down because someone else climbed or joined above doesn't count. ❄ frozen players can't be challenged, and they don't count towards your ${D.settings.challengeRange}-place range. <span class="ic match">⚔</span> has a match lined up; <span class="ic match pending">⚔</span> a challenge still being arranged. Tap a player for their profile.</p>`),
+        (!D.ladder.length ? '' : ladderKey(view, me)),
     }) + `<div class="duo">
       ${panel({ title: 'Movements', body: moves ? `<ul class="moves">${moves}</ul>` : '<p class="empty">No movement yet.</p>' })}
       ${panel({ title: lined ? `${plural(lined, 'challenge')} lined up` : 'Challenges', body: upcoming(4) + '<p class="more"><a href="#/fixtures">All fixtures →</a> · <a href="#/results">Results →</a></p>' })}

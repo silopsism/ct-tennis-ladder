@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-09', title: 'A shorter key under the ladder', link: ['#/', 'Open the ladder'],
+    text: 'The paragraph under the ladder is now one row of its marks, a few words each. The Detailed view only needs the arrows (places won or lost in their own matches, last 30 days) and the ball (you can challenge them), since each row already spells out frozen, matches and New. The Simple view, which shows icons only, lists them all: frozen, match booked, being arranged, the ball, and New while a placement match is due. The finer points moved to the Rules, linked from the key.' },
   { date: '2026-12-09', title: 'A player serving in the header',
     text: 'The banner at the top of every page now has a player serving behind the tagline and the Join / My ladder page button, with the ball up in the top corner. A soft shadow behind the words keeps them easy to read.' },
   { date: '2026-12-09', title: 'A match being moved isn’t shown as booked', link: ['#/admin/tracker', 'Open Challenges'],
