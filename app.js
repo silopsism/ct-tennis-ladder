@@ -1534,9 +1534,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // The homepage: a ticker of the whole ladder, then News (the articles) and the week's Round-up, side by side on a
   // wide screen. Articles start closed and the Round-up open; each opens and closes in place; what's open stays open when the data refreshes.
   const homeOpen = { news: false, ru: true, arts: new Set() }; // the Round-up starts open
-  // The earlier ticker version of the homepage (no ladder column on a computer), kept at an unlisted address to show
-  // the Ladder Director: #/preview/ticker-8q3fz.
-  const TICKER_PREVIEW = 'ticker-8q3fz';
+  // Ticker versions of the homepage (the ticker on a computer too, no ladder column), at unlisted addresses to show
+  // the Ladder Director: ticker1 has the Round-up under the news, ticker2 beside it (the first address is ticker2).
+  const TICKER_PREVIEWS = { 'ticker1-8q3fz': 1, 'ticker2-8q3fz': 2, 'ticker-8q3fz': 2 };
   function ticker(always) {
     if (!D.ladder.length) return '';
     const items = D.ladder.map(k => {
@@ -1548,7 +1548,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <div class="tk-win"><div class="tk-run" style="--tk-s:${Math.max(30, Math.round(D.ladder.length * 3.3))}s">${items}<span class="tk-copy" aria-hidden="true">${items.replace(/<a /g, '<a tabindex="-1" ')}</span></div></div></div>`;
   }
   function homePage(r) {
-    const tkv = !!r && r.page === 'preview' && r.arg === TICKER_PREVIEW;
+    const tkn = (r && r.page === 'preview' && TICKER_PREVIEWS[r.arg]) || 0, tkv = !!tkn;
     const arts = (window.Articles || []).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
     const ru = roundup('', 4);
     const isOpen = a => homeOpen.news || homeOpen.arts.has(a.id);
@@ -1582,7 +1582,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // A narrow ladder beside them on a wide screen (it keeps its place as the page scrolls); on a phone, the ticker.
     const lad = D.ladder.length && !tkv ? `<aside class="panel hm-lad"><div class="hm-hd"><h2>The Ladder</h2><a class="hm-full" href="#/ladder">Full →</a></div>
       <ol class="hl">${D.ladder.map(k => { const p = P(k); return `<li${p.frozen ? ' class="is-frozen"' : ''}><a href="#/p/${k}"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span>${moveTag(p.mv30)}</a></li>`; }).join('')}</ol></aside>` : '';
-    main.innerHTML = ticker(tkv) + `<div class="hm${tkv ? ' tkv' : ''}"><div class="hm-main">${box('news', 'News', newsMeta, newsBody, false)}${box('ru', 'Round-up', '', teaser + nums + (homeOpen.ru ? rest : ''))}</div>${lad}</div>`;
+    main.innerHTML = ticker(tkv) + `<div class="hm${tkn === 2 ? ' tkv' : tkn === 1 ? ' tkv1' : ''}"><div class="hm-main">${box('news', 'News', newsMeta, newsBody, false)}${box('ru', 'Round-up', '', teaser + nums + (homeOpen.ru ? rest : ''))}</div>${lad}</div>`;
   }
   main.addEventListener('click', e => {
     const b = e.target.closest('[data-home-box]'), a = e.target.closest('[data-home-art]');

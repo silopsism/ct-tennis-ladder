@@ -1680,6 +1680,7 @@ a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; t
 @media (min-width: 761px) {
   .tk.tk-always { display: flex; }
   .hm.tkv { display: block; }
+  .hm.tkv1 { display: block; } /* ticker1: the Round-up under the news, full width */
   .hm.tkv .hm-main { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
   .hm.tkv .hm-main .hm-tiles { display: none; }
   .hm.tkv .hm-main .hm-tiles + .hm-nums { display: flex; }
