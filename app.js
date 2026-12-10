@@ -416,13 +416,6 @@
       // Who you can challenge is shown by the tennis balls on the ladder itself, so nothing is said here.
       return targets.length ? '' : 'Nobody above you can be challenged right now. Tap a player to see why.';
     })() : '';
-    const lined = D.fixtures.filter(live).length;
-    const mvBy = m => {
-      const r = m.kind === 'climb' ? m.text.match(/#(\d+) → #(\d+)/) : /^(decay|drop)$/.test(m.kind) ? m.text.match(/(?:down|dropped) (\d+)/) : null;
-      const n = !r ? 0 : m.kind === 'climb' ? r[1] - r[2] : -r[1];
-      return `<span class="mv ${n > 0 ? 'up' : n < 0 ? 'down' : 'same'}">${n > 0 ? `▲${n}` : n < 0 ? `▼${-n}` : m.kind === 'join' ? '+' : '–'}</span>`;
-    };
-    const moves = D.movements.slice(0, 10).map(m => `<li><span class="when">${shortDate(m.date)}</span>${mvBy(m)}<span>${link(m.p)} ${esc(m.text).replace(esc(m.other ? P(m.other).name : '\u0000'), m.other ? link(m.other) : '')}</span></li>`).join('');
     const notice = !D.ladder.length ? '<p class="empty">Nobody is on the ladder yet: the Ladder Director is setting it up.</p>'
       : D.startsOn ? `<div class="banner new">The ladder starts on <b>${fmtDate(D.startsOn)}</b>. This is the starting order; challenges open on the day.</div>` : '';
     // A Title Match lined up gets a gold ribbon above the ladder, pointing to its poster on Fixtures.
@@ -449,10 +442,8 @@
         <thead><tr><th>#</th><th class="mvc"><span class="sr">Move</span></th><th>Player</th>${played ? '<th class="hide-sm">Form</th><th class="num">W–L</th>' : ''}<th class="cc"></th></tr></thead>
         <tbody>${rows}</tbody></table>`) +
         (!D.ladder.length ? '' : meBox + ladderKey(view, me)),
-    }) + `<div class="duo">
-      ${panel({ title: 'Movements', body: moves ? `<ul class="moves">${moves}</ul>` : '<p class="empty">No movement yet.</p>' })}
-      ${panel({ title: lined ? `${plural(lined, 'challenge')} lined up` : 'Challenges', body: upcoming(4) + '<p class="more"><a href="#/fixtures">All fixtures →</a> · <a href="#/results">Results →</a></p>' })}
-    </div>`;
+    });
+    // The Movements and Challenges boxes that sat under the ladder are gone until that summary is rebuilt.
   }
   main.addEventListener('submit', async e => {
     const form = e.target.closest('[data-lc-form]');

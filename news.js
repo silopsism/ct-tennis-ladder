@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-10', title: 'The Ladder page is just the ladder', link: ['#/', 'Open the ladder'],
+    text: 'The Movements and Challenges lined up boxes under the ladder have gone for now, while that summary is rebuilt. Matches are still on Fixtures and results on Results; the Title Match ribbon above the ladder stays.' },
   { date: '2026-12-10', title: 'The player picker on the Players tab works again', link: ['#/admin/players', 'Open Players'],
     text: 'On the admin page’s Players tab, the Whose details box had shrunk to a small circle, so the list of names couldn’t be seen. It’s back to full width, and the list of players opens under it as before.' },
   { date: '2026-12-09', title: 'A tidier top to Results', link: ['#/results', 'Open Results'],
