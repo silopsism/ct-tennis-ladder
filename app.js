@@ -1549,11 +1549,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const ru = roundup('');
     const isOpen = a => homeOpen.news || homeOpen.arts.has(a.id);
     const art = a => {
-      const open = isOpen(a), report = /report/i.test(a.kind || '');
+      const open = isOpen(a), id = esc(a.id);
       const line = a.match ? `<a href="#/results/m/${encodeURIComponent(a.match)}">${esc(a.line || '')}</a>` : esc(a.line || '');
-      return `<article class="hm-art${open ? ' open' : ''}" data-art="${esc(a.id)}"><span class="hm-k">${esc(a.kind || 'News')} · ${ruDay(a.date)}</span>
-        <h3>${esc(a.title)}</h3>${a.line ? `<p class="hm-line">${line}</p>` : ''}<div class="hm-text">${(a.body || []).map(t => `<p>${esc(t)}</p>`).join('')}</div>
-        <button type="button" class="linkish hm-more" data-home-art="${esc(a.id)}" aria-expanded="${open}">${open ? 'Close ▴' : report ? 'Read the report ▾' : 'Read more ▾'}</button></article>`;
+      // Each article opens on its own: its button beside the headline, and a second one at the end of a long read.
+      return `<article class="hm-art${open ? ' open' : ''}" data-art="${id}"><div class="hm-art-hd"><div><span class="hm-k">${esc(a.kind || 'News')} · ${ruDay(a.date)}</span>
+        <h3>${esc(a.title)}</h3></div><button type="button" class="hm-tog" data-home-art="${id}" aria-expanded="${open}">${open ? 'Close ▴' : 'Open ▾'}</button></div>
+        ${a.line ? `<p class="hm-line">${line}</p>` : ''}<div class="hm-text">${(a.body || []).map(t => `<p>${esc(t)}</p>`).join('')}</div>
+        ${open ? `<button type="button" class="linkish hm-more" data-home-art="${id}">Close ▴</button>` : ''}</article>`;
     };
     const thisWeek = arts.filter(a => a.date >= ru.from && a.date <= ru.end);
     const newsMeta = thisWeek.length ? `${plural(thisWeek.length, thisWeek.every(a => /report/i.test(a.kind || '')) ? 'match report' : 'article')} this week` : '';
@@ -1568,9 +1570,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <div class="rup-foot">${ru.fresh.length ? `<span class="rup-new">👋 Welcome ${ru.fresh.map(k => ru.L(k)).join('')}</span>` : ''}
         <span class="rup-links"><a href="#/news">The full Round-up and earlier weeks →</a></span></div></div>`;
 
-    const box = (key, title, meta, body) => `<section class="panel hm-box${homeOpen[key] ? ' open' : ''}"><div class="hm-hd"><h2>${title}</h2>${meta ? `<span class="meta">${meta}</span>` : ''}
-      <button type="button" class="hm-tog" data-home-box="${key}" aria-expanded="${!!homeOpen[key]}">${homeOpen[key] ? 'Close ▴' : 'Open ▾'}</button></div><div class="hm-bd">${body}</div></section>`;
-    main.innerHTML = ticker() + `<div class="hm">${box('news', 'News', newsMeta, newsBody)}${box('ru', 'Round-up', '', teaser + nums + (homeOpen.ru ? rest : ''))}</div>`;
+    // News has no button of its own: each article has one.
+    const box = (key, title, meta, body, tog = true) => `<section class="panel hm-box${homeOpen[key] ? ' open' : ''}"><div class="hm-hd"><h2>${title}</h2>${meta ? `<span class="meta">${meta}</span>` : ''}
+      ${tog ? `<button type="button" class="hm-tog" data-home-box="${key}" aria-expanded="${!!homeOpen[key]}">${homeOpen[key] ? 'Close ▴' : 'Open ▾'}</button>` : ''}</div><div class="hm-bd">${body}</div></section>`;
+    main.innerHTML = ticker() + `<div class="hm">${box('news', 'News', newsMeta, newsBody, false)}${box('ru', 'Round-up', '', teaser + nums + (homeOpen.ru ? rest : ''))}</div>`;
   }
   main.addEventListener('click', e => {
     const b = e.target.closest('[data-home-box]'), a = e.target.closest('[data-home-art]');

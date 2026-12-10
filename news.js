@@ -4,7 +4,7 @@
 // link: [where it goes, what the link says] (optional).
 window.News = [
   { date: '2026-12-10', title: 'News is now the homepage, with match reports', link: ['#/', 'Open News'],
-    text: 'The site now opens on News. A ladder ticker runs across the top (tap a name to open that player, or “The Ladder” for the full ladder), with match reports on the left and the week’s Round-up on the right. Each box opens in place: “Read the report” opens one report, and Open on the Round-up shows the week’s moments, Movers and what’s next. The Ladder is second in the menu, at its own address, and Round-up has moved off the end of the menu: it’s on the homepage, with earlier weeks a tap away.' },
+    text: 'The site now opens on News. A ladder ticker runs across the top (tap a name to open that player, or “The Ladder” for the full ladder), with match reports on the left and the week’s Round-up on the right. Each report has its own Open button and opens in place, and Open on the Round-up shows the week’s moments, Movers and what’s next. The Ladder is second in the menu, at its own address, and Round-up has moved off the end of the menu: it’s on the homepage, with earlier weeks a tap away.' },
   { date: '2026-12-10', title: 'Movers on News shows the whole week too', link: ['#/news', 'Open News'],
     text: 'The arrows in Movers still count only a player’s own matches. Now a small line under the name gives his whole week when it’s different, for example “Up 3 on the week” when players above him left, or “Down 2 on the week” when a new player came in above him as well as losing his match.' },
   { date: '2026-12-10', title: 'News: its own share picture, and fairer Movers', link: ['#/news', 'Open News'],
