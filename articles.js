@@ -9,7 +9,7 @@
 window.Articles = [
   {
     id: 'noah-julien-2026-12-08', date: '2026-12-08', kind: 'Match report',
-    title: 'Noah keeps his head in the wind',
+    title: 'Noah: “I can hold my own against anyone”',
     line: 'Noah beat Julien 6-2 6-4 · Noah moves up to #21',
     match: '2026-12-08~noah-s~julien-g',
     body: [
@@ -25,7 +25,7 @@ window.Articles = [
   },
   {
     id: 'paul-kevin-2026-12-07', date: '2026-12-07', kind: 'Match report',
-    title: 'Paul wins in the fading light',
+    title: 'Paul takes his Claremont captain down',
     line: 'Paul beat Kevin 6-2 5-7 [11-9] · Paul moves up a place',
     match: '2026-12-07~paul-coetzee~kevin-reed',
     body: [
