@@ -220,7 +220,7 @@
     showNavItem();
     // Feedback says which page it came from (a player's own page without its private code).
     if (r.page === 'feedback' && navigated && lastRoute && !lastRoute.startsWith('feedback')) feedbackFrom = /^(me|my|admin|badges)\//.test(lastRoute) ? `#/${lastRoute.split('/')[0]}` : `#/${lastRoute.replace(/\/$/, '')}`;
-    const pages = { ladder, p: profile, fixtures, results, stats, rules: staticPage, about: staticPage, rankings: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage };
+    const pages = { ladder, p: profile, fixtures, results, stats, roundup: roundupPage, rules: staticPage, about: staticPage, rankings: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
@@ -247,7 +247,7 @@
   window.addEventListener('hashchange', () => render(true));
   // Each page opened is counted for the owner's Traffic page: which page (a player's private code never), and
   // whether it's a phone. No cookies. The Director's and owner's phones aren't counted (set when they unlock).
-  const COUNTED = ['ladder', 'fixtures', 'results', 'stats', 'guide', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me', 'rankings'];
+  const COUNTED = ['ladder', 'fixtures', 'results', 'stats', 'roundup', 'guide', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me', 'rankings'];
   function countVisit(r) {
     if (!COUNTED.includes(r.page) || store.get('ladder-staff')) return;
     const body = JSON.stringify({ page: r.page, arg: r.page === 'p' ? r.arg : '', phone: matchMedia('(max-width: 700px)').matches });
@@ -1523,6 +1523,186 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (me && P(me).rank !== undefined) return `<a class="btn" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a>`;
     return `<div class="g-act-pick">${mePicker("First, who are you?")}</div>`;
   }
+  // The Round-up page: the week told as stories, not a list (Results has the list). A headline (a new #1, else
+  // the biggest climb, else the highest defence), the week in numbers, "moments" that show only when they
+  // happened (an upset, a thriller, a statement win, a run of wins, a run ended), the rarest badges unlocked
+  // (top 3, only while badges are public), who moved, and what's next. A week ends on the day picked
+  // (#/roundup/<date>, else today) and starts 6 days before, like the admin page's WhatsApp round-up.
+  const TIER_ORDER = ['club', 'challenger', 'special', 'masters', 'slam'];
+  function rankOn(k, day) {
+    let r = 0;
+    for (const [d, rank] of P(k).history || []) { if (d <= day) r = rank; else break; }
+    return r;
+  }
+  function roundupPage(r) {
+    const N = k => esc(P(k).name), L = k => `<a href="#/p/${k}">${N(k)}</a>`;
+    const end = /^\d{4}-\d\d-\d\d$/.test(r.arg) && r.arg < D.today ? r.arg : D.today, from = Ladder.addDays(end, -6);
+    const current = end === D.today;
+    const all = D.matches.filter(m => m.counts).sort((a, b) => a.date.localeCompare(b.date));
+    const res = all.filter(m => m.date >= from && m.date <= end);
+    const first = all.length ? all[0].date : D.today;
+    const read = m => {
+      const x = m.type === 'forfeit' ? null : readScore(m.score), sets = x ? x.sets : [];
+      const tb = String(m.score || '').match(/\[(\d+)-(\d+)\]/);
+      return { sets, tb, decider: sets.length >= 3 || !!tb, games: sets.reduce((t, s) => t + s.w + s.l, 0), lost: sets.reduce((t, s) => t + s.l, 0), wo: m.type === 'forfeit' };
+    };
+    const sc = m => `<span class="rup-sc">${esc(m.type === 'forfeit' ? 'walkover' : m.score || '')}</span>`;
+    const how = m => { const x = read(m); return x.wo ? 'by walkover' : `${x.tb ? 'in a match tie-break' : x.decider ? 'in three sets' : ''}: ${sc(m)}`.replace(/^: /, ' '); };
+    const used = new Set();
+
+    // The headline.
+    let hero = '', heroText = '';
+    const climbs = res.filter(m => m.moved).sort((a, b) => (a.lRank === 1 ? -1 : 0) - (b.lRank === 1 ? -1 : 0) || b.moved - a.moved || b.date.localeCompare(a.date));
+    const top = climbs[0] || res.filter(m => m.type === 'challenge' && m.wRank).sort((a, b) => a.wRank - b.wRank)[0];
+    if (top) {
+      used.add(top);
+      let head, sub, jump;
+      if (top.moved && top.lRank === 1) {
+        // How long the old #1 had been there.
+        let since = '';
+        for (const [d, rank] of P(top.l).history || []) { if (d >= top.date) break; since = rank === 1 ? since || d : ''; }
+        const days = since ? Ladder.daysBetween(since, top.date) : 0;
+        head = `${N(top.w)} is the <em>new #1</em>`; heroText = `${P(top.w).name} is the new #1`;
+        sub = `Came from #${top.wRank} to knock ${L(top.l)} off the top${days > 1 ? ` after ${days} days,` : ''} ${how(top)}.`;
+        jump = [top.wRank, 1];
+      } else if (top.moved) {
+        head = `${N(top.w)} climbs to <em>#${top.lRank}</em>`; heroText = `${P(top.w).name} climbs to #${top.lRank}`;
+        sub = `Up ${plural(top.moved, 'place')} from #${top.wRank}, beating ${L(top.l)} ${how(top)}.`;
+        jump = [top.wRank, top.lRank];
+      } else {
+        head = `${N(top.w)} holds <em>#${top.wRank}</em>`; heroText = `${P(top.w).name} holds #${top.wRank}`;
+        sub = `Saw off #${top.lRank} ${L(top.l)} ${how(top)}.`;
+        jump = [0, top.wRank];
+      }
+      hero = `<a class="rup-hero" href="#/p/${top.w}" data-big="#${jump[1]}">
+        <div><span class="rup-kick">★ Headline · ${ruDay(top.date)}</span><h3 class="rup-head">${head}</h3><p class="rup-sub">${sub.replace(/<a [^>]*>|<\/a>/g, '')}</p></div>
+        <div class="rup-jump" aria-label="${jump[0] ? `From #${jump[0]} to #${jump[1]}` : `#${jump[1]}`}">${jump[0] ? `<span class="from">#${jump[0]}</span><span class="arrow" aria-hidden="true"></span>` : ''}<span class="to">#${jump[1]}</span></div></a>`;
+    }
+
+    // The week in numbers.
+    const fresh = Object.keys(D.players).filter(k => P(k).joined && P(k).joined >= from && P(k).joined <= end && rankOn(k, end));
+    const nums = [
+      [res.length, res.length === 1 ? 'match played' : 'matches played', true],
+      [res.filter(m => read(m).decider).length, 'went the distance'],
+      [res.reduce((t, m) => t + (m.moved || 0), 0), 'places climbed'],
+      [res.reduce((t, m) => t + read(m).games, 0), 'games played'],
+      [fresh.length, fresh.length === 1 ? 'new player' : 'new players'],
+    ].filter(([n, , keep]) => n || keep).map(([n, label]) => `<div><b>${n}</b><span>${label}</span></div>`).join('');
+
+    // Moments, each from a match not already told.
+    const moments = [];
+    const free = list => list.filter(m => !used.has(m));
+    const upset = free(res).filter(m => m.wRank && m.lRank && m.wRank - m.lRank >= 2).sort((a, b) => (b.wRank - b.lRank) - (a.wRank - a.lRank))[0];
+    if (upset) {
+      used.add(upset);
+      moments.push(['upset', '⚡', 'Upset', `${N(upset.w)} stuns #${upset.lRank}`, `From #${upset.wRank}, beat ${L(upset.l)} ${sc(upset)}`, `Was ${upset.wRank - upset.lRank} places below · ${ruDay(upset.date)}`, `#/p/${upset.w}`]);
+    }
+    const thrill = free(res).map(m => ({ m, x: read(m) })).filter(o => o.x.decider || o.x.sets.some(s => (s.w === 7 && s.l === 6) || (s.w === 6 && s.l === 7)))
+      .sort((a, b) => (b.x.decider ? 1 : 0) - (a.x.decider ? 1 : 0) || (a.x.games - 2 * a.x.lost) - (b.x.games - 2 * b.x.lost))[0];
+    if (thrill) {
+      const { m, x } = thrill;
+      used.add(m);
+      moments.push(['thriller', '🔥', 'Thriller', `${N(m.w)} hangs on`, `Beat ${L(m.l)} ${sc(m)}`, `${x.tb ? 'Match tie-break' : x.decider ? `Three sets, ${x.games} games` : 'A tie-break set'} · ${ruDay(m.date)}`, `#/p/${m.w}`]);
+    }
+    const rout = free(res).map(m => ({ m, x: read(m) })).filter(o => !o.x.wo && o.x.sets.length >= 2 && o.x.lost <= 4).sort((a, b) => a.x.lost - b.x.lost)[0];
+    if (rout) {
+      const { m, x } = rout;
+      used.add(m);
+      moments.push(['rout', '💥', 'Statement win', x.lost ? `${N(m.w)} drops ${plural(x.lost, 'game')}` : `${N(m.w)} drops no games`, `${sc(m)} over ${L(m.l)}${m.moved ? `, up to #${m.lRank}` : ''}`, ruDay(m.date), `#/p/${m.w}`]);
+    }
+    // Runs of wins: each player's results in order, up to the week's end.
+    const runs = {};
+    for (const m of all.filter(x => x.date <= end)) {
+      const w = runs[m.w] || (runs[m.w] = { n: 0, since: '' }), l = runs[m.l] || (runs[m.l] = { n: 0, since: '' });
+      if (m.date >= from && l.n >= 3) l.ended = { n: l.n, m };
+      w.since = w.n ? w.since : m.date; w.n++; w.last = m;
+      l.n = 0;
+    }
+    const roll = Object.entries(runs).filter(([, x]) => x.n >= 3 && x.last.date >= from).sort((a, b) => b[1].n - a[1].n)[0];
+    if (roll) {
+      const [k, x] = roll;
+      moments.push(['fire', '📈', 'On a roll', `${N(k)}: ${x.n} in a row`, `Latest: ${sc(x.last)} over ${L(x.last.l)}`, `Unbeaten since ${ruDay(x.since)}`, `#/p/${k}`]);
+    }
+    const snap = Object.entries(runs).filter(([, x]) => x.ended && !used.has(x.ended.m)).sort((a, b) => b[1].ended.n - a[1].ended.n)[0];
+    if (snap && moments.length < 4) {
+      const [k, x] = snap, m = x.ended.m;
+      used.add(m);
+      moments.push(['snap', '✂️', 'Run ended', `${N(m.w)} ends the run`, `${L(k)} had won ${x.ended.n} in a row`, `${sc(m)} · ${ruDay(m.date)}`, `#/p/${m.w}`]);
+    }
+    const momentsHtml = moments.length ? `<div class="rup-moments">${moments.slice(0, 4).map(([cls, ico, tag, big, line, meta, href]) =>
+      `<div class="rup-m ${cls}"><span class="ico" aria-hidden="true">${ico}</span><span class="tag">${tag}</span><a class="big" href="${href}">${big}</a><span class="line">${line}</span><span class="meta">${meta}</span></div>`).join('')}</div>` : '';
+
+    // Badges unlocked this week: the rarest three (Masters or Grand Slam, or held by 3 players or fewer).
+    let unlocked = '';
+    if (D.badges) {
+      const earned = Object.keys(D.players).flatMap(k => (P(k).badges || []).map(b => ({ k, b })));
+      const firstOf = {};
+      for (const { b } of earned) if (b.date && (!firstOf[b.id] || b.date < firstOf[b.id])) firstOf[b.id] = b.date;
+      const week = earned.filter(({ b }) => b.date && b.date >= from && b.date <= end);
+      const tier = b => TIER_ORDER.indexOf(b.tier);
+      const rare = week.filter(({ b }) => tier(b) >= 3 || b.holders <= 3)
+        .sort((a, b) => tier(b.b) - tier(a.b) || a.b.holders - b.b.holders || (firstOf[a.b.id] === a.b.date ? -1 : 0) - (firstOf[b.b.id] === b.b.date ? -1 : 0));
+      const shown = rare.slice(0, 3), more = week.length - shown.length;
+      if (shown.length) unlocked = `<section class="rup-unl"><div class="rup-unl-head"><span class="rup-kick">🏅 Unlocked this week</span>${more > 0 ? `<span class="rup-unl-more">+ ${plural(more, 'more badge')} earned</span>` : ''}</div>
+        <div class="rup-unl-row">${shown.map(({ k, b }) => `<a class="rup-unl-it" href="#/p/${k}"><span class="rup-md">${medal(b, 76, { centre: true })}</span>
+          <span class="rup-unl-tx"><span class="tier t-${esc(b.tier)}">${esc(TIER[b.tier] ? TIER[b.tier].label : '')}</span><span class="nm">${esc(b.name)}</span><span class="who">${N(k)}</span>
+          <span class="rar">${b.holders <= 1 ? 'The only player with it' : firstOf[b.id] === b.date ? `The first of ${b.holders} to earn it` : `${b.holders} players have it`}</span></span></a>`).join('')}</div></section>`;
+    }
+
+    // Movers: the week's biggest rises and falls.
+    const before = Ladder.addDays(from, -1), moves = [];
+    for (const k of Object.keys(D.players)) {
+      const a = rankOn(k, before), b = rankOn(k, end);
+      if (a && b && a !== b) moves.push({ k, n: a - b, rank: b });
+    }
+    const ups = moves.filter(x => x.n > 0).sort((a, b) => b.n - a.n || a.rank - b.rank).slice(0, 3);
+    const downs = moves.filter(x => x.n < 0).sort((a, b) => a.n - b.n || a.rank - b.rank).slice(0, 3);
+    const most = Math.max(1, ...moves.map(x => Math.abs(x.n)));
+    const mover = x => `<li class="${x.n > 0 ? 'up' : 'dn'}"><span class="t">${x.n > 0 ? '▲' : '▼'}${Math.abs(x.n)}</span><span class="n"><span class="bar" style="width:${Math.round(12 + 60 * Math.abs(x.n) / most)}px"></span><span>${L(x.k)} <small>#${x.rank}</small></span></span></li>`;
+    const movers = ups.length || downs.length ? `<div class="rup-box"><h4 class="rup-h">Movers</h4><ul class="rup-mv">${ups.map(mover).join('')}${downs.map(mover).join('')}</ul></div>` : '';
+
+    // Next up (this week only): the feature match, else the next dated one, with a countdown.
+    let next = '';
+    if (current) {
+      const soon = D.fixtures.filter(f => f.status === 'confirmed' && !isMoving(f) && f.matchDate && f.matchDate >= D.today && f.matchDate <= Ladder.addDays(D.today, 7) && courtState(f) !== 'done')
+        .sort((a, b) => a.matchDate.localeCompare(b.matchDate) || (niceTime(a.time) || '99').localeCompare(niceTime(b.time) || '99'));
+      const ft = featureMatch() || soon[0];
+      const arranging = D.fixtures.filter(f => ['requested', 'finalising'].includes(f.status) || (f.status === 'confirmed' && isMoving(f))).length;
+      if (ft) {
+        const c = P(ft.challenger), d = P(ft.defender), title = (d.rank || ft.dRank) === 1;
+        const met = D.matches.some(m => (m.w === ft.challenger && m.l === ft.defender) || (m.w === ft.defender && m.l === ft.challenger));
+        const days = ft.matchDate ? Ladder.daysBetween(D.today, ft.matchDate) : null;
+        const cd = days === null ? 'Date to be confirmed' : courtState(ft) === 'live' ? 'On court now' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`;
+        const others = soon.filter(f => f !== ft);
+        const also = [others.length ? `Also next week: ${others.slice(0, 3).map(f => `${N(f.challenger)} v ${N(f.defender)}`).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}` : '', arranging ? `${plural(arranging, 'challenge')} being arranged` : ''].filter(Boolean).join(' · ');
+        next = `<a class="rup-next" href="#/fixtures/${encodeURIComponent(ft.id)}"><span class="rup-kick">Next up${title ? ' · Title match' : featureMatch() === ft ? ' · Feature match' : ''}</span>
+          <div class="vs">${met ? 'The rematch: ' : ''}${esc(c.name)} <small>#${c.rank || '–'}</small> v ${esc(d.name)} <small>#${d.rank || '–'}</small></div>
+          <div class="when">${[ft.matchDate ? ruDay(ft.matchDate) : '', ft.time ? esc(niceTime(ft.time)) : '', ft.venue ? esc(ft.venue) : ''].filter(Boolean).join(' · ')}</div>
+          <span class="cd">${cd}</span>${also ? `<p class="also">${also}</p>` : ''}</a>`;
+      }
+    }
+
+    const share = `🎾 ${heroText ? `${heroText}: ` : ''}the week on the ${D.settings.ladderName}\n${location.origin}/#/roundup${current ? '' : `/${end}`}`;
+    const prev = Ladder.addDays(end, -7), later = Ladder.addDays(end, 7);
+    const arrows = (to, label, on, glyph) => on ? `<a class="arr" href="${to}" aria-label="${label}">${glyph}</a>` : `<span class="arr off" aria-hidden="true">${glyph}</span>`;
+    const body = `<div class="rup">
+      <div class="rup-week">
+        ${arrows(`#/roundup/${prev}`, 'The week before', end > first, '‹')}
+        <span class="rup-wk"><span class="lbl">${current ? 'This week' : 'The week'} · </span><b>${ruRange(from, end)}</b></span>
+        ${arrows(later >= D.today ? '#/roundup' : `#/roundup/${later}`, 'The week after', !current, '›')}
+        <a class="btn ghost rup-share" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>
+      </div>
+      ${hero || `<div class="rup-quiet"><p class="rup-head">A quiet week on court</p><p class="rup-sub">No ladder results ${current ? 'yet this week' : 'that week'}.${next ? ' The next match is below.' : ''}</p></div>`}
+      ${res.length || fresh.length ? `<div class="rup-nums">${nums}</div>` : ''}
+      ${momentsHtml}${unlocked}
+      ${movers || next ? `<div class="rup-row${movers && next ? '' : ' one'}">${movers}${next}</div>` : ''}
+      <div class="rup-foot">
+        ${fresh.length ? `<span class="rup-new">👋 Welcome ${fresh.map(k => L(k)).join('')}</span>` : ''}
+        <span class="rup-links">${res.length ? `<a href="#/results">All ${plural(res.length, 'result')} →</a>` : ''}<a class="btn" href="#/join">Join the ladder</a></span>
+      </div>
+    </div>`;
+    main.innerHTML = panel({ title: 'Round-up', big: 'Round-up', quiet: true, body });
+  }
   function guidePage(r) {
     // Activate your profile starts folded, open from the ladder's "Why?" or if it was open before a re-render
     // (picking yourself in it). The quick start stays hidden once a player hides it, on this device.
@@ -1692,7 +1872,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   };
   // Traffic: visitors a day for the last 30 days, the pages and profiles opened most, and which players open their
   // own page (their link). The site admin's tab on the admin page.
-  const PAGE_NAMES = { ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', rules: 'Rules', about: 'Mission', rankings: 'Behind the rankings', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
+  const PAGE_NAMES = { ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', roundup: 'Round-up', guide: 'Guide', rules: 'Rules', about: 'Mission', rankings: 'Behind the rankings', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
   async function trafficAdmin(box, k) {
     box.innerHTML = '<p class="empty">Loading…</p>';
     const res = await fetch('/api/traffic', { headers: { 'x-badges-key': k } });
