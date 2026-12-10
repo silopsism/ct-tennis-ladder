@@ -3,8 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
-  { date: '2026-12-10', title: 'A new News page', link: ['#/news', 'Open News'],
-    text: 'News is a new page at the end of the menu, after Guide: the week told as stories rather than a list. It leads with the headline (a new #1, else the biggest climb), then the week in numbers, moments that show only when they happen (an upset, a thriller, a statement win, a run of wins, a run ended), who moved up and down, and the next big match with a countdown. The arrows step back through earlier weeks, and Share in WhatsApp sends the page with its headline. The full list stays on Results.' },
+  { date: '2026-12-10', title: 'News, with the weekly Round-up', link: ['#/news', 'Open News'],
+    text: 'News is new at the end of the menu, after Guide. It opens with the weekly Round-up: the week told as stories rather than a list. It leads with the headline (a new #1, else the biggest climb), then the week in numbers, moments that show only when they happen (an upset, a thriller, a statement win, a run of wins, a run ended), who moved up and down, and the next big match with a countdown. The arrows step back through earlier weeks, and Share in WhatsApp sends the page with its headline. The full list stays on Results.' },
   { date: '2026-12-10', title: 'The Ladder page is just the ladder', link: ['#/', 'Open the ladder'],
     text: 'The Movements and Challenges lined up boxes under the ladder have gone for now, while that summary is rebuilt. Matches are still on Fixtures and results on Results; the Title Match ribbon above the ladder stays.' },
   { date: '2026-12-10', title: 'The player picker on the Players tab works again', link: ['#/admin/players', 'Open Players'],

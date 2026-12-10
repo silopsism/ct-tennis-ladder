@@ -1523,7 +1523,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (me && P(me).rank !== undefined) return `<a class="btn" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a>`;
     return `<div class="g-act-pick">${mePicker("First, who are you?")}</div>`;
   }
-  // The News page (#/news; #/roundup, its first name, still opens it): the week told as stories, not a list (Results has the list). A headline (a new #1, else
+  // News in the menu opens the weekly Round-up (#/news; #/roundup links still open it). News articles can join it
+  // later under the same menu item. The Round-up: the week told as stories, not a list (Results has the list). A headline (a new #1, else
   // the biggest climb, else the highest defence), the week in numbers, "moments" that show only when they
   // happened (an upset, a thriller, a statement win, a run of wins, a run ended), the rarest badges unlocked
   // (top 3, only while badges are public), who moved, and what's next. A week ends on the day picked
@@ -1706,7 +1707,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <span class="rup-links">${res.length ? `<a href="#/results">All ${plural(res.length, 'result')} →</a>` : ''}<a class="btn" href="#/join">Join the ladder</a></span>
       </div>
     </div>`;
-    main.innerHTML = panel({ title: 'News', big: 'News', quiet: true, body });
+    main.innerHTML = panel({ title: 'Round-up', big: 'Round-up', quiet: true, body });
   }
   function guidePage(r) {
     // Activate your profile starts folded, open from the ladder's "Why?" or if it was open before a re-render
