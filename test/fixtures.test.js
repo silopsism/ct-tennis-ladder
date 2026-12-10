@@ -165,6 +165,11 @@ test('the weekly limits: one challenge made and one received a week, by the day 
   ({ m, v } = build([['1', '2026-11-21', 'P5', 'P4', 'Confirmed', '2026-11-24', '', ''], ['2', '2026-11-22', 'P5', 'P3', 'Confirmed', '2026-12-01', '', '']]));
   assert.match(can(v, 'Enn', 'Bnn').why, /^One challenge you make a week: you've already got one this week and next/);
   assert.ok(can(v, 'Fnn', 'Enn').ok);
+  // A booked match being moved holds no week until its new time is picked: P5 can make one this week again.
+  assert.ok(can({ ...v, moving: ['1'] }, 'Enn', 'Bnn').ok);
+  assert.strictEqual(L.openWeeks({ ...v, moving: ['1'] }, key(v, 'Enn'), null)[0].week, '2026-11-23');
+  m = L.build({ Players, Settings, Fixtures: [H, ['1', '2026-11-21', 'P5', 'P4', 'Confirmed', '2026-11-24', '', ''], ['2', '2026-11-22', 'P5', 'P3', 'Confirmed', '2026-11-26', '', '']] }, '2026-11-23', { moving: ['1'] });
+  assert.deepStrictEqual(m.warnings, [], 'no two-a-week check while one of them is being moved');
   // Up to four being arranged at once; a fifth waits.
   const asks = ['P5', 'P4', 'P3', 'P7'].map((d, i) => [String(i + 1), '2026-11-22', 'P6', d, 'Requested', '', '', '']);
   ({ m, v } = build(asks.slice(0, 3)));

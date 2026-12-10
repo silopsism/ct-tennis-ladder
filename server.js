@@ -805,7 +805,7 @@ async function data(fresh) {
       try {
         const tabs = await load();
         const day = today();
-        const opts = source === 'sample' ? {} : { firstSeen: playersSeen.firstSeen(day) };
+        const opts = source === 'sample' ? {} : { firstSeen: playersSeen.firstSeen(day), moving: movingIds() || [] };
         let model = Ladder.build(tabs, day, opts);
         playersSeen.seeded(day, model.settings.launchDate);
         playersPlaced.check(day, tabs, opts, model);
@@ -1126,11 +1126,12 @@ const slotLines = slots => slots.map(x => `• ${dayText(x.date)} at ${x.time}, 
 // player asking, for "you"; opts: Ladder.openWeeks's (skip, end). An error to show, or ''.
 function weekClash(d, f, slots, me, opts = {}) {
   const k = id => d.model.players.get(id).key;
-  const weeks = Ladder.openWeeks(d.view, k(f.challenger), k(f.defender), opts);
+  const weeks = Ladder.openWeeks(withMoves(d), k(f.challenger), k(f.defender), opts);
   const bad = slots.find(x => !Ladder.inWeeks(weeks, x.date));
   if (!bad) return '';
   const w = Ladder.weekOf(bad.date);
-  const has = (id, side) => (d.view.fixtures || []).some(x => x.id !== opts.skip && x[side] === k(id) && Ladder.holdsWeek(x) && Ladder.weekOf(x.matchDate) === w);
+  const moving = movingIds() || [];
+  const has = (id, side) => (d.view.fixtures || []).some(x => x.id !== opts.skip && !moving.includes(x.id) && x[side] === k(id) && Ladder.holdsWeek(x) && Ladder.weekOf(x.matchDate) === w);
   const you = id => id === me;
   const why = has(f.challenger, 'challenger')
     ? `${you(f.challenger) ? 'you already have a challenge you made' : `${d.model.players.get(f.challenger).name} already has a challenge he made`} booked that week`
@@ -1258,7 +1259,7 @@ async function playAction(req, res, code, action) {
     const open = list.find(f => !f.outside && OPEN.includes(f.status) && [f.challenger, f.defender].sort().join('|') === [p.id, them.id].sort().join('|'));
     if (open) return fail(`You and ${them.name} already have a challenge open (ID ${open.id}).`);
     if (!profiles.hasLink(them.id)) return fail(`${them.name} hasn't got his ladder link yet, so he can't answer a challenge here. Ask the Ladder Director to send it, or challenge him through the Ladder Director.`);
-    const c = Ladder.canChallenge(d.view, p.key, them.key);
+    const c = Ladder.canChallenge(withMoves(d), p.key, them.key);
     if (!c.ok) return fail(`You can't challenge ${them.name}: ${c.why}.`);
     const type = c.placement ? 'Placement' : 'Challenge';
     // A challenge comes with the challenger's times, so the other player can book it in one tap.
@@ -1297,7 +1298,7 @@ async function playAction(req, res, code, action) {
     if (!them || them.id === p.id) return fail('Pick who to challenge.');
     const open = list.find(f => !f.outside && OPEN.includes(f.status) && [f.challenger, f.defender].sort().join('|') === [p.id, them.id].sort().join('|'));
     if (open) return fail(`You and ${them.name} already have a challenge open (ID ${open.id}), so it isn't on the sheet twice.`);
-    const c = Ladder.canChallenge(d.view, p.key, them.key);
+    const c = Ladder.canChallenge(withMoves(d), p.key, them.key);
     if (!c.ok) return fail(`You can't challenge ${them.name}: ${c.why}.`);
     const slots = (Array.isArray(body.slots) ? body.slots : []).slice(0, 3)
       .map(x => [Ladder.parseDate(x && x.date) ? dayText(Ladder.parseDate(x.date)) : '', tidy(String((x && x.time) || '')), tidy(String((x && x.venue) || ''))].filter(Boolean).join(' '))
@@ -1591,6 +1592,8 @@ async function playAction(req, res, code, action) {
 }
 
 // The fixtures two players are moving (a new time being arranged), for the Fixtures page.
+// The view with them, for the weekly limits: a match being moved holds no week until its new time is picked.
+const withMoves = d => ({ ...d.view, moving: movingIds() || [] });
 const movingIds = () => {
   if (!bookings) return undefined;
   const ids = Object.entries(bookings.all()).filter(([, it]) => it.move).map(([id]) => id);

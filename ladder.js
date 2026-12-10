@@ -756,9 +756,9 @@ function build(tabs, today, opts = {}) {
   // The weekly limits (rules): one challenge made and one received a week, by the day it's played. From this week
   // on, a second in the same week is flagged (the sheet decides what stands), and so is a player with more
   // challenges out being arranged than Open Requests Max.
-  const held = new Map(), thisWeek = weekOf(today);
+  const held = new Map(), thisWeek = weekOf(today), moving = new Set(opts.moving || []);
   for (const c of challenges) {
-    if (!holdsWeek(c) || weekOf(c.matchDate) < thisWeek) continue;
+    if (!holdsWeek(c) || moving.has(c.id) || weekOf(c.matchDate) < thisWeek) continue;
     for (const [id, side] of [[c.challenger, 'made'], [c.defender, 'received']]) {
       const k = `${id}|${side}|${weekOf(c.matchDate)}`;
       if (held.has(k)) warn(c.matchDate, `Two challenges ${side} in the week of ${dm(weekOf(c.matchDate))} (${held.get(k).id} and ${c.id}). The limit is one.`, `${CT} row ${c.row}`, { who: full(id), fix: `Cancel one, ${ALLOW}` });
@@ -868,10 +868,13 @@ const holdsWeek = c => !!c.matchDate && (['confirmed', 'rain', 'played', 'forfei
 // The weeks a challenge from `me` to `them` could be played in: the days from today to `end` (default: the
 // match window), less the weeks where me has already got a challenge he made, or them one he received.
 // Either can be null, to look at one side only. skip: a challenge to leave out (the one being booked).
+// A booked match that's being moved (state.moving: its ID) holds no week until its new time is picked: it's
+// treated like a challenge still being arranged.
 // [{ week, from, to }]: each week's Monday, and its first and last days that can be used.
 function openWeeks(state, me, them, opts = {}) {
   const end = opts.end || addDays(state.today, state.settings.matchWindowDays);
-  const used = (id, side) => new Set(id ? (state.fixtures || []).filter(f => f.id !== opts.skip && f[side] === id && holdsWeek(f)).map(f => weekOf(f.matchDate)) : []);
+  const moving = new Set(state.moving || []);
+  const used = (id, side) => new Set(id ? (state.fixtures || []).filter(f => f.id !== opts.skip && !moving.has(f.id) && f[side] === id && holdsWeek(f)).map(f => weekOf(f.matchDate)) : []);
   const mine = used(me, 'challenger'), theirs = used(them, 'defender');
   const out = [];
   for (let d = state.today; d <= end; d = addDays(d, 1)) {
