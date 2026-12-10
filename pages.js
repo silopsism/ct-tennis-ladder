@@ -434,6 +434,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
       <dl class="credits">
         <dt>Ladder Director</dt><dd>${s.director}</dd>
         <dt>Home venue</dt><dd><a href="https://claremonttennis.co.za/" target="_blank" rel="noopener">Claremont Tennis Club</a>, 20 Annette Way, Claremont</dd>
+        <dt>Content development and strategy</dt><dd>Fin M</dd>
         <dt>Programming and web design</dt><dd>David Alexander</dd>
         <dt>Results</dt><dd>Kept by the Ladder Director in the ladder sheet. The site reads it every minute.</dd>
       </dl>
