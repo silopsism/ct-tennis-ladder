@@ -184,7 +184,7 @@
   setInterval(() => {
     if (document.hidden || !D) return;
     const sig = D.fixtures.map(f => f.id + courtState(f)).join();
-    if (liveSig !== null && sig !== liveSig && ['fixtures', 'ladder'].includes(route().page)) render(false);
+    if (liveSig !== null && sig !== liveSig && ['fixtures', 'ladder', 'home'].includes(route().page)) render(false);
     liveSig = sig;
   }, 60 * 1000);
 
@@ -192,7 +192,7 @@
 
   function route() {
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
-    return { page: parts[0] || 'ladder', arg: parts[1] || '', arg2: parts[2] || '' };
+    return { page: parts[0] || 'home', arg: parts[1] || '', arg2: parts[2] || '' };
   }
   // A shared link to a match (#/fixtures/<id>) or a result (#/results/m/<date~winner~loser>): open it, bring it
   // into view and light it up for a moment.
@@ -215,12 +215,12 @@
     // The 5-minute refresh mustn't wipe a profile form someone is filling in, nor the Approvals tab's WhatsApp buttons.
     if (!navigated && (r.page === 'me' || r.page === 'feedback' || (r.page === 'join' && !r.arg) || (r.page === 'admin' && r.arg === 'approvals')) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
-    const nav = ['rules', 'about', 'rankings', 'credits', 'guide', 'feedback'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', admin: '', checks: '', badges: '', traffic: '' }[r.page] ?? r.page;
+    const nav = ['rules', 'about', 'rankings', 'credits', 'guide', 'feedback'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', news: 'home', admin: '', checks: '', badges: '', traffic: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
     showNavItem();
     // Feedback says which page it came from (a player's own page without its private code).
     if (r.page === 'feedback' && navigated && lastRoute && !lastRoute.startsWith('feedback')) feedbackFrom = /^(me|my|admin|badges)\//.test(lastRoute) ? `#/${lastRoute.split('/')[0]}` : `#/${lastRoute.replace(/\/$/, '')}`;
-    const pages = { ladder, p: profile, fixtures, results, stats, news: roundupPage, roundup: r => location.replace(`#/news${r.arg ? `/${r.arg}` : ''}`), rules: staticPage, about: staticPage, rankings: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage };
+    const pages = { home: homePage, ladder, p: profile, fixtures, results, stats, news: roundupPage, roundup: r => location.replace(`#/news${r.arg ? `/${r.arg}` : ''}`), rules: staticPage, about: staticPage, rankings: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
@@ -229,11 +229,11 @@
     // A page's own tab row (Stats, Admin) is rebuilt on every pick; keep it where it was scrolled to, not back at the start.
     const tabsWas = lastRoute?.split('/')[0] === r.page ? main.querySelector('.tabs')?.scrollLeft : 0;
     exampleNow = !!ex;
-    try { (pages[r.page] || ladder)(r); } finally { D = real; exampleNow = false; }
+    try { (pages[r.page] || homePage)(r); } finally { D = real; exampleNow = false; }
     fitBig();
     const tabs = main.querySelector('.tabs');
     if (tabs) { tabs.scrollLeft = tabsWas || 0; inView(tabs); }
-    if (ex) main.insertAdjacentHTML('afterbegin', `<p class="example-note"><b>Example results, not real ones.</b> Until the first ladder match is lined up, these fixtures, results and stats are made up, to show how the site will work. They'll be cleared when the ladder starts. The <a href="#/">ladder</a> itself is the real one.</p>`);
+    if (ex) main.insertAdjacentHTML('afterbegin', `<p class="example-note"><b>Example results, not real ones.</b> Until the first ladder match is lined up, these fixtures, results and stats are made up, to show how the site will work. They'll be cleared when the ladder starts. The <a href="#/ladder">ladder</a> itself is the real one.</p>`);
     const key = `${r.page}/${r.arg}`;
     if (key !== lastRoute) countVisit(r);
     if (navigated && key !== lastRoute) {
@@ -247,7 +247,7 @@
   window.addEventListener('hashchange', () => render(true));
   // Each page opened is counted for the owner's Traffic page: which page (a player's private code never), and
   // whether it's a phone. No cookies. The Director's and owner's phones aren't counted (set when they unlock).
-  const COUNTED = ['ladder', 'fixtures', 'results', 'stats', 'guide', 'news', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me', 'rankings'];
+  const COUNTED = ['home', 'ladder', 'fixtures', 'results', 'stats', 'guide', 'news', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me', 'rankings'];
   function countVisit(r) {
     if (!COUNTED.includes(r.page) || store.get('ladder-staff')) return;
     const body = JSON.stringify({ page: r.page, arg: r.page === 'p' ? r.arg : '', phone: matchMedia('(max-width: 700px)').matches });
@@ -1118,7 +1118,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     }
     const c = canChallenge(me, k);
     const mine = P(me);
-    if (!c.ok) return `<div class="cbox no"><p><b>You can't challenge ${esc(p.name)} right now</b><br>${esc(c.why)}.</p><p class="small">Viewing as ${esc(mine.name)} · <a href="#/" >change</a></p></div>`;
+    if (!c.ok) return `<div class="cbox no"><p><b>You can't challenge ${esc(p.name)} right now</b><br>${esc(c.why)}.</p><p class="small">Viewing as ${esc(mine.name)} · <a href="#/ladder" >change</a></p></div>`;
     // With online challenges on, the challenge is made on the player's own page.
     if (D.online && myPage()) {
       return `<div class="cbox yes"><p><b>You can challenge ${esc(p.name)}</b><br>${esc(c.why)}.</p>
@@ -1136,7 +1136,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       </ol></div>`;
   }
   function profile(r) {
-    if (!D.players[r.arg]) { main.innerHTML = panel({ title: 'Player not found', body: '<p class="empty">No player by that name. <a href="#/">Back to the ladder</a>.</p>' }); return; }
+    if (!D.players[r.arg]) { main.innerHTML = panel({ title: 'Player not found', body: '<p class="empty">No player by that name. <a href="#/ladder">Back to the ladder</a>.</p>' }); return; }
     main.innerHTML = panel(profileView(r.arg, r.arg2));
   }
   // A player's profile, as panel() takes it. own: on his own page's Profile tab, which has its own head, so
@@ -1193,7 +1193,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const record = (p.record || []).slice().reverse();
     const kinds = { forfeit: 'Forfeit', penalty: 'Penalty', decay: 'Injury drop', note: 'Note', leave: 'Left' };
     return {
-      kicker: `<a href="#/">← Ladder</a>`,
+      kicker: `<a href="#/ladder">← Ladder</a>`,
       title: esc(p.name),
       cls: 'profile',
       big: 'Profile', bigKeep: true,
@@ -1531,9 +1531,73 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // (#/news/<date>, else today) and starts 6 days before, like the admin page's WhatsApp round-up.
   // The week itself (its results, headline, numbers and movers) comes from roundup.js, shared with the share picture.
   const TIER_ORDER = ['club', 'challenger', 'special', 'masters', 'slam'];
-  function roundupPage(r) {
+  // The homepage: a ticker of the whole ladder, then News (the articles) and the week's Round-up, side by side on a
+  // wide screen. Each box starts closed and opens in place; what's open stays open when the data refreshes.
+  const homeOpen = { news: false, ru: false, arts: new Set() };
+  function ticker() {
+    if (!D.ladder.length) return '';
+    const items = D.ladder.map(k => {
+      const p = P(k);
+      return `<a class="tk-i" href="#/p/${k}"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span>${badge(p.club)}${moveTag(p.mv30)}</a>`;
+    }).join('');
+    // The list twice, so it loops without a gap; the copy is for the eye only.
+    return `<div class="tk"><a class="tk-lab" href="#/ladder"><span class="tk-the">The&nbsp;</span>Ladder</a>
+      <div class="tk-win"><div class="tk-run" style="--tk-s:${Math.max(30, Math.round(D.ladder.length * 3.3))}s">${items}<span class="tk-copy" aria-hidden="true">${items.replace(/<a /g, '<a tabindex="-1" ')}</span></div></div></div>`;
+  }
+  function homePage() {
+    const arts = (window.Articles || []).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+    const ru = roundup('');
+    const isOpen = a => homeOpen.news || homeOpen.arts.has(a.id);
+    const art = a => {
+      const open = isOpen(a), report = /report/i.test(a.kind || '');
+      const line = a.match ? `<a href="#/results/m/${encodeURIComponent(a.match)}">${esc(a.line || '')}</a>` : esc(a.line || '');
+      return `<article class="hm-art${open ? ' open' : ''}" data-art="${esc(a.id)}"><span class="hm-k">${esc(a.kind || 'News')} · ${ruDay(a.date)}</span>
+        <h3>${esc(a.title)}</h3>${a.line ? `<p class="hm-line">${line}</p>` : ''}<div class="hm-text">${(a.body || []).map(t => `<p>${esc(t)}</p>`).join('')}</div>
+        <button type="button" class="linkish hm-more" data-home-art="${esc(a.id)}" aria-expanded="${open}">${open ? 'Close ▴' : report ? 'Read the report ▾' : 'Read more ▾'}</button></article>`;
+    };
+    const thisWeek = arts.filter(a => a.date >= ru.from && a.date <= ru.end);
+    const newsMeta = thisWeek.length ? `${plural(thisWeek.length, thisWeek.every(a => /report/i.test(a.kind || '')) ? 'match report' : 'article')} this week` : '';
+    const newsBody = arts.length ? arts.map(art).join('') : '<p class="empty">No news yet. Match reports will appear here.</p>';
+
+    // Closed, the Round-up is its headline and numbers; open, the rest of the week too.
+    const teaser = `<a class="hm-ru" href="#/news"><span class="hm-k">${ru.kick || 'This week'}</span>
+      <h3>${ru.headHtml || 'A quiet week <em>on court</em>'}</h3><p>${ru.subHtml || 'No ladder results yet this week.'}</p></a>`;
+    const nums = ru.res.length || ru.fresh.length ? `<div class="hm-nums">${ru.numList.map(([n, label]) => `<span><b>${n}</b> ${label}</span>`).join('')}</div>` : '';
+    const rest = `<div class="rup hm-rest">${ru.momentsHtml}${ru.unlocked}
+      ${ru.movers || ru.next ? `<div class="rup-row one">${ru.movers}${ru.next}</div>` : ''}
+      <div class="rup-foot">${ru.fresh.length ? `<span class="rup-new">👋 Welcome ${ru.fresh.map(k => ru.L(k)).join('')}</span>` : ''}
+        <span class="rup-links"><a href="#/news">The full Round-up and earlier weeks →</a></span></div></div>`;
+
+    const box = (key, title, meta, body) => `<section class="panel hm-box${homeOpen[key] ? ' open' : ''}"><div class="hm-hd"><h2>${title}</h2>${meta ? `<span class="meta">${meta}</span>` : ''}
+      <button type="button" class="hm-tog" data-home-box="${key}" aria-expanded="${!!homeOpen[key]}">${homeOpen[key] ? 'Close ▴' : 'Open ▾'}</button></div><div class="hm-bd">${body}</div></section>`;
+    main.innerHTML = ticker() + `<div class="hm">${box('news', 'News', newsMeta, newsBody)}${box('ru', 'Round-up', '', teaser + nums + (homeOpen.ru ? rest : ''))}</div>`;
+  }
+  main.addEventListener('click', e => {
+    const b = e.target.closest('[data-home-box]'), a = e.target.closest('[data-home-art]');
+    if (!b && !a) return;
+    let id = '';
+    if (b) {
+      const k = b.dataset.homeBox;
+      homeOpen[k] = !homeOpen[k];
+      if (k === 'news') homeOpen.arts.clear();
+    } else {
+      id = a.dataset.homeArt;
+      if (homeOpen.news) { // closing one of them with the whole box open: the others stay open
+        homeOpen.news = false;
+        for (const x of window.Articles || []) if (x.id !== id) homeOpen.arts.add(x.id);
+      } else if (homeOpen.arts.has(id)) homeOpen.arts.delete(id);
+      else homeOpen.arts.add(id);
+    }
+    homePage();
+    // Closing a long article: bring its top back into view.
+    const el = id && main.querySelector(`[data-art="${CSS.escape(id)}"]`);
+    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' });
+  });
+  // The week's Round-up in parts: the News page shows all of it, the homepage its headline and numbers, with the
+  // rest when its box is opened.
+  function roundup(arg) {
     const N = k => esc(P(k).name), L = k => `<a href="#/p/${k}">${N(k)}</a>`;
-    const wk = Roundup.week(D, r.arg), { end, from, current, all, res, fresh } = wk;
+    const wk = Roundup.week(D, arg), { end, from, current, all, res, fresh } = wk;
     const first = all.length ? all[0].date : D.today;
     const read = m => {
       const x = m.type === 'forfeit' ? null : readScore(m.score), sets = x ? x.sets : [];
@@ -1544,7 +1608,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const used = new Set();
 
     // The headline: a new #1, else the biggest climb, else the highest place defended.
-    let hero = '';
+    let hero = '', headHtml = '', subHtml = '', kick = '';
     const top = wk.top, heroText = top ? top.text : '';
     if (top) {
       const m = top.m;
@@ -1552,19 +1616,21 @@ To: `)}">Mark me unavailable</a></p></div>`;
       // The last words of the headline in yellow; the score in bold.
       const head = `${esc(top.words[0])} <em>${esc(top.words[1])}</em>`;
       const sub = esc(Roundup.sub(top, n => plural(n, 'place'))).replace(esc(m.type === 'forfeit' ? '\u0000' : m.score || '\u0000'), sc(m));
+      headHtml = head; subHtml = sub; kick = `★ Headline · ${ruDay(m.date)}`;
       hero = `<a class="rup-hero" href="#/p/${m.w}" data-big="#${top.to}">
-        <div><span class="rup-kick">★ Headline · ${ruDay(m.date)}</span><h3 class="rup-head">${head}</h3><p class="rup-sub">${sub}</p></div>
+        <div><span class="rup-kick">${kick}</span><h3 class="rup-head">${head}</h3><p class="rup-sub">${sub}</p></div>
         <div class="rup-jump" aria-label="${top.from ? `From #${top.from} to #${top.to}` : `#${top.to}`}">${top.from ? `<span class="from">#${top.from}</span><span class="arrow" aria-hidden="true"></span>` : ''}<span class="to">#${top.to}</span></div></a>`;
     }
 
     // The week in numbers.
-    const nums = [
+    const numList = [
       [res.length, res.length === 1 ? 'match played' : 'matches played', true],
       [res.filter(m => read(m).decider).length, 'went the distance'],
       [wk.climbed, 'places climbed'],
       [res.reduce((t, m) => t + read(m).games, 0), 'games played'],
       [fresh.length, fresh.length === 1 ? 'new player' : 'new players'],
-    ].filter(([n, , keep]) => n || keep).map(([n, label]) => `<div><b>${n}</b><span>${label}</span></div>`).join('');
+    ].filter(([n, , keep]) => n || keep);
+    const nums = numList.map(([n, label]) => `<div><b>${n}</b><span>${label}</span></div>`).join('');
 
     // Moments, each from a match not already told.
     const moments = [];
@@ -1663,6 +1729,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
       }
     }
 
+    return { end, from, current, res, fresh, first, heroText, hero, headHtml, subHtml, kick, numList, nums, momentsHtml, unlocked, movers, next, L };
+  }
+  function roundupPage(r) {
+    const { end, from, current, res, fresh, first, heroText, hero, nums, momentsHtml, unlocked, movers, next, L } = roundup(r.arg);
     const share = `🎾 ${heroText ? `${heroText}: ` : ''}the week on the ${D.settings.ladderName}\n${location.origin}/s/n${current ? '' : `/${end}`}`;
     const prev = Ladder.addDays(end, -7), later = Ladder.addDays(end, 7);
     const arrows = (to, label, on, glyph) => on ? `<a class="arr" href="${to}" aria-label="${label}">${glyph}</a>` : `<span class="arr off" aria-hidden="true">${glyph}</span>`;
@@ -1853,7 +1923,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   };
   // Traffic: visitors a day for the last 30 days, the pages and profiles opened most, and which players open their
   // own page (their link). The site admin's tab on the admin page.
-  const PAGE_NAMES = { ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', news: 'News', rules: 'Rules', about: 'Mission', rankings: 'Behind the rankings', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
+  const PAGE_NAMES = { home: 'Home (News)', ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', news: 'Round-up', rules: 'Rules', about: 'Mission', rankings: 'Behind the rankings', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
   async function trafficAdmin(box, k) {
     box.innerHTML = '<p class="empty">Loading…</p>';
     const res = await fetch('/api/traffic', { headers: { 'x-badges-key': k } });

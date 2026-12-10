@@ -21,7 +21,7 @@ window.Pages = (() => {
   //   rows with no blank row between them (a name over a title) stay together, as a sign-off;
   //   [Rules], [How it works], [Join] and [About] become links, [text](https://…) links out, and a line that is
   //   only [… WhatsApp …] becomes the button to message the Director.
-  const PAGE_LINKS = [[/how it works/i, '#/rules/how-it-works'], [/rules/i, '#/rules'], [/join/i, '#/join'], [/about/i, '#/about'], [/ladder|ranking/i, '#/']];
+  const PAGE_LINKS = [[/how it works/i, '#/rules/how-it-works'], [/rules/i, '#/rules'], [/join/i, '#/join'], [/about/i, '#/about'], [/ladder|ranking/i, '#/ladder']];
   const titleCase = t => {
     const words = t.replace(/\([^)]*\)/g, ' ').split(/[\s—–-]+/).filter(w => w.replace(/\W/g, '').length > 3);
     return words.length > 0 && words.filter(w => /^["'“‘(]?[A-Z0-9]/.test(w)).length / words.length >= 0.75;

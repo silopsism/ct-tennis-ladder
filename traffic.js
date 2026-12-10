@@ -11,7 +11,7 @@ const fs = require('fs');
 const crypto = require('crypto');
 
 // The pages counted: the site's sections, a player's public profile (p) and a player's own page (me).
-const PAGES = ['ladder', 'fixtures', 'results', 'stats', 'guide', 'news', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me', 'rankings'];
+const PAGES = ['home', 'ladder', 'fixtures', 'results', 'stats', 'guide', 'news', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me', 'rankings'];
 const KEEP_DAYS = 400;
 const BOTS = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit|whatsapp|curl|wget|python|node-fetch/i;
 
