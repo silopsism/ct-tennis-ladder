@@ -59,14 +59,26 @@ function week(view, end) {
   }
 
   // Who moved, by their own matches only: a winner who climbs goes up by the places he took, and the player he
-  // beat goes down one. Players pushed down by someone else's climb, or by a break, aren't in it.
+  // beat goes down one. Players pushed down by someone else's climb, or by a break, aren't in it. Each mover's
+  // whole week goes with it (`week`, places up), knock-ons included, when it can be told: from his place the day
+  // before the week, or where he came in if he joined during it.
   const moved = {};
   for (const x of res) {
     if (!x.moved) continue;
     moved[x.w] = (moved[x.w] || 0) + x.moved;
     moved[x.l] = (moved[x.l] || 0) - 1;
   }
-  const moves = Object.entries(moved).filter(([, n]) => n).map(([k, n]) => ({ k, n, rank: rankOn(P(k), end) || P(k).rank || 0 }));
+  const before = Ladder.addDays(from, -1);
+  const startOf = p => {
+    const r = rankOn(p, before);
+    if (r) return r;
+    const first = ((p.history || []).find(([d]) => d >= from && d <= end) || [])[1];
+    return p.joined && p.joined >= from && first ? first : 0;
+  };
+  const moves = Object.entries(moved).filter(([, n]) => n).map(([k, n]) => {
+    const rank = rankOn(P(k), end) || P(k).rank || 0, start = startOf(P(k));
+    return { k, n, rank, week: start && rank ? start - rank : null };
+  });
 
   const fresh = Object.keys(view.players).filter(k => P(k).joined && P(k).joined >= from && P(k).joined <= end && rankOn(P(k), end));
   return { from, end, current: end === today, all, res, top, moves, fresh, climbed: res.reduce((t, x) => t + (x.moved || 0), 0) };

@@ -45,3 +45,23 @@ test('an earlier week, and new players', () => {
   assert.deepEqual(Roundup.week(view).fresh, ['di']);
   assert.equal(Roundup.range('2026-11-28', '2026-12-04'), 'Sat 28 Nov – Fri 4 Dec');
 });
+
+test('each mover carries his whole week, knock-ons included, when it can be told', () => {
+  // Xa climbs one place over Yo, but a new player came in above both earlier in the week: Xa is level on the
+  // week, Yo down two. Zu's history starts again mid-week (the Director placed him), so his week can't be told.
+  const v = {
+    today: '2026-12-10',
+    matches: [
+      { date: '2026-12-08', w: 'xa', l: 'yo', wRank: 4, lRank: 3, moved: 1, counts: true, type: 'challenge', score: '6-3 6-3' },
+      { date: '2026-12-09', w: 'xa', l: 'zu', wRank: 3, lRank: 2, moved: 1, counts: true, type: 'challenge', score: '6-3 6-3' },
+    ],
+    players: {
+      xa: { name: 'Xa X.', joined: '2026-11-01', history: [['2026-11-01', 3], ['2026-12-05', 4], ['2026-12-08', 3], ['2026-12-09', 2]] },
+      yo: { name: 'Yo Y.', joined: '2026-11-01', history: [['2026-11-01', 2], ['2026-12-05', 3], ['2026-12-08', 4]] },
+      zu: { name: 'Zu Z.', joined: '2026-11-01', history: [['2026-12-07', 2], ['2026-12-09', 3]] },
+      nu: { name: 'Nu N.', joined: '2026-12-05', history: [['2026-12-05', 1]] },
+    },
+  };
+  const moves = Object.fromEntries(Roundup.week(v).moves.map(x => [x.k, [x.n, x.week]]));
+  assert.deepEqual(moves, { xa: [2, 1], yo: [-1, -2], zu: [-1, null] });
+});

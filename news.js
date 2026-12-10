@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-10', title: 'Movers on News shows the whole week too', link: ['#/news', 'Open News'],
+    text: 'The arrows in Movers still count only a player’s own matches. Now a small line under the name gives his whole week when it’s different, for example “Up 3 on the week” when players above him left, or “Down 2 on the week” when a new player came in above him as well as losing his match.' },
   { date: '2026-12-10', title: 'News: its own share picture, and fairer Movers', link: ['#/news', 'Open News'],
     text: 'Share in WhatsApp on News now sends a link with its own picture: a newspaper front page, “The Challengers Ladder News”, with the week’s headline and the ladder’s logo as its photo. And Movers now only counts players’ own matches (a climber goes up the places he took, the player he beat goes down one), so nobody shows as moving just because someone climbed past them or a break dropped them.' },
   { date: '2026-12-10', title: 'News, with the weekly Round-up', link: ['#/news', 'Open News'],

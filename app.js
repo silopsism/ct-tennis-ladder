@@ -1636,7 +1636,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const ups = moves.filter(x => x.n > 0).sort((a, b) => b.n - a.n || a.rank - b.rank).slice(0, 3);
     const downs = moves.filter(x => x.n < 0).sort((a, b) => a.n - b.n || a.rank - b.rank).slice(0, 3);
     const most = Math.max(1, ...moves.map(x => Math.abs(x.n)));
-    const mover = x => `<li class="${x.n > 0 ? 'up' : 'dn'}"><span class="t">${x.n > 0 ? '▲' : '▼'}${Math.abs(x.n)}</span><span class="n"><span class="bar" style="width:${Math.round(12 + 60 * Math.abs(x.n) / most)}px"></span><span>${L(x.k)} <small>#${x.rank}</small></span></span></li>`;
+    // Under a mover's name, his whole week when it differs from his own matches (someone climbing past, a new
+    // player above, a break): "Up 3 on the week".
+    const weekNote = x => x.week === null || x.week === x.n ? '' : `<span class="rup-wkn">${x.week > 0 ? `Up ${x.week}` : x.week < 0 ? `Down ${-x.week}` : 'Level'} on the week</span>`;
+    const mover = x => `<li class="${x.n > 0 ? 'up' : 'dn'}"><span class="t">${x.n > 0 ? '▲' : '▼'}${Math.abs(x.n)}</span><span class="n"><span class="bar" style="width:${Math.round(12 + 60 * Math.abs(x.n) / most)}px"></span><span>${L(x.k)} <small>#${x.rank}</small>${weekNote(x)}</span></span></li>`;
     const movers = ups.length || downs.length ? `<div class="rup-box"><h4 class="rup-h">Movers</h4><ul class="rup-mv">${ups.map(mover).join('')}${downs.map(mover).join('')}</ul></div>` : '';
 
     // Next up (this week only): the feature match, else the next dated one, with a countdown.
