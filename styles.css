@@ -1645,3 +1645,44 @@ details.sec[open] { padding-bottom: 14px; }
   .hm-ru h3 { font-size: 26px; }
   .hm-nums span:nth-child(n+4) { display: none; }
 }
+
+/* Homepage, wide screens: News and the Round-up on the left, a narrow ladder on the right instead of the ticker. */
+.hm { grid-template-columns: minmax(0, 1fr) 215px; }
+.hm-main { display: grid; gap: 18px; min-width: 0; }
+.hm-lad { margin: 0; position: sticky; top: 64px; max-height: calc(100vh - 80px); display: flex; flex-direction: column; }
+.hm-lad .hm-hd { padding: 14px 14px 8px; align-items: center; }
+.hm-lad .hm-hd h2 { font-size: 21px; }
+.hm-full { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--gold); text-decoration: none; }
+.hm-full:hover { text-decoration: underline; }
+.hl { list-style: none; margin: 0; padding: 0 8px 10px; overflow-y: auto; scrollbar-width: thin; }
+.hl a { display: flex; align-items: center; gap: 7px; padding: 5px 6px; border-radius: 6px; color: var(--ink); text-decoration: none; font-size: 14px; }
+.hl a:hover { background: var(--hover); }
+.hl li + li a { border-top: 1px solid rgb(255 255 255 / .05); }
+.hl .r { flex: none; width: 1.7em; text-align: right; font: 700 14px/1 var(--serif); color: var(--gold); }
+.hl .nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hl .mv { margin-left: auto; flex: none; font-size: 11px; font-weight: 700; }
+.hl .mv.same { visibility: hidden; }
+.hl .is-frozen .nm { opacity: .6; }
+.hm-tiles { display: none; }
+@media (min-width: 761px) {
+  .tk { display: none; }
+  /* The week in numbers as tiles (the compact line is for phones). */
+  .hm-main .hm-tiles { display: grid; margin: 4px 0 0; }
+  .hm-main .hm-tiles + .hm-nums { display: none; }
+  /* The opened Round-up has the whole left column: its cards side by side again. */
+  .hm-main .hm-rest .rup-moments { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .hm-main .hm-rest .rup-unl-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hm-main .hm-rest .rup-row.one:has(> :nth-child(2)) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+}
+@media (max-width: 760px) { .hm { grid-template-columns: 1fr; } .hm-lad { display: none; } }
+
+/* The ticker version (#/preview/...): the ticker on a computer too, and News and the Round-up side by side. */
+@media (min-width: 761px) {
+  .tk.tk-always { display: flex; }
+  .hm.tkv { display: block; }
+  .hm.tkv .hm-main { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
+  .hm.tkv .hm-main .hm-tiles { display: none; }
+  .hm.tkv .hm-main .hm-tiles + .hm-nums { display: flex; }
+  .hm.tkv .hm-main .hm-rest .rup-moments, .hm.tkv .hm-main .hm-rest .rup-unl-row { grid-template-columns: 1fr; }
+  .hm.tkv .hm-main .hm-rest .rup-row.one:has(> :nth-child(2)) { grid-template-columns: 1fr; }
+}

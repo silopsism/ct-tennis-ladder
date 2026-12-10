@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-10', title: 'A narrow ladder beside the news', link: ['#/', 'Open News'],
+    text: 'On a computer, the homepage now has a slim ladder down the right (place, name and recent moves), which stays in view as you scroll; “Full →” opens the whole Ladder page. News and the week’s Round-up sit on the left, with the Round-up open from the start and the week in numbers back as big tiles. On a phone it’s the same as before: the ladder ticker across the top.' },
   { date: '2026-12-10', title: 'News is now the homepage, with match reports', link: ['#/', 'Open News'],
     text: 'The site now opens on News. A ladder ticker runs across the top (tap a name to open that player, or “The Ladder” for the full ladder), with match reports on the left and the week’s Round-up on the right. Each report has its own Open button and opens in place, and Open on the Round-up shows the week’s moments, Movers and what’s next. The Ladder is second in the menu, at its own address, and Round-up has moved off the end of the menu: it’s on the homepage, with earlier weeks a tap away.' },
   { date: '2026-12-10', title: 'Movers on News shows the whole week too', link: ['#/news', 'Open News'],

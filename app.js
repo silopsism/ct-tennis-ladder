@@ -215,12 +215,12 @@
     // The 5-minute refresh mustn't wipe a profile form someone is filling in, nor the Approvals tab's WhatsApp buttons.
     if (!navigated && (r.page === 'me' || r.page === 'feedback' || (r.page === 'join' && !r.arg) || (r.page === 'admin' && r.arg === 'approvals')) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
-    const nav = ['rules', 'about', 'rankings', 'credits', 'guide', 'feedback'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', news: 'home', admin: '', checks: '', badges: '', traffic: '' }[r.page] ?? r.page;
+    const nav = ['rules', 'about', 'rankings', 'credits', 'guide', 'feedback'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', news: 'home', preview: 'home', admin: '', checks: '', badges: '', traffic: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
     showNavItem();
     // Feedback says which page it came from (a player's own page without its private code).
     if (r.page === 'feedback' && navigated && lastRoute && !lastRoute.startsWith('feedback')) feedbackFrom = /^(me|my|admin|badges)\//.test(lastRoute) ? `#/${lastRoute.split('/')[0]}` : `#/${lastRoute.replace(/\/$/, '')}`;
-    const pages = { home: homePage, ladder, p: profile, fixtures, results, stats, news: roundupPage, roundup: r => location.replace(`#/news${r.arg ? `/${r.arg}` : ''}`), rules: staticPage, about: staticPage, rankings: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage };
+    const pages = { home: homePage, preview: homePage, ladder, p: profile, fixtures, results, stats, news: roundupPage, roundup: r => location.replace(`#/news${r.arg ? `/${r.arg}` : ''}`), rules: staticPage, about: staticPage, rankings: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
@@ -1532,21 +1532,25 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // The week itself (its results, headline, numbers and movers) comes from roundup.js, shared with the share picture.
   const TIER_ORDER = ['club', 'challenger', 'special', 'masters', 'slam'];
   // The homepage: a ticker of the whole ladder, then News (the articles) and the week's Round-up, side by side on a
-  // wide screen. Each box starts closed and opens in place; what's open stays open when the data refreshes.
-  const homeOpen = { news: false, ru: false, arts: new Set() };
-  function ticker() {
+  // wide screen. Articles start closed and the Round-up open; each opens and closes in place; what's open stays open when the data refreshes.
+  const homeOpen = { news: false, ru: true, arts: new Set() }; // the Round-up starts open
+  // The earlier ticker version of the homepage (no ladder column on a computer), kept at an unlisted address to show
+  // the Ladder Director: #/preview/ticker-8q3fz.
+  const TICKER_PREVIEW = 'ticker-8q3fz';
+  function ticker(always) {
     if (!D.ladder.length) return '';
     const items = D.ladder.map(k => {
       const p = P(k);
       return `<a class="tk-i" href="#/p/${k}"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span>${badge(p.club)}${moveTag(p.mv30)}</a>`;
     }).join('');
     // The list twice, so it loops without a gap; the copy is for the eye only.
-    return `<div class="tk"><a class="tk-lab" href="#/ladder"><span class="tk-the">The&nbsp;</span>Ladder</a>
+    return `<div class="tk${always ? ' tk-always' : ''}"><a class="tk-lab" href="#/ladder"><span class="tk-the">The&nbsp;</span>Ladder</a>
       <div class="tk-win"><div class="tk-run" style="--tk-s:${Math.max(30, Math.round(D.ladder.length * 3.3))}s">${items}<span class="tk-copy" aria-hidden="true">${items.replace(/<a /g, '<a tabindex="-1" ')}</span></div></div></div>`;
   }
-  function homePage() {
+  function homePage(r) {
+    const tkv = !!r && r.page === 'preview' && r.arg === TICKER_PREVIEW;
     const arts = (window.Articles || []).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
-    const ru = roundup('');
+    const ru = roundup('', 4);
     const isOpen = a => homeOpen.news || homeOpen.arts.has(a.id);
     const art = a => {
       const open = isOpen(a), id = esc(a.id);
@@ -1564,7 +1568,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // Closed, the Round-up is its headline and numbers; open, the rest of the week too.
     const teaser = `<a class="hm-ru" href="#/news"><span class="hm-k">${ru.kick || 'This week'}</span>
       <h3>${ru.headHtml || 'A quiet week <em>on court</em>'}</h3><p>${ru.subHtml || 'No ladder results yet this week.'}</p></a>`;
-    const nums = ru.res.length || ru.fresh.length ? `<div class="hm-nums">${ru.numList.map(([n, label]) => `<span><b>${n}</b> ${label}</span>`).join('')}</div>` : '';
+    const nums = ru.res.length || ru.fresh.length ? `<div class="rup-nums hm-tiles">${ru.nums}</div><div class="hm-nums">${ru.numList.map(([n, label]) => `<span><b>${n}</b> ${label}</span>`).join('')}</div>` : '';
     const rest = `<div class="rup hm-rest">${ru.momentsHtml}${ru.unlocked}
       ${ru.movers || ru.next ? `<div class="rup-row one">${ru.movers}${ru.next}</div>` : ''}
       <div class="rup-foot">${ru.fresh.length ? `<span class="rup-new">👋 Welcome ${ru.fresh.map(k => ru.L(k)).join('')}</span>` : ''}
@@ -1573,7 +1577,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // News has no button of its own: each article has one.
     const box = (key, title, meta, body, tog = true) => `<section class="panel hm-box${homeOpen[key] ? ' open' : ''}"><div class="hm-hd"><h2>${title}</h2>${meta ? `<span class="meta">${meta}</span>` : ''}
       ${tog ? `<button type="button" class="hm-tog" data-home-box="${key}" aria-expanded="${!!homeOpen[key]}">${homeOpen[key] ? 'Close ▴' : 'Open ▾'}</button>` : ''}</div><div class="hm-bd">${body}</div></section>`;
-    main.innerHTML = ticker() + `<div class="hm">${box('news', 'News', newsMeta, newsBody, false)}${box('ru', 'Round-up', '', teaser + nums + (homeOpen.ru ? rest : ''))}</div>`;
+    // A narrow ladder beside them on a wide screen (it keeps its place as the page scrolls); on a phone, the ticker.
+    const lad = D.ladder.length && !tkv ? `<aside class="panel hm-lad"><div class="hm-hd"><h2>The Ladder</h2><a class="hm-full" href="#/ladder">Full →</a></div>
+      <ol class="hl">${D.ladder.map(k => { const p = P(k); return `<li${p.frozen ? ' class="is-frozen"' : ''}><a href="#/p/${k}"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span>${moveTag(p.mv30)}</a></li>`; }).join('')}</ol></aside>` : '';
+    main.innerHTML = ticker(tkv) + `<div class="hm${tkv ? ' tkv' : ''}"><div class="hm-main">${box('news', 'News', newsMeta, newsBody, false)}${box('ru', 'Round-up', '', teaser + nums + (homeOpen.ru ? rest : ''))}</div>${lad}</div>`;
   }
   main.addEventListener('click', e => {
     const b = e.target.closest('[data-home-box]'), a = e.target.closest('[data-home-art]');
@@ -1591,14 +1598,14 @@ To: `)}">Mark me unavailable</a></p></div>`;
       } else if (homeOpen.arts.has(id)) homeOpen.arts.delete(id);
       else homeOpen.arts.add(id);
     }
-    homePage();
+    homePage(route());
     // Closing a long article: bring its top back into view.
     const el = id && main.querySelector(`[data-art="${CSS.escape(id)}"]`);
     if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' });
   });
   // The week's Round-up in parts: the News page shows all of it, the homepage its headline and numbers, with the
   // rest when its box is opened.
-  function roundup(arg) {
+  function roundup(arg, medals = 3) {
     const N = k => esc(P(k).name), L = k => `<a href="#/p/${k}">${N(k)}</a>`;
     const wk = Roundup.week(D, arg), { end, from, current, all, res, fresh } = wk;
     const first = all.length ? all[0].date : D.today;
@@ -1678,7 +1685,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const momentsHtml = moments.length ? `<div class="rup-moments">${moments.slice(0, 4).map(([cls, ico, tag, big, line, meta, href]) =>
       `<div class="rup-m ${cls}"><span class="ico" aria-hidden="true">${ico}</span><span class="tag">${tag}</span><a class="big" href="${href}">${big}</a><span class="line">${line}</span><span class="meta">${meta}</span></div>`).join('')}</div>` : '';
 
-    // Badges unlocked this week: the rarest three (Masters or Grand Slam, or held by 3 players or fewer).
+    // Badges unlocked this week: the rarest few (Masters or Grand Slam, or held by 3 players or fewer): three on the
+    // Round-up page, four in two columns on the homepage.
     let unlocked = '';
     if (D.badges) {
       const earned = Object.keys(D.players).flatMap(k => (P(k).badges || []).map(b => ({ k, b })));
@@ -1691,7 +1699,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       // One medal per badge: players who earned the same one this week (often in the same match) share it.
       const byBadge = new Map();
       for (const { k, b } of rare) (byBadge.get(b.id) || byBadge.set(b.id, { b, ks: [] }).get(b.id)).ks.push(k);
-      const shown = [...byBadge.values()].slice(0, 3), more = week.length - shown.reduce((t, g) => t + g.ks.length, 0);
+      const shown = [...byBadge.values()].slice(0, medals), more = week.length - shown.reduce((t, g) => t + g.ks.length, 0);
       const rarity = ({ b, ks }) => b.holders <= 1 ? 'The only player with it' : b.holders === ks.length ? `The only ${b.holders} with it`
         : firstOf[b.id] === b.date ? `The first ${ks.length > 1 ? `${ks.length} of ${b.holders}` : `of ${b.holders}`} to earn it` : `${b.holders} players have it`;
       if (shown.length) unlocked = `<section class="rup-unl"><div class="rup-unl-head"><span class="rup-kick">🏅 Unlocked this week</span>${more > 0 ? `<span class="rup-unl-more">+ ${plural(more, 'more badge')} earned</span>` : ''}</div>
