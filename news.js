@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-10', title: 'Picking a time: hour, then minutes', link: ['#/my', 'My page'],
+    text: 'When you offer times for a challenge, the time is now an hour and minutes to pick from. The minutes start at 00, and the choices are 00, 15, 30 and 45.' },
   { date: '2026-12-10', title: 'A match being moved frees its week', link: ['#/rules', 'The rules'],
     text: 'While a booked match is being moved to a new time, it no longer counts towards the week it was booked for (one challenge made and one received a week). Until a new time is picked it’s treated like a challenge still being arranged, so you can book another match that week.' },
   { date: '2026-12-10', title: 'The first menu item is now Home', link: ['#/', 'Open Home'],

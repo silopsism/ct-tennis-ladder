@@ -3237,7 +3237,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const msg = f.querySelector('.ol-msg');
     if (i == null) { if (msg) msg.textContent = 'All three times are filled in: clear one first.'; return; }
     f.querySelector(`[name=date${i}]`).value = b.dataset.d;
-    f.querySelector(`[name=time${i}]`).value = `${String(b.dataset.h).padStart(2, '0')}:00`;
+    setTime(f, `time${i}`, `${String(b.dataset.h).padStart(2, '0')}:00`);
     b.classList.add('on');
     slotWx(f);
   });
@@ -3259,13 +3259,34 @@ To: `)}">Mark me unavailable</a></p></div>`;
     return `<a class="btn ghost small-btn" download="ladder-match.ics" href="data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}">Add to my calendar</a>`;
   }
 
+  // A time as an hour and minutes (on the hour by default, or quarter past, half past, quarter to), kept in a hidden
+  // field the form reads. Not the browser's own time box: that starts at the current minute (17:49) and offers it.
+  const HOURS = Array.from({ length: 17 }, (_, i) => String(i + 5).padStart(2, '0')); // 05 to 21
+  const timeField = name => `<div class="pf-field"><span>Time</span><span class="pf-time">
+      <select data-time="${name}" data-part="h" aria-label="Hour"><option value="">Hour</option>${HOURS.map(h => `<option>${h}</option>`).join('')}</select>
+      <select data-time="${name}" data-part="m" aria-label="Minutes">${['00', '15', '30', '45'].map(m => `<option>${m}</option>`).join('')}</select>
+      <input type="hidden" name="${name}"></span></div>`;
+  const setTime = (f, name, hhmm) => {
+    const [h, m] = String(hhmm || '').split(':');
+    f.querySelector(`select[data-time="${name}"][data-part="h"]`).value = h || '';
+    f.querySelector(`select[data-time="${name}"][data-part="m"]`).value = m || '00';
+    f.querySelector(`[name="${name}"]`).value = h ? `${h}:${m || '00'}` : '';
+  };
+  document.addEventListener('change', e => {
+    const sel = e.target.closest('select[data-time]');
+    if (!sel) return;
+    const f = sel.form, name = sel.dataset.time, part = p => f.querySelector(`select[data-time="${name}"][data-part="${p}"]`).value;
+    setTime(f, name, part('h') ? `${part('h')}:${part('m')}` : '');
+    if (f.matches('[data-pl-form]')) slotWx(f);
+  });
+
   // Up to three times and venues, and the 3rd-set format: for offering times, or for making a challenge with them.
   function timesForm(play, o) {
     const uid = esc(o.uid);
     const venues = `<datalist id="pl-venues-${uid}">${play.venues.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
     const row = i => `<div class="pl-slot">
         <label class="pf-field"><span>Day ${i + 1}</span><input type="date" name="date${i}" min="${play.today}"${o.deadline ? ` max="${o.deadline}"` : ''}></label>
-        <label class="pf-field"><span>Time</span><input type="time" name="time${i}" step="900"></label>
+        ${timeField(`time${i}`)}
         <label class="pf-field"><span>Venue</span><input name="venue${i}" list="pl-venues-${uid}" maxlength="60" value="${i === 0 ? esc(o.venue || D.settings.homeClub || '') : ''}"></label>
       </div><p class="pl-slot-wx" data-i="${i}"></p>`;
     return `<form class="pl-form" data-pl-form="${o.kind}" ${o.attrs}>
@@ -3296,7 +3317,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <p class="small muted">${c.deadline ? `Up to ${fmtDate(c.deadline)}. ` : ''}Already played? Put in the day you played, then enter the result.</p>
       <div class="pl-slot">
         <label class="pf-field"><span>Day</span><input type="date" name="date" min="${min}"${c.deadline ? ` max="${c.deadline}"` : ''}></label>
-        <label class="pf-field"><span>Time</span><input type="time" name="time" step="900"></label>
+        ${timeField('time')}
         <label class="pf-field"><span>Venue</span><input name="venue" list="pl-venues-put-${uid}" maxlength="60" value="${esc(c.venue || D.settings.homeClub || '')}"></label>
       </div><datalist id="pl-venues-put-${uid}">${play.venues.map(v => `<option value="${esc(v)}">`).join('')}</datalist>
       <label class="pf-field pl-format"><span>3rd set</span><select name="format"><option value="">Pick…</option>${play.formats.map(f => `<option${f === c.format ? ' selected' : ''}>${esc(f)}</option>`).join('')}</select></label>
