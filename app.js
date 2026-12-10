@@ -1942,7 +1942,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   };
   // Traffic: visitors a day for the last 30 days, the pages and profiles opened most, and which players open their
   // own page (their link). The site admin's tab on the admin page.
-  const PAGE_NAMES = { home: 'Home (News)', ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', news: 'Round-up', rules: 'Rules', about: 'Mission', rankings: 'Behind the rankings', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
+  const PAGE_NAMES = { home: 'Home', ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', news: 'Round-up', rules: 'Rules', about: 'Mission', rankings: 'Behind the rankings', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
   async function trafficAdmin(box, k) {
     box.innerHTML = '<p class="empty">Loading…</p>';
     const res = await fetch('/api/traffic', { headers: { 'x-badges-key': k } });
