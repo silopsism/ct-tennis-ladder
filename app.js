@@ -220,7 +220,7 @@
     showNavItem();
     // Feedback says which page it came from (a player's own page without its private code).
     if (r.page === 'feedback' && navigated && lastRoute && !lastRoute.startsWith('feedback')) feedbackFrom = /^(me|my|admin|badges)\//.test(lastRoute) ? `#/${lastRoute.split('/')[0]}` : `#/${lastRoute.replace(/\/$/, '')}`;
-    const pages = { ladder, p: profile, fixtures, results, stats, roundup: roundupPage, rules: staticPage, about: staticPage, rankings: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage };
+    const pages = { ladder, p: profile, fixtures, results, stats, news: roundupPage, roundup: r => location.replace(`#/news${r.arg ? `/${r.arg}` : ''}`), rules: staticPage, about: staticPage, rankings: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
@@ -247,7 +247,7 @@
   window.addEventListener('hashchange', () => render(true));
   // Each page opened is counted for the owner's Traffic page: which page (a player's private code never), and
   // whether it's a phone. No cookies. The Director's and owner's phones aren't counted (set when they unlock).
-  const COUNTED = ['ladder', 'fixtures', 'results', 'stats', 'roundup', 'guide', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me', 'rankings'];
+  const COUNTED = ['ladder', 'fixtures', 'results', 'stats', 'guide', 'news', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me', 'rankings'];
   function countVisit(r) {
     if (!COUNTED.includes(r.page) || store.get('ladder-staff')) return;
     const body = JSON.stringify({ page: r.page, arg: r.page === 'p' ? r.arg : '', phone: matchMedia('(max-width: 700px)').matches });
@@ -1523,11 +1523,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (me && P(me).rank !== undefined) return `<a class="btn" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a>`;
     return `<div class="g-act-pick">${mePicker("First, who are you?")}</div>`;
   }
-  // The Round-up page: the week told as stories, not a list (Results has the list). A headline (a new #1, else
+  // The News page (#/news; #/roundup, its first name, still opens it): the week told as stories, not a list (Results has the list). A headline (a new #1, else
   // the biggest climb, else the highest defence), the week in numbers, "moments" that show only when they
   // happened (an upset, a thriller, a statement win, a run of wins, a run ended), the rarest badges unlocked
   // (top 3, only while badges are public), who moved, and what's next. A week ends on the day picked
-  // (#/roundup/<date>, else today) and starts 6 days before, like the admin page's WhatsApp round-up.
+  // (#/news/<date>, else today) and starts 6 days before, like the admin page's WhatsApp round-up.
   const TIER_ORDER = ['club', 'challenger', 'special', 'masters', 'slam'];
   function rankOn(k, day) {
     let r = 0;
@@ -1687,14 +1687,14 @@ To: `)}">Mark me unavailable</a></p></div>`;
       }
     }
 
-    const share = `🎾 ${heroText ? `${heroText}: ` : ''}the week on the ${D.settings.ladderName}\n${location.origin}/#/roundup${current ? '' : `/${end}`}`;
+    const share = `🎾 ${heroText ? `${heroText}: ` : ''}the week on the ${D.settings.ladderName}\n${location.origin}/#/news${current ? '' : `/${end}`}`;
     const prev = Ladder.addDays(end, -7), later = Ladder.addDays(end, 7);
     const arrows = (to, label, on, glyph) => on ? `<a class="arr" href="${to}" aria-label="${label}">${glyph}</a>` : `<span class="arr off" aria-hidden="true">${glyph}</span>`;
     const body = `<div class="rup">
       <div class="rup-week">
-        ${arrows(`#/roundup/${prev}`, 'The week before', end > first, '‹')}
+        ${arrows(`#/news/${prev}`, 'The week before', end > first, '‹')}
         <span class="rup-wk"><span class="lbl">${current ? 'This week' : 'The week'} · </span><b>${ruRange(from, end)}</b></span>
-        ${arrows(later >= D.today ? '#/roundup' : `#/roundup/${later}`, 'The week after', !current, '›')}
+        ${arrows(later >= D.today ? '#/news' : `#/news/${later}`, 'The week after', !current, '›')}
         <a class="btn ghost rup-share" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>
       </div>
       ${hero || `<div class="rup-quiet"><p class="rup-head">A quiet week on court</p><p class="rup-sub">No ladder results ${current ? 'yet this week' : 'that week'}.${next ? ' The next match is below.' : ''}</p></div>`}
@@ -1706,7 +1706,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <span class="rup-links">${res.length ? `<a href="#/results">All ${plural(res.length, 'result')} →</a>` : ''}<a class="btn" href="#/join">Join the ladder</a></span>
       </div>
     </div>`;
-    main.innerHTML = panel({ title: 'Round-up', big: 'Round-up', quiet: true, body });
+    main.innerHTML = panel({ title: 'News', big: 'News', quiet: true, body });
   }
   function guidePage(r) {
     // Activate your profile starts folded, open from the ladder's "Why?" or if it was open before a re-render
@@ -1877,7 +1877,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   };
   // Traffic: visitors a day for the last 30 days, the pages and profiles opened most, and which players open their
   // own page (their link). The site admin's tab on the admin page.
-  const PAGE_NAMES = { ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', roundup: 'Round-up', guide: 'Guide', rules: 'Rules', about: 'Mission', rankings: 'Behind the rankings', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
+  const PAGE_NAMES = { ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', news: 'News', rules: 'Rules', about: 'Mission', rankings: 'Behind the rankings', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
   async function trafficAdmin(box, k) {
     box.innerHTML = '<p class="empty">Loading…</p>';
     const res = await fetch('/api/traffic', { headers: { 'x-badges-key': k } });
