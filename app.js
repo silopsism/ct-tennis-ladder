@@ -3377,7 +3377,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // right what a win is worth and the Challenge button. Someone locked for now: the day he opens up instead.
     const ring = (s, id) => {
       const tone = s.opens ? 'off' : s.pick >= 7 ? 'hi' : s.pick >= 5 ? 'mid' : 'lo';
-      return `<button type="button" class="pick ${tone}" style="--v:${s.pick}" data-pl="why" aria-expanded="false" aria-controls="${id}" aria-label="Pick score ${s.pick.toFixed(1)} out of 10: how it’s scored"><b>${s.pick.toFixed(1)}</b></button>`;
+      return `<button type="button" class="pick-ring ${tone}" style="--v:${s.pick}" data-pl="why" aria-expanded="false" aria-controls="${id}" aria-label="Pick score ${s.pick.toFixed(1)} out of 10: how it’s scored"><b>${s.pick.toFixed(1)}</b></button>`;
     };
     const sign = n => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)}`;
     const recRow = s => {

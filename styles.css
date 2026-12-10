@@ -1041,14 +1041,14 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .rp-list li.bad > span:last-child { color: var(--loss); }
 .rp-how { display: none; margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 .rp-tile[open] .rp-how { display: block; }
-/* The challenge list: a pick-score ring on the left (tap for how it's scored), well apart from Challenge on the right. */
+/* The challenge list: a pick-score ring (.pick-ring: .pick is the admin Players picker) on the left (tap for how it's scored), well apart from Challenge on the right. */
 .rec.pickrow { grid-template-columns: 48px 1fr auto; }
 .rec.pickrow .n em { font-style: normal; color: var(--gold); margin-right: 6px; }
-.pick { grid-row: span 2; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
+.pick-ring { grid-row: span 2; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
   background: conic-gradient(var(--c) calc(var(--v) * 36deg), var(--raised) 0); --c: var(--muted); }
-.pick b { width: 34px; height: 34px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; font: 800 13.5px var(--font); color: var(--ink); }
-.pick.hi { --c: var(--ball); } .pick.mid { --c: var(--gold); } .pick.off { opacity: .6; }
-.pick:hover b, .pick[aria-expanded="true"] b { background: var(--hover); }
+.pick-ring b { width: 34px; height: 34px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; font: 800 13.5px var(--font); color: var(--ink); }
+.pick-ring.hi { --c: var(--ball); } .pick-ring.mid { --c: var(--gold); } .pick-ring.off { opacity: .6; }
+.pick-ring:hover b, .pick-ring[aria-expanded="true"] b { background: var(--hover); }
 .pick-how { font: inherit; padding: 0; border: 0; background: none; color: var(--gold); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .pick-why { grid-column: 1 / -1; margin-top: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; }
 .pick-why > div { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }

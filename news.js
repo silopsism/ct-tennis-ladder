@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-10', title: 'The player picker on the Players tab works again', link: ['#/admin/players', 'Open Players'],
+    text: 'On the admin page’s Players tab, the Whose details box had shrunk to a small circle, so the list of names couldn’t be seen. It’s back to full width, and the list of players opens under it as before.' },
   { date: '2026-12-09', title: 'A tidier top to Results', link: ['#/results', 'Open Results'],
     text: 'The “7 ladder results” count has gone from the top of Results: the results now start straight under the big RESULTS title. The Include incomplete matches tick-box still shows on the right when there’s an unfinished match.' },
   { date: '2026-12-09', title: 'Big titles on every main page', link: ['#/fixtures', 'Open Fixtures'],
