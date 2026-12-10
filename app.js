@@ -3595,17 +3595,20 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const overdue = c => !!c.deadline && c.deadline < D.today && ['requested', 'finalising'].includes(c.status) && !c.kind;
 
   // Your week: the two weekly slots (one challenge made, one received), this week and next, and who fills them.
-  // A solid dot: confirmed or played; dashed: agreed, with the Ladder Director to approve.
+  // A solid dot: confirmed or played; dashed: agreed, with the Ladder Director to approve. A match being moved holds
+  // no week until its new time is picked (the weekly limits), so it's a note underneath instead.
   function weekStrip(k) {
     const w0 = Ladder.weekOf(D.today), weeks = [[w0, 'This week'], [Ladder.addDays(w0, 7), 'Next week']];
     const span = w => { const end = Ladder.addDays(w, 6); return w.slice(5, 7) === end.slice(5, 7) ? `${+w.slice(8)}–${shortDate(end)}` : `${shortDate(w)} – ${shortDate(end)}`; };
     const slot = (w, side, label) => {
-      const f = D.fixtures.find(x => x[side] === k && Ladder.holdsWeek(x) && Ladder.weekOf(x.matchDate) === w);
+      const f = D.fixtures.find(x => x[side] === k && !isMoving(x) && Ladder.holdsWeek(x) && Ladder.weekOf(x.matchDate) === w);
       const opp = f && (side === 'challenger' ? f.defender : f.challenger);
       return f ? `<p><i class="${f.agreed ? 'pen' : 'on'}"></i>${side === 'challenger' ? 'You play' : 'Challenged by'} ${esc(P(opp).name)}</p>`
         : `<p class="free"><i>✓</i>${side === 'challenger' ? 'You can still challenge someone' : 'You can still be challenged'}</p>`;
     };
-    return `<div class="wk" title="Each week you can play one challenge you made and one you received">${weeks.map(([w, label]) => `<div><h4>${label} <small>${span(w)}</small></h4>${slot(w, 'challenger', 'Made')}${slot(w, 'defender', 'Received')}</div>`).join('')}</div>`;
+    const moving = D.fixtures.filter(x => (x.challenger === k || x.defender === k) && isMoving(x) && Ladder.holdsWeek(x));
+    const note = moving.map(x => `<p class="small muted wk-mv">Your match against ${esc(P(x.challenger === k ? x.defender : x.challenger).name)} is being moved: it takes up a week again once its new time is picked.</p>`).join('');
+    return `<div class="wk" title="Each week you can play one challenge you made and one you received">${weeks.map(([w, label]) => `<div><h4>${label} <small>${span(w)}</small></h4>${slot(w, 'challenger', 'Made')}${slot(w, 'defender', 'Received')}</div>`).join('')}</div>${note}`;
   }
 
   // A challenge the other player called off in the last week: who, at what step and why.
