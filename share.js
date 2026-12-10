@@ -107,7 +107,7 @@ function card(parts, view, moving) {
     return {
       title: t ? `${t.text}: the week's round-up` : `The week's round-up: ${dates}`,
       line: [dates, foot, SITE].filter(Boolean).join(' · '),
-      to: `#/news${wk.current ? '' : `/${wk.end}`}`,
+      to: wk.current ? '#/' : `#/news/${wk.end}`,
       pic: { kind: 'news', masthead: 'The Challengers Ladder News', kicker: "The week's round-up", dates,
         words: t ? t.words : ['A quiet week', 'on court'], sub: t ? Roundup.sub(t, x => plural(x, 'place')) : `No ladder results ${wk.current ? 'yet this week' : 'that week'}.`, foot },
     };

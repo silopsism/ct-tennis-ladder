@@ -220,7 +220,7 @@
     showNavItem();
     // Feedback says which page it came from (a player's own page without its private code).
     if (r.page === 'feedback' && navigated && lastRoute && !lastRoute.startsWith('feedback')) feedbackFrom = /^(me|my|admin|badges)\//.test(lastRoute) ? `#/${lastRoute.split('/')[0]}` : `#/${lastRoute.replace(/\/$/, '')}`;
-    const pages = { home: homePage, preview: homePage, ladder, p: profile, fixtures, results, stats, news: roundupPage, roundup: r => location.replace(`#/news${r.arg ? `/${r.arg}` : ''}`), rules: staticPage, about: staticPage, rankings: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage };
+    const pages = { home: homePage, preview: homePage, ladder, p: profile, fixtures, results, stats, news: newsRoute, roundup: r => location.replace(r.arg ? `#/news/${r.arg}` : '#/'), rules: staticPage, about: staticPage, rankings: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
@@ -1566,13 +1566,15 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const newsBody = arts.length ? arts.map(art).join('') : '<p class="empty">No news yet. Match reports will appear here.</p>';
 
     // Closed, the Round-up is its headline and numbers; open, the rest of the week too.
-    const teaser = `<a class="hm-ru" href="#/news"><span class="hm-k">${ru.kick || 'This week'}</span>
-      <h3>${ru.headHtml || 'A quiet week <em>on court</em>'}</h3><p>${ru.subHtml || 'No ladder results yet this week.'}</p></a>`;
+    const teaserIn = `<span class="hm-k">${ru.kick || 'This week'}</span>
+      <h3>${ru.headHtml || 'A quiet week <em>on court</em>'}</h3><p>${ru.subHtml || 'No ladder results yet this week.'}</p>`;
+    const teaser = ru.heroHref ? `<a class="hm-ru" href="${ru.heroHref}">${teaserIn}</a>` : `<div class="hm-ru">${teaserIn}</div>`;
+    const before = Ladder.addDays(ru.end, -7);
     const nums = ru.res.length || ru.fresh.length ? `<div class="rup-nums hm-tiles">${ru.nums}</div><div class="hm-nums">${ru.numList.map(([n, label]) => `<span><b>${n}</b> ${label}</span>`).join('')}</div>` : '';
     const rest = `<div class="rup hm-rest">${ru.momentsHtml}${ru.unlocked}
       ${ru.movers || ru.next ? `<div class="rup-row one">${ru.movers}${ru.next}</div>` : ''}
       <div class="rup-foot">${ru.fresh.length ? `<span class="rup-new">👋 Welcome ${ru.fresh.map(k => ru.L(k)).join('')}</span>` : ''}
-        <span class="rup-links"><a href="#/news">The full Round-up and earlier weeks →</a></span></div></div>`;
+        ${before >= ru.first ? `<span class="rup-links"><a href="#/news/${before}">Earlier weeks →</a></span>` : ''}</div></div>`;
 
     // News has no button of its own: each article has one.
     const box = (key, title, meta, body, tog = true) => `<section class="panel hm-box${homeOpen[key] ? ' open' : ''}"><div class="hm-hd"><h2>${title}</h2>${meta ? `<span class="meta">${meta}</span>` : ''}
@@ -1740,7 +1742,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
       }
     }
 
-    return { end, from, current, res, fresh, first, heroText, hero, headHtml, subHtml, kick, numList, nums, momentsHtml, unlocked, movers, next, L };
+    return { end, from, current, res, fresh, first, heroText, heroHref: top ? `#/p/${top.m.w}` : '', hero, headHtml, subHtml, kick, numList, nums, momentsHtml, unlocked, movers, next, L };
+  }
+  // #/news/<date> is an earlier week's Round-up; this week's is on the homepage, so #/news on its own (old links,
+  // shared links) goes there.
+  function newsRoute(r) {
+    if (!r.arg || !/^\d{4}-\d\d-\d\d$/.test(r.arg) || r.arg >= D.today) { location.replace('#/'); return; }
+    roundupPage(r);
   }
   function roundupPage(r) {
     const { end, from, current, res, fresh, first, heroText, hero, nums, momentsHtml, unlocked, movers, next, L } = roundup(r.arg);
@@ -1751,7 +1759,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <div class="rup-week">
         ${arrows(`#/news/${prev}`, 'The week before', end > first, '‹')}
         <span class="rup-wk"><span class="lbl">${current ? 'This week' : 'The week'} · </span><b>${ruRange(from, end)}</b></span>
-        ${arrows(later >= D.today ? '#/news' : `#/news/${later}`, 'The week after', !current, '›')}
+        ${arrows(later >= D.today ? '#/' : `#/news/${later}`, later >= D.today ? 'This week' : 'The week after', !current, '›')}
         <a class="btn ghost rup-share" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>
       </div>
       ${hero || `<div class="rup-quiet"><p class="rup-head">A quiet week on court</p><p class="rup-sub">No ladder results ${current ? 'yet this week' : 'that week'}.${next ? ' The next match is below.' : ''}</p></div>`}

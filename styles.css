@@ -1624,7 +1624,7 @@ details.sec[open] { padding-bottom: 14px; }
 .hm-ru { display: block; color: inherit; text-decoration: none; }
 .hm-ru h3 { margin: 6px 0 6px; font: italic 900 32px/1.02 var(--font); letter-spacing: -.01em; text-transform: uppercase; color: var(--ink); }
 .hm-ru h3 em { font-style: inherit; color: var(--ball); }
-.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .hm-ru p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
 .hm-nums { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); padding-top: 10px; border-top: 1px solid rgb(255 255 255 / .08); }
 .hm-nums b { color: var(--ink); font-size: 18px; }
