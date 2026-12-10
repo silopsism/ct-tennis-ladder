@@ -1,6 +1,7 @@
 'use strict';
 const Ladder = require('./ladder.js');
-// Share links: /s/p/<player>, /s/f/<fixture id> and /s/r/<date>/<winner>/<loser>. Each answers with a page
+const Roundup = require('./roundup.js');
+// Share links: /s/p/<player>, /s/f/<fixture id>, /s/r/<date>/<winner>/<loser> and /s/n[/<week's last day>] (News). Each answers with a page
 // whose only job is the preview WhatsApp (and the rest) draw from its tags: a title, a line under it and a
 // picture. A person who opens the link is sent straight on to the page on the site; the apps that draw the
 // preview don't run scripts, so they stay and read the tags.
@@ -96,6 +97,19 @@ function card(parts, view, moving) {
           : f.status === 'confirmed' && f.matchDate ? [day(f.matchDate), f.time ? time(f.time) : '', f.venue].filter(Boolean).join(' · ')
           : ['requested', 'finalising'].includes(f.status) ? 'Being arranged' : '',
       },
+    };
+  }
+  if (kind === 'n') {
+    // The News page's weekly Round-up: its headline on a newspaper front page.
+    const wk = Roundup.week(view, a), t = wk.top, dates = Roundup.range(wk.from, wk.end);
+    const n = wk.res.length;
+    const foot = !n ? '' : [`${n} ${n === 1 ? 'match' : 'matches'}`, wk.climbed ? `${plural(wk.climbed, 'place')} climbed` : '', wk.fresh.length ? plural(wk.fresh.length, 'new player') : ''].filter(Boolean).join(' · ');
+    return {
+      title: t ? `${t.text}: the week's round-up` : `The week's round-up: ${dates}`,
+      line: [dates, foot, SITE].filter(Boolean).join(' · '),
+      to: `#/news${wk.current ? '' : `/${wk.end}`}`,
+      pic: { kind: 'news', masthead: 'The Challengers Ladder News', kicker: "The week's round-up", dates,
+        words: t ? t.words : ['A quiet week', 'on court'], sub: t ? Roundup.sub(t, x => plural(x, 'place')) : `No ladder results ${wk.current ? 'yet this week' : 'that week'}.`, foot },
     };
   }
   if (kind === 'r') {

@@ -4,6 +4,7 @@ The server runs this with the card as JSON on stdin and the picture's path as th
   {"kind": "player", "name", "rank", "club", "chip", "unavailable", "photo", "tiles": [[label, value, lit], ...]}
   {"kind": "match",  "kicker", "starred", "sides": [{"name", "rank", "club", "photo"}, ...], "pill"}
   {"kind": "result", "kicker", "sides": [winner, loser], "vs", "dim", "score", "note"}
+  {"kind": "news",   "masthead", "kicker", "dates", "words": [first line, second line], "sub", "foot"}
 photo is a file path or empty. Fonts and the logo are found next to this file (../fonts, ../logo.webp).
 The look follows the mockups in drafts/share-cards: the court in green, gold for ranks and frames.
 """
@@ -253,9 +254,98 @@ def result(c):
     return im
 
 
+PAPER, INK, NEWSRED = (246, 239, 224), (23, 48, 31), (150, 30, 30)
+
+
+def news_mark(im, x, y, s):
+    """A folded newspaper in a gold ring: the mark for News."""
+    d = ImageDraw.Draw(im)
+    d.ellipse((x, y, x + s, y + s), fill=GOLD)
+    d.ellipse((x + s * .06, y + s * .06, x + s * .94, y + s * .94), fill=DEEP)
+    px0, py0, px1, py1 = x + s * .24, y + s * .28, x + s * .76, y + s * .72
+    d.rounded_rectangle((px0 - s * .08, py0 + s * .10, px0 + s * .04, py1), radius=s * .03, fill=(214, 205, 186))
+    d.rounded_rectangle((px0, py0, px1, py1), radius=s * .04, fill=CHALK)
+    lw = max(2, int(s * .035))
+    d.rectangle((px0 + s * .05, py0 + s * .06, px1 - s * .05, py0 + s * .13), fill=DEEP)
+    d.rectangle((px0 + s * .05, py0 + s * .19, px0 + s * .24, py0 + s * .32), fill=ACCENT)
+    for i in range(3):
+        yy = py0 + s * (.20 + i * .055)
+        d.line((px0 + s * .28, yy, px1 - s * .05, yy), fill=DEEP, width=lw)
+    for i in range(2):
+        yy = py0 + s * (.37 + i * .055)
+        d.line((px0 + s * .05, yy, px1 - s * .05, yy), fill=DEEP, width=lw)
+
+
+def wrap(d, text, f, most, lines):
+    """Words into at most `lines` lines of `most` pixels; the last one cut with an ellipsis if need be."""
+    out, line = [], ''
+    for word in str(text).split():
+        test = f'{line} {word}'.strip()
+        if width(d, test, f) <= most or not line:
+            line = test
+        else:
+            out.append(line)
+            line = word
+    if line:
+        out.append(line)
+    if len(out) > lines:
+        out = out[:lines]
+        while out[-1] and width(d, out[-1] + '…', f) > most:
+            out[-1] = out[-1][:-1]
+        out[-1] = out[-1].rstrip() + '…'
+    return out
+
+
+def news(c):
+    """The News page's picture: a newspaper's front page, with the week's headline and the logo as its photo."""
+    im = Image.new('RGB', (W, H), PAPER)
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, W, 112), fill=INK)
+    news_mark(im, 40, 16, 80)
+    d = ImageDraw.Draw(im)
+    d.text((140, 58), c.get('masthead') or 'The Challengers Ladder News', font=fit(d, c.get('masthead') or '', serif, 52, W - 180), fill=PAPER, anchor='lm')
+    d.line((40, 136, W - 40, 136), fill=INK, width=2)
+    d.line((40, 142, W - 40, 142), fill=INK, width=1)
+    spaced(d, (40, 152), (c.get('kicker') or "THE WEEK'S ROUND-UP").upper(), sans(20, 800), (140, 110, 40), 4)
+    d.text((W - 40, 152), c.get('dates') or '', font=sans(20, 600), fill=INK, anchor='ra')
+    d.line((40, 186, W - 40, 186), fill=INK, width=1)
+    # The headline in two lines, the second in red, as big as fits beside the photo.
+    words = (c.get('words') or ['', ''])[:2]
+    most = 620
+    size = 78
+    while size > 40 and max(width(d, w, serif(size)) for w in words) > most:
+        size -= 2
+    hf = serif(size)
+    d.text((40, 206), words[0], font=hf, fill=INK)
+    d.text((40, 206 + size * 1.2), words[1], font=hf, fill=NEWSRED)
+    y = 206 + size * 2.4 + 14
+    sf = sans(26, 500)
+    for line in wrap(d, c.get('sub') or '', sf, most, max(1, int((520 - y) // 36))):
+        d.text((40, y), line, font=sf, fill=INK)
+        y += 36
+    # The logo on a piece of green court, as the front page's photo.
+    px0, py0, px1, py1 = 700, 206, W - 40, 520
+    im.paste(court().resize((px1 - px0, py1 - py0)), (px0, py0))
+    try:
+        lg = Image.open(os.path.join(ROOT, 'logo.webp')).convert('RGBA')
+        lw = px1 - px0 - 70
+        lg = lg.resize((lw, round(lg.height * lw / lg.width)), Image.LANCZOS)
+        im.paste(lg, (px0 + 35, py0 + (py1 - py0 - lg.height) // 2), lg)
+    except Exception:
+        pass  # no WebP support: the photo goes without the logo
+    d = ImageDraw.Draw(im)
+    d.rectangle((px0, py0, px1, py1), outline=INK, width=2)
+    if c.get('foot'):
+        d.text((px0, py1 + 8), c['foot'], font=fit(d, c['foot'], lambda s: sans(s, 600), 19, px1 - px0, 14), fill=(90, 90, 80))
+    d.rectangle((0, H - 58, W, H), fill=INK)
+    d.text((40, H - 29), 'CAPE TOWN CHALLENGERS LADDER', font=sans(22, 600), fill=PAPER, anchor='lm')
+    d.text((W - 40, H - 29), 'challengersladder.co.za', font=sans(22, 700), fill=ACCENT, anchor='rm')
+    return im
+
+
 def main():
     c = json.loads(sys.stdin.buffer.read().decode('utf-8'))
-    im = {'player': player, 'match': match, 'result': result}[c['kind']](c)
+    im = {'player': player, 'match': match, 'result': result, 'news': news}[c['kind']](c)
     im.save(sys.argv[1], 'JPEG', quality=85, optimize=True, progressive=True)
 
 

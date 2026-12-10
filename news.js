@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-10', title: 'News: its own share picture, and fairer Movers', link: ['#/news', 'Open News'],
+    text: 'Share in WhatsApp on News now sends a link with its own picture: a newspaper front page, “The Challengers Ladder News”, with the week’s headline and the ladder’s logo as its photo. And Movers now only counts players’ own matches (a climber goes up the places he took, the player he beat goes down one), so nobody shows as moving just because someone climbed past them or a break dropped them.' },
   { date: '2026-12-10', title: 'News, with the weekly Round-up', link: ['#/news', 'Open News'],
     text: 'News is new at the end of the menu, after Guide. It opens with the weekly Round-up: the week told as stories rather than a list. It leads with the headline (a new #1, else the biggest climb), then the week in numbers, moments that show only when they happen (an upset, a thriller, a statement win, a run of wins, a run ended), who moved up and down, and the next big match with a countdown. The arrows step back through earlier weeks, and Share in WhatsApp sends the page with its headline. The full list stays on Results.' },
   { date: '2026-12-10', title: 'The Ladder page is just the ladder', link: ['#/', 'Open the ladder'],

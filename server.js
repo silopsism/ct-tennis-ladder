@@ -941,6 +941,7 @@ const FILES = {
   '/medal.js': 'text/javascript; charset=utf-8',
   '/news.js': 'text/javascript; charset=utf-8',
   '/ladder.js': 'text/javascript; charset=utf-8',
+  '/roundup.js': 'text/javascript; charset=utf-8',
   '/favicon.svg': 'image/svg+xml',
   '/logo.webp': 'image/webp',
   '/hero-player.webp': 'image/webp',
@@ -1016,7 +1017,7 @@ const cardPath = () => `/card.jpg?v=${fingerprint('card.jpg')}`;
 function indexHTML(req) {
   return fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
     .replace(/\{\{site\}\}/g, siteURL(req)).replace(/\{\{card\}\}/g, cardPath())
-    .replace(/(href|src)="(styles\.css|app\.js|pages\.js|medal\.js|ladder\.js|favicon\.svg|logo\.webp|hero-player\.webp)"/g, (m, attr, f) => `${attr}="${f}?v=${fingerprint(f)}"`);
+    .replace(/(href|src)="(styles\.css|app\.js|pages\.js|medal\.js|ladder\.js|roundup\.js|favicon\.svg|logo\.webp|hero-player\.webp)"/g, (m, attr, f) => `${attr}="${f}?v=${fingerprint(f)}"`);
 }
 
 function send(res, status, body, type = 'application/json; charset=utf-8', headers = {}) {
