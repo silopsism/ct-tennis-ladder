@@ -1541,11 +1541,12 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (!D.ladder.length) return '';
     const items = D.ladder.map(k => {
       const p = P(k);
-      return `<a class="tk-i" href="#/p/${k}"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span>${badge(p.club)}${moveTag(p.mv30)}</a>`;
+      return `<span class="tk-i"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span>${badge(p.club)}${moveTag(p.mv30)}</span>`;
     }).join('');
-    // The list twice, so it loops without a gap; the copy is for the eye only.
-    return `<div class="tk${always ? ' tk-always' : ''}"><a class="tk-lab" href="#/ladder"><span class="tk-the">The&nbsp;</span>Ladder</a>
-      <div class="tk-win"><div class="tk-run" style="--tk-s:${Math.max(30, Math.round(D.ladder.length * 3.3))}s">${items}<span class="tk-copy" aria-hidden="true">${items.replace(/<a /g, '<a tabindex="-1" ')}</span></div></div></div>`;
+    // The whole ticker is one link to the Ladder page. The list runs twice, so it loops without a gap; the copy is for
+    // the eye only.
+    return `<a class="tk${always ? ' tk-always' : ''}" href="#/ladder" aria-label="The Ladder">
+      <div class="tk-win"><div class="tk-run" style="--tk-s:${Math.max(30, Math.round(D.ladder.length * 3.3))}s">${items}<span class="tk-copy" aria-hidden="true">${items}</span></div></div></a>`;
   }
   function homePage(r) {
     const tkn = (r && r.page === 'preview' && TICKER_PREVIEWS[r.arg]) || 0, tkv = !!tkn;

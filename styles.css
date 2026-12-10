@@ -1583,15 +1583,13 @@ details.sec[open] { padding-bottom: 14px; }
 
 /* ---------- Homepage: the ladder ticker, then News and the Round-up ---------- */
 .tk { display: flex; align-items: stretch; margin: 0 0 18px; border: 1px solid #3a5c47; border-radius: 10px; background: #0d1f15; overflow: hidden; box-shadow: 0 10px 24px rgb(0 0 0 / .35); }
-.tk-lab { flex: none; display: flex; align-items: center; white-space: nowrap; padding: 0 14px; background: var(--gold); color: #17301f; font: 800 12px/1 var(--font); letter-spacing: .12em; text-transform: uppercase; text-decoration: none; }
-.tk-lab:hover { background: #e2c47c; }
 .tk-win { flex: 1; min-width: 0; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(90deg, transparent, #000 24px, #000 calc(100% - 24px), transparent); }
 .tk-run { display: flex; width: max-content; animation: tk var(--tk-s, 150s) linear infinite; }
 .tk-copy { display: contents; }
 .tk:hover .tk-run, .tk:focus-within .tk-run { animation-play-state: paused; }
 @keyframes tk { to { transform: translateX(-50%); } }
 .tk-i { display: flex; align-items: center; gap: 7px; padding: 11px 16px; white-space: nowrap; color: var(--ink); text-decoration: none; font-size: 14px; border-right: 1px solid rgb(255 255 255 / .07); }
-.tk-i:hover .nm { text-decoration: underline; }
+.tk { color: inherit; text-decoration: none; }
 .tk-i .r { font: 700 15px/1 var(--serif); color: var(--gold); }
 .tk-i .mv { font-size: 12px; font-weight: 700; }
 .tk-i .mv.same { display: none; }
@@ -1634,8 +1632,6 @@ a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; t
 .hm-rest .rup-foot { flex-wrap: wrap; }
 @media (max-width: 760px) {
   .hm { grid-template-columns: 1fr; }
-  .tk-the { display: none; }
-  .tk-lab { padding: 0 10px; font-size: 11px; }
   .tk-i { padding: 10px 12px; }
   .hm-hd { padding: 14px 14px 0; }
   .hm-bd { padding: 10px 14px 16px; }
