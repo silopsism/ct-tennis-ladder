@@ -1642,11 +1642,16 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const tier = b => TIER_ORDER.indexOf(b.tier);
       const rare = week.filter(({ b }) => tier(b) >= 3 || b.holders <= 3)
         .sort((a, b) => tier(b.b) - tier(a.b) || a.b.holders - b.b.holders || (firstOf[a.b.id] === a.b.date ? -1 : 0) - (firstOf[b.b.id] === b.b.date ? -1 : 0));
-      const shown = rare.slice(0, 3), more = week.length - shown.length;
+      // One medal per badge: players who earned the same one this week (often in the same match) share it.
+      const byBadge = new Map();
+      for (const { k, b } of rare) (byBadge.get(b.id) || byBadge.set(b.id, { b, ks: [] }).get(b.id)).ks.push(k);
+      const shown = [...byBadge.values()].slice(0, 3), more = week.length - shown.reduce((t, g) => t + g.ks.length, 0);
+      const rarity = ({ b, ks }) => b.holders <= 1 ? 'The only player with it' : b.holders === ks.length ? `The only ${b.holders} with it`
+        : firstOf[b.id] === b.date ? `The first ${ks.length > 1 ? `${ks.length} of ${b.holders}` : `of ${b.holders}`} to earn it` : `${b.holders} players have it`;
       if (shown.length) unlocked = `<section class="rup-unl"><div class="rup-unl-head"><span class="rup-kick">🏅 Unlocked this week</span>${more > 0 ? `<span class="rup-unl-more">+ ${plural(more, 'more badge')} earned</span>` : ''}</div>
-        <div class="rup-unl-row">${shown.map(({ k, b }) => `<a class="rup-unl-it" href="#/p/${k}"><span class="rup-md">${medal(b, 76, { centre: true })}</span>
-          <span class="rup-unl-tx"><span class="tier t-${esc(b.tier)}">${esc(TIER[b.tier] ? TIER[b.tier].label : '')}</span><span class="nm">${esc(b.name)}</span><span class="who">${N(k)}</span>
-          <span class="rar">${b.holders <= 1 ? 'The only player with it' : firstOf[b.id] === b.date ? `The first of ${b.holders} to earn it` : `${b.holders} players have it`}</span></span></a>`).join('')}</div></section>`;
+        <div class="rup-unl-row">${shown.map(g => `<a class="rup-unl-it" href="#/p/${g.ks[0]}"><span class="rup-md">${medal(g.b, 76, { centre: true })}</span>
+          <span class="rup-unl-tx"><span class="tier t-${esc(g.b.tier)}">${esc(TIER[g.b.tier] ? TIER[g.b.tier].label : '')}</span><span class="nm">${esc(g.b.name)}</span><span class="who">${andList(g.ks.map(N))}</span>
+          <span class="rar">${rarity(g)}</span></span></a>`).join('')}</div></section>`;
     }
 
     // Movers: the week's biggest rises and falls.
