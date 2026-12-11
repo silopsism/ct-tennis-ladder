@@ -1828,7 +1828,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // real screens). #/guide/videos lists them; #/guide/videos/<id> picks one. Each plays only when it's tapped (they're
   // a few MB), and loops.
   const VIDEOS = [
-    { id: 'challenge', title: 'Making a challenge', len: '1½ min', src: 'howto-challenge.webp?v=3', poster: 'howto-challenge-poster.webp?v=3',
+    { id: 'challenge', title: 'Making a challenge', len: '1½ min', src: 'howto-challenge.webp?v=4', poster: 'howto-challenge-poster.webp?v=4',
       desc: 'Daniel challenges Greg: checking the weather, offering times and the tiebreak, the WhatsApp messages, and Greg picking a time.' },
     { id: 'result', title: 'Entering a result', len: '1 min', src: 'howto-result.webp?v=1', poster: 'howto-result-poster.webp?v=1',
       desc: 'After the match: the winner enters the score, Greg confirms it on his page, and the ladder moves.' },
