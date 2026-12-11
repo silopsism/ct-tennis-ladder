@@ -1174,7 +1174,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const decided = s.wins + s.losses + s.fw + s.fl;
     const rr = Ladder.replyRating(D, k);
     const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-    // How reliable he is at getting challenges agreed and played: a chip under his name (taps through to the
+    // How responsive he is (getting challenges agreed, then played): a chip under his name (taps through to the
     // tile), and a wide tile that opens to each challenge: how long it took to confirm, and what became of it.
     const rpLine = !p.rank && !rr.list.length ? '' : `<div class="reply-line"><button type="button" class="rp t-${rr.tone}" data-rp="${esc(k)}">${rr.word}</button><span>${esc(cap(rr.short))}</span></div>`;
     const rpRow = x => {
@@ -1193,10 +1193,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const own = x.never && !x.counts ? ' <span class="muted">(his own challenge: not counted)</span>' : '';
       return `<li class="${bad ? 'bad' : ''}"><span>v ${esc(P(x.other).name)} · ${x.role === 'challenger' ? 'he challenged' : 'challenged'} ${shortDate(x.issued)}${own}</span><span>${what}</span></li>`;
     };
-    const rpTile = p.rank || rr.list.length ? `<details class="tile wide rp-tile" id="rp-${esc(k)}"><summary><span class="tl">Reliability</span><span class="tv"><i class="rp-dot t-${rr.tone}"></i>${rr.word}</span>
+    const rpTile = p.rank || rr.list.length ? `<details class="tile wide rp-tile" id="rp-${esc(k)}"><summary><span class="tl">Responsiveness</span><span class="tv"><i class="rp-dot t-${rr.tone}"></i>${rr.word}</span>
         <span class="ts">${rr.tone === 'n' ? 'Shows once one of his challenges has a confirm date or a result' : `${rr.score.toFixed(1)} out of 10 · ${esc(cap(rr.line))}`}${rr.list.length ? '<u> · See each one</u>' : ''}</span></summary>
         ${rr.list.length ? `<ul class="rp-list">${rr.list.map(rpRow).join('')}</ul>` : ''}
-        <p class="rp-how">From his challenges over the last 12 months. Mostly how quickly a day and time were agreed (a day or less is best; a week or more counts for little), then whether the match was played (cancelled after it was agreed counts half against both players; forfeited by him counts fully against him), and a little how soon the match day was. Everyone starts with one typical challenge’s worth (7 out of 10), so one bad or good challenge doesn’t define him. A challenge to him that goes a week without being confirmed, or is cancelled first, scores nothing; his own challenges that stall don’t count against him. Reliable: 8 or more out of 10. Steady: 6 to 8. Below that, Slow to confirm or Hit and miss, whichever is pulling him down. Hard to pin down: no challenge to him has been confirmed.</p></details>` : '';
+        <p class="rp-how">From his challenges over the last 12 months. Mostly how quickly a day and time were agreed (a day or less is best; a week or more counts for little), then whether the match was played (cancelled after it was agreed counts half against both players; forfeited by him counts fully against him), and a little how soon the match day was. Everyone starts with one typical challenge’s worth (7 out of 10), so one bad or good challenge doesn’t define him. A challenge to him that goes a week without being confirmed, or is cancelled first, scores nothing; his own challenges that stall don’t count against him. Quick to reply: 8 or more out of 10. Responsive: 6 to 8. Below that, Slow to reply or Often falls through, whichever is pulling him down. Try phoning: no challenge to him has been confirmed.</p></details>` : '';
     const tiles = [
       ['Record', `${s.wins + s.fw}–${s.losses + s.fl}`, s.fw + s.fl ? `incl. ${plural(s.fw + s.fl, 'walkover')}` : ''],
       ['Win rate', decided ? pct(s.winRate) : '–', plural(decided, 'match')],
@@ -3909,31 +3909,28 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const soon = x => x.c.matchDate || x.c.deadline || '9';
     for (const g of Object.values(groups)) g.sort((a, b) => soon(a).localeCompare(soon(b)));
     const group = (title, list) => list.length ? `<h3 class="day-head">${title}</h3><ul class="banners mx">${list.map(x => matchBanner(x.c, x.m, play)).join('')}</ul>` : '';
-    // A row each: the pick score (a ring: tap it to see how it's scored), rank and name, a line on why, and on the
-    // right what a win is worth and the Challenge button. Someone locked for now: the day he opens up instead.
-    const ring = (s, id) => {
-      const tone = s.opens ? 'off' : s.pick >= 7 ? 'hi' : s.pick >= 5 ? 'mid' : 'lo';
-      return `<button type="button" class="pick-ring ${tone}" style="--v:${s.pick}" data-pl="why" aria-expanded="false" aria-controls="${id}" aria-label="Pick score ${s.pick.toFixed(1)} out of 10: how it’s scored"><b>${s.pick.toFixed(1)}</b></button>`;
-    };
-    const sign = n => `${n < 0 ? '−' : '+'}${Math.abs(n).toFixed(1)}`;
+    // A row each: rank and name, and on the right what a win is worth and the Challenge button (someone locked for
+    // now: the day he opens up instead). Under the name, how good a pick he is (dots and a word, no number), how
+    // responsive he is (on its own: not part of the pick), a line on why, and "Why this pick" to see the reasons.
+    const dots = n => `<span class="fit-dots" aria-hidden="true">${[1, 2, 3].map(i => `<i${i > n ? ' class="off"' : ''}></i>`).join('')}</span>`;
     const recRow = s => {
       const k = s.key, o = P(k), climb = P(play.me).rank - o.rank, wa = play.linked && !play.linked.includes(k);
       const id = `why-${k}`;
       const gain = s.title ? 'Title Match' : s.placement ? 'Placement' : `▲${plural(climb, 'place')}`;
-      const why = s.opens ? `Not yet: ${isoText(s.lock)}` : s.why.slice(0, 1).map(isoText).join(''); // the rest are in How it's scored
+      const why = s.opens ? `Not yet: ${isoText(s.lock)}` : s.why.slice(0, 1).map(isoText).join(''); // the rest are under Why this pick
       const unopened = !wa && (play.unopened || []).includes(k);
       const note = s.opens ? '' : wa ? 'not on the site yet, so it goes via the Ladder Director' : unopened ? 'hasn’t opened his ladder page yet: you can still challenge, then WhatsApp him' : '';
       const act = s.opens ? `<span class="from">From ${shortDate(s.opens)}</span>`
         : openWith.has(k) ? '<span class="from">Open, see above</span>'
         : `<button type="button" class="btn ball small-btn" data-pl="challenge" data-opp="${esc(k)}"${wa ? ' data-wa="1"' : ''}>Challenge</button>`;
       const line = [why, note].filter(Boolean).join(' · ');
-      const parts = s.parts.map(p => `<div class="${p.pts < 0 ? 'neg' : ''}"><span>${esc(isoText(p.label))}</span><span>${sign(p.pts)}</span></div>`).join('');
-      return `<li class="rec pickrow${s.opens ? ' lock' : ''}">${ring(s, id)}<span class="n"><em>#${o.rank}</em>${link(k)}${badge(o.club)}</span>
+      const reasons = s.parts.map(p => `<li${p.pts < 0 ? ' class="neg"' : ''}>${esc(isoText(p.label))}</li>`).join('');
+      return `<li class="rec pickrow${s.opens ? ' lock' : ''}"><span class="n"><em>#${o.rank}</em>${link(k)}${badge(o.club)}</span>
         <span class="s"><span class="gain">${gain}</span>${act}</span>
-        <span class="w"><a class="rp sm t-${s.reply.tone}" href="#/p/${esc(k)}">${s.reply.word}</a>${line ? `${esc(line.charAt(0).toUpperCase() + line.slice(1))} · ` : ''}<button type="button" class="pick-how" data-pl="why" aria-controls="${id}">How it’s scored</button></span>
-        <div class="pick-why" id="${id}" hidden>${parts || '<div><span>Nothing special either way</span><span>0.0</span></div>'}
-          <div class="tot"><span>Pick score${s.capped ? ' (10 is the most)' : ''}</span><span>${s.pick.toFixed(1)}</span></div>
-          <p>Out of 10: how good a pick this is for you right now. More will go into it as the ladder learns more.</p></div></li>`;
+        <span class="fit">${dots(s.dots)}${s.word}</span>
+        <span class="resp">Responsiveness <a class="rp sm t-${s.reply.tone}" href="#/p/${esc(k)}">${s.reply.word}</a></span>
+        <span class="w">${line ? `${esc(line.charAt(0).toUpperCase() + line.slice(1))} · ` : ''}<button type="button" class="pick-how" data-pl="why" aria-expanded="false" aria-controls="${id}">Why this pick</button></span>
+        <ul class="pick-why" id="${id}" hidden>${reasons || '<li>Nothing special either way</li>'}</ul></li>`;
     };
     const free = sugg.filter(x => !x.opens).length;
     const recs = off ? '' : `<h3 class="day-head">${free ? `Who you can challenge (${free})` : 'Who you can challenge'}${sugg.length ? ' <small>best pick first</small>' : ''}</h3>
@@ -3985,7 +3982,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (!b) return;
       const a = b.dataset.pl;
       if (a === 'why') {
-        // The pick score's workings open under the row (the ring and "How it's scored" both do it).
+        // Why this pick: the reasons open under the row.
         const panel = document.getElementById(b.getAttribute('aria-controls'));
         if (!panel) return;
         panel.hidden = !panel.hidden;

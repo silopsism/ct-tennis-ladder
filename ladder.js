@@ -1007,9 +1007,11 @@ function opensOn(state, me, them) {
 
 // The pick score out of 10 on the challenge list, and the most each part of it is worth. The everyday parts add up
 // to 10 (a Title Shot can go over; the score stops at 10). When more is added (a rating, say), these are
-// reweighted so the parts still add up to 10. How reliable he is at getting challenges agreed and played (reply)
-// is the biggest part, with the climb: a challenge that never gets played is worth nothing.
-const PICK = { climb: 3, reply: 3, rusty: 1.5, free: 1.5, form: 0.5, fresh: 0.5, title: 3, busy: -3 };
+// reweighted so the parts still add up to 10. How responsive he is isn't part of it: that's shown beside it, on its
+// own, for the challenger to weigh. The page shows the score as a word (PICK_TIERS), not a number.
+const PICK = { climb: 5, rusty: 2, free: 1.5, form: 0.5, fresh: 1, title: 3, busy: -3 };
+const PICK_TIERS = [[6.5, 3, 'Top pick'], [4, 2, 'Good pick'], [-Infinity, 1, 'Fair pick']]; // [from, dots, word]
+const pickTier = pick => { const [, dots, word] = PICK_TIERS.find(([from]) => pick >= from); return { dots, word }; };
 
 // How reliable a player is at getting his challenges agreed and played, from the Fixtures tab (the last 12 months).
 // Each challenge he was in is scored on three things, by weight:
@@ -1025,11 +1027,10 @@ const PICK = { climb: 3, reply: 3, rusty: 1.5, free: 1.5, form: 0.5, fresh: 0.5,
 // A challenge he declined (Declined) doesn't count either way: declining is allowed, with no penalty.
 // Every rated player also starts with one typical challenge's worth (prior: 7 out of 10, the weight of a confirm), so
 // one bad challenge doesn't define him (nor one good one), and it matters less the more he's played.
-// Words: Reliable (8+), Steady (6 to 8), then Slow to confirm or Hit and miss (whichever part pulls him down);
-// Hard to pin down when no challenge to him got confirmed; No challenges yet / Not rated yet with nothing to go on.
-// pts: his part of the pick score: 10 is +PICK.reply, 5 is 0, 0 is -PICK.reply.
+// Words: Quick to reply (8+), Responsive (6 to 8), then Slow to reply or Often falls through (whichever part pulls
+// him down); Try phoning when no challenge to him got confirmed; No challenges yet / Not rated yet with nothing to go on.
 const REPLY = { stall: 7, weights: { confirm: 0.65, played: 0.3, days: 0.05 }, prior: { score: 0.7, weight: 0.65 }, cancelled: 0.5 };
-const REPLY_WORDS = { q: 'Reliable', s: 'Steady', t: 'Slow to confirm', m: 'Hit and miss', h: 'Hard to pin down' };
+const REPLY_WORDS = { q: 'Quick to reply', s: 'Responsive', t: 'Slow to reply', m: 'Often falls through', h: 'Try phoning' };
 const confirmScore = d => (d <= 1 ? 1 : d <= 3 ? 0.75 : d <= 6 ? 0.4 : 0.1);
 const daysScore = d => (d <= 7 ? 1 : d <= 10 ? 0.6 : 0.3);
 const median = xs => { const v = xs.slice().sort((a, b) => a - b), n = v.length; return n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : null; };
@@ -1078,8 +1079,7 @@ function replyRating(state, k) {
   const line = tone === 'n' ? (involved ? 'not enough known yet: no confirm date or result so far' : 'hasn’t been in a ladder challenge yet') : bits.join(', ');
   const short = tone === 'n' ? line : bits.slice(0, 2).join(', ');
   const word = tone === 'n' ? (involved ? 'Not rated yet' : 'No challenges yet') : REPLY_WORDS[tone];
-  const pts = score == null ? null : Math.round(((score - 5) / 5) * PICK.reply * 10) / 10;
-  return { word, tone, line, short, score, list, pts, confirmed: list.filter(x => x.confirmDays != null).length, played: avg.played.length, never: never.length };
+  return { word, tone, line, short, score, list, confirmed: list.filter(x => x.confirmDays != null).length, played: avg.played.length, never: never.length };
 }
 
 // Who `me` might challenge next: everyone they can challenge today, best first, each with the reasons and its pick
@@ -1131,13 +1131,12 @@ function suggest(state, me, opts = {}) {
     const met = (state.matches || []).filter(m => m.counts && [m.w, m.l].includes(me) && [m.w, m.l].includes(k));
     if (!met.length) add(PICK.fresh, "You haven't played each other");
     else if (met[0].w === k) add(PICK.fresh, `A rematch: they beat you on ${met[0].date}`);
-    const rr = replyRating(state, k);
-    if (rr.pts != null) add(rr.pts, `${rr.word}: ${rr.short}`, '');
+    const rr = replyRating(state, k); // shown beside the pick, not part of it
     const busy = ((state.awaiting || {})[k] || []).length;
     if (busy) add(PICK.busy, 'Already arranging another challenge');
     const sum = one(parts.reduce((t, p) => t + p.pts, 0));
     const pick = Math.max(0, Math.min(10, sum));
-    return { key: k, rank: b.rank, climb, score: sum, pick, capped: sum !== pick, parts, why, reply: rr, placement: !!c.placement, title: !!c.title };
+    return { key: k, rank: b.rank, climb, score: sum, pick, ...pickTier(pick), parts, why, reply: rr, placement: !!c.placement, title: !!c.title };
   };
   const now = [], later = [];
   for (const k of state.ladder) {

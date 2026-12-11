@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'Responsiveness, and picks without numbers', link: ['#/ladder', 'Open the Ladder'],
+    text: 'On profiles, Reliability is now called Responsiveness, with new words: Quick to reply, Responsive, Slow to reply, Often falls through, and Try phoning (for a player nobody has managed to agree a time with yet). On a player’s page, Who you can challenge no longer shows a score out of 10: each player is a Top, Good or Fair pick (three dots), with his Responsiveness on its own line, and Why this pick lists the reasons. Responsiveness no longer changes the order of the picks; the challenger can see it and decide.' },
   { date: '2026-12-11', title: 'Players: counters beside the sections', link: ['#/admin/players', 'Open Players'],
     text: 'In Admin → Players, Join requests and Profiles to approve show a yellow number when something is waiting for you. Profile links shows, in an outline, how many players haven’t been sent their link yet. A section with nothing to count shows no number.' },
   { date: '2026-12-11', title: 'Admin’s headings in plain bold', link: ['#/admin', 'Open Admin'],

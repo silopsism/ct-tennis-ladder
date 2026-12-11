@@ -1043,22 +1043,24 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .rp-list li.bad > span:last-child { color: var(--loss); }
 .rp-how { display: none; margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 .rp-tile[open] .rp-how { display: block; }
-/* The challenge list: a pick-score ring (.pick-ring: .pick is the admin Players picker) on the left (tap for how it's scored), well apart from Challenge on the right. */
-.rec.pickrow { grid-template-columns: 48px 1fr auto; }
+/* The challenge list: name, then how good a pick (dots and a word) and how responsive he is; Challenge on the right. */
+.rec.pickrow { grid-template-columns: 1fr auto; gap: 3px 12px; padding: 12px 2px; }
+.rec.pickrow .n { font-size: 17px; }
+.rec.pickrow .s { grid-column: 2; grid-row: 1 / span 2; }
+.rec.pickrow .w { grid-column: 1 / -1; }
+.rec .fit { grid-column: 1; display: flex; align-items: center; gap: 7px; font: 700 12.5px var(--font); color: var(--gold); }
+.fit-dots { display: inline-flex; align-items: center; gap: 3px; }
+.fit-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ball); }
+.fit-dots i.off { width: 6px; height: 6px; background: none; border: 1.5px solid var(--line); }
+.rec .resp { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
+.rec .resp .rp.sm { margin: 0 0 0 6px; }
+.rec.lock .fit, .rec.lock .resp { opacity: .65; }
 .rec.pickrow .n em { font-style: normal; color: var(--gold); margin-right: 6px; }
-.pick-ring { grid-row: span 2; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; display: grid; place-items: center;
-  background: conic-gradient(var(--c) calc(var(--v) * 36deg), var(--raised) 0); --c: var(--muted); }
-.pick-ring b { width: 34px; height: 34px; border-radius: 50%; background: var(--bg); display: grid; place-items: center; font: 800 13.5px var(--font); color: var(--ink); }
-.pick-ring.hi { --c: var(--ball); } .pick-ring.mid { --c: var(--gold); } .pick-ring.off { opacity: .6; }
-.pick-ring:hover b, .pick-ring[aria-expanded="true"] b { background: var(--hover); }
 .pick-how { font: inherit; padding: 0; border: 0; background: none; color: var(--gold); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.pick-why { grid-column: 1 / -1; margin-top: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; }
-.pick-why > div { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; }
-.pick-why > div span:last-child { font-weight: 700; color: var(--win); white-space: nowrap; }
-.pick-why > div.neg span:last-child { color: var(--loss); }
-.pick-why .tot { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 5px; font-weight: 700; }
-.pick-why .tot span:last-child { color: var(--ink); }
-.pick-why p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+.pick-why { grid-column: 1 / -1; list-style: none; margin: 8px 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; }
+.pick-why li { padding: 2px 0; }
+.pick-why li::before { content: '✓'; color: var(--win); font-weight: 800; margin-right: 8px; }
+.pick-why li.neg::before { content: '✗'; color: var(--loss); }
 .btn.ball { background: var(--ball); border-color: var(--ball); color: #17301f; }
 .me-page .pl-more { margin-top: 12px; }
 .paper-sheet { margin: 14px 0 4px; padding: 16px 16px 6px; border-radius: 8px; background: var(--bg); color: var(--ink); }
