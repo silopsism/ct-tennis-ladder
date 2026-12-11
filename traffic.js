@@ -29,6 +29,8 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
   st.days = st.days || {};
   st.players = st.players || {};
   st.hours = st.hours || {};
+  // When counting by the hour began (before it, "Last 24 hours" has nothing to show).
+  if (!st.hoursFrom) st.hoursFrom = Object.keys(st.hours).sort()[0] || now().toISOString().slice(0, 13);
   let timer = null;
   const saveNow = () => {
     clearTimeout(timer); timer = null;
@@ -170,7 +172,7 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
       };
       const lastDays = k => add(series.slice(n - k).map(s => st.days[s.day]));
       const periods = { today: lastDays(1), day: add(Array.from({ length: 24 }, (_, i) => st.hours[hourKey(i)])), week: lastDays(7), month: lastDays(Math.min(30, n)) };
-      const hoursSince = Object.keys(st.hours).sort()[0] || '';
+      const hoursSince = st.hoursFrom;
       return { series, views: span('views'), visitors: span('visitors'), phones: span('phones'), twice: span('twice'), pages: tally('pages'), profiles: tally('profiles'), since, periods, hoursSince };
     },
     flush: saveNow,
