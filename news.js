@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'Rescheduling unbooks the match',
+    text: 'When either player asks to reschedule a booked match on the site, it goes back to Finalising in the sheet straight away, so it no longer counts as booked. It goes back to Confirmed once a new time is picked (after your approval, when it needs it) or the original time is kept.' },
   { date: '2026-12-11', title: 'New video: Activating your ladder page', link: ['#/guide/videos/activate', 'Watch it'],
     text: 'A one-minute walkthrough of getting your own ladder page: picking your name, asking the Ladder Director for your link, opening it, and a look round the Challenges, Profile and Edit profile tabs. It is in Guide, How-to videos, and under Activate your profile.' },
   { date: '2026-12-11', title: 'How-to videos you can pause and skip', link: ['#/guide/videos', 'Open How-to videos'],

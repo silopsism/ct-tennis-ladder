@@ -64,7 +64,9 @@ const OUTSIDE = ['league', 'tsa', 'clubchamps', 'clubladder'];
 // Every challenge row on the Fixtures tab, test ones included, and every outside match between two ladder
 // players (outside: true, with its kind and event), with the players found:
 // [{ row, id, opened, challenger, defender, status, matchDate, time, venue, format, winner, score, test, outside, kind, event }].
-function fixtures(tabs, model) {
+// moving: the IDs of matches being rescheduled on the site. While one is, the sheet says Finalising (it isn't booked
+// any more), but here it stays a booked match with a move on it (unconfirmed: true), so the move steps carry on.
+function fixtures(tabs, model, moving) {
   const rows = tabs.Fixtures || [];
   const c = columns(rows[0]);
   if (c.id < 0 || c.p1 < 0 || c.p2 < 0) return [];
@@ -80,9 +82,12 @@ function fixtures(tabs, model) {
     const challenger = who(cell(r, 'p1')), defender = who(cell(r, 'p2'));
     const id = cell(r, 'id');
     if (!id || !challenger || !defender) return;
+    let status = statusOf(cell(r, 'status'), cell(r, 'winner'));
+    const unconfirmed = status === 'finalising' && !!moving && moving.includes(id);
+    if (unconfirmed) status = 'confirmed';
     out.push({
-      row: i + 2, id, opened: Ladder.parseDate(cell(r, 'opened')), challenger, defender,
-      status: statusOf(cell(r, 'status'), cell(r, 'winner')), matchDate: Ladder.parseDate(cell(r, 'date')),
+      row: i + 2, id, opened: Ladder.parseDate(cell(r, 'opened')), challenger, defender, unconfirmed: unconfirmed || undefined,
+      status, matchDate: Ladder.parseDate(cell(r, 'date')),
       time: cell(r, 'time'), venue: cell(r, 'venue'), format: cell(r, 'format'), winner: who(cell(r, 'winner')),
       score: cell(r, 'score'), placement: type === 'placement', notes: cell(r, 'notes'),
       outside, kind: type, event: cell(r, 'event'), confirmedOn: Ladder.parseDate(cell(r, 'confirmed')), balls: cell(r, 'balls'),

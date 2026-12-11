@@ -395,7 +395,7 @@
       const marks = [
         p.frozen ? `<span class="ic frozen" title="${esc(uaText(p.frozen))}">${UNAVAIL}</span>` : '',
         // Gold: a confirmed match. Grey in a dashed ring: a challenge waiting for the Director to confirm it.
-        pend ? `<span class="ic match${arranging(pend) || isMoving(pend) ? ' pending' : ''}" title="${arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : isMoving(pend) ? 'Being moved' : 'Match lined up'} v ${esc(P(opp).name)}">⚔</span>` : '',
+        pend ? `<span class="ic match${arranging(pend) || isMoving(pend) ? ' pending' : ''}" title="${isMoving(pend) ? 'Being moved' : arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : 'Match lined up'} v ${esc(P(opp).name)}">⚔</span>` : '',
         p.placementDue ? '<span class="ic new" title="New: placement match due">New</span>' : '',
         can?.ok ? challengeBall(k, can.why) : '',
       ].join('');
@@ -412,7 +412,7 @@
       const tags = [
         p.frozen ? `<span class="chip frozen">${UNAVAIL} ${esc(uaText(p.frozen))}</span>` : '',
         // The date only once the Director has confirmed it.
-        pend ? `<span class="chip match${arranging(pend) || isMoving(pend) ? ' pending' : ''}" title="${arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : isMoving(pend) ? 'Being moved' : 'Match lined up'}">⚔ v ${esc(P(opp).name)}${arranging(pend) ? ' · being arranged' : isMoving(pend) ? ' · being moved' : pend.matchDate ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
+        pend ? `<span class="chip match${arranging(pend) || isMoving(pend) ? ' pending' : ''}" title="${isMoving(pend) ? 'Being moved' : arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : 'Match lined up'}">⚔ v ${esc(P(opp).name)}${isMoving(pend) ? ' · being moved' : arranging(pend) ? ' · being arranged' : pend.matchDate ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
         p.placementDue ? '<span class="chip new">New: placement match due</span>' : '',
       ].join('');
       return `<tr class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}" data-href="#/p/${k}">

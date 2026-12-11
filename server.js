@@ -857,7 +857,7 @@ async function data(fresh) {
 function fillConfirmed(tabs, model, day) {
   if (source === 'sample' || !canAddPlayers) return;
   const col = Bookings.columns((tabs.Fixtures || [])[0]).confirmed;
-  const due = confirmWatcher.due(Bookings.fixtures(tabs, model), day);
+  const due = confirmWatcher.due(Bookings.fixtures(tabs, model, movingIds()), day);
   if (col < 0 || !due.length) return;
   writeCells(due.map(f => ({ tab: 'Fixtures', row: f.row, col, value: day })))
     .then(() => { if (cache) cache.at = 0; }) // read it back next time
@@ -1214,7 +1214,7 @@ function playState(d, p) {
   if (!bookings) return undefined;
   const online = Bookings.allowed(md, p.id);
   const k = id => d.model.players.get(id).key;
-  const list = Bookings.fixtures(d.tabs, d.model);
+  const list = fixturesOf(d);
   const now = nowLocal();
   const mine = Bookings.shown(list, md, p.id).map(({ f, resultOnly }) => {
     const it = bookings.get(f.id) || {};
@@ -1277,7 +1277,7 @@ async function playAction(req, res, code, action) {
   const s = d.model.settings, nm = x => d.model.players.get(x).name, firstOf = x => tidy(d.model.players.get(x).first);
   const director = String(s.director || 'the Ladder Director').split(' ')[0];
   const cols = Bookings.columns((d.tabs.Fixtures || [])[0]);
-  const list = Bookings.fixtures(d.tabs, d.model);
+  const list = fixturesOf(d);
   // A message can't carry the other player's own link (the sender would have it), so it gives #/my: their page on
   // any phone where they've opened their link before, and a way to ask for it where they haven't.
   const myPageURL = `${siteURL(req)}/#/my`;
@@ -1482,17 +1482,19 @@ async function playAction(req, res, code, action) {
       if (!mv) {
         const reason = Object.keys(Bookings.MOVE_WHY).includes(body.why) ? body.why : '';
         bookings.move(f.id, p.id, r.slots, reason);
+        // Rescheduling unbooks it: the sheet says Finalising until a new time is picked (or the old one kept).
+        if (f.status === 'confirmed') await writeCells(cellsFor(f, { status: 'Finalising' }));
         bookings.log(f.id, p.id, `asked to move it from ${f.matchDate} ${f.time}${reason ? ` (${reason})` : ''}, offering ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')}`);
         used('booking', p.id);
         const because = reason ? ` (${Bookings.MOVE_WHY[reason]})` : '';
         return done(waTo(otherP, `Hi ${firstOf(other)}, I need to move our ladder match on ${was}${because}. These times suit me:\n${slotLines(r.slots)}\nPick one on your ladder page, or keep the original time:\n${myPageURL}`),
-          `Sent to ${nm(other)} to pick a new time. Until then, it stays ${was}.`, nm(other));
+          `Sent to ${nm(other)} to pick a new time. Until then the match isn't booked.`, nm(other));
       }
       bookings.moveOffer(f.id, p.id, r.slots);
       bookings.log(f.id, p.id, `offered other times for the move: ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')}`);
       used('booking', p.id);
       return done(waTo(otherP, `Hi ${firstOf(other)}, about moving our ladder match on ${was}: these times suit me:\n${slotLines(r.slots)}\nPick one on your ladder page:\n${myPageURL}`),
-        `Sent to ${nm(other)} to pick one. Until then, it stays ${was}.`, nm(other));
+        `Sent to ${nm(other)} to pick one.`, nm(other));
     }
 
     if (action === 'move-pick') {
@@ -1517,7 +1519,7 @@ async function playAction(req, res, code, action) {
       // or two visitors at the home club, old venue or new (he books the court, so he moves it).
       const held = heldWhy(d, f, slot.venue, slot.date) || heldWhy(d, f, f.venue || '', slot.date);
       if (!held) {
-        await writeCells(cellsFor(f, { date: slot.date, time: slot.time, venue: slot.venue, notes: f.notes ? `${f.notes}. ${note}` : note }));
+        await writeCells(cellsFor(f, { ...(f.unconfirmed ? { status: 'Confirmed' } : {}), date: slot.date, time: slot.time, venue: slot.venue, notes: f.notes ? `${f.notes}. ${note}` : note }));
         bookings.unmove(f.id);
         bookings.log(f.id, p.id, `moved it to ${slot.date} ${slot.time} ${slot.venue}: no approval needed, for ${director} to check`);
         bookings.review(f.id, 'move', { by: p.id, askedBy: mv.by, why: mv.why || '', from: { date: f.matchDate, time: f.time, venue: f.venue }, to: { date: slot.date, time: slot.time, venue: slot.venue } });
@@ -1529,12 +1531,13 @@ async function playAction(req, res, code, action) {
       bookings.moveAgree(f.id, p.id, slot);
       bookings.log(f.id, p.id, `agreed to move it to ${slot.date} ${slot.time} ${slot.venue}, for ${director} to approve`);
       return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} want to move their ladder match from ${was} to ${when}${why ? ` (${why})` : ''}. It needs you: ${held.text}. Please approve it on the admin page${/claremont/i.test(slot.venue) || /claremont/i.test(f.venue) ? ' and move the court booking' : ''}:\n${siteURL(req)}/#/admin/approvals`),
-        `Agreed: ${when}. Once the Ladder Director approves it, the match moves. Until then it stays ${was}.`, director,
+        `Agreed: ${when}. Once the Ladder Director approves it, it's booked.`, director,
         { whatsapp: waTo(otherP, `Hi ${firstOf(other)}, I've picked ${when} for our ladder match. ${director} just has to approve the move.`), to: nm(other) });
     }
 
     // move-keep: the match stays where it is (the one who asked changed his mind, or the other can't move it).
     if (!mv) return fail('This match isn’t being moved.');
+    if (f.unconfirmed) await writeCells(cellsFor(f, { status: 'Confirmed' }));
     bookings.unmove(f.id);
     bookings.log(f.id, p.id, 'kept the original time');
     const mine = mv.by === p.id;
@@ -1636,6 +1639,9 @@ const movingIds = () => {
   const ids = Object.entries(bookings.all()).filter(([, it]) => it.move).map(([id]) => id);
   return ids.length ? ids : undefined;
 };
+// The Fixtures tab as the booking steps see it: a match being rescheduled (Finalising in the sheet) is still a
+// booked match with a move on it.
+const fixturesOf = d => Bookings.fixtures(d.tabs, d.model, movingIds());
 
 // What's waiting for the Director: each time agreed on the site (stage 'booking', the Fixtures row is "Awaiting
 // approval") and each result both players have agreed (stage 'result'), oldest first.
@@ -1643,7 +1649,7 @@ function approvals(d) {
   if (!bookings) return [];
   const nm = x => d.model.players.get(x).name;
   const out = [];
-  for (const f of Bookings.fixtures(d.tabs, d.model)) {
+  for (const f of fixturesOf(d)) {
     const it = bookings.get(f.id) || {};
     const base = { id: f.id, row: f.row, placement: f.placement || undefined, challenger: nm(f.challenger), defender: nm(f.defender),
       matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format };
@@ -1690,7 +1696,7 @@ function toCheck(d) {
   if (!bookings) return [];
   const nm = x => (d.model.players.get(x) || { name: x }).name;
   const out = [];
-  for (const f of Bookings.fixtures(d.tabs, d.model)) {
+  for (const f of fixturesOf(d)) {
     const it = bookings.get(f.id) || {}, rv = it.review;
     if (!rv) continue;
     const base = { id: f.id, row: f.row, challenger: nm(f.challenger), defender: nm(f.defender), matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format, placement: f.placement || undefined };
@@ -1713,7 +1719,7 @@ function toCheck(d) {
 // back to Finalising for the players to agree another time, a move goes back to the old time, a result comes out of
 // the sheet for them to enter again. Returns what was done, with a message for each player when it's undone.
 async function signOff(d, c, ok, why) {
-  const f = Bookings.fixtures(d.tabs, d.model).find(x => x.id === c.id);
+  const f = fixturesOf(d).find(x => x.id === c.id);
   if (ok || !c.undo) {
     bookings.signOff(c.id, c.stage);
     bookings.log(c.id, 'director', c.must ? `confirmed the ${c.stage} with ${c.other}` : `checked the ${c.stage}: OK`);
@@ -1755,7 +1761,7 @@ async function signOff(d, c, ok, why) {
 // what changes (was → now), or { error }. It's planned again on the sheet as it is when he saves.
 const CLOSE_HOW = { withdrew: 'Withdrawn by the challenger', declined: 'Declined by the player challenged', cancelled: 'Cancelled', 'forfeit-c': 'Forfeit: the challenger didn’t play', 'forfeit-d': 'Forfeit: the player challenged didn’t play' };
 function planChallenge(d, b) {
-  const f = Bookings.fixtures(d.tabs, d.model).find(x => x.id === String(b.id || '').trim() && !x.outside);
+  const f = fixturesOf(d).find(x => x.id === String(b.id || '').trim() && !x.outside);
   if (!f) return { error: 'That challenge isn’t in the Fixtures tab any more. Reload the page.' };
   const cols = Bookings.columns((d.tabs.Fixtures || [])[0]);
   const raw = c => (cols[c] >= 0 ? String(((d.tabs.Fixtures || [])[f.row - 1] || [])[cols[c]] || '').trim() : '');
@@ -1843,7 +1849,7 @@ function planChallenge(d, b) {
 }
 
 async function approve(d, a, ok, why) {
-  const f = Bookings.fixtures(d.tabs, d.model).find(x => x.id === a.id);
+  const f = fixturesOf(d).find(x => x.id === a.id);
   const cols = Bookings.columns((d.tabs.Fixtures || [])[0]);
   const cells = vals => Object.entries(vals).filter(([c]) => cols[c] >= 0).map(([c, value]) => ({ tab: 'Fixtures', row: f.row, col: cols[c], value }));
   const s = d.model.settings, director = String(s.director || 'the Ladder Director').split(' ')[0];
@@ -1858,10 +1864,11 @@ async function approve(d, a, ok, why) {
     if (ok) {
       const first = tidy(d.model.players.get(mv.by).first), why = Bookings.MOVE_WHY[mv.why];
       const note = `Moved from ${was}${f.venue ? `, ${f.venue}` : ''}, asked by ${first}${why ? ` (${why})` : ''}`;
-      await writeCells(cells({ date: to.date, time: to.time, venue: to.venue, notes: f.notes ? `${f.notes}. ${note}` : note }));
+      await writeCells(cells({ ...(f.unconfirmed ? { status: 'Confirmed' } : {}), date: to.date, time: to.time, venue: to.venue, notes: f.notes ? `${f.notes}. ${note}` : note }));
       said = `Approved: ${a.challenger} v ${a.defender} moves to ${when}.`;
       text = (p, o) => `your ladder match against ${o} has moved to ${when}. Good luck!`;
     } else {
+      if (f.unconfirmed) await writeCells(cells({ status: 'Confirmed' }));
       said = `Not approved: ${a.challenger} v ${a.defender} stays ${was}.`;
       text = (p, o) => `I can't move your ladder match against ${o} to ${when}${because}, so it stays ${was}.`;
     }
@@ -2205,7 +2212,7 @@ const server = http.createServer(async (req, res) => {
       const st = d.model.settings, director = String(st.director || 'the Ladder Director').split(' ')[0];
       // The Director's own player ID, when he plays on the ladder too: his challenges are marked as his.
       const me = ([...d.model.players.values()].find(p => Bookings.fullName(p).toLowerCase() === String(st.director || '').trim().toLowerCase()) || {}).id || '';
-      const rows = Bookings.tracker(Bookings.fixtures(d.tabs, d.model), bookings, nm, d.day, localOf, {
+      const rows = Bookings.tracker(fixturesOf(d), bookings, nm, d.day, localOf, {
         windowDays: st.matchWindowDays, rainDays: st.rainWindowDays, me, onSite: id => profiles.hasLink(id), opened: id => profiles.hasOpened(id),
         held: f => (heldWhy(d, f, f.venue, f.matchDate) || {}).text || '',
       });
@@ -2228,7 +2235,7 @@ const server = http.createServer(async (req, res) => {
       }
       const tabs = SHEET_ID ? await sheetTabs().catch(() => ({})) : {};
       const gid = Object.entries(tabs || {}).find(([t]) => t.toLowerCase() === 'fixtures');
-      const venues = [...new Set([st.homeClub, ...Bookings.fixtures(d.tabs, d.model).map(f => f.venue)].map(v => String(v || '').trim()).filter(Boolean))].slice(0, 12);
+      const venues = [...new Set([st.homeClub, ...fixturesOf(d).map(f => f.venue)].map(v => String(v || '').trim()).filter(Boolean))].slice(0, 12);
       return send(res, 200, { rows, steps: Bookings.TRACK_STEPS, formats: Bookings.FORMATS, balls: Bookings.BALLS, venues, sheet: SHEET_ID ? `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit${gid ? `#gid=${gid[1]}` : ''}` : '' });
     }
     if (url.pathname === '/api/admin/approvals' && req.method === 'GET') {
@@ -2382,8 +2389,8 @@ const server = http.createServer(async (req, res) => {
       const off = (d.model.offNow || []).map(o => ({ name: o.name, from: o.from, until: o.until, at: o.at }));
       const md = onlineMode(d);
       const online = [
-        ...(bookings ? Bookings.checks(bookings, Bookings.fixtures(d.tabs, d.model), x => d.model.players.get(x).name, d.day) : []),
-        ...Bookings.confirmChecks(Bookings.fixtures(d.tabs, d.model), x => d.model.players.get(x).name, d.day, Bookings.columns((d.tabs.Fixtures || [])[0]).confirmed >= 0),
+        ...(bookings ? Bookings.checks(bookings, fixturesOf(d), x => d.model.players.get(x).name, d.day) : []),
+        ...Bookings.confirmChecks(fixturesOf(d), x => d.model.players.get(x).name, d.day, Bookings.columns((d.tabs.Fixtures || [])[0]).confirmed >= 0),
       ];
       const joins = await joinRequests().then(l => l.filter(x => x.status === 'New').length).catch(() => 0);
       const all = [...online, ...d.model.warnings].map(w => ({ ...w, key: checksCleared.key(w) }));

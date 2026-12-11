@@ -442,3 +442,12 @@ test('board: a booked match being moved is waiting on a player, not booked', () 
   assert.strictEqual(r.group, 'you', 'kept waiting 4 days, not "no result 8 days after the match"');
   assert.match(r.t, /it was/);
 });
+
+test('rescheduling: Finalising in the sheet, but a booked match with a move on it for the booking steps; not pending on the ladder', () => {
+  const t = tabs([['1', '2026-11-08', 'First2 Last2', 'First1 Last1', 'Finalising', '2026-11-12', '17:00', 'Claremont'], ['2', '2026-11-08', 'First3 Last3', 'First4 Last4', 'Finalising']]), v = L.build(t, TODAY);
+  assert.deepStrictEqual(B.fixtures(t, v).map(f => f.status), ['finalising', 'finalising']); // nothing being moved
+  const f = B.fixtures(t, v, ['1']);
+  assert.deepStrictEqual(f.map(x => [x.status, !!x.unconfirmed]), [['confirmed', true], ['finalising', false]]);
+  // the ladder reads the sheet: being rescheduled, it's not the player's match lined up
+  assert.strictEqual(Object.values(v.pending).includes('1'), false);
+});
