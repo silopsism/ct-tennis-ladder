@@ -223,7 +223,7 @@
     const r = route();
     // The 5-minute refresh mustn't wipe a profile form someone is filling in, nor the Approvals tab's WhatsApp buttons,
     // nor To do's WhatsApp buttons, nor an article being written (Admin → News).
-    if (!navigated && (r.page === 'me' || r.page === 'feedback' || (r.page === 'join' && !r.arg) || (r.page === 'admin' && ['', 'todo', 'news'].includes(r.arg))) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
+    if (!navigated && (r.page === 'me' || r.page === 'feedback' || (r.page === 'join' && !r.arg) || (r.page === 'admin' && ['', 'todo', 'news', 'tracker'].includes(r.arg))) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
     const nav = ['rules', 'about', 'rankings', 'credits', 'guide', 'feedback'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', news: 'home', preview: 'home', admin: '', checks: '', badges: '', traffic: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
@@ -2001,7 +2001,6 @@ To: `)}">Mark me unavailable</a></p></div>`;
         ${tile('Last 30 days', plural(t.visitors.month, 'visitor'), plural(t.views.month, 'page view'))}
         ${tile('On a phone', ph, 'of visitors, last 30 days')}
       </div>
-      <p class="small muted tr-note">Each visitor counts once a day, so a regular counts every day he visits. A player who has opened his link on his phone and his computer counts once, not twice${t.twice && t.twice.month ? ` (${plural(t.twice.month, 'second device')} merged like this in the last 30 days)` : ''}; anyone else counts once per phone or computer. No cookies, and nothing is kept about who visitors are (which devices go together is forgotten each night). Your own visits on this phone aren’t counted.${t.since ? ` Counting since ${fmtDate(t.since)}.` : ''}</p>
       <section class="desk-section"><h3 class="sub">Visitors a day <span class="small muted">last 30 days · busiest: ${plural(top, 'visitor')}</span></h3>
         <ol class="tr-chart" aria-label="Visitors a day, last 30 days">${bars}</ol>
       </section>
@@ -2010,7 +2009,6 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <section class="desk-section"><h3 class="sub">Profiles looked at most <span class="small muted">last 30 days</span></h3>${profList}</section>
       </div>
       <section class="desk-section"><h3 class="sub">Site adoption</h3>
-        <p class="small muted">What each player on the ladder has done on the site himself, since ${t.since ? fmtDate(t.since) : 'today'}. A step lights up once he has done it.</p>
         <ul class="ad-sum">${AD_STEPS.map(([, ic, label, ok]) => { const c = t.players.filter(ok).length; return `<li><span class="ad-s on" aria-hidden="true">${ic}</span><span class="ad-l">${label}</span><b>${c}<small> of ${t.players.length}</small></b><i style="width:${t.players.length ? Math.round(c / t.players.length * 100) : 0}%"></i></li>`; }).join('')}</ul>
         <table class="h2h tr-table tr-players"><thead><tr><th class="num">#</th><th>Player</th><th>Done</th><th>Last opened</th></tr></thead><tbody>${t.players.map(prow).join('')}</tbody></table>
       </section>`;
@@ -2054,7 +2052,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const tdTiles = () => {
       const el = $('#td-tiles'), s = n.ap + n.jr + n.pf + n.ch;
       if (el) el.innerHTML = `<div class="trk-tile${s ? ' you' : ''}"><b>${s}</b><span>For you to do</span></div>`
-        + (more ? `<a class="trk-tile" href="#/admin/tracker"><b>${more.wait}</b><span>Waiting on a player</span></a><a class="trk-tile" href="#/admin/tracker"><b>${more.booked}</b><span>Booked, to be played</span></a>` : '');
+        + (more ? `<div class="trk-tile"><b>${more.wait}</b><span>Waiting on a player</span></div><div class="trk-tile"><b>${more.booked}</b><span>Booked, to be played</span></div>` : '');
     };
     const chaseCount = (v, x) => { n.ch = v; if (x) more = x; todoCount(); };
     const when = iso => iso ? `${shortDate(iso.slice(0, 10))}, ${new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}` : '';
@@ -2154,11 +2152,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
       }
       // To do: everything waiting on you, with its buttons. The sheet's rule warnings are a line at the end.
       if (tab === 'todo') {
-        const warn = (body.warnings || []).filter(w => w.kind !== 'change').length;
         out.innerHTML = lockOnly() + `<div class="trk-tiles" id="td-tiles"></div><div id="td-lines"></div>
           <div id="ap-admin"><p class="empty">Loading…</p></div>
           <section class="desk-section"><h3 class="desk-count">Chase or decide</h3><div id="trk-admin"><p class="empty">Loading…</p></div></section>
-          <p class="td-sheet"><a href="#/admin/sheet">${warn ? `${warn} ${warn === 1 ? 'thing' : 'things'} in the sheet to look at` : 'Nothing in the sheet breaks the rules'} →</a></p>`;
+          `;
         $('#desk-lock').addEventListener('click', lock);
         tdLines();
         approvalAdmin($('#ap-admin'), k, approvalCount);
@@ -2218,12 +2215,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <p class="ck-sum">${bits.join(' · ')}</p>
         <section class="desk-section">
           <h3 class="ck-h">To look at</h3>
-          ${act.length ? `<p class="ck-hint">Things in the sheet that break a rule. Fix the sheet, or tap OK, clear if it’s fine: it goes from the list.</p>
+          ${act.length ? `
             <ul class="ck-list">${act.map(card).join('')}</ul>` : '<p class="empty">Nothing in the sheet breaks the rules.</p>'}
         </section>
         ${changes.length ? `<section class="desk-section">
           <div class="ck-head"><h3 class="ck-h">Changed in the sheet <span class="ck-sub">· last 2 weeks</span></h3>${changes.length > 1 ? '<button type="button" class="ck-ok" data-ck-clear-changes>Clear all</button>' : ''}</div>
-          <p class="ck-hint">Just so you know. If one wasn’t meant, put the old value back. Once you’ve seen one, clear it (it goes under Cleared); otherwise it goes by itself after two weeks.</p>
           <ul class="ck-log">${changes.map(w => `<li class="ck-chg"><span><span class="ck-d">${shortDate(w.date)}${w.where ? ` · ${esc(w.where)}` : ''}</span>${esc(w.text)}</span><button type="button" class="ck-ok" data-ck-clear="${esc(w.key)}">Clear</button></li>`).join('')}</ul>
         </section>` : ''}
         ${off.length ? `<section class="desk-section">
@@ -2351,12 +2347,120 @@ To: `)}">Mark me unavailable</a></p></div>`;
     write();
   }
 
+  // The Challenges tab: every challenge (open, and finished in the last 45 days), to find and edit. Edit opens one
+  // under its line: when and where, a result (for a player not on the site), or closing it. Check shows exactly what
+  // goes into its Fixtures row; Save writes it, then offers a WhatsApp to each player.
+  function challengeEditor(box, k, data, h) {
+    const api = body => fetch('/api/admin/challenge', { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(async x => { const b = await x.json().catch(() => ({})); if (!x.ok) throw new Error(b.error || x.status); return b; });
+    let rows = data.rows, filter = 'open', find = '', openId = '', step = null; // step: { kind, body, plan } while checking
+    const booked = r => ['confirmed', 'approval', 'rain'].includes(r.status) && !r.end;
+    const pill = r => r.end ? [h.ends(r), 'done'] : !r.open ? [r.status === 'forfeit' ? 'Forfeit' : /^No result/.test(r.now) ? 'No result' : 'Played', 'done']
+      : /^(Being moved|Move with)/.test(r.now) ? ['Being moved', 'move'] : r.status === 'approval' ? ['To approve', 'wait'] : r.status === 'rain' ? ['Rained out', 'wait']
+      : r.status === 'confirmed' ? ['Booked', 'book'] : ['No time yet', 'wait'];
+    const line = r => !r.open ? esc(r.now) : booked(r) && r.matchDate
+      ? `${fmtDate(r.matchDate)}${r.time ? `, ${esc(niceTime(r.time))}` : ''}${r.venue ? ` · ${esc(r.venue)}` : ''}${r.format ? ` · ${esc(r.format)}` : ''}` : esc(r.now);
+    const shown = () => rows.filter(r => r.id === openId || (filter === 'all' || (filter === 'open' ? r.open : filter === 'booked' ? r.open && booked(r) : !r.open))
+      && (!find || `#${r.id} ${r.challenger} ${r.defender}`.toLowerCase().includes(find)));
+    const nice = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtDate(v) : v;
+    const opt = (v, label, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
+    const editor = r => {
+      if (step) {
+        const p = step.plan;
+        return `<div class="ce-check">${p.saved ? `<div class="pl-flash" role="status"><p><b>Saved.</b> ${esc(p.said || '')}</p><p class="btns">${(p.messages || []).map(m => `<a class="btn small-btn" target="_blank" rel="noopener" href="${esc(m.whatsapp)}">Tell ${esc(m.to.split(' ')[0])} on WhatsApp</a>`).join('')}</p></div>
+            <p class="btns"><button type="button" class="btn ghost btn-small" data-ce-done>Close</button></p>`
+          : `<ul class="ce-diff">${p.changes.map(c => `<li><span>${esc(c.what)}</span><span>${c.was ? `<s>${esc(nice(c.was))}</s> → ` : ''}<b>${esc(nice(c.now))}</b></span></li>`).join('')}</ul>
+            ${p.note ? `<p class="small">${esc(p.note)}</p>` : ''}
+            <p class="btns"><button type="button" class="btn" data-ce-save${p.canWrite ? '' : ' disabled'}>Save to the sheet</button><button type="button" class="btn ghost" data-ce-back>Back</button></p>`}</div>`;
+      }
+      const played = ['played', 'forfeit'].includes(r.status) && !r.end;
+      const [hh, mm] = String(r.time || '').split(':');
+      return `<div class="ce-edit">${h.stepLine(r)}
+        <details class="pl-sec"${played ? '' : ' open'}><summary><span class="pl-t">When and where</span></summary><form class="pl-body ce-form" data-ce="when">
+          <div class="pf-grid">
+            <label class="pf-field"><span>Date</span><input type="date" name="date" value="${esc(r.matchDate || '')}"></label>
+            ${timeField('time')}
+            <label class="pf-field"><span>Venue</span><input name="venue" list="ce-venues" maxlength="60" value="${esc(r.venue || D.settings.homeClub || '')}"></label>
+            <label class="pf-field"><span>3rd set</span><select name="format">${opt('', 'Keep as it is', !r.format)}${data.formats.map(f => opt(f, f, f === r.format)).join('')}</select></label>
+          </div>
+          <p class="btns"><button class="btn">Check</button></p></form></details>
+        <details class="pl-sec"${played ? ' open' : ''}><summary><span class="pl-t">Result</span></summary><form class="pl-body ce-form" data-ce="result">
+          <div class="pf-grid">
+            <label class="pf-field"><span>Winner</span><select name="winner">${opt('', 'Pick…')}${opt('challenger', r.challenger, r.winner === r.challenger)}${opt('defender', r.defender, r.winner === r.defender)}${opt('none', 'No result')}</select></label>
+            <label class="pf-field"><span>Score</span><input name="score" value="${esc(r.score || '')}" placeholder="6-4 3-6 10-7"></label>
+            <label class="pf-field"><span>Played on</span><input type="date" name="date" value="${esc(r.matchDate && r.matchDate <= D.today ? r.matchDate : D.today)}" max="${D.today}"></label>
+            <label class="pf-field"><span>Balls</span><select name="ballBrand">${opt('', '–')}${data.balls.map(b => opt(b, b)).join('')}${opt('other', 'Other')}</select></label>
+            <label class="pf-field"><span>New or used</span><select name="ballState">${opt('', '–')}${opt('new', 'New tin')}${opt('used', 'Used balls')}</select></label>
+          </div>
+          <p class="btns"><button class="btn">Check</button></p></form></details>
+        <details class="pl-sec"><summary><span class="pl-t">Close it</span></summary><form class="pl-body ce-form" data-ce="close">
+          <div class="pf-grid">
+            <label class="pf-field"><span>How</span><select name="how">${opt('', 'Pick…')}${opt('withdrew', `Withdrawn by ${r.challenger}`)}${opt('declined', `Declined by ${r.defender}`)}${opt('cancelled', 'Cancelled')}${opt('forfeit-d', `Forfeit: ${r.defender} didn’t play`)}${opt('forfeit-c', `Forfeit: ${r.challenger} didn’t play`)}</select></label>
+            <label class="pf-field"><span>Why</span><input name="why" maxlength="200"></label>
+          </div>
+          <p class="btns"><button class="btn ghost ce-warn">Check</button></p></form></details>
+        <p class="small muted">${h.rowLink(r)}</p></div>`;
+    };
+    const item = r => {
+      const [label, cls] = pill(r);
+      return `<li class="ce-it${r.id === openId ? ' on' : ''}" data-ce-id="${esc(r.id)}"><div class="ce-row"><span class="trk-id">#${esc(r.id)}</span>
+        <span class="ce-mid"><b>${esc(r.challenger)} → ${esc(r.defender)}</b><span class="ce-pill ${cls}">${esc(label)}</span><span class="ce-line">${line(r)}</span></span>
+        <button type="button" class="btn ghost btn-small" data-ce-edit>${r.id === openId ? 'Close' : 'Edit'}</button></div>
+        ${r.id === openId ? `<div class="ce-pane">${editor(r)}</div>` : ''}</li>`;
+    };
+    const count = f => rows.filter(r => f === 'open' ? r.open : f === 'booked' ? r.open && booked(r) : !r.open).length;
+    const chips = () => [['open', 'Open'], ['booked', 'Booked'], ['done', 'Finished'], ['all', 'All']].map(([f, l]) => `<button type="button" data-ce-f="${f}"${f === filter ? ' class="on"' : ''}>${l}${f === 'all' ? '' : ` · ${count(f)}`}</button>`).join('');
+    const drawList = () => {
+      const list = shown();
+      $('#ce-chips').innerHTML = chips();
+      $('#ce-list').innerHTML = list.length ? list.map(item).join('') : '<li class="pl-none">–</li>';
+      const r = rows.find(x => x.id === openId);
+      if (r && !step) { const f = box.querySelector('[data-ce="when"]'); if (f) setTime(f, 'time', /^\d{2}:\d{2}$/.test(r.time || '') ? r.time : ''); }
+    };
+    box.innerHTML = `<div class="ce-bar"><div class="ce-chips" id="ce-chips"></div>
+      <input type="search" id="ce-find" placeholder="Find a player or #" aria-label="Find a challenge"></div>
+      <datalist id="ce-venues">${data.venues.map(v => `<option value="${esc(v)}">`).join('')}</datalist>
+      <ul class="ce-list" id="ce-list"></ul>`;
+    drawList();
+    $('#ce-find').addEventListener('input', e => { find = e.target.value.trim().toLowerCase().replace(/^#/, '#'); drawList(); });
+    const reload = async () => {
+      const x = await fetch('/api/admin/tracker', { headers: { 'x-admin-key': k } }).then(r => r.ok ? r.json() : null).catch(() => null);
+      if (x) rows = x.rows;
+    };
+    box.onclick = async e => {
+      const f = e.target.closest('[data-ce-f]');
+      if (f) { filter = f.dataset.ceF; drawList(); return; }
+      const li = e.target.closest('[data-ce-id]');
+      if (!li) return;
+      if (e.target.closest('[data-ce-edit]')) { openId = openId === li.dataset.ceId ? '' : li.dataset.ceId; step = null; drawList(); return; }
+      if (e.target.closest('[data-ce-back]')) { step = null; drawList(); return; }
+      if (e.target.closest('[data-ce-done]')) { step = null; openId = ''; drawList(); return; }
+      const save = e.target.closest('[data-ce-save]');
+      if (save) {
+        save.disabled = true;
+        try { step.plan = await api({ ...step.body, confirm: true }); await reload(); drawList(); load(true); }
+        catch (err) { save.disabled = false; save.insertAdjacentHTML('afterend', ` <span class="pf-error-inline">${esc(err.message)}</span>`); }
+      }
+    };
+    box.onsubmit = async e => {
+      const form = e.target.closest('[data-ce]');
+      if (!form) return;
+      e.preventDefault();
+      const body = { id: openId, kind: form.dataset.ce, ...Object.fromEntries(new FormData(form)) };
+      const btn = form.querySelector('button');
+      btn.disabled = true;
+      form.querySelectorAll('.pf-error-inline').forEach(x => x.remove());
+      try { step = { body, plan: await api(body) }; drawList(); }
+      catch (err) { btn.disabled = false; btn.insertAdjacentHTML('afterend', ` <span class="pf-error-inline">${esc(err.message)}</span>`); }
+    };
+  }
+
   // What To do lists from the tracker: what needs you, less results and times to approve (To do lists those itself).
   const toChase = rows => rows.filter(r => r.board && r.board.group === 'you' && !(r.board.act && r.board.act.kind === 'approvals'));
   async function trackerAdmin(box, k, mode = 'all', onCount = () => {}) {
     const res = await fetch('/api/admin/tracker', { headers: { 'x-admin-key': k } });
     if (!res.ok) { box.innerHTML = '<p class="empty">The tracker isn’t available just now.</p>'; return; }
-    const { rows, steps, sheet } = await res.json();
+    const { rows, steps, sheet, formats = [], balls = [], venues = [] } = await res.json();
     const at = iso => iso ? (iso.length > 10 ? `${shortDate(iso.slice(0, 10))}, ${iso.slice(11, 16)}` : shortDate(iso)) : '';
     const day = iso => iso === D.today ? 'Today' : fmtDate(iso).replace(/,.*$/, '') + ` ${+iso.slice(8, 10)}`;
     const ends = r => r.end === 'declined' ? 'Declined' : r.end === 'withdrew' ? 'Withdrawn' : 'Cancelled';
@@ -2410,15 +2514,12 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // On To do: only what needs you, less results and times to approve (To do lists those above, with their buttons).
     const todoList = () => {
       const mine = toChase(you);
-      return mine.length ? `<p class="ck-hint">Results to chase, links to send again, things to decide: most urgent first. Tap a line for its steps.</p>
+      return mine.length ? `
         <ul class="trk-list">${mine.map(r => card(r, 'you')).join('')}</ul>` : '<p class="empty">Nothing to chase.</p>';
     };
     onCount(toChase(you).length, { wait: wait.length, booked: booked.length });
-    box.innerHTML = mode === 'todo' ? todoList() : `
-      ${you.length ? `<p class="jr-alert"><a href="#/admin">${plural(you.length, 'challenge')} ${you.length === 1 ? 'needs' : 'need'} you: on To do →</a></p>` : ''}
-      ${group('Waiting on a player', 'longest waiting first', `Nothing for you unless it drags: after ${3} days, or with the window nearly over, it moves up to To do.`, wait, 'player', 'Nobody is waiting on anyone.')}
-      ${group('Booked', 'soonest first', 'Nothing to do. A match with no result 2 days after its day moves up to To do.', booked, 'booked', 'Nothing booked.')}
-      ${done.length ? `<details class="trk-done"><summary>Finished, last 45 days (${done.length}): ${Object.entries(count).map(([w, n]) => `${n} ${w}`).join(', ')}</summary><ul>${done.map(finished).join('')}</ul></details>` : ''}`;
+    if (mode !== 'todo') { challengeEditor(box, k, { rows, formats, balls, venues }, { stepLine, day, ends, rowLink }); return; }
+    box.innerHTML = todoList();
     box.onclick = async e => {
       const b = e.target.closest('[data-trk-link]');
       if (!b) return;
@@ -2711,10 +2812,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
   function updatesBox(body, sheetLine, when) {
     const ru = body.rules || {};
     const rules = !ru.linked
-      ? `<p>No rules doc is linked, so the Rules page shows the site's own copy of the rules. To use your own Google Doc, put its link in the sheet's Settings tab, next to <b>Rules Doc</b>.</p>`
+      ? `<p>No rules doc linked (Settings tab, Rules Doc).</p>`
       : `<p id="up-rules-status">${ru.error ? `<span class="pf-error-inline">Your rules doc couldn't be read (${esc(ru.error)}).</span> ${ru.at ? `The Rules page still shows the copy read ${when(ru.at)}.` : "The Rules page shows the site's own copy."}`
           : ru.at ? `Last read ${when(ru.at)}: that's the version on the Rules page.` : "Not read yet: the Rules page shows the site's own copy."}</p>
-        <p class="small muted">The site only reads your doc when you press this, so you can edit it in peace and put the changes live when you're done.</p>
         <p><button type="button" class="btn" id="up-rules">Re-read the rules</button></p>`;
     return `<section class="desk-section up-list">
         <div class="up-item">
@@ -2724,7 +2824,6 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <div class="up-item">
           <h3 class="sub">The sheet</h3>
           <p id="up-sheet-status">${sheetLine}</p>
-          <p class="small muted">Read by itself every minute, About, Join and How it Works tabs included, so there's nothing to press. Players' phones pick up changes within five minutes.</p>
           <p><button type="button" class="btn ghost btn-small" id="up-sheet">Read it now</button></p>
         </div>
       </section>`;
@@ -2782,7 +2881,6 @@ To: `)}">Mark me unavailable</a></p></div>`;
           <label class="pf-field"><span>Visitor pass until (non-members)</span><input name="passUntil" type="date"></label>
         </div>
         <label class="pf-consent"><input type="checkbox" name="member"> Claremont member</label>
-        <p class="small muted" data-only="edit" hidden>A new place: if nothing has been played since he joined, his Entry Position is corrected, as if he'd gone in there. Otherwise he's moved from today with a row on the Adjustments tab. Check says which, and who moves.</p>
         <div class="btns"><button type="submit" class="btn">Check</button><button type="button" class="btn ghost" id="ap-clear">Clear</button></div>
         <div class="ap-remove" data-only="edit" hidden>
           <h4 class="pl-sub">Take him off the ladder</h4>
@@ -3033,7 +3131,6 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // The switch: whether players see badges on their profiles. Off, they're still worked out for this page.
     const sw = `<div class="update-box badge-switch">
       <p><b>Badges on players' profiles: ${body.public ? '<span class="sw-on">on</span>' : '<span class="sw-off">off</span>'}</b>${body.changed ? ` <span class="small muted">(changed ${esc(shortDate(body.changed.slice(0, 10)))})</span>` : ''}</p>
-      <p class="small muted">${body.public ? 'Players can see the badges they have earned on their profiles. Turning this off hides them again; nothing earned is lost.' : 'Only you can see badges for now, on this page. Turning this on shows every player the badges they have earned, straight away.'}</p>
       <p><button type="button" class="btn${body.public ? ' ghost' : ''}" id="badge-switch">${body.public ? 'Hide badges from players' : 'Show badges to players'}</button></p>
     </div>`;
     out.innerHTML = sw + (body.secret ? `<p class="small muted">${earned} of ${total} badges earned by someone so far.</p>` : '<p class="empty">The secret badge rules aren\'t loaded on this server (BADGE_SECRET isn\'t set).</p>') +
@@ -3979,7 +4076,6 @@ To: `)}">Mark me unavailable</a></p></div>`;
       </li>`).join('')}</ul>` : '<p class="pl-none">–</p>'}
       </div></details>
       <details class="pl-sec" id="pl-links"><summary><span class="pl-t">Profile links</span></summary><div class="pl-body">
-        <p class="small muted">Sends a player his personal link on WhatsApp. A new one cancels his old one, so it’s also how to reset a lost link.</p>
         <ul class="pf-links pf-one"><li>
           <select id="pf-who" aria-label="Player">${d.players.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select>
           <button type="button" class="btn ghost small-btn" id="pf-send"></button>

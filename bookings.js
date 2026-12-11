@@ -451,7 +451,8 @@ function tracker(list, store, nm, today, when = iso => iso, o = {}) {
     else now = `Waiting on ${waitOn(f.defender)} to offer times`;
     const bd = board(f, it, nm, { today, ...o });
     rows.push({ id: f.id, row: f.row, challenger: nm(f.challenger), defender: nm(f.defender), ids: [f.challenger, f.defender], opened: f.opened, open, site: !!made, steps, end: end || undefined, endBy: e ? nm(e.by) : siteCut ? 'the site' : undefined, endAt: e ? when(e.at) : siteCut ? when(siteCut.at) : undefined, now,
-      matchDate: f.matchDate || undefined, time: f.time || undefined, venue: f.venue || undefined, status: f.status, board: bd || undefined });
+      matchDate: f.matchDate || undefined, time: f.time || undefined, venue: f.venue || undefined, status: f.status, board: bd || undefined,
+      format: f.format || undefined, winner: f.winner ? nm(f.winner) : undefined, score: f.score || undefined, placement: f.placement || undefined });
   }
   return rows.sort((a, b) => (b.open - a.open) || (b.opened || '').localeCompare(a.opened || '') || (+b.id || 0) - (+a.id || 0));
 }

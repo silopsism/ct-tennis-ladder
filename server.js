@@ -1739,6 +1739,99 @@ async function signOff(d, c, ok, why) {
 // The Director's answer to one of them. A booking: Confirmed, or back to Finalising (the time cleared) for the
 // players to agree another. A result: written to the sheet (the ladder moves), or set aside for them to enter again.
 // Returns what was done, with a message for each player.
+// The Challenges tab: the Director edits one challenge's row in Fixtures. kind 'when': date, time, venue, format;
+// 'result': winner ('challenger' | 'defender' | 'none'), score, date, balls (for a player not on the site); 'close':
+// how ('withdrew' | 'declined' | 'cancelled' | 'forfeit-c' | 'forfeit-d': who didn't play), why. Returns the cells and
+// what changes (was → now), or { error }. It's planned again on the sheet as it is when he saves.
+const CLOSE_HOW = { withdrew: 'Withdrawn by the challenger', declined: 'Declined by the player challenged', cancelled: 'Cancelled', 'forfeit-c': 'Forfeit: the challenger didn’t play', 'forfeit-d': 'Forfeit: the player challenged didn’t play' };
+function planChallenge(d, b) {
+  const f = Bookings.fixtures(d.tabs, d.model).find(x => x.id === String(b.id || '').trim() && !x.outside);
+  if (!f) return { error: 'That challenge isn’t in the Fixtures tab any more. Reload the page.' };
+  const cols = Bookings.columns((d.tabs.Fixtures || [])[0]);
+  const raw = c => (cols[c] >= 0 ? String(((d.tabs.Fixtures || [])[f.row - 1] || [])[cols[c]] || '').trim() : '');
+  const ps = [f.challenger, f.defender].map(x => d.model.players.get(x));
+  if (!ps[0] || !ps[1]) return { error: 'One of its players isn’t on the Players tab.' };
+  const rank = p => d.model.ladder.indexOf(p.id) + 1;
+  const want = {};
+  const addNote = t => { const n = raw('notes').replace(/\.\s*$/, ''); want.notes = n ? `${n}. ${t}` : t; };
+  let note = '', said = '', text = null, log = '', settle = true;
+  if (b.kind === 'when') {
+    const date = String(b.date || ''), time = String(b.time || ''), venue = tidy(b.venue), format = String(b.format || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: 'Pick a date.' };
+    if (!/^\d{2}:\d{2}$/.test(time)) return { error: 'Pick a time.' };
+    if (!venue) return { error: 'Say where.' };
+    if (format && !Bookings.FORMATS.includes(format)) return { error: 'Pick the 3rd-set format.' };
+    if (['played', 'forfeit'].includes(f.status)) return { error: 'It has been played: change the result instead.' };
+    Object.assign(want, { date, time, venue }, format ? { format } : {});
+    if (f.status !== 'confirmed') want.status = 'Confirmed';
+    if (date !== f.matchDate || time !== f.time || !f.confirmedOn) want.confirmed = d.day;
+    // One challenge made and one received a week: say so if this breaks it (it's his call).
+    const wk = Ladder.weekOf(date), moving = movingIds() || [];
+    const busy = (p, side) => (d.view.fixtures || []).find(x => x.id !== f.id && !moving.includes(x.id) && x[side] === p.key && Ladder.holdsWeek(x) && Ladder.weekOf(x.matchDate) === wk);
+    const o = busy(ps[0], 'challenger'), o2 = busy(ps[1], 'defender');
+    if (o || o2) note = `${o ? `${ps[0].name} already has a challenge he made` : `${ps[1].name} already has a challenge he received`} booked that week (#${(o || o2).id}).`;
+    const when = `${dayText(date)} at ${time}, ${venue}`;
+    said = `${ps[0].name} v ${ps[1].name} is now ${when}.`;
+    text = o => `your ladder match against ${o} is now ${when}${format && format !== f.format ? ` (3rd set: ${format})` : ''}. Good luck!`;
+    log = `set it to ${date} ${time} ${venue}`;
+    settle = false;
+  } else if (b.kind === 'result') {
+    const date = String(b.date || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > d.day) return { error: 'Pick the day it was played (not after today).' };
+    const balls = Bookings.checkBalls(b.ballBrand, b.ballState); // optional
+    if (b.winner === 'none') {
+      const r = Bookings.checkNoResult(b.score, false);
+      if (r.error) return r;
+      Object.assign(want, { status: 'No result', winner: '', score: r.score, date });
+      note = 'No result: nobody moves; the sets and games go into the stats.';
+      said = `${ps[0].name} v ${ps[1].name}: no result at ${r.score}.`;
+      text = o => `your match against ${o} is in as no result at ${r.score}. Nobody moves.`;
+    } else {
+      const w = b.winner === 'challenger' ? ps[0] : b.winner === 'defender' ? ps[1] : null;
+      if (!w) return { error: 'Pick who won.' };
+      const r = Bookings.checkScore(b.score);
+      if (r.error) return r;
+      Object.assign(want, { status: 'Played', winner: Bookings.fullName(w), score: r.score, date });
+      const l = w === ps[0] ? ps[1] : ps[0];
+      note = w === ps[0] && rank(ps[0]) > rank(ps[1]) && !f.placement
+        ? `${w.name} goes from #${rank(w)} to #${rank(l)}; ${l.name} and those between go down one.`
+        : f.placement ? 'A placement match: the ladder moves as the placement rules say.' : 'Nobody moves on the ladder.';
+      said = `${w.name} won ${r.score}.`;
+      text = o => `your result against ${o} (${w.name} won ${r.score}) is in and the ladder is updated.`;
+    }
+    if (balls) want.balls = balls;
+    log = `put in the result: ${want.winner || 'no result'} ${want.score}`;
+  } else if (b.kind === 'close') {
+    const how = String(b.how || ''), why = tidy(b.why).slice(0, 200);
+    if (!CLOSE_HOW[how]) return { error: 'Pick how it ended.' };
+    if (['played', 'forfeit'].includes(f.status) && !how.startsWith('forfeit')) return { error: 'It has been played: change the result instead.' };
+    const because = why ? `: ${why}` : '';
+    if (how.startsWith('forfeit')) {
+      const w = how === 'forfeit-c' ? ps[1] : ps[0], l = w === ps[0] ? ps[1] : ps[0];
+      Object.assign(want, { type: 'Forfeit', status: 'Played', winner: Bookings.fullName(w), score: '', date: f.matchDate || d.day });
+      addNote(`Forfeit by ${Bookings.fullName(l)}${because}`);
+      note = `${l.name} forfeits to ${w.name}${w === ps[0] && rank(w) > rank(l) ? `; ${w.name} goes to #${rank(l)}` : ''}.`;
+      said = `${l.name} forfeits to ${w.name}.`;
+      text = o => `your ladder match against ${o} goes down as a forfeit by ${l.name}${because}.`;
+    } else {
+      want.status = how === 'declined' ? 'Declined' : 'Cancelled';
+      addNote(`${how === 'withdrew' ? `Withdrawn by ${Bookings.fullName(ps[0])}` : how === 'declined' ? `Declined by ${Bookings.fullName(ps[1])}` : 'Cancelled by the Ladder Director'}${because}`);
+      said = `${ps[0].name} v ${ps[1].name}: ${CLOSE_HOW[how].toLowerCase()}.`;
+      text = o => `your ladder challenge with ${o} is ${how === 'withdrew' ? 'withdrawn' : how === 'declined' ? 'declined' : 'cancelled'}${because}.`;
+    }
+    log = `closed it: ${CLOSE_HOW[how]}${because}`;
+  } else return { error: 'Unknown change.' };
+  const LABEL = { status: 'Status', date: 'Match Date', time: 'Time', venue: 'Venue', format: 'Format', winner: 'Winner', score: 'Score', balls: 'Balls', confirmed: 'Confirmed On', notes: 'Notes', type: 'Type' };
+  const diff = Object.entries(want).filter(([c, v]) => cols[c] >= 0 && String(v) !== raw(c));
+  if (!diff.length) return { error: 'Nothing would change.' };
+  return {
+    f, settle, log, note, said,
+    cells: diff.map(([c, value]) => ({ tab: 'Fixtures', row: f.row, col: cols[c], value })),
+    changes: diff.map(([c, v]) => ({ what: LABEL[c], was: raw(c), now: String(v) })),
+    messages: ps.map((p, i) => ({ to: p.name, whatsapp: waTo(p, `Hi ${tidy(p.first)}, ${text(ps[1 - i].name)}`) })),
+  };
+}
+
 async function approve(d, a, ok, why) {
   const f = Bookings.fixtures(d.tabs, d.model).find(x => x.id === a.id);
   const cols = Bookings.columns((d.tabs.Fixtures || [])[0]);
@@ -2124,7 +2217,8 @@ const server = http.createServer(async (req, res) => {
       }
       const tabs = SHEET_ID ? await sheetTabs().catch(() => ({})) : {};
       const gid = Object.entries(tabs || {}).find(([t]) => t.toLowerCase() === 'fixtures');
-      return send(res, 200, { rows, steps: Bookings.TRACK_STEPS, sheet: SHEET_ID ? `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit${gid ? `#gid=${gid[1]}` : ''}` : '' });
+      const venues = [...new Set([st.homeClub, ...Bookings.fixtures(d.tabs, d.model).map(f => f.venue)].map(v => String(v || '').trim()).filter(Boolean))].slice(0, 12);
+      return send(res, 200, { rows, steps: Bookings.TRACK_STEPS, formats: Bookings.FORMATS, balls: Bookings.BALLS, venues, sheet: SHEET_ID ? `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit${gid ? `#gid=${gid[1]}` : ''}` : '' });
     }
     if (url.pathname === '/api/admin/approvals' && req.method === 'GET') {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
@@ -2141,6 +2235,22 @@ const server = http.createServer(async (req, res) => {
       const out = await approve(d, a, !!b.ok, String(b.why || '').replace(/\s+/g, ' ').trim().slice(0, 300));
       await data('now'); // the public ladder and fixtures show it straight away
       return send(res, 200, out);
+    }
+    // The Challenges tab's editor: { id, kind, ... } says what would change; with confirm, it's written to the sheet.
+    if (url.pathname === '/api/admin/challenge' && req.method === 'POST') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      const b = await readJSON(req, 8192);
+      let plan = planChallenge(await data(), b);
+      if (plan.error) return send(res, 400, { error: plan.error });
+      const out = p => ({ id: p.f.id, row: p.f.row, changes: p.changes, note: p.note, canWrite: canAddPlayers });
+      if (!b.confirm) return send(res, 200, out(plan));
+      if (!canAddPlayers) return send(res, 400, { error: "The site can't write to the sheet, so change the Fixtures tab by hand." });
+      plan = planChallenge(await data('now'), b); // on the sheet as it is this second
+      if (plan.error) return send(res, 400, { error: plan.error });
+      await writeCells(plan.cells);
+      if (bookings) { if (plan.settle) bookings.settle(plan.f.id); else { bookings.unmove(plan.f.id); bookings.clearOffers(plan.f.id); } bookings.log(plan.f.id, 'director', plan.log); }
+      await data('now');
+      return send(res, 200, { ...out(plan), saved: true, said: plan.said, messages: plan.messages });
     }
     // Checking what went through without him: { id, stage, ok, why }, or { all: true } for OK on everything listed.
     if (url.pathname === '/api/admin/signoff' && req.method === 'POST') {

@@ -896,7 +896,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .desk-lock { font-size: 13px; }
 .desk-form { max-width: 720px; }
 .desk-form .sub { margin-top: 18px; }
-.desk-form .pf-field input { background: var(--surface); color: var(--ink); color-scheme: dark; }
+.desk-form .pf-field input, .ce-form .pf-field input, .ce-form .pf-field select { background: var(--surface); color: var(--ink); color-scheme: dark; }
 .desk-form .pf-consent { margin: 12px 0 10px; }
 .desk-form #ap-result p { margin: 12px 0 0; }
 .desk-section { margin-top: 26px; }
@@ -1745,3 +1745,29 @@ a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; t
 a.trk-tile { color: inherit; text-decoration: none; }
 a.trk-tile:hover { border-color: var(--gold); }
 #td-tiles:empty { display: none; }
+/* Admin → Challenges: every challenge, to find and edit. */
+.ce-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 10px; }
+.ce-chips { display: flex; gap: 4px; flex-wrap: wrap; }
+.ce-chips button { font: 600 12.5px var(--font, inherit); padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; }
+.ce-chips button.on { background: var(--gold); border-color: var(--gold); color: var(--accent-ink, #17301f); }
+#ce-find { flex: 1 1 160px; min-width: 0; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: inherit; }
+.ce-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ce-it { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.ce-it.on { border-color: var(--ball); }
+.ce-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 9px 12px; }
+.ce-mid { min-width: 0; }
+.ce-mid b { margin-right: 6px; }
+.ce-line { display: block; font-size: 12.5px; color: var(--muted); }
+.ce-pill { display: inline-block; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 2px 7px; border-radius: 999px; vertical-align: 1px; }
+.ce-pill.book { background: rgb(111 191 115 / .2); color: #8fd593; }
+.ce-pill.wait { background: rgb(230 160 70 / .2); color: #f0b765; }
+.ce-pill.move { background: rgb(120 170 230 / .2); color: #9cc3f0; }
+.ce-pill.done { background: rgb(255 255 255 / .1); color: var(--muted); }
+.ce-pane { padding: 0 12px 10px; border-top: 1px solid var(--line); }
+.ce-edit .trk-tl { margin: 12px 0 4px; }
+.ce-diff { list-style: none; margin: 12px 0 6px; padding: 0; }
+.ce-diff li { display: grid; grid-template-columns: 120px 1fr; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.ce-diff li > span:first-child { color: var(--muted); }
+.ce-diff s { color: var(--muted); }
+.ce-diff b { color: var(--ball); }
+.ce-warn { color: #e07a5f; border-color: rgb(224 122 95 / .5); }

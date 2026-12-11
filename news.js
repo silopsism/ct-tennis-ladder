@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'Challenges: edit any challenge yourself', link: ['#/admin/tracker', 'Open Challenges'],
+    text: 'Admin → Challenges now lists every challenge (Open, Booked, Finished, or All, with a search box). Edit opens one: change its date, time, venue or 3rd set; put in the result for a player who isn’t using the site; or close it (withdrawn, declined, cancelled, or a forfeit), with a reason. Check shows exactly what changes in the sheet before you save, then a WhatsApp to each player is ready to send. To do still lists what needs you. The explaining notes and the links between Admin’s tabs are gone.' },
   { date: '2026-12-11', title: 'Admin’s tabs are in the menu bar', link: ['#/admin', 'Open Admin'],
     text: 'In Admin, the menu bar under the banner holds Admin’s tabs (To do, Challenges, Players, News, Sheet & rules), looking and scrolling like the site’s own menu. A challenge’s Notes no longer say the other player “hadn’t opened his ladder page yet” once he has: they go back to “Made on the site”.' },
   { date: '2026-12-11', title: 'To do: the numbers at the top, and Done without you', link: ['#/admin', 'Open To do'],
