@@ -6,7 +6,7 @@ window.News = [
   { date: '2026-12-11', title: 'One look for the Round-up', link: ['#/news', 'Open News'],
     text: 'A week’s Round-up in News now looks the same as the one on the homepage, with every week’s Round-up listed beside it on a computer. The week in numbers shows as blocks, four in a row, on a phone too.' },
   { date: '2026-12-11', title: 'A News page', link: ['#/news', 'Open News'],
-    text: 'News is now in the menu, after Home. It has every article you have published, newest first, grouped by week, with every week’s Round-up listed down the right (on a phone, a Pick a week list at the top). Each article opens on its own page, with a Share in WhatsApp button. On the homepage, tapping an article opens it there, All news takes you to the rest, and the latest Round-up is always shown in full.' },
+    text: 'News is now in the menu, after Results. It has every article you have published, newest first, grouped by week, with every week’s Round-up listed down the right (on a phone, a Pick a week list at the top). Each article opens on its own page, with a Share in WhatsApp button. On the homepage, tapping an article opens it there, All news takes you to the rest, and the latest Round-up is always shown in full.' },
   { date: '2026-12-11', title: 'Rescheduling unbooks the match',
     text: 'When either player asks to reschedule a booked match on the site, it goes back to Finalising in the sheet straight away, so it no longer counts as booked. It goes back to Confirmed once a new time is picked (after your approval, when it needs it) or the original time is kept.' },
   { date: '2026-12-11', title: 'New video: Activating your ladder page', link: ['#/guide/videos/activate', 'Watch it'],
