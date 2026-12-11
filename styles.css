@@ -1742,3 +1742,6 @@ a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; t
 .ad-steps { display: inline-flex; gap: 3px; }
 .ad-s { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); font-size: 12px; line-height: 1; opacity: .3; filter: grayscale(1); }
 .ad-s.on { opacity: 1; filter: none; border-color: var(--ball); background: rgb(214 232 61 / .14); box-shadow: 0 0 6px rgb(214 232 61 / .35); }
+a.trk-tile { color: inherit; text-decoration: none; }
+a.trk-tile:hover { border-color: var(--gold); }
+#td-tiles:empty { display: none; }

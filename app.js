@@ -2037,11 +2037,18 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (el) el.innerHTML = (n.jr ? `<p class="jr-alert"><a href="#/admin/players/joins">${plural(n.jr, 'new join request')}</a></p>` : '')
         + (n.pf ? `<p class="jr-alert"><a href="#/admin/players/profiles">${n.pf === 1 ? 'A profile' : `${n.pf} profiles`} waiting for approval</a></p>` : '');
     };
-    const todoCount = () => { const t = $('#tab-todo'), s = n.ap + n.jr + n.pf + n.ch; if (t) t.textContent = s ? `To do · ${s}` : 'To do'; tdLines(); };
+    const todoCount = () => { const t = $('#tab-todo'), s = n.ap + n.jr + n.pf + n.ch; if (t) t.textContent = s ? `To do · ${s}` : 'To do'; tdLines(); tdTiles(); };
     const count = v => { n.pf = v; todoCount(); };
     const joinCount = v => { n.jr = v; todoCount(); };
     const approvalCount = v => { n.ap = v; todoCount(); };
-    const chaseCount = v => { n.ch = v; todoCount(); };
+    // The numbers at the top of To do: what needs you (all of To do), and from the tracker, waiting on a player and booked.
+    let more = null;
+    const tdTiles = () => {
+      const el = $('#td-tiles'), s = n.ap + n.jr + n.pf + n.ch;
+      if (el) el.innerHTML = `<div class="trk-tile${s ? ' you' : ''}"><b>${s}</b><span>For you to do</span></div>`
+        + (more ? `<a class="trk-tile" href="#/admin/tracker"><b>${more.wait}</b><span>Waiting on a player</span></a><a class="trk-tile" href="#/admin/tracker"><b>${more.booked}</b><span>Booked, to be played</span></a>` : '');
+    };
+    const chaseCount = (v, x) => { n.ch = v; if (x) more = x; todoCount(); };
     const when = iso => iso ? `${shortDate(iso.slice(0, 10))}, ${new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}` : '';
     const time = iso => new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
 
@@ -2069,7 +2076,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
 
     const open = async k => {
       out.innerHTML = '<p class="empty">Opening…</p>';
-      const lockOnly = note => `<div class="desk-status"><p class="small" id="desk-read">${note || `Unlocked as ${role === 'owner' ? 'site admin' : 'the Ladder Director'}.`}</p><div class="desk-status-tools"><a class="desk-new" href="#/admin/updates">What’s new${dot()}</a><button type="button" class="linkish desk-lock" id="desk-lock">Lock</button></div></div>`;
+      const lockOnly = note => `<div class="desk-status"><p class="small" id="desk-read">${note || ''}</p><div class="desk-status-tools"><a class="desk-new" href="#/admin/updates">What’s new${dot()}</a><button type="button" class="linkish desk-lock" id="desk-lock">Lock</button></div></div>`;
       // Tabs that don't read the checks themselves still keep To do's count up to date.
       const counts = () => {
         fetch('/api/checks', { headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).then(b => { if (b) { joinCount(b.joins || 0); approvalCount((b.approvals || 0) + (b.toConfirm || 0)); } }).catch(() => {});
@@ -2140,7 +2147,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       // To do: everything waiting on you, with its buttons. The sheet's rule warnings are a line at the end.
       if (tab === 'todo') {
         const warn = (body.warnings || []).filter(w => w.kind !== 'change').length;
-        out.innerHTML = lockOnly() + `<div id="td-lines"></div>
+        out.innerHTML = lockOnly() + `<div class="trk-tiles" id="td-tiles"></div><div id="td-lines"></div>
           <div id="ap-admin"><p class="empty">Loading…</p></div>
           <section class="desk-section"><h3 class="desk-count">Chase or decide</h3><div id="trk-admin"><p class="empty">Loading…</p></div></section>
           <p class="td-sheet"><a href="#/admin/sheet">${warn ? `${warn} ${warn === 1 ? 'thing' : 'things'} in the sheet to look at` : 'Nothing in the sheet breaks the rules'} →</a></p>`;
@@ -2313,13 +2320,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
   function roundupAdmin(box) {
     const from0 = Ladder.addDays(D.today, -6), until0 = Ladder.addDays(D.today, 7);
     box.innerHTML = `<div class="ru">
-        <p class="small muted">A message for club and league WhatsApp groups, made from the site. The feature match goes first: WhatsApp shows a picture for the first link in a message, so the message arrives with the match’s picture. Edit it as you like before copying.</p>
         <div class="ru-dates">
           <label>Results from <input type="date" id="ru-from" value="${from0}" max="${D.today}"></label>
           <label>Matches up to <input type="date" id="ru-until" value="${until0}" min="${D.today}"></label>
         </div>
         <textarea id="ru-text" class="ru-text" rows="22" aria-label="The round-up message"></textarea>
-        <p class="small muted">Changing the dates writes the message afresh.</p>
         <p class="btns"><button type="button" class="btn" id="ru-copy">Copy</button>
           <a class="btn ghost" id="ru-wa" target="_blank" rel="noopener">Send in WhatsApp</a></p>
       </div>`;
@@ -2400,9 +2405,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       return mine.length ? `<p class="ck-hint">Results to chase, links to send again, things to decide: most urgent first. Tap a line for its steps.</p>
         <ul class="trk-list">${mine.map(r => card(r, 'you')).join('')}</ul>` : '<p class="empty">Nothing to chase.</p>';
     };
-    onCount(toChase(you).length);
+    onCount(toChase(you).length, { wait: wait.length, booked: booked.length });
     box.innerHTML = mode === 'todo' ? todoList() : `
-      <div class="trk-tiles">${tile(you.length, 'For you to do', you.length ? ' you' : '')}${tile(wait.length, 'Waiting on a player')}${tile(booked.length, 'Booked, to be played')}</div>
       ${you.length ? `<p class="jr-alert"><a href="#/admin">${plural(you.length, 'challenge')} ${you.length === 1 ? 'needs' : 'need'} you: on To do →</a></p>` : ''}
       ${group('Waiting on a player', 'longest waiting first', `Nothing for you unless it drags: after ${3} days, or with the window nearly over, it moves up to To do.`, wait, 'player', 'Nobody is waiting on anyone.')}
       ${group('Booked', 'soonest first', 'Nothing to do. A match with no result 2 days after its day moves up to To do.', booked, 'booked', 'Nothing booked.')}
@@ -2482,15 +2486,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
         ${!list.length && !checks.length ? '<p class="empty">Nothing to approve or check.</p>' : ''}
         ${must.length ? `<section class="desk-section">
           <h3 class="desk-count">To confirm · ${must.length}</h3>
-          <p class="small muted">Put in by one player only: his opponent isn’t on the site. They’re in as booked (or in the ladder), but only on his word, so check each with the other player. Not OK undoes it, with a message for each player.</p>
+          <p class="small muted">Put in by one player only: check each with the other player.</p>
           <ul class="jr-list">${must.map(c => chk(c, checks.indexOf(c))).join('')}</ul>
         </section>` : ''}
         ${!easy.length ? '' : `<section class="desk-section">
-          <div class="ck-head"><h3 class="desk-count">To check · ${easy.length}</h3>${easy.length > 1 ? '<button type="button" class="btn ghost btn-small" data-so-all>All OK</button>' : ''}</div>
-          ${easy.length ? `<p class="small muted">Booked, moved or played on the site by both players, without you. Nothing waits on these: check them when you like. OK takes one off the list; Not OK undoes it, with a message for each player.</p>
-            <ul class="jr-list">${easy.map(c => chk(c, checks.indexOf(c))).join('')}</ul>` : ''}
-        </section>`}
-        <p class="small muted">${canWrite ? 'Finalising a result writes it into its Fixtures row (Winner, Score, Status Played) and the ladder moves. Approving a match time sets it to Confirmed; approving a move changes its day, time and venue.' : "The site can't write to the sheet just now, so change the Fixtures tab by hand."}</p>`;
+          <div class="ck-head"><h3 class="desk-count">Done without you · ${easy.length}</h3>${easy.length > 1 ? '<button type="button" class="btn ghost btn-small" data-so-all>All OK</button>' : ''}</div>
+          ${easy.length ? `<ul class="jr-list">${easy.map(c => chk(c, checks.indexOf(c))).join('')}</ul>` : ''}
+        </section>`}`;
     };
     draw();
     box.addEventListener('click', async e => {
@@ -2559,28 +2561,27 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const paras = t => String(t).replace(/\r/g, '').split(/\n\s*\n/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
     const preview = f => {
       const a = val(f), el = box.querySelector('#nw-preview');
-      el.innerHTML = a.title || a.body.trim() ? articleHtml({ ...a, id: 'preview', title: a.title || 'Your title', body: paras(a.body) }, true) : '<p class="empty">Start writing and it shows here, as it will on Home.</p>';
+      el.innerHTML = a.title || a.body.trim() ? articleHtml({ ...a, id: 'preview', title: a.title || 'Your title', body: paras(a.body) }, true) : '<p class="empty">–</p>';
     };
     const form = a => `<form class="desk-form nw-form" id="nw-form">
         <h3>${a.id ? 'Edit the article' : 'New article'}</h3>
         <div class="nw-two"><label class="pf-field"><span>Kind</span><select name="kind">${kinds.map(x => `<option${x === a.kind ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
           <label class="pf-field"><span>Date</span><input type="date" name="date" value="${esc(a.date || D.today)}"></label></div>
-        <label class="pf-field"><span>Match <span class="muted">(optional, for a match report)</span></span><select name="match"><option value="">None</option>
+        <label class="pf-field"><span>Match</span><select name="match"><option value="">None</option>
           ${results.map(m => `<option value="${esc(mkey(m))}"${mkey(m) === a.match ? ' selected' : ''}>${ruDay(m.date)} · ${esc(P(m.w).name)} beat ${esc(P(m.l).name)} ${esc(m.type === 'forfeit' ? 'by walkover' : m.score || '')}</option>`).join('')}
           ${a.match && !results.some(m => mkey(m) === a.match) ? `<option value="${esc(a.match)}" selected>${esc(a.match)}</option>` : ''}</select></label>
-        <label class="pf-field"><span>Line under the title <span class="muted">(filled in from the match; change it if you like)</span></span><input name="line" maxlength="220" value="${esc(a.line || '')}"></label>
+        <label class="pf-field"><span>Line under the title</span><input name="line" maxlength="220" value="${esc(a.line || '')}"></label>
         <label class="pf-field"><span>Title</span><input name="title" maxlength="140" value="${esc(a.title || '')}" required></label>
-        <label class="pf-field"><span>Article <span class="muted">(a blank line starts a new paragraph)</span></span><textarea name="body" rows="14">${esc((a.body || []).join('\n\n'))}</textarea></label>
+        <label class="pf-field"><span>Article</span><textarea name="body" rows="14">${esc((a.body || []).join('\n\n'))}</textarea></label>
         <p class="pf-error" id="nw-err" role="alert"></p>
         <p class="btns"><button type="submit" class="btn" data-status="showing">${a.status === 'showing' ? 'Save' : 'Publish'}</button>
           ${a.status === 'showing' ? '' : `<button type="submit" class="btn ghost" data-status="${a.status === 'hidden' ? 'hidden' : 'draft'}">${a.status === 'hidden' ? 'Save, still hidden' : 'Save as draft'}</button>`}
           <button type="button" class="btn ghost" data-nw="cancel">Cancel</button></p>
-        <p class="small muted">${a.status === 'showing' ? 'Save changes it on Home straight away.' : 'Publish puts it on Home straight away. A draft is only seen here.'}</p>
         <h4 class="nw-ph">Preview: how it looks on Home</h4><section class="panel hm-box nw-prev"><div class="hm-bd" id="nw-preview"></div></section>
       </form>`;
     const draw = () => {
       onHome.clear(); list.filter(a => a.status === 'showing').slice(0, shown).forEach(a => onHome.add(a.id));
-      box.innerHTML = editing ? form(editing) : `<div class="nw-head"><p class="small muted">Home shows the newest ${shown} that are Showing (a pinned one first). Hidden ones stay here, to show again any time.</p>
+      box.innerHTML = editing ? form(editing) : `<div class="nw-head"><p></p>
           <button type="button" class="btn" data-nw="new">+ New article</button></div>
         ${flash ? `<p class="banner">${flash}</p>` : ''}
         ${list.length ? `<ul class="jr-list">${list.map(card).join('')}</ul>` : '<p class="empty">No articles yet.</p>'}`;

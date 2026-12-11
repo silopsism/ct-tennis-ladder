@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'To do: the numbers at the top, and Done without you', link: ['#/admin', 'Open To do'],
+    text: 'To do now opens with three numbers: what’s for you to do, what’s waiting on a player and what’s booked (those two open Challenges). “To check” is now called Done without you. Admin and News have lost most of their explaining.' },
   { date: '2026-12-11', title: 'Admin → Players: parts that open and close', link: ['#/admin/players', 'Open Players'],
     text: 'Join requests, Add or change a player, Profiles to approve and Profile links each open on their title, so the page stays short (one with something waiting starts open). Sending a profile link is now a dropdown: pick the player, then Send link. Your own matches are no longer tagged on Challenges and To do.' },
   { date: '2026-12-11', title: 'Admin, tidied into five tabs', link: ['#/admin', 'Open Admin'],
