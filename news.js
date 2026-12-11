@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'How-to videos you can pause and skip', link: ['#/guide/videos', 'Open How-to videos'],
+    text: 'How-to videos is now a list: tap one to open it, and All videos takes you back. They play in your phone’s own player, so you can pause, drag back to see a step again, or skip ahead. They are smaller too, so they start quicker.' },
   { date: '2026-12-11', title: 'The site keeps itself up to date',
     text: 'A tab left open on your phone or computer now checks for a newer version when you come back to it, and reloads itself. If you were halfway through typing something, it shows a Reload button instead. No more refreshing by hand to see what is new.' },
   { date: '2026-12-11', title: 'How-to videos: two of them now', link: ['#/guide/videos', 'Open How-to videos'],

@@ -967,9 +967,9 @@ const FILES = {
   '/favicon.svg': 'image/svg+xml',
   '/logo.webp': 'image/webp',
   '/hero-player.webp': 'image/webp',
-  '/howto-challenge.webp': 'image/webp',
+  '/howto-challenge.mp4': 'video/mp4',
   '/howto-challenge-poster.webp': 'image/webp',
-  '/howto-result.webp': 'image/webp',
+  '/howto-result.mp4': 'video/mp4',
   '/howto-result-poster.webp': 'image/webp',
   '/card.jpg': 'image/jpeg',
 };
@@ -2449,7 +2449,19 @@ const server = http.createServer(async (req, res) => {
     const type = FILES[url.pathname];
     if (!type) return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
     const cacheControl = url.searchParams.has('v') ? 'public, max-age=31536000, immutable' : 'no-cache';
-    return send(res, 200, fs.readFileSync(path.join(ROOT, url.pathname.slice(1))), type, { 'Cache-Control': cacheControl });
+    const body = fs.readFileSync(path.join(ROOT, url.pathname.slice(1)));
+    // Videos are fetched in pieces (iPhones won't play one otherwise, and it's how seeking works).
+    if (type === 'video/mp4') {
+      const headers = { 'Cache-Control': cacheControl, 'Accept-Ranges': 'bytes' };
+      const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+      if (!m || (m[1] === '' && m[2] === '')) return send(res, 200, body, type, headers);
+      const n = body.length;
+      const from = m[1] === '' ? Math.max(0, n - +m[2]) : +m[1];
+      const to = m[1] === '' || m[2] === '' ? n - 1 : Math.min(+m[2], n - 1);
+      if (from >= n || from > to) return send(res, 416, '', type, { ...headers, 'Content-Range': `bytes */${n}` });
+      return send(res, 206, body.subarray(from, to + 1), type, { ...headers, 'Content-Range': `bytes ${from}-${to}/${n}` });
+    }
+    return send(res, 200, body, type, { 'Cache-Control': cacheControl });
   } catch (e) {
     if (e.status) return send(res, e.status, { error: e.status === 413 ? 'That was too big to save' : 'That couldn\'t be read' });
     console.error(e);

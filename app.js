@@ -1824,36 +1824,35 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // #/guide/activate (the ladder's "Why?"): straight to that part.
     if (r && r.arg === 'activate') { const el = $('#g-activate'); if (el) setTimeout(() => el.scrollIntoView({ block: 'start' })); } // after render() puts the page at its top
   }
-  // How-to videos: short phone walkthroughs of the site (animated pictures, drawn by drafts/howto/build.py from
-  // real screens). #/guide/videos lists them; #/guide/videos/<id> picks one. Each plays only when it's tapped (they're
-  // a few MB), and loops.
+  // How-to videos: short phone walkthroughs of the site (videos drawn by drafts/howto/build.py from real screens).
+  // #/guide/videos lists them; #/guide/videos/<id> opens one, with the phone's own player (pause, seek, full screen).
   const VIDEOS = [
-    { id: 'challenge', title: 'Making a challenge', len: '1½ min', src: 'howto-challenge.webp?v=4', poster: 'howto-challenge-poster.webp?v=4',
+    { id: 'challenge', title: 'Making a challenge', len: '1½ min', src: 'howto-challenge.mp4?v=1', poster: 'howto-challenge-poster.webp?v=5',
       desc: 'Daniel challenges Greg: checking the weather, offering times and the tiebreak, the WhatsApp messages, and Greg picking a time.' },
-    { id: 'result', title: 'Entering a result', len: '1 min', src: 'howto-result.webp?v=2', poster: 'howto-result-poster.webp?v=2',
+    { id: 'result', title: 'Entering a result', len: '1 min', src: 'howto-result.mp4?v=1', poster: 'howto-result-poster.webp?v=3',
       desc: 'After the match: the winner types the score and picks the balls used, Greg confirms it on his page, and the ladder moves.' },
   ];
   function videosPage(r) {
-    const v = VIDEOS.find(x => x.id === r.arg2) || VIDEOS[0];
-    main.innerHTML = panel({ kicker: '<a href="#/guide">Guide</a>', title: 'How-to videos', body: `<div class="vids">
-      <ul class="vid-list">${VIDEOS.map(x => `<li><a class="vid-pick${x === v ? ' on' : ''}" href="#/guide/videos/${x.id}"${x === v ? ' aria-current="true"' : ''}>
-        <span class="vid-t">${esc(x.title)}</span><span class="vid-len">${esc(x.len)}</span><span class="vid-d">${esc(x.desc)}</span></a></li>`).join('')}</ul>
+    const i = VIDEOS.findIndex(x => x.id === r.arg2), v = VIDEOS[i];
+    if (!v) {
+      main.innerHTML = panel({ kicker: '<a href="#/guide">Guide</a>', title: 'How-to videos', body: `<div class="vids">
+        <p class="vid-intro">Short walkthroughs of the site on a phone. Pick one to watch.</p>
+        <ul class="vid-list">${VIDEOS.map(x => `<li><a class="vid-pick" href="#/guide/videos/${x.id}">
+          <span class="vid-t">${esc(x.title)}</span><span class="vid-len">${esc(x.len)}</span><span class="vid-d">${esc(x.desc)}</span><span class="vid-go">▶ Watch</span></a></li>`).join('')}</ul></div>` });
+      return;
+    }
+    const next = VIDEOS[i + 1];
+    main.innerHTML = panel({ kicker: '<a href="#/guide">Guide</a> · <a href="#/guide/videos">How-to videos</a>', title: esc(v.title), body: `<div class="vids">
+      <a class="vid-back" href="#/guide/videos">← All videos</a>
+      <p class="vid-intro">${esc(v.desc)}</p>
       <figure class="vid-player">
-        <button type="button" class="vid-play" data-src="${esc(v.src)}" aria-label="Play ${esc(v.title)}">
-          <img src="${esc(v.poster)}" alt="" width="420" height="900"><span class="vid-btn"><span aria-hidden="true">▶</span> Play</span>
-        </button>
-        <figcaption>Tap to play. It runs about ${esc(v.len)}, then starts again.</figcaption>
-      </figure></div>` });
-    const b = $('.vid-play');
-    b.addEventListener('click', () => {
-      if (b.classList.contains('playing')) return;
-      b.classList.add('playing', 'loading');
-      b.querySelector('.vid-btn').innerHTML = 'Loading…';
-      const img = new Image(); img.width = 420; img.height = 900; img.alt = v.title;
-      img.onload = () => { b.classList.remove('loading'); b.replaceChildren(img); };
-      img.onerror = () => { b.classList.remove('playing', 'loading'); b.querySelector('.vid-btn').textContent = 'Couldn’t load it: tap to try again'; };
-      img.src = v.src;
-    });
+        <video controls playsinline preload="metadata" poster="${esc(v.poster)}" width="420" height="900"><source src="${esc(v.src)}" type="video/mp4"></video>
+        <figcaption>About ${esc(v.len)}. Pause, or drag along the bar to go back or skip ahead.</figcaption>
+      </figure>
+      ${next ? `<a class="vid-next" href="#/guide/videos/${next.id}">Next: ${esc(next.title)} →</a>` : ''}</div>` });
+    // Once it plays, bring all of it (and its controls) into view.
+    const vid = $('.vid-player video');
+    vid.addEventListener('play', () => { const r = vid.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight) vid.scrollIntoView({ block: 'end', behavior: 'smooth' }); });
   }
   function howPage() {
     main.innerHTML = panel({ kicker: '<a href="#/guide">Guide</a>', title: 'How it works', body: window.Pages.howPictures(D.settings) });
