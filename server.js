@@ -2141,13 +2141,14 @@ const server = http.createServer(async (req, res) => {
       for (const it of Object.values(bookings ? bookings.all() : {})) for (const l of it.log || []) {
         const x = (done[l.by] = done[l.by] || {});
         if (/^(challenged |opened a WhatsApp challenge)/.test(l.what)) x.challenged = true;
-        if (/^(challenged .*offering|offered |agreed |booked )/.test(l.what)) x.timed = true;
+        if (/^(challenged .*offering|offered )/.test(l.what)) x.offered = true;
+        if (/^agreed /.test(l.what)) x.picked = true;
         if (/^(entered |confirmed the result)/.test(l.what)) x.result = true;
       }
       const players = d.model.ladder.map(id => d.model.players.get(id)).filter(Boolean).map(p => {
         const o = traffic.player(p.id.toLowerCase()), live = profiles ? profiles.live(p.id) : null, x = done[p.id] || {};
         return { key: p.key, name: p.name, rank: d.model.ladder.indexOf(p.id) + 1, hasLink: !!(profiles && profiles.hasLink(p.id)), first: o ? o.first : '', last: o ? o.last : '', days: o ? o.days : 0,
-          did: { profile: !!live, photo: !!(live && live.photo), challenged: !!x.challenged, timed: !!x.timed, result: !!x.result } };
+          did: { profile: !!live, photo: !!(live && live.photo), challenged: !!x.challenged, offered: !!x.offered, picked: !!x.picked, result: !!x.result } };
       });
       return send(res, 200, { ...traffic.report(d.day), today: d.day, players });
     }

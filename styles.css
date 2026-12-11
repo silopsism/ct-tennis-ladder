@@ -1774,3 +1774,11 @@ a.trk-tile:hover { border-color: var(--gold); }
 .ce-diff s { color: var(--muted); }
 .ce-diff b { color: var(--ball); }
 .ce-warn { color: #e07a5f; border-color: rgb(224 122 95 / .5); }
+.ad-s { position: relative; }
+.ad-s.ph::after { content: '📷'; position: absolute; right: -6px; bottom: -5px; font-size: 11px; filter: drop-shadow(0 0 1px #000); }
+.tr-players .ad-last { display: none; }
+@media (max-width: 640px) {
+  .tr-players .ad-lastcol { display: none; }
+  .tr-players tbody tr { cursor: pointer; }
+  .tr-players tr.open .ad-last { display: block; margin-top: 4px; font-size: 12.5px; color: var(--ink); }
+}

@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'Site adoption: times offered and picked apart', link: ['#/admin/site', 'Open Site'],
+    text: 'Site adoption now has Offered times and Picked a time as two steps. Profile and photo are one step: the card icon has a little camera on it once his profile has a photo. On a phone, tap a player’s row to see when he last opened his page. In News, + New article is now on the left.' },
   { date: '2026-12-11', title: 'Admin: a little more room', link: ['#/admin/tracker', 'Open Challenges'],
     text: 'What’s new and Lock are now at the bottom of each Admin tab. In Challenges, Open is everything still to sort out (a match being moved included) and Booked is only matches with a time agreed; Finished is now called Done. Sheet & rules no longer has a button to read the sheet (it’s read by itself every minute). Site adoption’s icons are bigger, without circles.' },
   { date: '2026-12-11', title: 'Challenges: edit any challenge yourself', link: ['#/admin/tracker', 'Open Challenges'],

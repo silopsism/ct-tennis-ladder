@@ -1969,10 +1969,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // Site adoption: the steps a player takes on the site, each lit once he has done it.
   const AD_STEPS = [
     ['opened', '👀', 'Opened his page', p => p.days > 0],
-    ['profile', '🪪', 'Profile up', p => p.did && p.did.profile],
-    ['photo', '📷', 'Added a photo', p => p.did && p.did.photo],
+    ['profile', '🪪', 'Profile up', p => p.did && p.did.profile, p => p.did && p.did.photo], // the last: with a photo (a camera on the card)
     ['challenged', '🎾', 'Challenged on the site', p => p.did && p.did.challenged],
-    ['timed', '📅', 'Offered or picked a time', p => p.did && p.did.timed],
+    ['offered', '📅', 'Offered times', p => p.did && p.did.offered],
+    ['picked', '📌', 'Picked a time', p => p.did && p.did.picked],
     ['result', '✅', 'Entered or confirmed a result', p => p.did && p.did.result],
   ];
   async function trafficAdmin(box, k) {
@@ -1991,8 +1991,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const profs = t.profiles.filter(([key]) => D.players[key]).slice(0, 8);
     const profList = profs.length ? `<table class="h2h tr-table"><thead><tr><th>Player</th><th class="num">Views</th></tr></thead><tbody>${profs.map(([key, n]) => `<tr><td><a href="#/p/${esc(key)}">${esc(P(key).name)}</a></td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No profiles opened yet.</p>';
     const ago = d => { const n = days(d, t.today); return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
-    const steps = p => `<span class="ad-steps">${AD_STEPS.map(([, ic, label, ok]) => `<span class="ad-s${ok(p) ? ' on' : ''}" title="${esc(label)}${ok(p) ? '' : ': not yet'}" aria-label="${esc(label)}${ok(p) ? '' : ': not yet'}">${ic}</span>`).join('')}</span>`;
-    const prow = p => `<tr class="${p.days ? '' : 'tr-not'}"><td class="num">${p.rank}</td><td><a href="#/p/${esc(p.key)}">${esc(p.name)}</a></td><td>${steps(p)}</td><td>${p.days ? `${shortDate(p.last)} <span class="muted">(${ago(p.last)}${p.days > 1 ? `, ${p.days} days in all` : ''})</span>` : 'Not yet'}</td></tr>`;
+    const steps = p => `<span class="ad-steps">${AD_STEPS.map(([, ic, label, ok, ph]) => {
+      const t = `${label}${ok(p) ? (ph && ph(p) ? ', with a photo' : '') : ': not yet'}`;
+      return `<span class="ad-s${ok(p) ? ' on' : ''}${ph && ph(p) ? ' ph' : ''}" title="${esc(t)}" aria-label="${esc(t)}">${ic}</span>`;
+    }).join('')}</span>`;
+    // When he last opened his page: its own column on a computer; on a phone, under his name when his row is tapped.
+    const lastOpened = p => p.days ? `${shortDate(p.last)} <span class="muted">(${ago(p.last)}${p.days > 1 ? `, ${p.days} days in all` : ''})</span>` : 'Not yet';
+    const prow = p => `<tr class="${p.days ? '' : 'tr-not'}"><td class="num">${p.rank}</td><td><a href="#/p/${esc(p.key)}">${esc(p.name)}</a><span class="ad-last">Last opened: ${lastOpened(p)}</span></td><td>${steps(p)}</td><td class="ad-lastcol">${lastOpened(p)}</td></tr>`;
     box.innerHTML = `
       <div class="tiles">
         ${tile('Today', plural(t.visitors.today, 'visitor'), plural(t.views.today, 'page view'))}
@@ -2008,9 +2013,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <section class="desk-section"><h3 class="sub">Profiles looked at most <span class="small muted">last 30 days</span></h3>${profList}</section>
       </div>
       <section class="desk-section"><h3 class="sub">Site adoption</h3>
-        <ul class="ad-sum">${AD_STEPS.map(([, ic, label, ok]) => { const c = t.players.filter(ok).length; return `<li><span class="ad-s on" aria-hidden="true">${ic}</span><span class="ad-l">${label}</span><b>${c}<small> of ${t.players.length}</small></b><i style="width:${t.players.length ? Math.round(c / t.players.length * 100) : 0}%"></i></li>`; }).join('')}</ul>
-        <table class="h2h tr-table tr-players"><thead><tr><th class="num">#</th><th>Player</th><th>Done</th><th>Last opened</th></tr></thead><tbody>${t.players.map(prow).join('')}</tbody></table>
+        <ul class="ad-sum">${AD_STEPS.map(([, ic, label, ok, ph]) => { const c = t.players.filter(ok).length; return `<li><span class="ad-s on${ph ? ' ph' : ''}" aria-hidden="true">${ic}</span><span class="ad-l">${label}${ph ? ` <small class="muted">(${t.players.filter(ph).length} with a photo)</small>` : ''}</span><b>${c}<small> of ${t.players.length}</small></b><i style="width:${t.players.length ? Math.round(c / t.players.length * 100) : 0}%"></i></li>`; }).join('')}</ul>
+        <table class="h2h tr-table tr-players"><thead><tr><th class="num">#</th><th>Player</th><th>Done</th><th class="ad-lastcol">Last opened</th></tr></thead><tbody>${t.players.map(prow).join('')}</tbody></table>
       </section>`;
+    box.querySelector('.tr-players').addEventListener('click', e => { const tr = e.target.closest('tbody tr'); if (tr && !e.target.closest('a')) tr.classList.toggle('open'); });
   }
 
   // Locked: one sentence on what the tab is for, a key, Unlock. The key says who it is: the Ladder Director's opens
@@ -2691,7 +2697,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       </form>`;
     const draw = () => {
       onHome.clear(); list.filter(a => a.status === 'showing').slice(0, shown).forEach(a => onHome.add(a.id));
-      box.innerHTML = editing ? form(editing) : `<div class="nw-head"><p></p>
+      box.innerHTML = editing ? form(editing) : `<div class="nw-head">
           <button type="button" class="btn" data-nw="new">+ New article</button></div>
         ${flash ? `<p class="banner">${flash}</p>` : ''}
         ${list.length ? `<ul class="jr-list">${list.map(card).join('')}</ul>` : '<p class="empty">No articles yet.</p>'}`;
