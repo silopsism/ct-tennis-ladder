@@ -1615,16 +1615,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const newsMeta = thisWeek.length ? `${plural(thisWeek.length, thisWeek.every(a => /report/i.test(a.kind || '')) ? 'match report' : 'article')} this week` : '';
     const newsBody = arts.length ? arts.map(a => artCard(a)).join('') : '<p class="empty">No news yet. Match reports will appear here.</p>';
 
-    // The latest Round-up in full: its headline and numbers, then the rest of the week.
-    const teaserIn = `<span class="hm-k">${ru.kick || 'This week'}</span>
-      <h3>${ru.headHtml || 'A quiet week <em>on court</em>'}</h3><p>${ru.subHtml || 'No ladder results that week.'}</p>`;
-    const teaser = ru.heroHref ? `<a class="hm-ru" href="${ru.heroHref}">${teaserIn}</a>` : `<div class="hm-ru">${teaserIn}</div>`;
     const before = Ladder.addDays(ru.end, -7);
-    const nums = ru.res.length || ru.fresh.length ? `<div class="rup-nums hm-tiles">${ru.nums}</div><div class="hm-nums">${ru.numList.map(([n, label]) => `<span><b>${n}</b> ${label}</span>`).join('')}</div>` : '';
-    const rest = `<div class="rup hm-rest">${ru.momentsHtml}${ru.unlocked}
-      ${ru.movers ? `<div class="rup-row one">${ru.movers}</div>` : ''}
-      <div class="rup-foot">${ru.fresh.length ? `<span class="rup-new">👋 Welcome ${ru.fresh.map(k => ru.L(k)).join('')}</span>` : ''}
-        ${before >= ru.first ? `<span class="rup-links"><a href="#/news/${before}">Earlier weeks →</a></span>` : ''}</div></div>`;
 
     // News has no button: each article opens on its own page, and "All news" opens the News page.
     const box = (key, title, meta, body) => `<section class="panel hm-box"><div class="hm-hd"><h2>${title}</h2>${meta ? `<span class="meta${key === 'ru' ? ' wk' : ''}">${meta}</span>` : ''}
@@ -1632,11 +1623,21 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // A narrow ladder beside them on a wide screen (it keeps its place as the page scrolls); on a phone, the ticker.
     const lad = D.ladder.length && !tkv ? `<aside class="panel hm-lad"><div class="hm-hd"><h2>The Ladder</h2><a class="hm-full" href="#/ladder">Full →</a></div>
       <ol class="hl">${D.ladder.map(k => { const p = P(k); return `<li${p.frozen ? ' class="is-frozen"' : ''}><a href="#/p/${k}"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span>${moveTag(p.mv30)}</a></li>`; }).join('')}</ol></aside>` : '';
-    main.innerHTML = ticker(tkv) + `<div class="hm${tkn === 2 ? ' tkv' : tkn === 1 ? ' tkv1' : ''}"><div class="hm-main">${box('news', 'News', newsMeta, newsBody)}${next ? box('next', 'Playing soon', '', next) : ''}${box('ru', 'Round-up', ruRange(ru.from, ru.end), teaser + nums + rest)}</div>${lad}</div>`;
+    main.innerHTML = ticker(tkv) + `<div class="hm${tkn === 2 ? ' tkv' : tkn === 1 ? ' tkv1' : ''}"><div class="hm-main">${box('news', 'News', newsMeta, newsBody)}${next ? box('next', 'Playing soon', '', next) : ''}${box('ru', 'Round-up', ruRange(ru.from, ru.end), ruBody(ru, before >= ru.first ? `<a href="#/news/${before}">Earlier weeks →</a>` : ''))}</div>${lad}</div>`;
   }
-  // The week's Round-up in parts: the News page shows all of it, the homepage its headline and numbers, with the
-  // rest when its box is opened.
-  function roundup(arg, medals = 3) {
+  // A week's Round-up, the same on the homepage (the latest) and in News (any week): the headline, the week in
+  // numbers as blocks, the moments, the badges, the movers and the new players. link: one at the foot.
+  function ruBody(ru, link = '') {
+    const inner = `<span class="hm-k">${ru.kick || 'The week'}</span>
+      <h3>${ru.headHtml || 'A quiet week <em>on court</em>'}</h3><p>${ru.subHtml || 'No ladder results that week.'}</p>`;
+    const teaser = ru.heroHref ? `<a class="hm-ru" href="${ru.heroHref}">${inner}</a>` : `<div class="hm-ru">${inner}</div>`;
+    const nums = ru.res.length || ru.fresh.length ? `<div class="rup-nums hm-tiles">${ru.nums}</div>` : '';
+    const foot = ru.fresh.length || link ? `<div class="rup-foot">${ru.fresh.length ? `<span class="rup-new">👋 Welcome ${ru.fresh.map(k => ru.L(k)).join('')}</span>` : ''}
+      ${link ? `<span class="rup-links">${link}</span>` : ''}</div>` : '';
+    return `${teaser}${nums}<div class="rup hm-rest">${ru.momentsHtml}${ru.unlocked}${ru.movers ? `<div class="rup-row one">${ru.movers}</div>` : ''}${foot}</div>`;
+  }
+  // The week's Round-up in parts (ruBody puts them together).
+  function roundup(arg, medals = 4) {
     const N = k => esc(P(k).name), L = k => `<a href="#/p/${k}">${N(k)}</a>`;
     const wk = Roundup.week(D, arg), { end, from, current, all, res, fresh } = wk;
     const first = all.length ? all[0].date : D.today;
@@ -1649,7 +1650,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const used = new Set();
 
     // The headline: a new #1, else the biggest climb, else the highest place defended.
-    let hero = '', headHtml = '', subHtml = '', kick = '';
+    let headHtml = '', subHtml = '', kick = '';
     const top = wk.top, heroText = top ? top.text : '';
     if (top) {
       const m = top.m;
@@ -1658,9 +1659,6 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const head = `${esc(top.words[0])} <em>${esc(top.words[1])}</em>`;
       const sub = esc(Roundup.sub(top, n => plural(n, 'place'))).replace(esc(m.type === 'forfeit' ? '\u0000' : m.score || '\u0000'), sc(m));
       headHtml = head; subHtml = sub; kick = `★ Headline · ${ruDay(m.date)}`;
-      hero = `<a class="rup-hero" href="#/p/${m.w}" data-big="#${top.to}">
-        <div><span class="rup-kick">${kick}</span><h3 class="rup-head">${head}</h3><p class="rup-sub">${sub}</p></div>
-        <div class="rup-jump" aria-label="${top.from ? `From #${top.from} to #${top.to}` : `#${top.to}`}">${top.from ? `<span class="from">#${top.from}</span><span class="arrow" aria-hidden="true"></span>` : ''}<span class="to">#${top.to}</span></div></a>`;
     }
 
     // The week in numbers.
@@ -1670,7 +1668,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       [wk.climbed, 'places climbed'],
       [res.reduce((t, m) => t + read(m).games, 0), 'games played'],
       [fresh.length, fresh.length === 1 ? 'new player' : 'new players'],
-    ].filter(([n, , keep]) => n || keep);
+    ].filter(([n, , keep]) => n || keep).slice(0, 4); // four at most: one row of blocks
     const nums = numList.map(([n, label]) => `<div><b>${n}</b><span>${label}</span></div>`).join('');
 
     // Moments, each from a match not already told.
@@ -1750,7 +1748,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const mover = x => `<li class="${x.n > 0 ? 'up' : 'dn'}"><span class="t">${x.n > 0 ? '▲' : '▼'}${Math.abs(x.n)}</span><span class="n"><span class="bar" style="width:${Math.round(12 + 60 * Math.abs(x.n) / most)}px"></span><span>${L(x.k)} <small>#${x.rank}</small>${weekNote(x)}</span></span></li>`;
     const movers = ups.length || downs.length ? `<div class="rup-box"><h4 class="rup-h">Movers</h4><ul class="rup-mv">${ups.map(mover).join('')}${downs.map(mover).join('')}</ul></div>` : '';
 
-    return { end, from, current, res, fresh, first, heroText, heroHref: top ? `#/p/${top.m.w}` : '', hero, headHtml, subHtml, kick, numList, nums, momentsHtml, unlocked, movers, L };
+    return { end, from, current, res, fresh, first, heroText, heroHref: top ? `#/p/${top.m.w}` : '', headHtml, subHtml, kick, numList, nums, momentsHtml, unlocked, movers, L };
   }
   // Next up, on the homepage (not part of the Round-up, which is of a week gone by): the feature match, else the
   // next dated one, with a countdown, and what else is coming.
@@ -1851,28 +1849,24 @@ To: `)}">Mark me unavailable</a></p></div>`;
       ${more.length ? `<section class="story-more"><h3>${moreH}</h3>${more.slice(0, 3).map(x => artCard(x)).join('')}</section>` : ''}</div>`;
     main.innerHTML = panel({ title: 'News', big: 'News', quiet: true, body });
   }
+  // A week's Round-up in News: the same as the homepage's, with the week's dates to step through or pick, and a
+  // WhatsApp share; every week's Round-up down the right on a wide screen, like the News page.
   function roundupPage(r) {
-    const { end, from, current, res, fresh, first, heroText, hero, nums, momentsHtml, unlocked, movers, L } = roundup(r.arg);
+    const ru = roundup(r.arg), { end, from, current, first, heroText } = ru;
     const share = `🎾 ${heroText ? `${heroText}: ` : ''}the week on the ${D.settings.ladderName}\n${location.origin}/s/n${current ? '' : `/${end}`}`;
     const prev = Ladder.addDays(end, -7), later = Ladder.addDays(end, 7);
     const arrows = (to, label, on, glyph) => on ? `<a class="arr" href="${to}" aria-label="${label}">${glyph}</a>` : `<span class="arr off" aria-hidden="true">${glyph}</span>`;
-    const body = `<div class="rup">
+    const weeks = (wks => wks.some(w => w[0] === end) ? wks : wks.concat([[end, ruRange(from, end), '']]))(roundupWeeks());
+    const body = `<a class="story-back" href="#/news">← News</a>
       <div class="rup-week">
         ${arrows(`#/news/${prev}`, 'The week before', prev >= first, '‹')}
-        <label class="rup-wk"><span class="lbl">Week · </span><select id="rup-pick" aria-label="Pick a week">${(wks => wks.some(w => w[0] === end) ? wks : wks.concat([[end, ruRange(from, end)]]))(roundupWeeks()).map(([e, dates]) => `<option value="${e}"${e === end ? ' selected' : ''}>${dates}</option>`).join('')}</select></label>
+        <label class="rup-wk"><span class="lbl">Week · </span><select id="rup-pick" aria-label="Pick a week">${weeks.map(([e, dates]) => `<option value="${e}"${e === end ? ' selected' : ''}>${dates}</option>`).join('')}</select></label>
         ${arrows(`#/news/${later}`, 'The week after', !current, '›')}
         <a class="btn ghost rup-share" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>
-      </div>
-      ${hero || `<div class="rup-quiet"><p class="rup-head">A quiet week on court</p><p class="rup-sub">No ladder results that week.</p></div>`}
-      ${res.length || fresh.length ? `<div class="rup-nums">${nums}</div>` : ''}
-      ${momentsHtml}${unlocked}
-      ${movers ? `<div class="rup-row one">${movers}</div>` : ''}
-      <div class="rup-foot">
-        ${fresh.length ? `<span class="rup-new">👋 Welcome ${fresh.map(k => L(k)).join('')}</span>` : ''}
-        <span class="rup-links">${res.length ? `<a href="#/results">All ${plural(res.length, 'result')} →</a>` : ''}<a class="btn" href="#/join">Join the ladder</a></span>
-      </div>
-    </div>`;
-    main.innerHTML = panel({ title: 'Round-up', big: 'Round-up', quiet: true, body: `<a class="story-back" href="#/news">← News</a>${body}` });
+      </div>${ruBody(ru)}`;
+    const side = `<aside class="panel hm-lad nws-side"><div class="hm-hd"><h2>Round-ups</h2></div>
+      <ol class="nws-rl">${weeks.filter(w => w[2]).map(([e, , head]) => `<li><a href="#/news/${e}"${e === end ? ' class="on" aria-current="page"' : ''}><span class="d">${shortRange(e)}</span><span class="h">${esc(head)}</span></a></li>`).join('')}</ol></aside>`;
+    main.innerHTML = `<div class="hm nws-split"><div class="hm-main">${panel({ title: 'Round-up', big: 'Round-up', quiet: true, body })}</div>${side}</div>`;
     const sel = $('#rup-pick');
     if (sel) sel.addEventListener('change', () => { location.hash = `#/news/${sel.value}`; });
   }

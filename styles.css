@@ -1621,6 +1621,7 @@ a.hm-art:hover h3 { text-decoration: underline; text-decoration-thickness: 1px; 
 .hm-ru h3 em { font-style: inherit; color: var(--ball); }
 a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
 .hm-ru p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+.hm-tiles { margin: 4px 0 0; }
 .hm-nums { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); padding-top: 10px; border-top: 1px solid rgb(255 255 255 / .08); }
 .hm-nums b { color: var(--ink); font-size: 18px; }
 .hm-rest { margin-top: 14px; }
@@ -1657,12 +1658,8 @@ a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; t
 .hl .mv { margin-left: auto; flex: none; font-size: 11px; font-weight: 700; }
 .hl .mv.same { visibility: hidden; }
 .hl .is-frozen .nm { opacity: .6; }
-.hm-tiles { display: none; }
 @media (min-width: 761px) {
   .tk { display: none; }
-  /* The week in numbers as tiles (the compact line is for phones). */
-  .hm-main .hm-tiles { display: grid; margin: 4px 0 0; }
-  .hm-main .hm-tiles + .hm-nums { display: none; }
   /* The opened Round-up has the whole left column: its cards side by side again. */
   .hm-main .hm-rest .rup-moments { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
   .hm-main .hm-rest .rup-unl-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1676,8 +1673,6 @@ a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; t
   .hm.tkv { display: block; }
   .hm.tkv1 { display: block; } /* ticker1: the Round-up under the news, full width */
   .hm.tkv .hm-main { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); align-items: start; }
-  .hm.tkv .hm-main .hm-tiles { display: none; }
-  .hm.tkv .hm-main .hm-tiles + .hm-nums { display: flex; }
   .hm.tkv .hm-main .hm-rest .rup-moments, .hm.tkv .hm-main .hm-rest .rup-unl-row { grid-template-columns: 1fr; }
   .hm.tkv .hm-main .hm-rest .rup-row.one:has(> :nth-child(2)) { grid-template-columns: 1fr; }
 }
@@ -1866,3 +1861,14 @@ a.trk-tile:hover { border-color: var(--gold); }
 .nws-rl .d { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: var(--gold); }
 .nws-rl .h { display: block; margin-top: 2px; font: 700 15px/1.25 var(--serif); }
 @media (max-width: 760px) { .nws-split { grid-template-columns: 1fr; } .nws-split .nws-ru { display: flex; } }
+
+/* The week in numbers: four blocks at most, in one row on a phone too. */
+@media (max-width: 760px) {
+  .hm-tiles.rup-nums { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .hm-tiles.rup-nums div, .hm-tiles.rup-nums div + div { padding: 8px 7px; }
+  .hm-tiles.rup-nums b { font-size: 24px; }
+  .hm-tiles.rup-nums span { font-size: 11px; }
+}
+/* A week's Round-up in News: the week bar over the same Round-up as the homepage's; this week marked in the list. */
+.nws-split .rup-week { margin-bottom: 14px; }
+.nws-rl a.on { background: var(--hover); box-shadow: inset 3px 0 0 var(--ball); }

@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'One look for the Round-up', link: ['#/news', 'Open News'],
+    text: 'A week’s Round-up in News now looks the same as the one on the homepage, with every week’s Round-up listed beside it on a computer. The week in numbers shows as blocks, four in a row, on a phone too.' },
   { date: '2026-12-11', title: 'A News page', link: ['#/news', 'Open News'],
     text: 'News is now in the menu, after Home. It has every article you have published, newest first, grouped by week, with every week’s Round-up listed down the right (on a phone, a Pick a week list at the top). Each article opens on its own page, with a Share in WhatsApp button. On the homepage, tapping an article opens it there, All news takes you to the rest, and the latest Round-up is always shown in full.' },
   { date: '2026-12-11', title: 'Rescheduling unbooks the match',
