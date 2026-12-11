@@ -131,7 +131,7 @@ function checkSlots(slots, today, deadline) {
 function checkScore(text) {
   const s = Ladder.parseScore(tidy(text).slice(0, 40));
   if (!s) return { error: 'Type the score set by set, like 6-4 3-6 10-7.' };
-  if (s.setsW === s.setsL && !s.retired) return { error: "That score doesn't have a winner. Type it set by set, like 6-4 3-6 10-7." };
+  if (s.setsW + s.mtbW === s.setsL + s.mtbL && !s.retired) return { error: "That score doesn't have a winner. Type it set by set, like 6-4 3-6 10-7." };
   return { score: s.text.replace(/\[(\d+)-(\d+)\]/, '$1-$2') };
 }
 

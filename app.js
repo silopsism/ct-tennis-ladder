@@ -1048,12 +1048,14 @@
     const sets = [], notes = [];
     for (const t of String(score || '').trim().split(/\s+/).filter(Boolean)) {
       const m = t.match(/^\[?(\d{1,2})[-–](\d{1,2})\]?(?:\((\d{1,2})\))?$/);
-      if (m) sets.push({ w: +m[1], l: +m[2], tb: m[3] || '' });
+      if (m) sets.push({ w: +m[1], l: +m[2], tb: m[3] || '', mtb: t.startsWith('[') });
       else if (sets.length && /^(ret|rtd|retired)\.?$/i.test(t)) notes.push('Retired');
       else return null;
     }
     return sets.length ? { sets, notes } : null;
   }
+  // Games in a set from each side: a match tiebreak ([10-8]) is one game, to whoever won it, not its points.
+  const setGames = s => s.mtb ? [s.w > s.l ? 1 : 0, s.l > s.w ? 1 : 0] : [s.w, s.l];
   const mKey = m => `${m.date}~${m.w}~${m.l}`;
   const matchWhat = m => m.event && m.event.toLowerCase().includes(m.label.toLowerCase().split(' ').pop()) ? m.event : [m.label, m.event].filter(Boolean).join(' · ');
   function resultBanner(m) {
@@ -1228,6 +1230,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       ['Win rate', decided ? pct(s.winRate) : '–', plural(decided, 'match')],
       ['Sets', `${s.setsW}–${s.setsL}`, s.setsW + s.setsL ? pct(s.setsW / (s.setsW + s.setsL)) : ''],
       ['Games', `${s.gamesW}–${s.gamesL}`, s.gamesW + s.gamesL ? pct(s.gamesW / (s.gamesW + s.gamesL)) : ''],
+      ['Tie-breaks', `${s.tbW || 0}–${s.tbL || 0}`, s.tbW + s.tbL ? `in sets · ${pct(s.tbW / (s.tbW + s.tbL))}` : 'in sets: none yet'],
+      ['Match tie-breaks', `${s.mtbW || 0}–${s.mtbL || 0}`, s.mtbW + s.mtbL ? `10-pointers · ${pct(s.mtbW / (s.mtbW + s.mtbL))}` : '10-pointers: none yet'],
       ['Best rank', p.bestRank ? `#${p.bestRank}` : '–', p.startRank ? `started #${p.startRank}` : ''],
       ['Streak', s.streak > 0 ? `W${s.streak}` : s.streak < 0 ? `L${-s.streak}` : '–', s.bestStreak ? `best W${s.bestStreak}` : ''],
       ['Upsets', s.upsets, s.spotsGained ? `${plural(s.spotsGained, 'place')} gained` : 'wins over higher-ranked'],
@@ -1271,7 +1275,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     { key: 'giant-killers', label: 'Giant-killers', note: 'Places taken by beating higher-ranked players.', min: s => s.spotsGained > 0, value: s => s.spotsGained, show: s => `+${s.spotsGained}`, sub: s => plural(s.upsets, 'upset') },
     { key: 'active', label: 'Most active', note: 'Matches played in the last 30 days.', min: s => s.recent > 0, value: s => s.recent, show: s => s.recent, sub: s => s.lastPlayed ? `last ${shortDate(s.lastPlayed)}` : '' },
     { key: 'streaks', label: 'Win streaks', note: 'Longest run of wins.', min: s => s.bestStreak > 0, value: s => s.bestStreak + (s.streak > 0 ? 0.5 : 0), show: s => `W${s.bestStreak}`, sub: s => s.streak > 0 ? `on W${s.streak} now` : '' },
-    { key: 'sets', label: 'Sets won', note: 'Share of sets won, at least 6 sets.', min: s => s.setsW + s.setsL >= 6, any: s => s.setsW + s.setsL > 0, below: 'Fewer than 6 sets so far', value: s => s.setsW / (s.setsW + s.setsL), show: s => pct(s.setsW / (s.setsW + s.setsL)), sub: s => `${s.setsW}–${s.setsL}` },
+    { key: 'sets', label: 'Sets won', note: 'Share of sets won, at least 6 sets. A 10-point match tie-break isn’t a set.', min: s => s.setsW + s.setsL >= 6, any: s => s.setsW + s.setsL > 0, below: 'Fewer than 6 sets so far', value: s => s.setsW / (s.setsW + s.setsL), show: s => pct(s.setsW / (s.setsW + s.setsL)), sub: s => `${s.setsW}–${s.setsL}` },
+    { key: 'tiebreaks', label: 'Tie-breaks', note: 'Tie-breaks won: in sets (7-6) and 10-point match tie-breaks. Most won first.', min: s => s.tbW + s.tbL + s.mtbW + s.mtbL > 0, value: s => (s.tbW + s.mtbW) * 1000 - (s.tbL + s.mtbL), show: s => `${s.tbW + s.mtbW}–${s.tbL + s.mtbL}`, sub: s => [s.tbW + s.tbL ? `sets ${s.tbW}–${s.tbL}` : '', s.mtbW + s.mtbL ? `match ${s.mtbW}–${s.mtbL}` : ''].filter(Boolean).join(' · ') },
   ];
   // Giant-killers: places taken by beating someone ranked above you (a lower-ranked winner takes the loser's spot).
   // The biggest single jump, four totals, the table (tap a row for that player's upsets), every upset, and the
@@ -1644,7 +1649,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const read = m => {
       const x = m.type === 'forfeit' ? null : readScore(m.score), sets = x ? x.sets : [];
       const tb = String(m.score || '').match(/\[(\d+)-(\d+)\]/);
-      return { sets, tb, decider: sets.length >= 3 || !!tb, games: sets.reduce((t, s) => t + s.w + s.l, 0), lost: sets.reduce((t, s) => t + s.l, 0), wo: m.type === 'forfeit' };
+      return { sets, tb, decider: sets.length >= 3 || !!tb, games: sets.reduce((t, s) => t + setGames(s)[0] + setGames(s)[1], 0), lost: sets.reduce((t, s) => t + setGames(s)[1], 0), wo: m.type === 'forfeit' };
     };
     const sc = m => `<span class="rup-sc">${esc(m.type === 'forfeit' ? 'walkover' : m.score || '')}</span>`;
     const used = new Set();
@@ -2418,7 +2423,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       // The closest match: one that went to a deciding set or a tiebreak, the tightest of them.
       const close = res.filter(m => m.type !== 'forfeit').map(m => {
         const r = readScore(m.score), sets = r ? r.sets : [];
-        const games = sets.reduce((t, x) => t + x.w - x.l, 0);
+        const games = sets.reduce((t, x) => t + setGames(x)[0] - setGames(x)[1], 0);
         const decider = sets.length >= 3 || /\[\d+-\d+\]/.test(m.score);
         return { m, decider, tb: sets.some(x => (x.w === 7 && x.l === 6) || (x.w === 6 && x.l === 7)), score: (decider ? 100 : 0) - games };
       }).filter(x => x.decider || x.tb).sort((a, b) => b.score - a.score)[0];

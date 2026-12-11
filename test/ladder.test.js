@@ -143,6 +143,11 @@ test('scores read from either side', () => {
   assert.strictEqual(L.parseScore('7-6(5) 6-2').gamesW, 13);
   const tb = L.parseScore('6-4 3-6 7-10');  // a match tiebreak is one game, to whoever won it
   assert.deepStrictEqual([tb.gamesW, tb.gamesL], [11, 9]);  // read from the tiebreak winner's side: 4-6 6-3 [10-7]
+  assert.deepStrictEqual([tb.setsW, tb.setsL, tb.mtbW, tb.mtbL], [1, 1, 1, 0], 'a match tiebreak isn’t a set');
+  const two = L.parseScore('7-6(5) 1-6 10-8');  // a set tiebreak and a match tiebreak, neither's points as games
+  assert.deepStrictEqual([two.setsW, two.setsL, two.gamesW, two.gamesL, two.tbW, two.tbL, two.mtbW, two.mtbL, two.text], [1, 1, 9, 12, 1, 0, 1, 0, '7-6 1-6 [10-8]']);
+  const lost = L.parseScore('6-7 6-4 5-4');  // lost a set tiebreak, won a short-set tiebreak (at 4-4)
+  assert.deepStrictEqual([lost.setsW, lost.setsL, lost.tbW, lost.tbL, lost.mtbW], [2, 1, 1, 1, 0]);
 });
 
 test('a 4-game short third set counts as a set, games and all, with its tiebreak at 4-4', () => {

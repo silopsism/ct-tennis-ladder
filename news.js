@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'Tie-breaks: their own stats, and a match tie-break isn’t a set', link: ['#/stats/tiebreaks', 'See the Tie-breaks table'],
+    text: 'A 10-point match tie-break no longer counts as a set: a 6-2 5-7 [11-9] win is now one set each in the Sets stats. It counts as one game to the winner, and the points in any tie-break are never counted as games (the Round-up’s games played was counting them). Each player’s page now shows Tie-breaks (in sets, like 7-6) and Match tie-breaks won and lost, and Stats has a new Tie-breaks table.' },
   { date: '2026-12-11', title: 'One look for the Round-up', link: ['#/news', 'Open News'],
     text: 'A week’s Round-up in News now looks the same as the one on the homepage, with every week’s Round-up listed beside it on a computer. The week in numbers shows as blocks, four in a row, on a phone too.' },
   { date: '2026-12-11', title: 'A News page', link: ['#/news', 'Open News'],

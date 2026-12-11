@@ -198,11 +198,19 @@ function parseScore(score) {
   const s = flip ? sets.map(([a, b]) => [b, a]) : sets;
   // A match tiebreak (10 points by two) can only be the deciding set: the 3rd of three, or the 5th of a best of five.
   const isTb = ([a, b], i) => Math.max(a, b) >= 10 && Math.abs(a - b) >= 2 && (s.length === 3 || s.length === 5) && i === s.length - 1;
-  const out = { sets: s, setsW: 0, setsL: 0, gamesW: 0, gamesL: 0, retired: /ret|inj/i.test(score), flipped: flip };
+  // tbW/tbL: tiebreaks in a set (7-6, or 5-4 in a 4-game short third set); mtbW/mtbL: the match tiebreak.
+  const out = { sets: s, setsW: 0, setsL: 0, gamesW: 0, gamesL: 0, tbW: 0, tbL: 0, mtbW: 0, mtbL: 0, mtb: -1, retired: /ret|inj/i.test(score), flipped: flip };
   s.forEach((set, i) => {
-    if (set[0] > set[1]) out.setsW++; else if (set[1] > set[0]) out.setsL++;
-    // A match tiebreak counts as one game, to whoever won it (as the set it stands in for is won 1-0).
-    if (!isTb(set, i)) { out.gamesW += set[0]; out.gamesL += set[1]; } else if (set[0] > set[1]) out.gamesW++; else out.gamesL++;
+    const [a, b] = set, hi = Math.max(a, b), lo = Math.min(a, b);
+    // A match tiebreak isn't a set: it counts as one game, to whoever won it, and its points aren't games.
+    if (isTb(set, i)) {
+      out.mtb = i;
+      if (a > b) { out.mtbW++; out.gamesW++; } else { out.mtbL++; out.gamesL++; }
+      return;
+    }
+    if (a > b) out.setsW++; else if (b > a) out.setsL++;
+    out.gamesW += a; out.gamesL += b;
+    if ((hi === 7 && lo === 6) || (i === 2 && s.length === 3 && hi === 5 && lo === 4)) { if (a > b) out.tbW++; else out.tbL++; }
   });
   out.text = s.map(([a, b], i) => (isTb([a, b], i) ? `[${a}-${b}]` : `${a}-${b}`)).join(' ') + (out.retired ? ' ret.' : '');
   return out;
@@ -799,7 +807,7 @@ function build(tabs, today, opts = {}) {
 function playerStats(players, matches, history, ladder, today) {
   const out = new Map();
   for (const id of players.keys()) {
-    out.set(id, { played: 0, wins: 0, losses: 0, fw: 0, fl: 0, setsW: 0, setsL: 0, gamesW: 0, gamesL: 0, form: [], streak: 0, bestStreak: 0, upsets: 0, spotsGained: 0, recent: 0, lastPlayed: '', mv30: 0 });
+    out.set(id, { played: 0, wins: 0, losses: 0, fw: 0, fl: 0, setsW: 0, setsL: 0, gamesW: 0, gamesL: 0, tbW: 0, tbL: 0, mtbW: 0, mtbL: 0, form: [], streak: 0, bestStreak: 0, upsets: 0, spotsGained: 0, recent: 0, lastPlayed: '', mv30: 0 });
   }
   const month = addDays(today, -30);
   const sorted = matches.filter(m => m.counts).sort((a, b) => a.date.localeCompare(b.date) || a.row - b.row);
@@ -816,6 +824,8 @@ function playerStats(players, matches, history, ladder, today) {
     if (m.score && !forfeit) {
       w.setsW += m.score.setsW; w.setsL += m.score.setsL; l.setsW += m.score.setsL; l.setsL += m.score.setsW;
       w.gamesW += m.score.gamesW; w.gamesL += m.score.gamesL; l.gamesW += m.score.gamesL; l.gamesL += m.score.gamesW;
+      w.tbW += m.score.tbW; w.tbL += m.score.tbL; l.tbW += m.score.tbL; l.tbL += m.score.tbW;
+      w.mtbW += m.score.mtbW; w.mtbL += m.score.mtbL; l.mtbW += m.score.mtbL; l.mtbL += m.score.mtbW;
     }
     if (m.moved) { w.upsets++; w.spotsGained += m.moved; }
     // The ladder's ▲▼: places won or lost through a player's own results in the last 30 days. A winner from below
@@ -830,7 +840,11 @@ function playerStats(players, matches, history, ladder, today) {
     const a = out.get(m.w), b = out.get(m.l);
     m.score.sets.forEach((set, i) => {
       if (!setDone(set, i) || set[0] === set[1]) return;
-      if (set[0] > set[1]) { a.setsW++; b.setsL++; } else { b.setsW++; a.setsL++; }
+      const hi = Math.max(...set), lo = Math.min(...set), won = set[0] > set[1];
+      // A finished match tiebreak isn't a set; a set won in a tiebreak is a tiebreak too.
+      if (i === m.score.mtb) { if (won) { a.mtbW++; b.mtbL++; } else { b.mtbW++; a.mtbL++; } return; }
+      if ((hi === 7 && lo === 6) || (i === 2 && hi === 5 && lo === 4)) { if (won) { a.tbW++; b.tbL++; } else { b.tbW++; a.tbL++; } }
+      if (won) { a.setsW++; b.setsL++; } else { b.setsW++; a.setsL++; }
     });
     a.gamesW += m.score.gamesW; a.gamesL += m.score.gamesL; b.gamesW += m.score.gamesL; b.gamesL += m.score.gamesW;
   }
@@ -1180,7 +1194,7 @@ function publicView(model, extra = {}) {
       placementDue: model.placementDue.has(p.id) || undefined,
       titleRun: model.titleRun.get(p.id) || 0,
       range: p.range || undefined,
-      stats: { played: s.played, wins: s.wins, losses: s.losses, fw: s.fw, fl: s.fl, setsW: s.setsW, setsL: s.setsL, gamesW: s.gamesW, gamesL: s.gamesL, form: s.form, streak: s.streak, bestStreak: s.bestStreak, upsets: s.upsets, spotsGained: s.spotsGained, recent: s.recent, lastPlayed: s.lastPlayed, winRate: s.winRate },
+      stats: { played: s.played, wins: s.wins, losses: s.losses, fw: s.fw, fl: s.fl, setsW: s.setsW, setsL: s.setsL, gamesW: s.gamesW, gamesL: s.gamesL, tbW: s.tbW, tbL: s.tbL, mtbW: s.mtbW, mtbL: s.mtbL, form: s.form, streak: s.streak, bestStreak: s.bestStreak, upsets: s.upsets, spotsGained: s.spotsGained, recent: s.recent, lastPlayed: s.lastPlayed, winRate: s.winRate },
       history: model.history.get(p.id),
       record: model.record.get(p.id),
     };
