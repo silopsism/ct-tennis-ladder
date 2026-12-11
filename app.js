@@ -1830,8 +1830,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const VIDEOS = [
     { id: 'challenge', title: 'Making a challenge', len: '1½ min', src: 'howto-challenge.webp?v=4', poster: 'howto-challenge-poster.webp?v=4',
       desc: 'Daniel challenges Greg: checking the weather, offering times and the tiebreak, the WhatsApp messages, and Greg picking a time.' },
-    { id: 'result', title: 'Entering a result', len: '1 min', src: 'howto-result.webp?v=1', poster: 'howto-result-poster.webp?v=1',
-      desc: 'After the match: the winner enters the score, Greg confirms it on his page, and the ladder moves.' },
+    { id: 'result', title: 'Entering a result', len: '1 min', src: 'howto-result.webp?v=2', poster: 'howto-result-poster.webp?v=2',
+      desc: 'After the match: the winner types the score and picks the balls used, Greg confirms it on his page, and the ladder moves.' },
   ];
   function videosPage(r) {
     const v = VIDEOS.find(x => x.id === r.arg2) || VIDEOS[0];
