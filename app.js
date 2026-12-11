@@ -91,7 +91,15 @@
       if (res.ok) setHeadCount(code, (await res.json()).play);
     } catch { /* offline: try again next time */ }
   }
+  // Admin looks like a site of its own: an Admin badge where My ladder page goes, no site menu, and a way back to
+  // where you were. On the site, a device that has unlocked Admin has a link to it above My ladder page.
+  let siteHash = '#/';
   function headerBtn() {
+    const adm = route().page === 'admin';
+    if (!adm) siteHash = location.hash || '#/';
+    document.body.classList.toggle('in-admin', adm);
+    const to = $('#to-admin');
+    if (to) { to.hidden = !adm && !store.get('ladder-staff'); to.href = adm ? siteHash : '#/admin'; to.textContent = adm ? '← Back to the ladder' : 'Admin'; }
     const a = document.querySelector('.hero-btns .hbtn');
     if (!a) return;
     const l = myLink();
@@ -212,8 +220,9 @@
     if (!D) return;
     headerBtn();
     const r = route();
-    // The 5-minute refresh mustn't wipe a profile form someone is filling in, nor the Approvals tab's WhatsApp buttons.
-    if (!navigated && (r.page === 'me' || r.page === 'feedback' || (r.page === 'join' && !r.arg) || (r.page === 'admin' && r.arg === 'approvals')) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
+    // The 5-minute refresh mustn't wipe a profile form someone is filling in, nor the Approvals tab's WhatsApp buttons,
+    // nor To do's WhatsApp buttons, nor an article being written (Admin → News).
+    if (!navigated && (r.page === 'me' || r.page === 'feedback' || (r.page === 'join' && !r.arg) || (r.page === 'admin' && ['', 'todo', 'news'].includes(r.arg))) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
     const nav = ['rules', 'about', 'rankings', 'credits', 'guide', 'feedback'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', news: 'home', preview: 'home', admin: '', checks: '', badges: '', traffic: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
@@ -1548,20 +1557,25 @@ To: `)}">Mark me unavailable</a></p></div>`;
     return `<a class="tk${always ? ' tk-always' : ''}" href="#/ladder" aria-label="The Ladder">
       <div class="tk-win"><div class="tk-run" style="--tk-s:${Math.max(30, Math.round(D.ladder.length * 3.3))}s">${items}<span class="tk-copy" aria-hidden="true">${items}</span></div></div></a>`;
   }
+  // The homepage's articles: written on the site (Admin → News; the server sends the ones showing, pinned first),
+  // or articles.js where the site can't keep them.
+  const homeArticles = () => D.articles || (window.Articles || []).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+  // One article in the News box. Each opens on its own: its button beside the headline, and a second one at the end
+  // of a long read. (Also the admin's preview.)
+  function articleHtml(a, open) {
+    const id = esc(a.id || 'preview');
+    const line = a.match ? `<a href="#/results/m/${encodeURIComponent(a.match)}">${esc(a.line || '')}</a>` : esc(a.line || '');
+    return `<article class="hm-art${open ? ' open' : ''}" data-art="${id}"><div class="hm-art-hd"><div><span class="hm-k">${a.pinned ? '📌 ' : ''}${esc(a.kind || 'News')} · ${ruDay(a.date)}</span>
+      <h3>${esc(a.title)}</h3></div><button type="button" class="hm-tog"${a.id === 'preview' ? ' tabindex="-1" aria-hidden="true"' : ` data-home-art="${id}"`} aria-expanded="${open}">${open ? 'Close ▴' : 'Open ▾'}</button></div>
+      ${a.line ? `<p class="hm-line">${line}</p>` : ''}<div class="hm-text">${(a.body || []).map(t => `<p>${esc(t)}</p>`).join('')}</div>
+      ${open && a.id !== 'preview' ? `<button type="button" class="linkish hm-more" data-home-art="${id}">Close ▴</button>` : ''}</article>`;
+  }
   function homePage(r) {
     const tkn = (r && r.page === 'preview' && TICKER_PREVIEWS[r.arg]) || 0, tkv = !!tkn;
-    const arts = (window.Articles || []).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
+    const arts = homeArticles();
     const ru = roundup('', 4);
     const isOpen = a => homeOpen.news || homeOpen.arts.has(a.id);
-    const art = a => {
-      const open = isOpen(a), id = esc(a.id);
-      const line = a.match ? `<a href="#/results/m/${encodeURIComponent(a.match)}">${esc(a.line || '')}</a>` : esc(a.line || '');
-      // Each article opens on its own: its button beside the headline, and a second one at the end of a long read.
-      return `<article class="hm-art${open ? ' open' : ''}" data-art="${id}"><div class="hm-art-hd"><div><span class="hm-k">${esc(a.kind || 'News')} · ${ruDay(a.date)}</span>
-        <h3>${esc(a.title)}</h3></div><button type="button" class="hm-tog" data-home-art="${id}" aria-expanded="${open}">${open ? 'Close ▴' : 'Open ▾'}</button></div>
-        ${a.line ? `<p class="hm-line">${line}</p>` : ''}<div class="hm-text">${(a.body || []).map(t => `<p>${esc(t)}</p>`).join('')}</div>
-        ${open ? `<button type="button" class="linkish hm-more" data-home-art="${id}">Close ▴</button>` : ''}</article>`;
-    };
+    const art = a => articleHtml(a, isOpen(a));
     const thisWeek = arts.filter(a => a.date >= ru.from && a.date <= ru.end);
     const newsMeta = thisWeek.length ? `${plural(thisWeek.length, thisWeek.every(a => /report/i.test(a.kind || '')) ? 'match report' : 'article')} this week` : '';
     const newsBody = arts.length ? arts.map(art).join('') : '<p class="empty">No news yet. Match reports will appear here.</p>';
@@ -1985,25 +1999,38 @@ To: `)}">Mark me unavailable</a></p></div>`;
 
   // Locked: one sentence on what the tab is for, a key, Unlock. The key says who it is: the Ladder Director's opens
   // his tabs; the site admin's (the owner key) opens those and his own. Unlocked: a status line with Lock, then the tab.
-  const FIN_TABS = { checks: 'Checks', approvals: 'Approvals', tracker: 'Challenges', roundup: 'Round-up', joins: 'Join requests', players: 'Players', profiles: 'Profiles', updates: 'Updates' };
-  const OWNER_TABS = { traffic: 'Traffic', feedback: 'Site feedback', badges: 'All badges' };
+  const FIN_TABS = { todo: 'To do', tracker: 'Challenges', players: 'Players', news: 'News', sheet: 'Sheet & rules' };
+  const OWNER_TABS = { site: 'Site' };
+  // The tabs before they were grouped: old addresses (in WhatsApp messages and bookmarks) open the tab that holds them now.
+  const OLD_TABS = { checks: 'sheet', approvals: 'todo', joins: 'players', profiles: 'players', roundup: 'news', traffic: 'site', feedback: 'site', badges: 'site' };
   const whoIs = k => fetch('/api/admin/whoami', { headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).then(b => b && b.role).catch(() => null);
   async function admin(r) {
     let saved = deskKey.get();
     if (saved && !deskRole.get()) { const who = await whoIs(saved); if (who) deskRole.set(who); else { deskKey.set(''); saved = ''; } }
     const role = saved ? deskRole.get() : '';
+    if (OLD_TABS[r.arg]) { location.replace(`#/admin/${OLD_TABS[r.arg]}`); return; }
     if (role === 'director' && OWNER_TABS[r.arg]) { location.replace('#/admin'); return; }
     const TABS = role === 'owner' ? { ...FIN_TABS, ...OWNER_TABS } : FIN_TABS;
-    const tab = TABS[r.arg] || (!role && OWNER_TABS[r.arg]) ? r.arg : 'checks';
-    const dot = t => t === 'updates' && unseenNews().length ? '<span class="tab-dot" id="news-dot"><span class="sr-only"> (new)</span></span>' : '';
+    // What's new isn't a tab: a link by Lock opens it.
+    const tab = TABS[r.arg] || r.arg === 'updates' || (!role && OWNER_TABS[r.arg]) ? r.arg : 'todo';
+    const dot = () => unseenNews().length ? '<span class="tab-dot" id="news-dot"><span class="sr-only"> (new)</span></span>' : '';
     // Locked, it is only a key box: no tabs until the key says whose they are.
-    const tabs = !role ? '' : `<nav class="tabs">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'checks' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'profiles' ? ' id="tab-profiles"' : t === 'joins' ? ' id="tab-joins"' : t === 'approvals' ? ' id="tab-approvals"' : ''}>${label}${dot(t)}</a>`).join('')}</nav>`;
-    main.innerHTML = panel({ kicker: role === 'owner' ? 'Site admin' : role === 'director' ? 'Ladder Director' : '', title: 'Admin', tools: tabs, body: '<div id="checks" class="desk"></div>' });
+    const tabs = !role ? '' : `<nav class="tabs tabs-wrap">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'todo' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'todo' ? ' id="tab-todo"' : ''}>${esc(label)}</a>`).join('')}</nav>`;
+    // The banner already says Admin: the panel says whose key it is.
+    main.innerHTML = panel({ title: role === 'owner' ? 'Site admin' : role === 'director' ? 'Ladder Director' : 'Admin', tools: tabs, body: '<div id="checks" class="desk"></div>' });
     const out = $('#checks');
-    // The Profiles tab shows how many are waiting, from any tab.
-    const count = n => { const t = $('#tab-profiles'); if (t) t.textContent = n ? `Profiles · ${n} waiting` : 'Profiles'; };
-    const joinCount = n => { const t = $('#tab-joins'); if (t) t.textContent = n ? `Join requests · ${n} new` : 'Join requests'; };
-    const approvalCount = n => { const t = $('#tab-approvals'); if (t) t.textContent = n ? `Approvals · ${n}` : 'Approvals'; };
+    // To do shows, from any tab, how many things wait on you: results and times to approve, join requests, profiles.
+    const n = { ap: 0, jr: 0, pf: 0, ch: 0 };
+    const tdLines = () => {
+      const el = $('#td-lines');
+      if (el) el.innerHTML = (n.jr ? `<p class="jr-alert"><a href="#/admin/players/joins">${plural(n.jr, 'new join request')}</a></p>` : '')
+        + (n.pf ? `<p class="jr-alert"><a href="#/admin/players/profiles">${n.pf === 1 ? 'A profile' : `${n.pf} profiles`} waiting for approval</a></p>` : '');
+    };
+    const todoCount = () => { const t = $('#tab-todo'), s = n.ap + n.jr + n.pf + n.ch; if (t) t.textContent = s ? `To do · ${s}` : 'To do'; tdLines(); };
+    const count = v => { n.pf = v; todoCount(); };
+    const joinCount = v => { n.jr = v; todoCount(); };
+    const approvalCount = v => { n.ap = v; todoCount(); };
+    const chaseCount = v => { n.ch = v; todoCount(); };
     const when = iso => iso ? `${shortDate(iso.slice(0, 10))}, ${new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' })}` : '';
     const time = iso => new Date(iso).toLocaleTimeString('en-ZA', { hour: '2-digit', minute: '2-digit' });
 
@@ -2031,44 +2058,56 @@ To: `)}">Mark me unavailable</a></p></div>`;
 
     const open = async k => {
       out.innerHTML = '<p class="empty">Opening…</p>';
-      const lockOnly = note => `<div class="desk-status"><p class="small" id="desk-read">${note || `Unlocked as ${role === 'owner' ? 'site admin' : 'the Ladder Director'}.`}</p><div class="desk-status-tools"><button type="button" class="linkish desk-lock" id="desk-lock">Lock</button></div></div>`;
+      const lockOnly = note => `<div class="desk-status"><p class="small" id="desk-read">${note || `Unlocked as ${role === 'owner' ? 'site admin' : 'the Ladder Director'}.`}</p><div class="desk-status-tools"><a class="desk-new" href="#/admin/updates">What’s new${dot()}</a><button type="button" class="linkish desk-lock" id="desk-lock">Lock</button></div></div>`;
+      // Tabs that don't read the checks themselves still keep To do's count up to date.
+      const counts = () => {
+        fetch('/api/checks', { headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).then(b => { if (b) { joinCount(b.joins || 0); approvalCount((b.approvals || 0) + (b.toConfirm || 0)); } }).catch(() => {});
+        if (tab !== 'tracker') fetch('/api/admin/tracker', { headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).then(b => b && chaseCount(toChase(b.rows).length)).catch(() => {});
+        if (tab !== 'players') fetch('/api/admin/profiles', { headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).then(p => p && count(p.waiting.length)).catch(() => {});
+      };
+      if (!['todo', 'sheet', 'updates'].includes(tab)) counts();
       if (OWNER_TABS[tab]) {
-        out.innerHTML = lockOnly() + '<div id="ow-admin"></div>';
+        out.innerHTML = lockOnly() + `<section class="desk-section"><h3 class="ck-h">Traffic</h3><div id="ow-traffic"></div></section>
+          <section class="desk-section"><h3 class="ck-h">Site feedback</h3><div id="ow-feedback"></div></section>
+          <details class="desk-section ow-more"><summary class="ck-h">All badges</summary><div id="ow-badges"></div></details>`;
         $('#desk-lock').addEventListener('click', lock);
-        ({ traffic: trafficAdmin, feedback: feedbackBox, badges: badgesBox })[tab]($('#ow-admin'), k);
-        return;
-      }
-      if (tab === 'profiles') {
-        out.innerHTML = lockOnly() + '<div id="pf-admin"></div>';
-        $('#desk-lock').addEventListener('click', lock);
-        profileAdmin($('#pf-admin'), k, count);
-        return;
-      }
-      if (tab === 'approvals') {
-        out.innerHTML = lockOnly() + '<div id="ap-admin"><p class="empty">Loading…</p></div>';
-        $('#desk-lock').addEventListener('click', lock);
-        approvalAdmin($('#ap-admin'), k, approvalCount);
+        trafficAdmin($('#ow-traffic'), k);
+        feedbackBox($('#ow-feedback'), k);
+        badgesBox($('#ow-badges'), k);
         return;
       }
       if (tab === 'tracker') {
         out.innerHTML = lockOnly() + '<div id="trk-admin"><p class="empty">Loading…</p></div>';
         $('#desk-lock').addEventListener('click', lock);
-        trackerAdmin($('#trk-admin'), k);
+        trackerAdmin($('#trk-admin'), k, 'all', chaseCount);
         return;
       }
-      if (tab === 'roundup') {
-        out.innerHTML = lockOnly() + '<div id="ru-admin"></div>';
+      // News: the articles on Home, then the round-up message for WhatsApp groups.
+      if (tab === 'news') {
+        out.innerHTML = lockOnly() + `<div id="nw-admin"><p class="empty">Loading…</p></div>
+          <section class="desk-section ru-sec"><h3 class="ck-h">Round-up message for WhatsApp</h3><div id="ru-admin"></div></section>`;
         $('#desk-lock').addEventListener('click', lock);
+        newsAdmin($('#nw-admin'), k);
         roundupAdmin($('#ru-admin'));
         return;
       }
-      if (tab === 'joins') {
-        out.innerHTML = lockOnly() + '<div id="jr-admin"><p class="empty">Loading…</p></div>';
+      // Players: join requests, adding or changing a player, then profiles and their links.
+      if (tab === 'players') {
+        out.innerHTML = lockOnly(updateNote) + `<p class="desk-jump small">Jump to: <button type="button" class="linkish" data-jump="pl-joins">Join requests</button> · <button type="button" class="linkish" data-jump="add-player">Add or change a player</button> · <button type="button" class="linkish" data-jump="pl-profiles">Profiles and links</button></p>
+          <section class="desk-section" id="pl-joins"><h3 class="ck-h">Join requests</h3><div id="jr-admin"><p class="empty">Loading…</p></div></section>
+          ${addPlayerBox()}
+          <section class="desk-section" id="pl-profiles"><div id="pf-admin"></div></section>`;
+        updateNote = '';
         $('#desk-lock').addEventListener('click', lock);
+        out.querySelectorAll('[data-jump]').forEach(b => b.addEventListener('click', () => $(`#${b.dataset.jump}`).scrollIntoView({ behavior: 'smooth', block: 'start' })));
         joinAdmin($('#jr-admin'), k, joinCount);
+        addPlayerForm(k);
+        profileAdmin($('#pf-admin'), k, count);
+        const to = { joins: 'pl-joins', add: 'add-player', profiles: 'pl-profiles' }[r.arg2];
+        if (to) setTimeout(() => { const el = $(`#${to}`); if (el) el.scrollIntoView({ block: 'start' }); }, 500);
         return;
       }
-      const res = await fetch(`/api/checks${tab === 'checks' ? '?fresh' : ''}`, { headers: { 'x-admin-key': k } });
+      const res = await fetch(`/api/checks${tab === 'sheet' ? '?fresh' : ''}`, { headers: { 'x-admin-key': k } });
       const body = await res.json().catch(() => ({}));
       if (res.status === 403) { deskKey.set(''); gate('That key no longer works. Type it again.'); return; }
       if (!res.ok) { out.innerHTML = `<p class="pf-error">The admin page couldn't be loaded (${esc(body.error || res.status)}). Try again in a minute.</p>`; return; }
@@ -2077,23 +2116,27 @@ To: `)}">Mark me unavailable</a></p></div>`;
       approvalCount((body.approvals || 0) + (body.toConfirm || 0));
       const sheetLine = body.error ? `<span class="pf-error-inline">The sheet couldn't be read just now (${esc(body.error)}).</span>` : `Sheet read at ${time(body.loadedAt)}.`;
 
-      if (tab === 'players') {
-        out.innerHTML = lockOnly(updateNote) + addPlayerBox();
-        updateNote = '';
-        $('#desk-lock').addEventListener('click', lock);
-        addPlayerForm(k);
-        return;
-      }
       if (tab === 'updates') {
-        const fresh = new Set(unseenNews().map(n => n.id));
-        out.innerHTML = lockOnly(updateNote) + newsBox(fresh) + updatesBox(body, sheetLine, when);
-        updateNote = '';
+        const fresh = new Set(unseenNews().map(x => x.id));
+        out.innerHTML = lockOnly() + newsBox(fresh);
         if (NEWS.length) newsSeen.set(NEWS[0].id); // seen now: the dot goes, the New labels stay until next time
         const d = $('#news-dot'); if (d) d.remove();
         $('#desk-lock').addEventListener('click', lock);
         const more = $('#news-more');
         if (more) more.addEventListener('click', () => { for (const li of document.querySelectorAll('.news li[hidden]')) li.hidden = false; more.remove(); });
-        updatesActions(k, time, when);
+        return;
+      }
+      // To do: everything waiting on you, with its buttons. The sheet's rule warnings are a line at the end.
+      if (tab === 'todo') {
+        const warn = (body.warnings || []).filter(w => w.kind !== 'change').length;
+        out.innerHTML = lockOnly() + `<div id="td-lines"></div>
+          <div id="ap-admin"><p class="empty">Loading…</p></div>
+          <section class="desk-section"><h3 class="desk-count">Chase or decide</h3><div id="trk-admin"><p class="empty">Loading…</p></div></section>
+          <p class="td-sheet"><a href="#/admin/sheet">${warn ? `${warn} ${warn === 1 ? 'thing' : 'things'} in the sheet to look at` : 'Nothing in the sheet breaks the rules'} →</a></p>`;
+        $('#desk-lock').addEventListener('click', lock);
+        tdLines();
+        approvalAdmin($('#ap-admin'), k, approvalCount);
+        trackerAdmin($('#trk-admin'), k, 'todo', chaseCount);
         return;
       }
 
@@ -2120,7 +2163,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // The Checks tab: what breaks a rule (a card each: who, what's wrong, what to do, the sheet row, OK, clear),
     // what changed in the sheet lately (just so he knows), who's off the ladder, and what he's cleared.
     function drawChecks() {
-      const { body, sheetLine, lockOnly } = ck;
+      const { k, body, sheetLine, lockOnly } = ck;
       const tabs = (body.sheet && body.sheet.tabs) || {};
       // "Fixtures row 18" → a link to that row of the sheet; "Players tab" → that tab.
       const rowLink = where => {
@@ -2145,11 +2188,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (changes.length) bits.push(`${changes.length} ${changes.length === 1 ? 'change' : 'changes'} in the sheet lately`);
       if (off.length) bits.push(`${off.length} off the ladder`);
       out.innerHTML = `
-        ${lockOnly(sheetLine)}
-        ${body.approvals ? `<p class="jr-alert"><a href="#/admin/approvals">${body.approvals} ${body.approvals === 1 ? 'match or result' : 'matches and results'} to approve</a></p>` : ''}
-        ${body.toConfirm ? `<p class="jr-alert"><a href="#/admin/approvals">${body.toConfirm} put in by one player only, to confirm with the other</a></p>` : ''}
-        ${body.toCheck ? `<p class="small"><a href="#/admin/approvals">${body.toCheck} booked or played without you, to check when you like</a></p>` : ''}
-        ${body.joins ? `<p class="jr-alert"><a href="#/admin/joins">${body.joins} new join ${body.joins === 1 ? 'request' : 'requests'}</a></p>` : ''}
+        ${lockOnly(updateNote || sheetLine)}
         <p class="ck-sum">${bits.join(' · ')}</p>
         <section class="desk-section">
           <h3 class="ck-h">To look at</h3>
@@ -2167,8 +2206,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
         </section>` : ''}
         ${cleared.length ? `<details class="desk-section ck-cleared"><summary>Cleared (${cleared.length})</summary>
           <ul class="ck-log">${cleared.map(w => `<li><span class="ck-d">${shortDate(w.date)} · ${esc(w.who || w.where)}</span>${esc(w.text)} <button type="button" class="ck-back" data-ck-back="${esc(w.key)}">Bring back</button></li>`).join('')}</ul>
-        </details>` : ''}`;
+        </details>` : ''}
+        ${updatesBox(body, sheetLine, when)}`;
+      updateNote = '';
       $('#desk-lock').addEventListener('click', lock);
+      updatesActions(k, time, when);
     }
 
     if (saved) open(saved); else gate();
@@ -2285,7 +2327,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
     write();
   }
 
-  async function trackerAdmin(box, k) {
+  // What To do lists from the tracker: what needs you, less results and times to approve (To do lists those itself).
+  const toChase = rows => rows.filter(r => r.board && r.board.group === 'you' && !(r.board.act && r.board.act.kind === 'approvals'));
+  async function trackerAdmin(box, k, mode = 'all', onCount = () => {}) {
     const res = await fetch('/api/admin/tracker', { headers: { 'x-admin-key': k } });
     if (!res.ok) { box.innerHTML = '<p class="empty">The tracker isn’t available just now.</p>'; return; }
     const { rows, steps, sheet } = await res.json();
@@ -2339,11 +2383,18 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <h3 class="ck-h trk-h">${title} <small>${sub}</small></h3><p class="ck-hint">${hint}</p>
         ${list.length ? `<ul class="trk-list">${list.map(r => card(r, g)).join('')}</ul>` : `<p class="empty">${empty}</p>`}</section>`;
     const finished = r => `<li><span class="trk-id">#${esc(r.id)}</span>${esc(r.challenger)} → ${esc(r.defender)} <span class="muted">· ${esc(r.now)}</span></li>`;
-    box.innerHTML = `
+    // On To do: only what needs you, less results and times to approve (To do lists those above, with their buttons).
+    const todoList = () => {
+      const mine = toChase(you);
+      return mine.length ? `<p class="ck-hint">Results to chase, links to send again, things to decide: most urgent first. Your own matches are marked as yours. Tap a line for its steps.</p>
+        <ul class="trk-list">${mine.map(r => card(r, 'you')).join('')}</ul>` : '<p class="empty">Nothing to chase.</p>';
+    };
+    onCount(toChase(you).length);
+    box.innerHTML = mode === 'todo' ? todoList() : `
       <div class="trk-tiles">${tile(you.length, 'For you to do', you.length ? ' you' : '')}${tile(wait.length, 'Waiting on a player')}${tile(booked.length, 'Booked, to be played')}</div>
-      ${group('For you', 'most urgent first', 'Only what needs you: approve, confirm, chase or decide. Your own matches are marked as yours. Tap a line for its steps.', you, 'you', 'Nothing needs you.')}
-      ${group('Waiting on a player', 'longest waiting first', `Nothing for you unless it drags: after ${3} days, or with the window nearly over, it moves up to For you.`, wait, 'player', 'Nobody is waiting on anyone.')}
-      ${group('Booked', 'soonest first', 'Nothing to do. A match with no result 2 days after its day moves up to For you.', booked, 'booked', 'Nothing booked.')}
+      ${you.length ? `<p class="jr-alert"><a href="#/admin">${plural(you.length, 'challenge')} ${you.length === 1 ? 'needs' : 'need'} you: on To do →</a></p>` : ''}
+      ${group('Waiting on a player', 'longest waiting first', `Nothing for you unless it drags: after ${3} days, or with the window nearly over, it moves up to To do.`, wait, 'player', 'Nobody is waiting on anyone.')}
+      ${group('Booked', 'soonest first', 'Nothing to do. A match with no result 2 days after its day moves up to To do.', booked, 'booked', 'Nothing booked.')}
       ${done.length ? `<details class="trk-done"><summary>Finished, last 45 days (${done.length}): ${Object.entries(count).map(([w, n]) => `${n} ${w}`).join(', ')}</summary><ul>${done.map(finished).join('')}</ul></details>` : ''}`;
     box.onclick = async e => {
       const b = e.target.closest('[data-trk-link]');
@@ -2404,9 +2455,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
         </li>`;
     };
     const enteredWhen = iso => iso ? new Date(iso).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
-    const section = (title, items, empty) => `<section class="desk-section">
+    // On To do, an empty list isn't shown at all: only what's waiting.
+    const section = (title, items) => !items.length ? '' : `<section class="desk-section">
           <h3 class="desk-count">${title}${items.length ? ` · ${items.length} waiting` : ''}</h3>
-          ${items.length ? `<ul class="jr-list">${items.map(a => card(a, list.indexOf(a))).join('')}</ul>` : `<p class="empty">${empty}</p>`}
+          <ul class="jr-list">${items.map(a => card(a, list.indexOf(a))).join('')}</ul>
         </section>`;
     const draw = () => {
       const must = checks.filter(c => c.must), easy = checks.filter(c => !c.must);
@@ -2414,18 +2466,19 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const results = list.filter(a => a.stage === 'result'), times = list.filter(a => a.stage !== 'result');
       box.innerHTML = `
         ${done.map(x => `<div class="pl-flash" role="status"><p>${esc(x.said)}</p><p class="btns">${x.messages.map(m => `<a class="btn small-btn" target="_blank" rel="noopener" href="${esc(m.whatsapp)}">Tell ${esc(m.to)} on WhatsApp</a>`).join(' ')}</p></div>`).join('')}
-        ${section('Results', results, 'A result one player has entered shows here until the other confirms it (then it goes in by itself), with a tick for each player who has. Disputed ones stay here for you.')}
-        ${section('Match times', times, 'Times and moves only wait for you when you’re needed: a visitor without a pass for the day, or two visitors at Claremont (you book the court).')}
+        ${section('Results', results)}
+        ${section('Match times', times)}
+        ${!list.length && !checks.length ? '<p class="empty">Nothing to approve or check.</p>' : ''}
         ${must.length ? `<section class="desk-section">
           <h3 class="desk-count">To confirm · ${must.length}</h3>
           <p class="small muted">Put in by one player only: his opponent isn’t on the site. They’re in as booked (or in the ladder), but only on his word, so check each with the other player. Not OK undoes it, with a message for each player.</p>
           <ul class="jr-list">${must.map(c => chk(c, checks.indexOf(c))).join('')}</ul>
         </section>` : ''}
-        <section class="desk-section">
-          <div class="ck-head"><h3 class="desk-count">To check${easy.length ? ` · ${easy.length}` : ''}</h3>${easy.length > 1 ? '<button type="button" class="btn ghost btn-small" data-so-all>All OK</button>' : ''}</div>
+        ${!easy.length ? '' : `<section class="desk-section">
+          <div class="ck-head"><h3 class="desk-count">To check · ${easy.length}</h3>${easy.length > 1 ? '<button type="button" class="btn ghost btn-small" data-so-all>All OK</button>' : ''}</div>
           ${easy.length ? `<p class="small muted">Booked, moved or played on the site by both players, without you. Nothing waits on these: check them when you like. OK takes one off the list; Not OK undoes it, with a message for each player.</p>
-            <ul class="jr-list">${easy.map(c => chk(c, checks.indexOf(c))).join('')}</ul>` : '<p class="empty">Nothing to check. Times booked, matches moved and results agreed on the site without you show up here.</p>'}
-        </section>
+            <ul class="jr-list">${easy.map(c => chk(c, checks.indexOf(c))).join('')}</ul>` : ''}
+        </section>`}
         <p class="small muted">${canWrite ? 'Finalising a result writes it into its Fixtures row (Winner, Score, Status Played) and the ladder moves. Approving a match time sets it to Confirmed; approving a move changes its day, time and venue.' : "The site can't write to the sheet just now, so change the Fixtures tab by hand."}</p>`;
     };
     draw();
@@ -2463,6 +2516,108 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // Everyone who left their details on the Join page, newest first: WhatsApp him, add him to the ladder (the Players
   // tab's form, filled in), or mark him Done / Not for us, which writes the Status column of the Join Requests tab.
   let joinPrefill = null;
+  // The News tab: the homepage's articles. Write one (a match report can take its line from a result), show, hide,
+  // pin or delete. Saved on the site (stories.js), so Home has it straight away.
+  async function newsAdmin(box, k) {
+    const api = (path, body) => fetch(path, body ? { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { 'x-admin-key': k } })
+      .then(async x => { const b = await x.json().catch(() => ({})); if (!x.ok) throw new Error(b.error || x.status); return b; });
+    let list = [], kinds = ['Match report', 'News', 'Announcement'], shown = 6, editing = null, flash = '';
+    try { ({ articles: list, kinds, shown } = await api('/api/admin/articles')); }
+    catch (e) { box.innerHTML = `<p class="pf-error">The articles couldn't be loaded (${esc(e.message)}). Try again in a minute.</p>`; return; }
+    const first = k2 => esc(P(k2).name.split(/\s+/)[0]);
+    // Recent results, newest first, for a match report: its line is written from the result.
+    const results = D.matches.filter(m => m.counts && m.date >= Ladder.addDays(D.today, -45)).sort((a, b) => b.date.localeCompare(a.date));
+    const mkey = m => `${m.date}~${m.w}~${m.l}`;
+    const lineFor = m => m.type === 'forfeit' ? `${P(m.w).name.split(/\s+/)[0]} beat ${P(m.l).name.split(/\s+/)[0]} by walkover`
+      : `${P(m.w).name.split(/\s+/)[0]} beat ${P(m.l).name.split(/\s+/)[0]} ${m.score || ''}`.trim() + (m.moved ? ` · ${P(m.w).name.split(/\s+/)[0]} moves up to #${m.lRank}` : '');
+    const LABEL = { showing: 'Showing', draft: 'Draft', hidden: 'Hidden' };
+    // Home in this tab follows straight away (the server's list is already in Home's order).
+    const toHome = () => { D.articles = list.filter(a => a.status === 'showing').slice(0, shown).map(({ status, made, edited, ...a }) => a); };
+    const onHome = new Set(list.filter(a => a.status === 'showing').slice(0, shown).map(a => a.id));
+    const card = a => {
+      const acts = [`<button type="button" class="btn ghost btn-small" data-nw="edit" data-id="${esc(a.id)}">Edit</button>`,
+        a.status === 'showing' ? `<button type="button" class="btn ghost btn-small" data-nw="hide" data-id="${esc(a.id)}">Hide</button>`
+          : `<button type="button" class="btn btn-small" data-nw="show" data-id="${esc(a.id)}">${a.status === 'draft' ? 'Publish' : 'Show'}</button>`,
+        a.status === 'showing' ? `<button type="button" class="btn ghost btn-small" data-nw="pin" data-id="${esc(a.id)}">${a.pinned ? 'Unpin' : '📌 Pin to top'}</button>` : '',
+        a.status !== 'showing' ? `<button type="button" class="linkish" data-nw="delete" data-id="${esc(a.id)}">Delete</button>` : ''].join('');
+      const note = a.status === 'showing' && !onHome.has(a.id) ? ` <span class="muted">· not on Home (only the newest ${shown} show)</span>` : '';
+      return `<li class="jr nw-it nw-${a.status}"><div class="jr-top"><span class="nw-k">${a.pinned ? '📌 ' : ''}${esc(a.kind)} · ${ruDay(a.date)}</span><span class="chip nw-st">${LABEL[a.status]}</span></div>
+        <p class="nw-t">${esc(a.title)}</p>${a.line ? `<p class="jr-phone">${esc(a.line)}${note}</p>` : note ? `<p class="jr-phone">${note}</p>` : ''}<div class="btns">${acts}</div></li>`;
+    };
+    const val = f => { const v = new FormData(f); return { id: editing && editing.id || '', kind: v.get('kind'), date: v.get('date'), match: v.get('match') || '', line: String(v.get('line') || '').trim(), title: String(v.get('title') || '').trim(), body: String(v.get('body') || '') }; };
+    const paras = t => String(t).replace(/\r/g, '').split(/\n\s*\n/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const preview = f => {
+      const a = val(f), el = box.querySelector('#nw-preview');
+      el.innerHTML = a.title || a.body.trim() ? articleHtml({ ...a, id: 'preview', title: a.title || 'Your title', body: paras(a.body) }, true) : '<p class="empty">Start writing and it shows here, as it will on Home.</p>';
+    };
+    const form = a => `<form class="desk-form nw-form" id="nw-form">
+        <h3>${a.id ? 'Edit the article' : 'New article'}</h3>
+        <div class="nw-two"><label class="pf-field"><span>Kind</span><select name="kind">${kinds.map(x => `<option${x === a.kind ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
+          <label class="pf-field"><span>Date</span><input type="date" name="date" value="${esc(a.date || D.today)}"></label></div>
+        <label class="pf-field"><span>Match <span class="muted">(optional, for a match report)</span></span><select name="match"><option value="">None</option>
+          ${results.map(m => `<option value="${esc(mkey(m))}"${mkey(m) === a.match ? ' selected' : ''}>${ruDay(m.date)} · ${esc(P(m.w).name)} beat ${esc(P(m.l).name)} ${esc(m.type === 'forfeit' ? 'by walkover' : m.score || '')}</option>`).join('')}
+          ${a.match && !results.some(m => mkey(m) === a.match) ? `<option value="${esc(a.match)}" selected>${esc(a.match)}</option>` : ''}</select></label>
+        <label class="pf-field"><span>Line under the title <span class="muted">(filled in from the match; change it if you like)</span></span><input name="line" maxlength="220" value="${esc(a.line || '')}"></label>
+        <label class="pf-field"><span>Title</span><input name="title" maxlength="140" value="${esc(a.title || '')}" required></label>
+        <label class="pf-field"><span>Article <span class="muted">(a blank line starts a new paragraph)</span></span><textarea name="body" rows="14">${esc((a.body || []).join('\n\n'))}</textarea></label>
+        <p class="pf-error" id="nw-err" role="alert"></p>
+        <p class="btns"><button type="submit" class="btn" data-status="showing">${a.status === 'showing' ? 'Save' : 'Publish'}</button>
+          ${a.status === 'showing' ? '' : `<button type="submit" class="btn ghost" data-status="${a.status === 'hidden' ? 'hidden' : 'draft'}">${a.status === 'hidden' ? 'Save, still hidden' : 'Save as draft'}</button>`}
+          <button type="button" class="btn ghost" data-nw="cancel">Cancel</button></p>
+        <p class="small muted">${a.status === 'showing' ? 'Save changes it on Home straight away.' : 'Publish puts it on Home straight away. A draft is only seen here.'}</p>
+        <h4 class="nw-ph">Preview: how it looks on Home</h4><section class="panel hm-box nw-prev"><div class="hm-bd" id="nw-preview"></div></section>
+      </form>`;
+    const draw = () => {
+      onHome.clear(); list.filter(a => a.status === 'showing').slice(0, shown).forEach(a => onHome.add(a.id));
+      box.innerHTML = editing ? form(editing) : `<div class="nw-head"><p class="small muted">Home shows the newest ${shown} that are Showing (a pinned one first). Hidden ones stay here, to show again any time.</p>
+          <button type="button" class="btn" data-nw="new">+ New article</button></div>
+        ${flash ? `<p class="banner">${flash}</p>` : ''}
+        ${list.length ? `<ul class="jr-list">${list.map(card).join('')}</ul>` : '<p class="empty">No articles yet.</p>'}`;
+      const f = box.querySelector('#nw-form');
+      if (f) preview(f);
+    };
+    box.addEventListener('input', e => { const f = e.target.closest('#nw-form'); if (f) preview(f); });
+    box.addEventListener('change', e => {
+      const f = e.target.closest('#nw-form');
+      if (!f || e.target.name !== 'match') return;
+      const m = results.find(x => mkey(x) === e.target.value);
+      if (m) { f.line.value = lineFor(m); if (!f.date.value || f.date.value === D.today) f.date.value = m.date; f.kind.value = 'Match report'; }
+      preview(f);
+    });
+    box.addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target, btn = e.submitter, a = val(f);
+      if (!a.title) { box.querySelector('#nw-err').textContent = 'Give it a title.'; return; }
+      if (!paras(a.body).length) { box.querySelector('#nw-err').textContent = 'Write the article first.'; return; }
+      btn.disabled = true;
+      try {
+        const r = await api('/api/admin/articles', { ...a, status: btn.dataset.status });
+        list = r.articles; editing = null;
+        flash = btn.dataset.status === 'showing' ? `Saved: “${esc(a.title)}” is on Home.` : `Saved: “${esc(a.title)}” as ${btn.dataset.status === 'draft' ? 'a draft' : 'hidden'}.`;
+        draw(); toHome();
+      } catch (err) { box.querySelector('#nw-err').textContent = `That didn't save: ${err.message}`; btn.disabled = false; }
+    });
+    box.addEventListener('click', async e => {
+      const b = e.target.closest('[data-nw]');
+      if (!b) return;
+      const what = b.dataset.nw, a = list.find(x => x.id === b.dataset.id);
+      if (what === 'new') { editing = { kind: 'Match report', date: D.today, status: 'draft', body: [] }; flash = ''; draw(); box.querySelector('[name=match]').focus(); return; }
+      if (what === 'cancel') { editing = null; draw(); return; }
+      if (what === 'edit' && a) { editing = { ...a }; flash = ''; draw(); return; }
+      if (!a) return;
+      if (what === 'delete' && !confirm(`Delete “${a.title}”? It can’t be brought back.`)) return;
+      b.disabled = true;
+      try {
+        const r = what === 'delete' ? await api('/api/admin/articles/delete', { id: a.id })
+          : await api('/api/admin/articles/set', what === 'pin' ? { id: a.id, pinned: !a.pinned } : { id: a.id, status: what === 'hide' ? 'hidden' : 'showing' });
+        list = r.articles;
+        flash = what === 'delete' ? `Deleted “${esc(a.title)}”.` : what === 'hide' ? `“${esc(a.title)}” is off Home. Show it again any time.` : what === 'pin' ? (a.pinned ? `Unpinned “${esc(a.title)}”.` : `“${esc(a.title)}” is pinned first on Home.`) : `“${esc(a.title)}” is on Home.`;
+        draw(); toHome();
+      } catch (err) { b.disabled = false; alert(`That didn't go through: ${err.message}`); }
+    });
+    draw();
+  }
+
   async function joinAdmin(box, k, joinCount) {
     const api = (path, body) => fetch(path, body ? { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { 'x-admin-key': k } })
       .then(async x => { const b = await x.json().catch(() => ({})); if (!x.ok) throw new Error(b.error || x.status); return b; });
@@ -2505,7 +2660,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (add) {
         const j = list[+add.dataset.add], parts = j.name.split(/\s+/);
         joinPrefill = { first: parts[0], last: parts.slice(1).join(' '), club: j.club, phone: j.phone };
-        location.hash = '#/admin/players';
+        if (location.hash === '#/admin/players/add') render(); else location.hash = '#/admin/players/add';
       }
       if (set) {
         const j = list[+set.dataset.i];

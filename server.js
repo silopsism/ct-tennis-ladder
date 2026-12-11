@@ -14,6 +14,7 @@ const Bookings = require('./bookings.js');
 const Weather = require('./weather');
 const Traffic = require('./traffic.js');
 const Commentary = require('./commentary.js');
+const Stories = require('./stories.js');
 const Share = require('./share.js');
 const vm = require('vm');
 
@@ -1080,6 +1081,12 @@ if (profiles) {
 }
 // Live commentary on matches being played, and where each club's courts are (for "are you at the courts?").
 const commentary = PROFILE_DIR ? Commentary.makeStore(path.join(PROFILE_DIR, 'commentary.json')) : null;
+// News articles the Ladder Director writes on the site (Admin → News). The first time, it starts with articles.js.
+const seedArticles = () => {
+  try { const box = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'articles.js'), 'utf8'), box); return box.window.Articles || []; }
+  catch (e) { console.error('Articles seed:', e.message); return []; }
+};
+const stories = PROFILE_DIR ? Stories.makeStore(path.join(PROFILE_DIR, 'articles.json'), seedArticles()) : null;
 let VENUES = {};
 try { VENUES = JSON.parse(fs.readFileSync(path.join(__dirname, 'venues.json'), 'utf8')); } catch { /* no pins: nobody is "at the courts" */ }
 // Minutes past midnight now, Cape Town time.
@@ -2037,6 +2044,21 @@ const server = http.createServer(async (req, res) => {
       await writeCells([{ tab: JOIN_TAB, row: hit.row, col, value: f.status }]);
       return send(res, 200, { ok: true });
     }
+    // The admin page's News tab: every article, and writing, showing, hiding, pinning or deleting one.
+    if (url.pathname.startsWith('/api/admin/articles')) {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      if (!stories) return send(res, 404, { error: 'Articles can’t be kept on this site.' });
+      if (req.method === 'GET' && url.pathname === '/api/admin/articles') return send(res, 200, { articles: stories.all(), kinds: Stories.KINDS, shown: Stories.SHOWN });
+      if (req.method === 'POST') {
+        const f = await readJSON(req, 128 * 1024).catch(() => ({}));
+        const id = String(f.id || '');
+        const r = url.pathname === '/api/admin/articles' ? stories.save(f)
+          : url.pathname === '/api/admin/articles/set' ? stories.set(id, { status: f.status, pinned: f.pinned })
+          : url.pathname === '/api/admin/articles/delete' ? (stories.remove(id) ? { ok: true } : { error: 'That article isn’t there any more.' })
+          : { error: 'Not found' };
+        return r.error ? send(res, 400, { error: r.error }) : send(res, 200, { ok: true, article: r.id ? r : undefined, articles: stories.all() });
+      }
+    }
     // The admin page's Approvals tab: times and results agreed on the site, and its Approve / Not approved buttons
     // ({ id, stage, ok, why }).
     // The challenge tracker: each challenge's steps, who did them and when.
@@ -2197,7 +2219,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/ladder') {
       const d = await data(url.searchParams.has('fresh'));
       const md = onlineMode(d);
-      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, moving: movingIds(), badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined, pins: Object.keys(VENUES) });
+      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, moving: movingIds(), articles: stories ? stories.shown() : undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined, pins: Object.keys(VENUES) });
     }
     // The full rules from the Director's doc (fetched by the Rules page only, as they're long).
     if (url.pathname === '/api/rules') return rulesDoc ? send(res, 200, { html: rulesDoc.html, at: rulesDoc.at }) : send(res, 404, { error: 'No rules doc read yet' });

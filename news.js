@@ -3,6 +3,10 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'Admin, tidied into five tabs', link: ['#/admin', 'Open Admin'],
+    text: 'Admin now looks like a site of its own, with an Admin badge in the banner and a link back to the ladder (and, on your phone and computer, an Admin link above My ladder page). The tabs are grouped into five: To do (everything waiting on you, with its buttons), Challenges, Players (join requests, adding a player, profiles and links), News (articles and the WhatsApp round-up) and Sheet & rules. What’s new is the link beside Lock. Old links to the earlier tabs still open the right place.' },
+  { date: '2026-12-11', title: 'Write your own news articles', link: ['#/admin/news', 'Admin → News'],
+    text: 'The admin page has a News tab. Write an article (for a match report, pick the result and the line under the title is filled in for you), check the preview, then Publish, or save it as a draft. Each article can be hidden and shown again, pinned to the top of Home, or deleted. Home shows the newest six that are showing.' },
   { date: '2026-12-10', title: 'Picking a time: hour, then minutes', link: ['#/my', 'My page'],
     text: 'When you offer times for a challenge, the time is now an hour and minutes to pick from. The minutes start at 00, and the choices are 00, 15, 30 and 45.' },
   { date: '2026-12-10', title: 'A match being moved frees its week', link: ['#/rules', 'The rules'],

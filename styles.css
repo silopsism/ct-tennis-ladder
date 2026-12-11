@@ -1685,3 +1685,36 @@ a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; t
   .hm.tkv .hm-main .hm-rest .rup-moments, .hm.tkv .hm-main .hm-rest .rup-unl-row { grid-template-columns: 1fr; }
   .hm.tkv .hm-main .hm-rest .rup-row.one:has(> :nth-child(2)) { grid-template-columns: 1fr; }
 }
+
+/* Admin → News: the articles, and the form with its preview. */
+.nw-head { display: flex; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.nw-head p { margin: 0; } .nw-head .btn { flex: none; white-space: nowrap; }
+.nw-k { font: 800 11px var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+.nw-t { margin: 4px 0 0; font: 700 17px/1.25 var(--serif); }
+.nw-it .nw-st { margin-left: auto; }
+.nw-draft { border-left-color: #e6a046; }
+.nw-hidden { border-left-color: var(--line); opacity: .75; }
+.nw-form { display: grid; gap: 10px; }
+.nw-form h3 { margin: 0; }
+.nw-form .pf-field :is(select, textarea) { background: var(--surface); color: var(--ink); color-scheme: dark; }
+.nw-form textarea { min-height: 260px; resize: vertical; }
+.nw-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.nw-ph { margin: 14px 0 0; font: 800 11px var(--font); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+.nw-prev { margin: 0; }
+.nw-prev .hm-art { border-top: 0; }
+
+/* Admin looks like a site of its own: an Admin badge where My ladder page goes, a link back, no site menu. */
+.to-admin { color: var(--chalk); font-size: 13px; font-weight: 600; text-underline-offset: 3px; text-shadow: 0 1px 2px rgb(0 0 0 / .8); }
+.to-admin:hover { color: var(--ball); }
+@media (min-width: 641px) { .to-admin { margin-bottom: 8px; font-size: 14px; } }
+.admin-badge { display: none; }
+.in-admin .admin-badge { display: inline-flex; align-items: center; padding: 8px 18px; border-radius: 6px; background: var(--gold); color: #17301f; font-weight: 800; font-size: 14px; letter-spacing: .18em; text-transform: uppercase; box-shadow: 0 3px 0 rgb(0 0 0 / .25); }
+.in-admin .hero-btns .hbtn, .in-admin .nav, .in-admin .foot > span:last-child { display: none; }
+.desk-new { position: relative; font-size: 13px; color: var(--muted); }
+.desk-jump { margin: 12px 0 0; color: var(--muted); }
+.desk-jump .linkish { font-size: inherit; }
+.td-sheet { margin: 18px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+.ow-more > summary { cursor: pointer; }
+.ru-sec { margin-top: 28px; }
+/* Admin's few tabs wrap onto a second row rather than scroll off a phone's edge. */
+.tabs.tabs-wrap { flex-wrap: wrap; gap: 6px; overflow: visible; -webkit-mask-image: none; mask-image: none; }
