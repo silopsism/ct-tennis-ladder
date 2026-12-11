@@ -1813,10 +1813,8 @@ a.trk-tile:hover { border-color: var(--gold); }
 
 /* News: every article by week (#/news), any week's Round-up from a pick, and each article on its own page (#/news/a/<id>). */
 .nws-ru { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; background: var(--raised); border-radius: 8px; padding: 12px 14px; margin: 0 0 18px; }
-.nws-ru label { font: 700 17px/1.2 var(--serif); color: var(--ink); }
-.nws-ru label .hm-k { margin-bottom: 3px; }
-.nws-pick, .rup-wk select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); color-scheme: dark; max-width: 100%; }
-.nws-pick { flex: 1; min-width: 0; font-size: 14px; }
+.nws-ru-t { font: 700 17px/1.2 var(--serif); color: var(--ink); }
+.nws-ru-t .hm-k { margin-bottom: 3px; }
 .nws-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 16px; }
 .nws-chips button { font: 600 13px var(--font); padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; }
 .nws-chips button.on { background: var(--gold); border-color: var(--gold); color: var(--accent-ink); }
@@ -1840,11 +1838,9 @@ a.trk-tile:hover { border-color: var(--gold); }
 .story-more h3 { margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font: 700 18px/1.2 var(--serif); color: var(--gold); }
 .story-more .hm-art:first-of-type { border-top: 0; }
 .story-more .hm-art h3 { font-size: 18px; }
-.rup-wk select { font-weight: 700; letter-spacing: normal; text-transform: none; padding: 5px 8px; }
 .nw-prev .story h1.story-h { font-size: 26px; }
 @media (max-width: 760px) {
   .nws-lead h3 { font-size: 21px; }
-  .nws-pick { flex: 1 1 100%; }
   .story h1.story-h { font-size: 25px; }
   .story-text p { font-size: 16px; }
   .story-text p:first-child { font-size: 17px; }
@@ -1872,3 +1868,24 @@ a.trk-tile:hover { border-color: var(--gold); }
 /* A week's Round-up in News: the week bar over the same Round-up as the homepage's; this week marked in the list. */
 .nws-split .rup-week { margin-bottom: 14px; }
 .nws-rl a.on { background: var(--hover); box-shadow: inset 3px 0 0 var(--ball); }
+
+/* The week menu (News on a phone, a week's Round-up): a button, and a dropped-down list like the Round-ups column. */
+.wkdd { position: relative; }
+.wkdd summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; padding: 7px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+  font: 700 14px/1.2 var(--font); letter-spacing: normal; text-transform: none; color: var(--ink); user-select: none; }
+.wkdd summary::-webkit-details-marker { display: none; }
+.wkdd summary:hover, .wkdd[open] summary { border-color: var(--gold); }
+.wkdd-c { width: 7px; height: 7px; margin: -3px 2px 0 auto; border: solid var(--gold); border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s; }
+.wkdd[open] .wkdd-c { transform: rotate(-135deg); margin-top: 3px; }
+.wkdd-pop { position: absolute; z-index: 40; top: calc(100% + 6px); left: 0; width: min(340px, 88vw); max-height: min(420px, 60vh); display: flex;
+  background: var(--raised); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 16px 34px rgb(0 0 0 / .45); padding: 6px 0 0; }
+.wkdd-pop { font: 400 14px/1.3 var(--font); letter-spacing: normal; text-transform: none; text-align: left; color: var(--ink); }
+.wkdd-pop .nws-rl { flex: 1; }
+.nws-ru .wkdd { flex: 1; min-width: 0; }
+.nws-ru .wkdd-pop { width: 100%; min-width: 260px; }
+.rup-wk { display: flex; align-items: center; gap: 6px; }
+@media (max-width: 760px) {
+  .nws-ru .wkdd { flex: 1 1 100%; }
+  .rup-wk { justify-content: center; }
+  .rup-week .wkdd-pop { left: 50%; transform: translateX(-50%); }
+}

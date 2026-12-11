@@ -1818,18 +1818,22 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const weeks = groups.map((g, i) => `<section class="nws-wk"><div class="nws-wk-hd"><h3>${newsWeek(g.mon)}</h3>${newsWeek(g.mon).includes('week') ? `<span>${ruRange(g.mon, Ladder.addDays(g.mon, 6))}</span>` : ''}</div>
       ${g.arts.map((a, j) => artCard(a, i === 0 && j === 0 ? ' nws-lead' : '')).join('')}</section>`).join('');
     const ru = roundupWeeks();
-    const pick = ru.length ? `<div class="nws-ru"><label for="nws-ru-pick"><span class="hm-k">Round-up</span>Any week's Round-up</label>
-      <select id="nws-ru-pick" class="nws-pick"><option value="">Pick a week…</option>${ru.map(([end, dates, head]) => `<option value="${end}">${dates} · ${esc(head)}</option>`).join('')}</select></div>` : '';
+    const pick = ru.length ? `<div class="nws-ru"><div class="nws-ru-t"><span class="hm-k">Round-up</span>Any week's Round-up</div>${weekMenu(ru, '', 'Pick a week')}</div>` : '';
     const chips = kinds.length > 2 ? `<div class="nws-chips" role="group" aria-label="Show">${kinds.map(([k, label]) => `<button type="button" class="${k === newsKind ? 'on' : ''}" data-nws-kind="${esc(k)}" aria-pressed="${k === newsKind}">${label}</button>`).join('')}</div>` : '';
     const body = `<div class="nws">${pick}${chips}${weeks || '<p class="empty">No news yet. Match reports will appear here.</p>'}</div>`;
     // On a wide screen, every week's Round-up down the right, like the ladder beside the homepage's news (it keeps
     // its place as the page scrolls); on a phone, the pick above the articles instead.
     const side = ru.length ? `<aside class="panel hm-lad nws-side"><div class="hm-hd"><h2>Round-ups</h2></div>
-      <ol class="nws-rl">${ru.map(([end, , head]) => `<li><a href="#/news/${end}"><span class="d">${shortRange(end)}</span><span class="h">${esc(head)}</span></a></li>`).join('')}</ol></aside>` : '';
+      ${weekList(ru, '')}</aside>` : '';
     main.innerHTML = `<div class="hm nws-split"><div class="hm-main">${panel({ title: 'News', big: 'News', quiet: true, body })}</div>${side}</div>`;
-    const sel = $('#nws-ru-pick');
-    if (sel) sel.addEventListener('change', () => { if (sel.value) location.hash = `#/news/${sel.value}`; });
   }
+  // Every week's Round-up as a list, each its dates and headline, the one showing marked.
+  const weekList = (weeks, on) => `<ol class="nws-rl">${weeks.filter(w => w[2]).map(([e, , head]) => `<li><a href="#/news/${e}"${e === on ? ' class="on" aria-current="page"' : ''}><span class="d">${shortRange(e)}</span><span class="h">${esc(head)}</span></a></li>`).join('')}</ol>`;
+  // The same list as a menu that drops down from a button (styled like the list, not the phone's own picker).
+  const weekMenu = (weeks, on, label) => `<details class="wkdd"><summary><span>${label}</span><span class="wkdd-c" aria-hidden="true"></span></summary><div class="wkdd-pop">${weekList(weeks, on)}</div></details>`;
+  // A menu closes when you tap anywhere else, or press Escape.
+  document.addEventListener('click', e => { for (const d of document.querySelectorAll('.wkdd[open]')) if (!d.contains(e.target)) d.open = false; });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') for (const d of document.querySelectorAll('.wkdd[open]')) { d.open = false; d.querySelector('summary').focus(); } });
   main.addEventListener('click', e => {
     const b = e.target.closest('[data-nws-kind]');
     if (!b) return;
@@ -1860,15 +1864,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const body = `<a class="story-back" href="#/news">← News</a>
       <div class="rup-week">
         ${arrows(`#/news/${prev}`, 'The week before', prev >= first, '‹')}
-        <label class="rup-wk"><span class="lbl">Week · </span><select id="rup-pick" aria-label="Pick a week">${weeks.map(([e, dates]) => `<option value="${e}"${e === end ? ' selected' : ''}>${dates}</option>`).join('')}</select></label>
+        <div class="rup-wk"><span class="lbl">Week · </span>${weekMenu(weeks, end, ruRange(from, end))}</div>
         ${arrows(`#/news/${later}`, 'The week after', !current, '›')}
         <a class="btn ghost rup-share" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>
       </div>${ruBody(ru)}`;
     const side = `<aside class="panel hm-lad nws-side"><div class="hm-hd"><h2>Round-ups</h2></div>
-      <ol class="nws-rl">${weeks.filter(w => w[2]).map(([e, , head]) => `<li><a href="#/news/${e}"${e === end ? ' class="on" aria-current="page"' : ''}><span class="d">${shortRange(e)}</span><span class="h">${esc(head)}</span></a></li>`).join('')}</ol></aside>`;
+      ${weekList(weeks, end)}</aside>`;
     main.innerHTML = `<div class="hm nws-split"><div class="hm-main">${panel({ title: 'Round-up', big: 'Round-up', quiet: true, body })}</div>${side}</div>`;
-    const sel = $('#rup-pick');
-    if (sel) sel.addEventListener('change', () => { location.hash = `#/news/${sel.value}`; });
   }
   function guidePage(r) {
     if (r && r.arg === 'videos') return videosPage(r);
