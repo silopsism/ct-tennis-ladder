@@ -512,6 +512,26 @@ async function deletePlayerRow({ row, first, last }) {
 }
 
 const colLetter = n => { let s = ''; for (n += 1; n > 0; n = Math.floor((n - 1) / 26)) s = String.fromCharCode(65 + (n - 1) % 26) + s; return s; };
+// A challenge made on the site to a player who hadn't opened his ladder page says so in its Notes (he was sent it on
+// WhatsApp). Once he has opened his page the note is out of date, so it goes back to plain "Made on the site". Checked
+// when a player opens his page and when the admin page reads the checks; it writes only when there's one to fix.
+let notesBusy = false;
+function staleNotes(d) {
+  if (!profiles || !canAddPlayers || notesBusy) return;
+  const rows = d.tabs.Fixtures || [], cols = Bookings.columns(rows[0]);
+  if (cols.notes < 0) return;
+  const byName = new Map([...d.model.players.values()].map(p => [Bookings.fullName(p), p]));
+  const cells = [];
+  rows.forEach((r, i) => {
+    const m = /^Made on the site\. (.+) hadn't opened his ladder page yet$/.exec(String(r[cols.notes] || '').trim());
+    const p = m && byName.get(m[1]);
+    if (p && profiles.hasOpened(p.id)) cells.push({ tab: 'Fixtures', row: i + 1, col: cols.notes, value: 'Made on the site' });
+  });
+  if (!cells.length) return;
+  notesBusy = true;
+  writeCells(cells).then(() => { if (cache) cache.at = 0; }).catch(e => console.error('Notes:', e.message)).finally(() => { notesBusy = false; });
+}
+
 async function writeCells(cells) {
   if (source === 'local') {
     for (const tab of new Set(cells.map(c => c.tab))) {
@@ -1785,6 +1805,7 @@ async function profileRoutes(req, res, url) {
       if (!p) return send(res, 404, { error: 'This link isn\'t valid any more.' });
       if (traffic) traffic.link(today(), { ip: clientIP(req), ua: String(req.headers['user-agent'] || '') }, id); // his phone and computer count as one visitor
       profiles.opened(id, d.day);
+      staleNotes(d);
       return send(res, 200, { key: p.key, play: playState(d, p) || null });
     }
     if (parts[3] && req.method === 'POST') {
@@ -1800,6 +1821,7 @@ async function profileRoutes(req, res, url) {
     if (req.method === 'GET') {
       if (traffic) traffic.opened(id, d.day); used('page', id);
       profiles.opened(id, d.day);
+      staleNotes(d);
       if (traffic) traffic.link(today(), { ip: clientIP(req), ua: String(req.headers['user-agent'] || '') }, id); // his phone and computer count as one visitor
 
       const pend = profiles.pending(id), live = profiles.live(id);
@@ -2235,6 +2257,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/checks') {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
       const d = await data(url.searchParams.has('fresh'));
+      staleNotes(d);
       const off = (d.model.offNow || []).map(o => ({ name: o.name, from: o.from, until: o.until, at: o.at }));
       const md = onlineMode(d);
       const online = [

@@ -98,6 +98,7 @@
     const adm = route().page === 'admin';
     if (!adm) siteHash = location.hash || '#/';
     document.body.classList.toggle('in-admin', adm);
+    if (!adm) adminNav('');
     const to = $('#to-admin');
     if (to) { to.hidden = !adm && !store.get('ladder-staff'); to.href = adm ? siteHash : '#/admin'; to.textContent = adm ? '← Back to the ladder' : 'Admin'; }
     const a = document.querySelector('.hero-btns .hbtn');
@@ -266,6 +267,13 @@
   // The menu bar scrolls sideways on a phone. Keep the current page's item in view, and fade whichever edge
   // has more items past it, so Results and Stats don't just sit off-screen unnoticed.
   const navBar = $('#nav');
+  // In Admin the menu bar holds Admin's tabs instead of the site's pages: same look, same scrolling.
+  const SITE_NAV = navBar.innerHTML;
+  function adminNav(html) {
+    document.body.classList.toggle('adm-nav', !!html);
+    if (html) { navBar.innerHTML = html; showNavItem(); }
+    else if (navBar.innerHTML !== SITE_NAV) { navBar.innerHTML = SITE_NAV; navEdges(); }
+  }
   function navEdges() {
     const max = navBar.scrollWidth - navBar.clientWidth;
     navBar.classList.toggle('more-l', navBar.scrollLeft > 4);
@@ -2026,9 +2034,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const tab = TABS[r.arg] || r.arg === 'updates' || (!role && OWNER_TABS[r.arg]) ? r.arg : 'todo';
     const dot = () => unseenNews().length ? '<span class="tab-dot" id="news-dot"><span class="sr-only"> (new)</span></span>' : '';
     // Locked, it is only a key box: no tabs until the key says whose they are.
-    const tabs = !role ? '' : `<nav class="tabs tabs-wrap">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'todo' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'todo' ? ' id="tab-todo"' : ''}>${esc(label)}</a>`).join('')}</nav>`;
-    // The banner already says Admin: no title over the tabs.
-    main.innerHTML = panel({ title: '<span class="sr-only">Admin</span>', cls: 'adm-panel', tools: tabs, body: '<div id="checks" class="desk"></div>' });
+    adminNav(!role ? '' : Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'todo' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'todo' ? ' id="tab-todo"' : ''}>${esc(label)}</a>`).join(''));
+    // The banner says Admin and the menu bar has the tabs: the panel is just the tab.
+    main.innerHTML = panel({ title: 'Admin', quiet: true, cls: 'adm-panel', body: '<div id="checks" class="desk"></div>' });
     const out = $('#checks');
     // To do shows, from any tab, how many things wait on you: results and times to approve, join requests, profiles.
     const n = { ap: 0, jr: 0, pf: 0, ch: 0 };

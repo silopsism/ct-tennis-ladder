@@ -1709,7 +1709,7 @@ a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; t
 @media (min-width: 641px) { .to-admin { margin-bottom: 8px; font-size: 14px; } }
 .admin-badge { display: none; }
 .in-admin .admin-badge { display: inline-flex; align-items: center; padding: 8px 18px; border-radius: 6px; background: var(--gold); color: #17301f; font-weight: 800; font-size: 14px; letter-spacing: .18em; text-transform: uppercase; box-shadow: 0 3px 0 rgb(0 0 0 / .25); }
-.in-admin .hero-btns .hbtn, .in-admin .nav, .in-admin .foot > span:last-child { display: none; }
+.in-admin .hero-btns .hbtn, .in-admin:not(.adm-nav) .nav, .in-admin .foot > span:last-child { display: none; }
 .desk-new { position: relative; font-size: 13px; color: var(--muted); }
 .desk-jump { margin: 12px 0 0; color: var(--muted); }
 .desk-jump .linkish { font-size: inherit; }
