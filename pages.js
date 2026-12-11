@@ -492,6 +492,12 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
     </details>
     ${o.activated ? '' : activate(s, { ...o, fold: true })}
     <div class="g-cards">
+      <a class="g-card" href="#/guide/videos">
+        <span class="g-icon" aria-hidden="true">${ICONS.play}</span>
+        <span class="g-title">How-to videos</span>
+        <span class="g-desc">Short walkthroughs on a phone: making a challenge, picking a time, the WhatsApp messages, the result.</span>
+        <span class="g-go">Watch</span>
+      </a>
       <a class="g-card" href="#/rules/how-it-works">
         <span class="g-icon" aria-hidden="true">${ICONS.climb}</span>
         <span class="g-title">How it works</span>
@@ -526,6 +532,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
     <p class="g-fb">Something not working, or an idea for the site? <a href="#/feedback">Send feedback</a></p>`;
 
   const ICONS = {
+    play: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.2 9.2v5.6l4.6-2.8z" fill="currentColor"/></svg>',
     climb: '<svg viewBox="0 0 24 24"><path d="M7 3v18M17 3v18M7 7h10M7 12h10M7 17h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M12 14.5V9.5m-2.2 2.2L12 9.5l2.2 2.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     book: '<svg viewBox="0 0 24 24"><path d="M5 4.5h9.5a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 8.5h5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
     podium: '<svg viewBox="0 0 24 24"><path d="M3 20.5h18M4.5 20.5v-6h5v6M9.5 20.5V9.5h5v11M14.5 20.5v-8h5v8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 3.5l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z" fill="currentColor"/></svg>',

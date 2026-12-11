@@ -967,6 +967,8 @@ const FILES = {
   '/favicon.svg': 'image/svg+xml',
   '/logo.webp': 'image/webp',
   '/hero-player.webp': 'image/webp',
+  '/howto-challenge.webp': 'image/webp',
+  '/howto-challenge-poster.webp': 'image/webp',
   '/card.jpg': 'image/jpeg',
 };
 

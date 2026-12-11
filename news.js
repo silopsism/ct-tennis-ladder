@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'Guide: How-to videos', link: ['#/guide/videos', 'Open How-to videos'],
+    text: 'A new card on the Guide page opens How-to videos: short walkthroughs on a phone you pick from a list. The first is How a challenge works, from making the challenge and picking a time to the WhatsApp messages, entering the score and confirming it. More can be added the same way.' },
   { date: '2026-12-11', title: 'Live score: help when location is blocked', link: ['#/fixtures', 'Open Fixtures'],
     text: 'Someone at the courts who once blocked location for the site, then taps Update the score, now sees how to turn it back on for their phone (iPhone or Android), instead of just being asked to share it.' },
   { date: '2026-12-11', title: 'Responsiveness, and picks without numbers', link: ['#/ladder', 'Open the Ladder'],

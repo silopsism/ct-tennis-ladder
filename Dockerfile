@@ -2,7 +2,7 @@ FROM node:24-alpine
 WORKDIR /app
 # Python and Pillow draw the pictures for shared links (tools/card.py)
 RUN apk add --no-cache python3 py3-pillow
-COPY server.js ladder.js roundup.js profiles.js bookings.js traffic.js commentary.js stories.js share.js weather.js venues.json rules.js ask.js awards.js secret.enc app.js pages.js medal.js news.js articles.js index.html styles.css favicon.svg logo.webp hero-player.webp card.jpg ./
+COPY server.js ladder.js roundup.js profiles.js bookings.js traffic.js commentary.js stories.js share.js weather.js venues.json rules.js ask.js awards.js secret.enc app.js pages.js medal.js news.js articles.js index.html styles.css favicon.svg logo.webp hero-player.webp howto-challenge.webp howto-challenge-poster.webp card.jpg ./
 COPY sample ./sample
 COPY tools/secret.js tools/card.py ./tools/
 # Share links' pictures are drawn by tools/card.py in the site's own fonts

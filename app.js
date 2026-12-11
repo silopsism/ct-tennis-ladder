@@ -1811,6 +1811,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     main.innerHTML = panel({ title: 'Round-up', big: 'Round-up', quiet: true, body });
   }
   function guidePage(r) {
+    if (r && r.arg === 'videos') return videosPage(r);
     // Activate your profile starts folded, open from the ladder's "Why?" or if it was open before a re-render
     // (picking yourself in it). The quick start stays hidden once a player hides it, on this device.
     const was = $('#g-activate');
@@ -1822,6 +1823,35 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (q) q.addEventListener('toggle', () => { try { localStorage.setItem('guide-quick', q.open ? 'shown' : 'hidden'); } catch {} });
     // #/guide/activate (the ladder's "Why?"): straight to that part.
     if (r && r.arg === 'activate') { const el = $('#g-activate'); if (el) setTimeout(() => el.scrollIntoView({ block: 'start' })); } // after render() puts the page at its top
+  }
+  // How-to videos: short phone walkthroughs of the site (animated pictures, drawn by drafts/howto/build.py from
+  // real screens). #/guide/videos lists them; #/guide/videos/<id> picks one. Each plays only when it's tapped (they're
+  // a few MB), and loops.
+  const VIDEOS = [
+    { id: 'challenge', title: 'How a challenge works', len: '1¾ min', src: 'howto-challenge.webp?v=1', poster: 'howto-challenge-poster.webp?v=1',
+      desc: 'Daniel challenges Greg: offering times, Greg picking one, the WhatsApp messages, then entering the score and confirming it.' },
+  ];
+  function videosPage(r) {
+    const v = VIDEOS.find(x => x.id === r.arg2) || VIDEOS[0];
+    main.innerHTML = panel({ kicker: '<a href="#/guide">Guide</a>', title: 'How-to videos', body: `<div class="vids">
+      <ul class="vid-list">${VIDEOS.map(x => `<li><a class="vid-pick${x === v ? ' on' : ''}" href="#/guide/videos/${x.id}"${x === v ? ' aria-current="true"' : ''}>
+        <span class="vid-t">${esc(x.title)}</span><span class="vid-len">${esc(x.len)}</span><span class="vid-d">${esc(x.desc)}</span></a></li>`).join('')}</ul>
+      <figure class="vid-player">
+        <button type="button" class="vid-play" data-src="${esc(v.src)}" aria-label="Play ${esc(v.title)}">
+          <img src="${esc(v.poster)}" alt="" width="420" height="900"><span class="vid-btn"><span aria-hidden="true">▶</span> Play</span>
+        </button>
+        <figcaption>Tap to play. It runs about ${esc(v.len)}, then starts again.</figcaption>
+      </figure></div>` });
+    const b = $('.vid-play');
+    b.addEventListener('click', () => {
+      if (b.classList.contains('playing')) return;
+      b.classList.add('playing', 'loading');
+      b.querySelector('.vid-btn').innerHTML = 'Loading…';
+      const img = new Image(); img.width = 420; img.height = 900; img.alt = v.title;
+      img.onload = () => { b.classList.remove('loading'); b.replaceChildren(img); };
+      img.onerror = () => { b.classList.remove('playing', 'loading'); b.querySelector('.vid-btn').textContent = 'Couldn’t load it: tap to try again'; };
+      img.src = v.src;
+    });
   }
   function howPage() {
     main.innerHTML = panel({ kicker: '<a href="#/guide">Guide</a>', title: 'How it works', body: window.Pages.howPictures(D.settings) });

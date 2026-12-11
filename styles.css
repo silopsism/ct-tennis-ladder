@@ -1798,3 +1798,16 @@ a.trk-tile:hover { border-color: var(--gold); }
 .lc-help ol { margin: 6px 0 4px; padding-left: 20px; } .lc-help li { margin: 3px 0; }
 .lc-help .k { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; font-weight: 700; font-size: 12px; background: var(--surface); }
 .lc-help .then { color: var(--muted); margin-top: 4px; }
+/* Guide → How-to videos: the list to pick from, and the chosen one (a looping animated picture, loaded on a tap). */
+.vids { display: grid; gap: 18px; }
+.vid-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.vid-pick { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--ink); text-decoration: none; }
+.vid-pick.on { border-color: var(--ball); }
+.vid-t { font-weight: 700; } .vid-len { color: var(--muted); font-size: 14px; white-space: nowrap; }
+.vid-d { grid-column: 1 / -1; color: var(--muted); font-size: 14px; }
+.vid-player { margin: 0; justify-self: center; width: min(100%, 420px); }
+.vid-play { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: #0e1a12; cursor: pointer; }
+.vid-play img { display: block; width: 100%; height: auto; }
+.vid-btn { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 12px 22px; border-radius: 999px; background: var(--ball); color: #13200f; font-weight: 700; font-size: 17px; box-shadow: 0 6px 20px rgb(0 0 0 / .45); white-space: nowrap; }
+.vid-play.loading .vid-btn { background: rgb(0 0 0 / .7); color: #fff; }
+.vid-player figcaption { margin-top: 8px; text-align: center; color: var(--muted); font-size: 14px; }
