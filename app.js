@@ -1968,7 +1968,6 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const PAGE_NAMES = { home: 'Home', ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', news: 'Round-up', rules: 'Rules', about: 'Mission', rankings: 'Behind the rankings', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
   // Site adoption: the steps a player takes on the site, each lit once he has done it.
   const AD_STEPS = [
-    ['link', '🔗', 'Sent his link', p => p.hasLink],
     ['opened', '👀', 'Opened his page', p => p.days > 0],
     ['profile', '🪪', 'Profile up', p => p.did && p.did.profile],
     ['photo', '📷', 'Added a photo', p => p.did && p.did.photo],
@@ -2355,12 +2354,14 @@ To: `)}">Mark me unavailable</a></p></div>`;
       .then(async x => { const b = await x.json().catch(() => ({})); if (!x.ok) throw new Error(b.error || x.status); return b; });
     let rows = data.rows, filter = 'open', find = '', openId = '', step = null; // step: { kind, body, plan } while checking
     const booked = r => ['confirmed', 'approval', 'rain'].includes(r.status) && !r.end;
+    const moving = r => /^(Being moved|Move with)/.test(r.now || '');
+    const isBooked = r => r.open && r.status === 'confirmed' && !moving(r); // a time agreed, nothing to sort out: the rest are Open
     const pill = r => r.end ? [h.ends(r), 'done'] : !r.open ? [r.status === 'forfeit' ? 'Forfeit' : /^No result/.test(r.now) ? 'No result' : 'Played', 'done']
-      : /^(Being moved|Move with)/.test(r.now) ? ['Being moved', 'move'] : r.status === 'approval' ? ['To approve', 'wait'] : r.status === 'rain' ? ['Rained out', 'wait']
+      : moving(r) ? ['Being moved', 'move'] : r.status === 'approval' ? ['To approve', 'wait'] : r.status === 'rain' ? ['Rained out', 'wait']
       : r.status === 'confirmed' ? ['Booked', 'book'] : ['No time yet', 'wait'];
     const line = r => !r.open ? esc(r.now) : booked(r) && r.matchDate
       ? `${fmtDate(r.matchDate)}${r.time ? `, ${esc(niceTime(r.time))}` : ''}${r.venue ? ` · ${esc(r.venue)}` : ''}${r.format ? ` · ${esc(r.format)}` : ''}` : esc(r.now);
-    const shown = () => rows.filter(r => r.id === openId || (filter === 'all' || (filter === 'open' ? r.open : filter === 'booked' ? r.open && booked(r) : !r.open))
+    const shown = () => rows.filter(r => r.id === openId || (filter === 'all' || (filter === 'open' ? r.open && !isBooked(r) : filter === 'booked' ? isBooked(r) : !r.open))
       && (!find || `#${r.id} ${r.challenger} ${r.defender}`.toLowerCase().includes(find)));
     const nice = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtDate(v) : v;
     const opt = (v, label, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
@@ -2408,8 +2409,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <button type="button" class="btn ghost btn-small" data-ce-edit>${r.id === openId ? 'Close' : 'Edit'}</button></div>
         ${r.id === openId ? `<div class="ce-pane">${editor(r)}</div>` : ''}</li>`;
     };
-    const count = f => rows.filter(r => f === 'open' ? r.open : f === 'booked' ? r.open && booked(r) : !r.open).length;
-    const chips = () => [['open', 'Open'], ['booked', 'Booked'], ['done', 'Finished'], ['all', 'All']].map(([f, l]) => `<button type="button" data-ce-f="${f}"${f === filter ? ' class="on"' : ''}>${l}${f === 'all' ? '' : ` · ${count(f)}`}</button>`).join('');
+    const count = f => rows.filter(r => f === 'open' ? r.open && !isBooked(r) : f === 'booked' ? isBooked(r) : !r.open).length;
+    const chips = () => [['open', 'Open'], ['booked', 'Booked'], ['done', 'Done'], ['all', 'All']].map(([f, l]) => `<button type="button" data-ce-f="${f}"${f === filter ? ' class="on"' : ''}>${l}${f === 'all' ? '' : ` · ${count(f)}`}</button>`).join('');
     const drawList = () => {
       const list = shown();
       $('#ce-chips').innerHTML = chips();
@@ -2820,11 +2821,6 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <div class="up-item">
           <h3 class="sub">Rules doc</h3>
           ${rules}
-        </div>
-        <div class="up-item">
-          <h3 class="sub">The sheet</h3>
-          <p id="up-sheet-status">${sheetLine}</p>
-          <p><button type="button" class="btn ghost btn-small" id="up-sheet">Read it now</button></p>
         </div>
       </section>`;
   }
