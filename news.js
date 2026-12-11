@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'How a challenge works: a fuller video', link: ['#/guide/videos', 'Open How-to videos'],
+    text: 'The challenge video now shows Daniel checking the weather and choosing the tiebreak, his own WhatsApp after the challenge, Greg receiving the messages before opening his page, and a card each time it switches phone. About 2½ minutes.' },
   { date: '2026-12-11', title: 'Guide: How-to videos', link: ['#/guide/videos', 'Open How-to videos'],
     text: 'A new card on the Guide page opens How-to videos: short walkthroughs on a phone you pick from a list. The first is How a challenge works, from making the challenge and picking a time to the WhatsApp messages, entering the score and confirming it. More can be added the same way.' },
   { date: '2026-12-11', title: 'Live score: help when location is blocked', link: ['#/fixtures', 'Open Fixtures'],
