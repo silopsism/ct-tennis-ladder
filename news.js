@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'Admin’s headings in plain bold', link: ['#/admin', 'Open Admin'],
+    text: 'The small headings around Admin (like Chase or decide, When and where, Site adoption) are now plain bold in the site’s everyday font, so they take less room. The rest of the site is unchanged.' },
   { date: '2026-12-11', title: 'Site adoption: times offered and picked apart', link: ['#/admin/site', 'Open Site'],
     text: 'Site adoption now has Offered times and Picked a time as two steps. Profile and photo are one step: the card icon has a little camera on it once his profile has a photo. On a phone, tap a player’s row to see when he last opened his page. In News, + New article is now on the left.' },
   { date: '2026-12-11', title: 'Admin: a little more room', link: ['#/admin/tracker', 'Open Challenges'],
