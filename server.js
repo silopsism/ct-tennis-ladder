@@ -2454,12 +2454,12 @@ const server = http.createServer(async (req, res) => {
     if (type === 'video/mp4') {
       const headers = { 'Cache-Control': cacheControl, 'Accept-Ranges': 'bytes' };
       const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
-      if (!m || (m[1] === '' && m[2] === '')) return send(res, 200, body, type, headers);
+      if (!m || (m[1] === '' && m[2] === '')) return send(res, 200, body, type, { ...headers, 'Content-Length': body.length });
       const n = body.length;
       const from = m[1] === '' ? Math.max(0, n - +m[2]) : +m[1];
       const to = m[1] === '' || m[2] === '' ? n - 1 : Math.min(+m[2], n - 1);
       if (from >= n || from > to) return send(res, 416, '', type, { ...headers, 'Content-Range': `bytes */${n}` });
-      return send(res, 206, body.subarray(from, to + 1), type, { ...headers, 'Content-Range': `bytes ${from}-${to}/${n}` });
+      return send(res, 206, body.subarray(from, to + 1), type, { ...headers, 'Content-Range': `bytes ${from}-${to}/${n}`, 'Content-Length': to + 1 - from });
     }
     return send(res, 200, body, type, { 'Cache-Control': cacheControl });
   } catch (e) {

@@ -1827,9 +1827,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // How-to videos: short phone walkthroughs of the site (videos drawn by drafts/howto/build.py from real screens).
   // #/guide/videos lists them; #/guide/videos/<id> opens one, with the phone's own player (pause, seek, full screen).
   const VIDEOS = [
-    { id: 'challenge', title: 'Making a challenge', len: '1½ min', src: 'howto-challenge.mp4?v=1', poster: 'howto-challenge-poster.webp?v=5',
+    { id: 'challenge', title: 'Making a challenge', len: '1½ min', src: 'howto-challenge.mp4?v=2', poster: 'howto-challenge-poster.webp?v=5',
       desc: 'Daniel challenges Greg: checking the weather, offering times and the tiebreak, the WhatsApp messages, and Greg picking a time.' },
-    { id: 'result', title: 'Entering a result', len: '1 min', src: 'howto-result.mp4?v=1', poster: 'howto-result-poster.webp?v=3',
+    { id: 'result', title: 'Entering a result', len: '1 min', src: 'howto-result.mp4?v=2', poster: 'howto-result-poster.webp?v=3',
       desc: 'After the match: the winner types the score and picks the balls used, Greg confirms it on his page, and the ladder moves.' },
   ];
   function videosPage(r) {
