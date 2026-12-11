@@ -1827,6 +1827,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // How-to videos: short phone walkthroughs of the site (videos drawn by drafts/howto/build.py from real screens).
   // #/guide/videos lists them; #/guide/videos/<id> opens one, with the phone's own player (pause, seek, full screen).
   const VIDEOS = [
+    { id: 'activate', title: 'Activating your ladder page', len: '1 min', src: 'howto-activate.mp4?v=1', poster: 'howto-activate-poster.webp?v=1',
+      desc: 'Pieter picks his name, asks the Ladder Director for his link on WhatsApp and opens it, then a look round his page: Challenges, Profile and Edit profile.' },
     { id: 'challenge', title: 'Making a challenge', len: '1½ min', src: 'howto-challenge.mp4?v=2', poster: 'howto-challenge-poster.webp?v=5',
       desc: 'Daniel challenges Greg: checking the weather, offering times and the tiebreak, the WhatsApp messages, and Greg picking a time.' },
     { id: 'result', title: 'Entering a result', len: '1 min', src: 'howto-result.mp4?v=2', poster: 'howto-result-poster.webp?v=3',

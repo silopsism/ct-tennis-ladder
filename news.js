@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'New video: Activating your ladder page', link: ['#/guide/videos/activate', 'Watch it'],
+    text: 'A one-minute walkthrough of getting your own ladder page: picking your name, asking the Ladder Director for your link, opening it, and a look round the Challenges, Profile and Edit profile tabs. It is in Guide, How-to videos, and under Activate your profile.' },
   { date: '2026-12-11', title: 'How-to videos you can pause and skip', link: ['#/guide/videos', 'Open How-to videos'],
     text: 'How-to videos is now a list: tap one to open it, and All videos takes you back. They play in your phone’s own player, so you can pause, drag back to see a step again, or skip ahead. They are smaller too, so they start quicker.' },
   { date: '2026-12-11', title: 'The site keeps itself up to date',

@@ -459,6 +459,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
             <li><span><b>He sends you your personal link.</b></span></li>
             <li><span><b>Open it once on your phone.</b> That's it: the button on the ladder becomes “Your ladder page”.</span></li>
           </ol>
+          <p class="g-act-video"><a href="#/guide/videos/activate">▶ Watch how it's done (1 min)</a></p>
           ${o.action ? `<div class="g-act-do">${o.action}</div>` : ''}
         </div>
         <div class="g-act-why">
@@ -525,7 +526,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
       <a class="g-card" href="#/guide/videos">
         <span class="g-icon" aria-hidden="true">${ICONS.play}</span>
         <span class="g-title">How-to videos</span>
-        <span class="g-desc">Short walkthroughs on a phone: making a challenge and agreeing a time, then entering a result.</span>
+        <span class="g-desc">Short walkthroughs on a phone: activating your page, making a challenge and agreeing a time, then entering a result.</span>
         <span class="g-go">Watch</span>
       </a>
     </div>

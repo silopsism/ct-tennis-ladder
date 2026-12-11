@@ -1799,6 +1799,7 @@ a.trk-tile:hover { border-color: var(--gold); }
 .lc-help .k { display: inline-block; padding: 0 6px; border: 1px solid var(--line); border-radius: 4px; font-weight: 700; font-size: 12px; background: var(--surface); }
 .lc-help .then { color: var(--muted); margin-top: 4px; }
 /* Guide → How-to videos: the list to pick from, and the chosen one (a looping animated picture, loaded on a tap). */
+.g-act-video { margin: 10px 0 0 46px; } .g-act-video a { color: var(--gold); font-weight: 600; text-decoration: none; }
 .vids { display: grid; gap: 14px; }
 .vid-intro { margin: 0; color: var(--muted); }
 .vid-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
