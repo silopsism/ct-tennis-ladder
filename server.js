@@ -969,6 +969,8 @@ const FILES = {
   '/hero-player.webp': 'image/webp',
   '/howto-challenge.webp': 'image/webp',
   '/howto-challenge-poster.webp': 'image/webp',
+  '/howto-result.webp': 'image/webp',
+  '/howto-result-poster.webp': 'image/webp',
   '/card.jpg': 'image/jpeg',
 };
 

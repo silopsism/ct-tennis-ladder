@@ -1828,8 +1828,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // real screens). #/guide/videos lists them; #/guide/videos/<id> picks one. Each plays only when it's tapped (they're
   // a few MB), and loops.
   const VIDEOS = [
-    { id: 'challenge', title: 'How a challenge works', len: '2½ min', src: 'howto-challenge.webp?v=2', poster: 'howto-challenge-poster.webp?v=2',
-      desc: 'Daniel challenges Greg: checking the weather, offering times, the WhatsApp messages, Greg picking a time, then entering the score and confirming it.' },
+    { id: 'challenge', title: 'Making a challenge', len: '1½ min', src: 'howto-challenge.webp?v=3', poster: 'howto-challenge-poster.webp?v=3',
+      desc: 'Daniel challenges Greg: checking the weather, offering times and the tiebreak, the WhatsApp messages, and Greg picking a time.' },
+    { id: 'result', title: 'Entering a result', len: '1 min', src: 'howto-result.webp?v=1', poster: 'howto-result-poster.webp?v=1',
+      desc: 'After the match: the winner enters the score, Greg confirms it on his page, and the ladder moves.' },
   ];
   function videosPage(r) {
     const v = VIDEOS.find(x => x.id === r.arg2) || VIDEOS[0];

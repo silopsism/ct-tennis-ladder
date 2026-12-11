@@ -492,12 +492,6 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
     </details>
     ${o.activated ? '' : activate(s, { ...o, fold: true })}
     <div class="g-cards">
-      <a class="g-card" href="#/guide/videos">
-        <span class="g-icon" aria-hidden="true">${ICONS.play}</span>
-        <span class="g-title">How-to videos</span>
-        <span class="g-desc">Short walkthroughs on a phone: making a challenge, picking a time, the WhatsApp messages, the result.</span>
-        <span class="g-go">Watch</span>
-      </a>
       <a class="g-card" href="#/rules/how-it-works">
         <span class="g-icon" aria-hidden="true">${ICONS.climb}</span>
         <span class="g-title">How it works</span>
@@ -527,6 +521,12 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
         <span class="g-title">Who can join</span>
         <span class="g-desc">Premier League to Division 3 singles players, and strong Division 4 and 5 players. R250 for six months if you're not a Claremont member.</span>
         <span class="g-go">Tell me more</span>
+      </a>
+      <a class="g-card" href="#/guide/videos">
+        <span class="g-icon" aria-hidden="true">${ICONS.play}</span>
+        <span class="g-title">How-to videos</span>
+        <span class="g-desc">Short walkthroughs on a phone: making a challenge and agreeing a time, then entering a result.</span>
+        <span class="g-go">Watch</span>
       </a>
     </div>
     <p class="g-fb">Something not working, or an idea for the site? <a href="#/feedback">Send feedback</a></p>`;
