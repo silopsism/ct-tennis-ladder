@@ -31,10 +31,27 @@ function how(m) {
   return { wo: m.type === 'forfeit', tb: /\[\d+-\d+\]/.test(s), decider: (s.match(/\d+-\d+/g) || []).length >= 3 };
 }
 
-// The week ending on `end` (today when it's missing, not a date or not over yet), and starting 6 days before.
-function week(view, end) {
-  const today = view.today;
-  end = /^\d{4}-\d\d-\d\d$/.test(end || '') && end < today ? end : today;
+// The Round-up is of a whole week, Monday to Sunday. The latest one is the last complete week: it rolls over at
+// 10pm on Sunday (Cape Town time) to the week just ending, and the results of the week under way wait for the next.
+// clock: { day, mins } in Cape Town, now (the default); on a day that isn't today (a sample or test view) it's
+// taken as before 10pm.
+const ROLL_MINS = 22 * 60;
+function capeNow() {
+  const s = new Date().toLocaleString('sv-SE', { timeZone: 'Africa/Johannesburg' }); // "2026-12-06 16:05:00"
+  return { day: s.slice(0, 10), mins: +s.slice(11, 13) * 60 + +s.slice(14, 16) };
+}
+const sundayOf = iso => Ladder.addDays(Ladder.weekOf(iso), 6);
+function latestEnd(today, clock = capeNow()) {
+  const sun = sundayOf(today);
+  return sun === today && clock.day === today && clock.mins >= ROLL_MINS ? today : Ladder.addDays(sun, -7);
+}
+
+// The week (Monday to Sunday) that `end` falls in, or the latest complete week when it's missing, not a date, or
+// not over yet. current: it's the latest.
+function week(view, end, clock) {
+  const latest = latestEnd(view.today, clock);
+  end = /^\d{4}-\d\d-\d\d$/.test(end || '') ? sundayOf(end) : latest;
+  if (end > latest) end = latest;
   const from = Ladder.addDays(end, -6);
   const P = k => view.players[k] || {};
   const all = view.matches.filter(m => m.counts).sort((a, b) => a.date.localeCompare(b.date));
@@ -80,8 +97,10 @@ function week(view, end) {
     return { k, n, rank, week: start && rank ? start - rank : null };
   });
 
-  const fresh = Object.keys(view.players).filter(k => P(k).joined && P(k).joined >= from && P(k).joined <= end && rankOn(P(k), end));
-  return { from, end, current: end === today, all, res, top, moves, fresh, climbed: res.reduce((t, x) => t + (x.moved || 0), 0) };
+  // New players: by the day they came onto the ladder (a place), which can be after the day they joined.
+  const arrived = p => ((p.history || [])[0] || [])[0] || p.joined || '';
+  const fresh = Object.keys(view.players).filter(k => arrived(P(k)) >= from && arrived(P(k)) <= end && rankOn(P(k), end));
+  return { from, end, current: end === latest, all, res, top, moves, fresh, climbed: res.reduce((t, x) => t + (x.moved || 0), 0) };
 }
 
 // The headline's line underneath, as plain words.
@@ -94,6 +113,6 @@ function sub(top, places) {
   return `Saw off #${m.lRank} ${top.loser} ${score}.`;
 }
 
-const api = { week, sub, how, rankOn, day, range };
+const api = { week, sub, how, rankOn, day, range, latestEnd, sundayOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Roundup = api;
 })(this);

@@ -2383,7 +2383,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/ladder') {
       const d = await data(url.searchParams.has('fresh'));
       const md = onlineMode(d);
-      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, moving: movingIds(), articles: stories ? stories.shown() : undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined, pins: Object.keys(VENUES) });
+      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, moving: movingIds(), articles: stories ? stories.showing() : undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined, pins: Object.keys(VENUES) });
     }
     // The full rules from the Director's doc (fetched by the Rules page only, as they're long).
     if (url.pathname === '/api/rules') return rulesDoc ? send(res, 200, { html: rulesDoc.html, at: rulesDoc.at }) : send(res, 404, { error: 'No rules doc read yet' });

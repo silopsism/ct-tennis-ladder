@@ -52,9 +52,11 @@ function makeStore(file, seed = []) {
   return {
     // Every article, for the admin: pinned first, then newest first.
     all: () => list.slice().sort(order),
-    // The homepage's: showing ones only, pinned first, then newest; at most six.
-    shown: () => list.filter(a => a.status === 'showing').sort(order).slice(0, SHOWN)
+    // The News page's: every showing one, pinned first, then newest (the homepage shows the first six).
+    showing: () => list.filter(a => a.status === 'showing').sort(order)
       .map(({ id, date, kind, title, line, match, body, pinned }) => ({ id, date, kind, title, line, match, body, ...(pinned ? { pinned } : {}) })),
+    // The homepage's: the first six of those.
+    shown() { return this.showing().slice(0, SHOWN); },
     // A new article ({ ..., status }), or a change to one (id): the saved article, or { error }.
     save(f) {
       const c = clean(f);

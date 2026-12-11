@@ -5,8 +5,9 @@ const Roundup = require('../roundup.js');
 
 // Four players; in the week Cy (#3) beats Al (#1) and takes #1: Al and Bo are pushed down one each.
 // A week earlier Al had climbed from #2 to #1 over Bo. Di didn't play at all, but drops for a break.
+// Monday 14 Dec: the latest complete week is Mon 7 – Sun 13 Dec.
 const view = {
-  today: '2026-12-10',
+  today: '2026-12-14',
   matches: [
     { date: '2026-12-01', w: 'al', l: 'bo', wRank: 2, lRank: 1, moved: 1, counts: true, type: 'challenge', score: '6-4 6-4' },
     { date: '2026-12-08', w: 'cy', l: 'al', wRank: 3, lRank: 1, moved: 2, counts: true, type: 'challenge', score: '6-4 4-6 [10-8]' },
@@ -22,8 +23,9 @@ const view = {
 
 test('the headline is the new #1, and how long the old one held it', () => {
   const wk = Roundup.week(view);
-  assert.equal(wk.end, '2026-12-10');
-  assert.equal(wk.from, '2026-12-04');
+  assert.equal(wk.end, '2026-12-13');
+  assert.equal(wk.from, '2026-12-07');
+  assert.equal(wk.current, true);
   assert.equal(wk.res.length, 1);
   assert.equal(wk.top.kind, 'top');
   assert.equal(wk.top.text, 'Cy C. is the new #1');
@@ -38,11 +40,13 @@ test('movers count only players\' own matches', () => {
 });
 
 test('an earlier week, and new players', () => {
-  const wk = Roundup.week(view, '2026-12-03');
-  assert.equal(wk.current, false);
+  const wk = Roundup.week(view, '2026-12-03'); // any day in it: the week is Mon 30 Nov – Sun 6 Dec
+  assert.deepEqual([wk.from, wk.end, wk.current], ['2026-11-30', '2026-12-06', false]);
   assert.equal(wk.top.kind, 'top');
   assert.equal(wk.top.text, 'Al A. is the new #1');
-  assert.deepEqual(Roundup.week(view).fresh, ['di']);
+  assert.deepEqual(wk.fresh, ['di']);
+  assert.deepEqual(Roundup.week(view).fresh, []);
+  assert.equal(Roundup.week(view, '2026-12-20').end, '2026-12-13', 'a week not over yet: the latest');
   assert.equal(Roundup.range('2026-11-28', '2026-12-04'), 'Sat 28 Nov – Fri 4 Dec');
 });
 
@@ -50,18 +54,32 @@ test('each mover carries his whole week, knock-ons included, when it can be told
   // Xa climbs one place over Yo, but a new player came in above both earlier in the week: Xa is level on the
   // week, Yo down two. Zu's history starts again mid-week (the Director placed him), so his week can't be told.
   const v = {
-    today: '2026-12-10',
+    today: '2026-12-14',
     matches: [
       { date: '2026-12-08', w: 'xa', l: 'yo', wRank: 4, lRank: 3, moved: 1, counts: true, type: 'challenge', score: '6-3 6-3' },
       { date: '2026-12-09', w: 'xa', l: 'zu', wRank: 3, lRank: 2, moved: 1, counts: true, type: 'challenge', score: '6-3 6-3' },
     ],
     players: {
-      xa: { name: 'Xa X.', joined: '2026-11-01', history: [['2026-11-01', 3], ['2026-12-05', 4], ['2026-12-08', 3], ['2026-12-09', 2]] },
-      yo: { name: 'Yo Y.', joined: '2026-11-01', history: [['2026-11-01', 2], ['2026-12-05', 3], ['2026-12-08', 4]] },
+      xa: { name: 'Xa X.', joined: '2026-11-01', history: [['2026-11-01', 3], ['2026-12-07', 4], ['2026-12-08', 3], ['2026-12-09', 2]] },
+      yo: { name: 'Yo Y.', joined: '2026-11-01', history: [['2026-11-01', 2], ['2026-12-07', 3], ['2026-12-08', 4]] },
       zu: { name: 'Zu Z.', joined: '2026-11-01', history: [['2026-12-07', 2], ['2026-12-09', 3]] },
-      nu: { name: 'Nu N.', joined: '2026-12-05', history: [['2026-12-05', 1]] },
+      nu: { name: 'Nu N.', joined: '2026-12-07', history: [['2026-12-07', 1]] },
     },
   };
   const moves = Object.fromEntries(Roundup.week(v).moves.map(x => [x.k, [x.n, x.week]]));
   assert.deepEqual(moves, { xa: [2, 1], yo: [-1, -2], zu: [-1, null] });
+});
+
+test('the Round-up rolls over at 10pm on Sunday, Cape Town time', () => {
+  const at = (day, hhmm) => ({ day, mins: +hhmm.slice(0, 2) * 60 + +hhmm.slice(3) });
+  assert.equal(Roundup.latestEnd('2026-12-10', at('2026-12-10', '12:00')), '2026-12-06', 'Thursday: last week');
+  assert.equal(Roundup.latestEnd('2026-12-13', at('2026-12-13', '21:59')), '2026-12-06', 'Sunday before 10pm: still last week');
+  assert.equal(Roundup.latestEnd('2026-12-13', at('2026-12-13', '22:00')), '2026-12-13', 'Sunday from 10pm: the week just ending');
+  assert.equal(Roundup.latestEnd('2026-12-14', at('2026-12-14', '00:30')), '2026-12-13');
+});
+
+test('a new player counts in the week he came onto the ladder, not the day he joined', () => {
+  const v = { today: '2026-12-14', matches: [], players: { ja: { name: 'Ja J.', joined: '2026-12-05', history: [['2026-12-08', 17]] } } };
+  assert.deepEqual(Roundup.week(v, '2026-12-06').fresh, []);
+  assert.deepEqual(Roundup.week(v).fresh, ['ja']);
 });

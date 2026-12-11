@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'A News page', link: ['#/news', 'Open News'],
+    text: 'News is now in the menu, after Home. It has every article you have published, newest first, grouped by week, with every week’s Round-up listed down the right (on a phone, a Pick a week list at the top). Each article opens on its own page, with a Share in WhatsApp button. On the homepage, tapping an article opens it there, All news takes you to the rest, and the latest Round-up is always shown in full.' },
   { date: '2026-12-11', title: 'Rescheduling unbooks the match',
     text: 'When either player asks to reschedule a booked match on the site, it goes back to Finalising in the sheet straight away, so it no longer counts as booked. It goes back to Confirmed once a new time is picked (after your approval, when it needs it) or the original time is kept.' },
   { date: '2026-12-11', title: 'New video: Activating your ladder page', link: ['#/guide/videos/activate', 'Watch it'],
@@ -41,6 +43,8 @@ window.News = [
     text: 'Admin now looks like a site of its own, with an Admin badge in the banner and a link back to the ladder (and, on your phone and computer, an Admin link above My ladder page). The tabs are grouped into five: To do (everything waiting on you, with its buttons), Challenges, Players (join requests, adding a player, profiles and links), News (articles and the WhatsApp round-up) and Sheet & rules. What’s new is the link beside Lock. Old links to the earlier tabs still open the right place.' },
   { date: '2026-12-11', title: 'Write your own news articles', link: ['#/admin/news', 'Admin → News'],
     text: 'The admin page has a News tab. Write an article (for a match report, pick the result and the line under the title is filled in for you), check the preview, then Publish, or save it as a draft. Each article can be hidden and shown again, pinned to the top of Home, or deleted. Home shows the newest six that are showing.' },
+  { date: '2026-12-11', title: 'The Round-up is of a whole week, Monday to Sunday', link: ['#/', 'Open Home'],
+    text: 'Home’s Round-up is now always the last complete week, Monday to Sunday, with its dates beside the heading. It rolls over at 10pm on Sunday to the week just ending, and each week keeps its own page (“Earlier weeks →”). Upcoming matches have their own box above it, Playing soon.' },
   { date: '2026-12-10', title: 'Picking a time: hour, then minutes', link: ['#/my', 'My page'],
     text: 'When you offer times for a challenge, the time is now an hour and minutes to pick from. The minutes start at 00, and the choices are 00, 15, 30 and 45.' },
   { date: '2026-12-10', title: 'A match being moved frees its week', link: ['#/rules', 'The rules'],

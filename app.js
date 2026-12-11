@@ -225,7 +225,7 @@
     // nor To do's WhatsApp buttons, nor an article being written (Admin → News).
     if (!navigated && (r.page === 'me' || r.page === 'feedback' || (r.page === 'join' && !r.arg) || (r.page === 'admin' && ['', 'todo', 'news', 'tracker'].includes(r.arg))) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
     // "How it works" and "Join" are buttons in the header; the rest are the nav bar.
-    const nav = ['rules', 'about', 'rankings', 'credits', 'guide', 'feedback'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', news: 'home', preview: 'home', admin: '', checks: '', badges: '', traffic: '' }[r.page] ?? r.page;
+    const nav = ['rules', 'about', 'rankings', 'credits', 'guide', 'feedback'].includes(r.page) || (r.page === 'join' && r.arg) ? 'guide' : { p: 'ladder', preview: 'home', admin: '', checks: '', badges: '', traffic: '' }[r.page] ?? r.page;
     document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === nav));
     showNavItem();
     // Feedback says which page it came from (a player's own page without its private code).
@@ -1574,9 +1574,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // (#/news/<date>, else today) and starts 6 days before, like the admin page's WhatsApp round-up.
   // The week itself (its results, headline, numbers and movers) comes from roundup.js, shared with the share picture.
   const TIER_ORDER = ['club', 'challenger', 'special', 'masters', 'slam'];
-  // The homepage: a ticker of the whole ladder, then News (the articles) and the week's Round-up, side by side on a
-  // wide screen. Articles start closed and the Round-up open; each opens and closes in place; what's open stays open when the data refreshes.
-  const homeOpen = { news: false, ru: true, arts: new Set() }; // the Round-up starts open
+  // The homepage: a ticker of the whole ladder, then News (the articles) and the latest Round-up, in full, with the
+  // ladder beside them on a wide screen. Each article opens on its own page in News.
   // Ticker versions of the homepage (the ticker on a computer too, no ladder column), at unlisted addresses to show
   // the Ladder Director: ticker1 has the Round-up under the news, ticker2 beside it (the first address is ticker2).
   const TICKER_PREVIEWS = { 'ticker1-8q3fz': 1, 'ticker2-8q3fz': 2, 'ticker-8q3fz': 2 };
@@ -1591,69 +1590,50 @@ To: `)}">Mark me unavailable</a></p></div>`;
     return `<a class="tk${always ? ' tk-always' : ''}" href="#/ladder" aria-label="The Ladder">
       <div class="tk-win"><div class="tk-run" style="--tk-s:${Math.max(30, Math.round(D.ladder.length * 3.3))}s">${items}<span class="tk-copy" aria-hidden="true">${items}</span></div></div></a>`;
   }
-  // The homepage's articles: written on the site (Admin → News; the server sends the ones showing, pinned first),
-  // or articles.js where the site can't keep them.
-  const homeArticles = () => D.articles || (window.Articles || []).slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6);
-  // One article in the News box. Each opens on its own: its button beside the headline, and a second one at the end
-  // of a long read. (Also the admin's preview.)
-  function articleHtml(a, open) {
-    const id = esc(a.id || 'preview');
+  // Every article showing: written on the site (Admin → News; the server sends the ones showing, pinned first), or
+  // articles.js where the site can't keep them. The homepage has the first six.
+  const allArticles = () => D.articles || (window.Articles || []).slice().sort((a, b) => b.date.localeCompare(a.date));
+  const homeArticles = () => allArticles().slice(0, 6);
+  const artHref = a => `#/news/a/${encodeURIComponent(a.id)}`;
+  // One article in a list (the homepage's News box, the News page): its headline, its line and the start of the
+  // text, all one link to the article's own page.
+  function artCard(a, cls = '') {
+    return `<a class="hm-art${cls}" href="${artHref(a)}"><span class="hm-k">${a.pinned ? '📌 ' : ''}${esc(a.kind || 'News')} · ${ruDay(a.date)}</span>
+      <h3>${esc(a.title)}</h3>${a.line ? `<p class="hm-line">${esc(a.line)}</p>` : ''}${a.body && a.body[0] ? `<p class="hm-ex">${esc(a.body[0])}</p>` : ''}</a>`;
+  }
+  // The whole article, on its own page (and the admin's preview).
+  function articleHtml(a) {
     const line = a.match ? `<a href="#/results/m/${encodeURIComponent(a.match)}">${esc(a.line || '')}</a>` : esc(a.line || '');
-    return `<article class="hm-art${open ? ' open' : ''}" data-art="${id}"><div class="hm-art-hd"><div><span class="hm-k">${a.pinned ? '📌 ' : ''}${esc(a.kind || 'News')} · ${ruDay(a.date)}</span>
-      <h3>${esc(a.title)}</h3></div><button type="button" class="hm-tog"${a.id === 'preview' ? ' tabindex="-1" aria-hidden="true"' : ` data-home-art="${id}"`} aria-expanded="${open}">${open ? 'Close ▴' : 'Open ▾'}</button></div>
-      ${a.line ? `<p class="hm-line">${line}</p>` : ''}<div class="hm-text">${(a.body || []).map(t => `<p>${esc(t)}</p>`).join('')}</div>
-      ${open && a.id !== 'preview' ? `<button type="button" class="linkish hm-more" data-home-art="${id}">Close ▴</button>` : ''}</article>`;
+    return `<article class="story"><span class="hm-k">${esc(a.kind || 'News')} · ${ruDay(a.date)}</span><h1 class="story-h">${esc(a.title)}</h1>
+      ${a.line ? `<p class="story-line">${line}</p>` : ''}<div class="story-text">${(a.body || []).map(t => `<p>${esc(t)}</p>`).join('')}</div></article>`;
   }
   function homePage(r) {
     const tkn = (r && r.page === 'preview' && TICKER_PREVIEWS[r.arg]) || 0, tkv = !!tkn;
     const arts = homeArticles();
-    const ru = roundup('', 4);
-    const isOpen = a => homeOpen.news || homeOpen.arts.has(a.id);
-    const art = a => articleHtml(a, isOpen(a));
-    const thisWeek = arts.filter(a => a.date >= ru.from && a.date <= ru.end);
+    const ru = roundup('', 4), next = nextUp();
+    const thisWeek = arts.filter(a => a.date >= Ladder.weekOf(D.today)); // News is of this week; the Round-up of the last
     const newsMeta = thisWeek.length ? `${plural(thisWeek.length, thisWeek.every(a => /report/i.test(a.kind || '')) ? 'match report' : 'article')} this week` : '';
-    const newsBody = arts.length ? arts.map(art).join('') : '<p class="empty">No news yet. Match reports will appear here.</p>';
+    const newsBody = arts.length ? arts.map(a => artCard(a)).join('') : '<p class="empty">No news yet. Match reports will appear here.</p>';
 
-    // Closed, the Round-up is its headline and numbers; open, the rest of the week too.
+    // The latest Round-up in full: its headline and numbers, then the rest of the week.
     const teaserIn = `<span class="hm-k">${ru.kick || 'This week'}</span>
-      <h3>${ru.headHtml || 'A quiet week <em>on court</em>'}</h3><p>${ru.subHtml || 'No ladder results yet this week.'}</p>`;
+      <h3>${ru.headHtml || 'A quiet week <em>on court</em>'}</h3><p>${ru.subHtml || 'No ladder results that week.'}</p>`;
     const teaser = ru.heroHref ? `<a class="hm-ru" href="${ru.heroHref}">${teaserIn}</a>` : `<div class="hm-ru">${teaserIn}</div>`;
     const before = Ladder.addDays(ru.end, -7);
     const nums = ru.res.length || ru.fresh.length ? `<div class="rup-nums hm-tiles">${ru.nums}</div><div class="hm-nums">${ru.numList.map(([n, label]) => `<span><b>${n}</b> ${label}</span>`).join('')}</div>` : '';
     const rest = `<div class="rup hm-rest">${ru.momentsHtml}${ru.unlocked}
-      ${ru.movers || ru.next ? `<div class="rup-row one">${ru.movers}${ru.next}</div>` : ''}
+      ${ru.movers ? `<div class="rup-row one">${ru.movers}</div>` : ''}
       <div class="rup-foot">${ru.fresh.length ? `<span class="rup-new">👋 Welcome ${ru.fresh.map(k => ru.L(k)).join('')}</span>` : ''}
         ${before >= ru.first ? `<span class="rup-links"><a href="#/news/${before}">Earlier weeks →</a></span>` : ''}</div></div>`;
 
-    // News has no button of its own: each article has one.
-    const box = (key, title, meta, body, tog = true) => `<section class="panel hm-box${homeOpen[key] ? ' open' : ''}"><div class="hm-hd"><h2>${title}</h2>${meta ? `<span class="meta">${meta}</span>` : ''}
-      ${tog ? `<button type="button" class="hm-tog" data-home-box="${key}" aria-expanded="${!!homeOpen[key]}">${homeOpen[key] ? 'Close ▴' : 'Open ▾'}</button>` : ''}</div><div class="hm-bd">${body}</div></section>`;
+    // News has no button: each article opens on its own page, and "All news" opens the News page.
+    const box = (key, title, meta, body) => `<section class="panel hm-box"><div class="hm-hd"><h2>${title}</h2>${meta ? `<span class="meta${key === 'ru' ? ' wk' : ''}">${meta}</span>` : ''}
+      ${key === 'news' ? '<a class="hm-full" href="#/news">All news →</a>' : ''}</div><div class="hm-bd">${body}</div></section>`;
     // A narrow ladder beside them on a wide screen (it keeps its place as the page scrolls); on a phone, the ticker.
     const lad = D.ladder.length && !tkv ? `<aside class="panel hm-lad"><div class="hm-hd"><h2>The Ladder</h2><a class="hm-full" href="#/ladder">Full →</a></div>
       <ol class="hl">${D.ladder.map(k => { const p = P(k); return `<li${p.frozen ? ' class="is-frozen"' : ''}><a href="#/p/${k}"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span>${moveTag(p.mv30)}</a></li>`; }).join('')}</ol></aside>` : '';
-    main.innerHTML = ticker(tkv) + `<div class="hm${tkn === 2 ? ' tkv' : tkn === 1 ? ' tkv1' : ''}"><div class="hm-main">${box('news', 'News', newsMeta, newsBody, false)}${box('ru', 'Round-up', '', teaser + nums + (homeOpen.ru ? rest : ''))}</div>${lad}</div>`;
+    main.innerHTML = ticker(tkv) + `<div class="hm${tkn === 2 ? ' tkv' : tkn === 1 ? ' tkv1' : ''}"><div class="hm-main">${box('news', 'News', newsMeta, newsBody)}${next ? box('next', 'Playing soon', '', next) : ''}${box('ru', 'Round-up', ruRange(ru.from, ru.end), teaser + nums + rest)}</div>${lad}</div>`;
   }
-  main.addEventListener('click', e => {
-    const b = e.target.closest('[data-home-box]'), a = e.target.closest('[data-home-art]');
-    if (!b && !a) return;
-    let id = '';
-    if (b) {
-      const k = b.dataset.homeBox;
-      homeOpen[k] = !homeOpen[k];
-      if (k === 'news') homeOpen.arts.clear();
-    } else {
-      id = a.dataset.homeArt;
-      if (homeOpen.news) { // closing one of them with the whole box open: the others stay open
-        homeOpen.news = false;
-        for (const x of window.Articles || []) if (x.id !== id) homeOpen.arts.add(x.id);
-      } else if (homeOpen.arts.has(id)) homeOpen.arts.delete(id);
-      else homeOpen.arts.add(id);
-    }
-    homePage(route());
-    // Closing a long article: bring its top back into view.
-    const el = id && main.querySelector(`[data-art="${CSS.escape(id)}"]`);
-    if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' });
-  });
   // The week's Round-up in parts: the News page shows all of it, the homepage its headline and numbers, with the
   // rest when its box is opened.
   function roundup(arg, medals = 3) {
@@ -1753,7 +1733,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const shown = [...byBadge.values()].slice(0, medals), more = week.length - shown.reduce((t, g) => t + g.ks.length, 0);
       const rarity = ({ b, ks }) => b.holders <= 1 ? 'The only player with it' : b.holders === ks.length ? `The only ${b.holders} with it`
         : firstOf[b.id] === b.date ? `The first ${ks.length > 1 ? `${ks.length} of ${b.holders}` : `of ${b.holders}`} to earn it` : `${b.holders} players have it`;
-      if (shown.length) unlocked = `<section class="rup-unl"><div class="rup-unl-head"><span class="rup-kick">🏅 Unlocked this week</span>${more > 0 ? `<span class="rup-unl-more">+ ${plural(more, 'more badge')} earned</span>` : ''}</div>
+      if (shown.length) unlocked = `<section class="rup-unl"><div class="rup-unl-head"><span class="rup-kick">🏅 Unlocked that week</span>${more > 0 ? `<span class="rup-unl-more">+ ${plural(more, 'more badge')} earned</span>` : ''}</div>
         <div class="rup-unl-row">${shown.map(g => `<a class="rup-unl-it" href="#/p/${g.ks[0]}"><span class="rup-md">${medal(g.b, 76, { centre: true })}</span>
           <span class="rup-unl-tx"><span class="tier t-${esc(g.b.tier)}">${esc(TIER[g.b.tier] ? TIER[g.b.tier].label : '')}</span><span class="nm">${esc(g.b.name)}</span><span class="who">${andList(g.ks.map(N))}</span>
           <span class="rar">${rarity(g)}</span></span></a>`).join('')}</div></section>`;
@@ -1770,9 +1750,14 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const mover = x => `<li class="${x.n > 0 ? 'up' : 'dn'}"><span class="t">${x.n > 0 ? '▲' : '▼'}${Math.abs(x.n)}</span><span class="n"><span class="bar" style="width:${Math.round(12 + 60 * Math.abs(x.n) / most)}px"></span><span>${L(x.k)} <small>#${x.rank}</small>${weekNote(x)}</span></span></li>`;
     const movers = ups.length || downs.length ? `<div class="rup-box"><h4 class="rup-h">Movers</h4><ul class="rup-mv">${ups.map(mover).join('')}${downs.map(mover).join('')}</ul></div>` : '';
 
-    // Next up (this week only): the feature match, else the next dated one, with a countdown.
+    return { end, from, current, res, fresh, first, heroText, heroHref: top ? `#/p/${top.m.w}` : '', hero, headHtml, subHtml, kick, numList, nums, momentsHtml, unlocked, movers, L };
+  }
+  // Next up, on the homepage (not part of the Round-up, which is of a week gone by): the feature match, else the
+  // next dated one, with a countdown, and what else is coming.
+  function nextUp() {
+    const N = k => esc(P(k).name);
     let next = '';
-    if (current) {
+    {
       const soon = D.fixtures.filter(f => f.status === 'confirmed' && !isMoving(f) && f.matchDate && f.matchDate >= D.today && f.matchDate <= Ladder.addDays(D.today, 7) && courtState(f) !== 'done')
         .sort((a, b) => a.matchDate.localeCompare(b.matchDate) || (niceTime(a.time) || '99').localeCompare(niceTime(b.time) || '99'));
       const ft = featureMatch() || soon[0];
@@ -1783,44 +1768,113 @@ To: `)}">Mark me unavailable</a></p></div>`;
         const days = ft.matchDate ? Ladder.daysBetween(D.today, ft.matchDate) : null;
         const cd = days === null ? 'Date to be confirmed' : courtState(ft) === 'live' ? 'On court now' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`;
         const others = soon.filter(f => f !== ft);
-        const also = [others.length ? `Also next week: ${others.slice(0, 3).map(f => `${N(f.challenger)} v ${N(f.defender)}`).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}` : '', arranging ? `${plural(arranging, 'challenge')} being arranged` : ''].filter(Boolean).join(' · ');
-        next = `<a class="rup-next" href="#/fixtures/${encodeURIComponent(ft.id)}"><span class="rup-kick">Next up${title ? ' · Title match' : featureMatch() === ft ? ' · Feature match' : ''}</span>
+        const also = [others.length ? `Also coming up: ${others.slice(0, 3).map(f => `${N(f.challenger)} v ${N(f.defender)}`).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}` : '', arranging ? `${plural(arranging, 'challenge')} being arranged` : ''].filter(Boolean).join(' · ');
+        next = `<a class="rup-next" href="#/fixtures/${encodeURIComponent(ft.id)}"><span class="rup-kick">${title ? 'Title match' : featureMatch() === ft ? 'Feature match' : 'The next match'}</span>
           <div class="vs">${met ? 'The rematch: ' : ''}${esc(c.name)} <small>#${c.rank || '–'}</small> v ${esc(d.name)} <small>#${d.rank || '–'}</small></div>
           <div class="when">${[ft.matchDate ? ruDay(ft.matchDate) : '', ft.time ? esc(niceTime(ft.time)) : '', ft.venue ? esc(ft.venue) : ''].filter(Boolean).join(' · ')}</div>
           <span class="cd">${cd}</span>${also ? `<p class="also">${also}</p>` : ''}</a>`;
       }
     }
 
-    return { end, from, current, res, fresh, first, heroText, heroHref: top ? `#/p/${top.m.w}` : '', hero, headHtml, subHtml, kick, numList, nums, momentsHtml, unlocked, movers, next, L };
+    return next;
   }
-  // #/news/<date> is an earlier week's Round-up; this week's is on the homepage, so #/news on its own (old links,
-  // shared links) goes there.
+  // News: #/news is every article, newest first, by week, with a pick of any week's Round-up; #/news/a/<id> is one
+  // article on its own page; #/news/<week's Sunday> is that week's Round-up (any day in it goes to its Sunday).
   function newsRoute(r) {
-    if (!r.arg || !/^\d{4}-\d\d-\d\d$/.test(r.arg) || r.arg >= D.today) { location.replace('#/'); return; }
+    if (r.arg === 'a') return articlePage(r);
+    if (!/^\d{4}-\d\d-\d\d$/.test(r.arg || '')) return newsPage(r);
+    const wk = Roundup.week(D, r.arg);
+    if (wk.end !== r.arg) { location.replace(`#/news/${wk.end}`); return; }
     roundupPage(r);
   }
+  // The weeks there's a Round-up of, newest first: [Sunday, its dates, its headline].
+  function roundupWeeks() {
+    const out = [], latest = Roundup.week(D, '').end;
+    const all = D.matches.filter(m => m.counts), first = all.length ? all.reduce((a, m) => m.date < a ? m.date : a, all[0].date) : latest;
+    for (let end = latest; (end >= first || !out.length) && out.length < 520; end = Ladder.addDays(end, -7)) {
+      const wk = Roundup.week(D, end);
+      out.push([end, ruRange(wk.from, end), wk.top ? wk.top.text : 'A quiet week on court']);
+    }
+    return out;
+  }
+  // A week in short, for the Round-ups list: "16–22 Nov", "30 Nov – 6 Dec".
+  function shortRange(end) {
+    const a = dt(Ladder.addDays(end, -6)), b = dt(end), m = d => RU_MONTHS[d.getUTCMonth()].slice(0, 3);
+    return m(a) === m(b) ? `${a.getUTCDate()}–${b.getUTCDate()} ${m(b)}` : `${a.getUTCDate()} ${m(a)} – ${b.getUTCDate()} ${m(b)}`;
+  }
+  // The weeks of the News page: "This week", "Last week", else the dates (Monday to Sunday).
+  const newsWeek = mon => mon === Ladder.weekOf(D.today) ? 'This week' : mon === Ladder.addDays(Ladder.weekOf(D.today), -7) ? 'Last week' : ruRange(mon, Ladder.addDays(mon, 6));
+  const NEWS_KINDS = [['', 'All'], ['Match report', 'Match reports'], ['News', 'News'], ['Announcement', 'Announcements']];
+  let newsKind = '';
+  function newsPage() {
+    const all = allArticles().slice().sort((a, b) => b.date.localeCompare(a.date));
+    const kinds = NEWS_KINDS.filter(([k]) => !k || all.some(a => (a.kind || 'News') === k));
+    if (!kinds.some(([k]) => k === newsKind)) newsKind = '';
+    const list = all.filter(a => !newsKind || (a.kind || 'News') === newsKind);
+    // Grouped by week, the newest article first and bigger.
+    const groups = [];
+    for (const a of list) {
+      const mon = Ladder.weekOf(a.date), g = groups[groups.length - 1];
+      if (g && g.mon === mon) g.arts.push(a); else groups.push({ mon, arts: [a] });
+    }
+    const weeks = groups.map((g, i) => `<section class="nws-wk"><div class="nws-wk-hd"><h3>${newsWeek(g.mon)}</h3>${newsWeek(g.mon).includes('week') ? `<span>${ruRange(g.mon, Ladder.addDays(g.mon, 6))}</span>` : ''}</div>
+      ${g.arts.map((a, j) => artCard(a, i === 0 && j === 0 ? ' nws-lead' : '')).join('')}</section>`).join('');
+    const ru = roundupWeeks();
+    const pick = ru.length ? `<div class="nws-ru"><label for="nws-ru-pick"><span class="hm-k">Round-up</span>Any week's Round-up</label>
+      <select id="nws-ru-pick" class="nws-pick"><option value="">Pick a week…</option>${ru.map(([end, dates, head]) => `<option value="${end}">${dates} · ${esc(head)}</option>`).join('')}</select></div>` : '';
+    const chips = kinds.length > 2 ? `<div class="nws-chips" role="group" aria-label="Show">${kinds.map(([k, label]) => `<button type="button" class="${k === newsKind ? 'on' : ''}" data-nws-kind="${esc(k)}" aria-pressed="${k === newsKind}">${label}</button>`).join('')}</div>` : '';
+    const body = `<div class="nws">${pick}${chips}${weeks || '<p class="empty">No news yet. Match reports will appear here.</p>'}</div>`;
+    // On a wide screen, every week's Round-up down the right, like the ladder beside the homepage's news (it keeps
+    // its place as the page scrolls); on a phone, the pick above the articles instead.
+    const side = ru.length ? `<aside class="panel hm-lad nws-side"><div class="hm-hd"><h2>Round-ups</h2></div>
+      <ol class="nws-rl">${ru.map(([end, , head]) => `<li><a href="#/news/${end}"><span class="d">${shortRange(end)}</span><span class="h">${esc(head)}</span></a></li>`).join('')}</ol></aside>` : '';
+    main.innerHTML = `<div class="hm nws-split"><div class="hm-main">${panel({ title: 'News', big: 'News', quiet: true, body })}</div>${side}</div>`;
+    const sel = $('#nws-ru-pick');
+    if (sel) sel.addEventListener('change', () => { if (sel.value) location.hash = `#/news/${sel.value}`; });
+  }
+  main.addEventListener('click', e => {
+    const b = e.target.closest('[data-nws-kind]');
+    if (!b) return;
+    newsKind = b.dataset.nwsKind;
+    newsPage();
+  });
+  // One article on its own page: the whole of it, a WhatsApp share, and the other news of its week (else the newest).
+  function articlePage(r) {
+    const all = allArticles(), a = all.find(x => x.id === r.arg2);
+    if (!a) { main.innerHTML = panel({ title: 'News', big: 'News', quiet: true, body: `<p class="empty">That article isn't here any more. <a href="#/news">All the news →</a></p>` }); return; }
+    const share = `📰 ${a.title}\n${location.origin}/${artHref(a)}`;
+    const mon = Ladder.weekOf(a.date);
+    let more = all.filter(x => x !== a && Ladder.weekOf(x.date) === mon), moreH = newsWeek(mon) === 'This week' ? 'Also this week' : 'Also that week';
+    if (!more.length) { more = all.filter(x => x !== a).sort((x, y) => y.date.localeCompare(x.date)); moreH = 'More news'; }
+    const body = `<div class="story-page"><a class="story-back" href="#/news">← News</a>${articleHtml(a)}
+      <div class="story-tools"><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>${a.match ? `<a class="btn ghost" href="#/results/m/${encodeURIComponent(a.match)}">The match →</a>` : ''}</div>
+      ${more.length ? `<section class="story-more"><h3>${moreH}</h3>${more.slice(0, 3).map(x => artCard(x)).join('')}</section>` : ''}</div>`;
+    main.innerHTML = panel({ title: 'News', big: 'News', quiet: true, body });
+  }
   function roundupPage(r) {
-    const { end, from, current, res, fresh, first, heroText, hero, nums, momentsHtml, unlocked, movers, next, L } = roundup(r.arg);
+    const { end, from, current, res, fresh, first, heroText, hero, nums, momentsHtml, unlocked, movers, L } = roundup(r.arg);
     const share = `🎾 ${heroText ? `${heroText}: ` : ''}the week on the ${D.settings.ladderName}\n${location.origin}/s/n${current ? '' : `/${end}`}`;
     const prev = Ladder.addDays(end, -7), later = Ladder.addDays(end, 7);
     const arrows = (to, label, on, glyph) => on ? `<a class="arr" href="${to}" aria-label="${label}">${glyph}</a>` : `<span class="arr off" aria-hidden="true">${glyph}</span>`;
     const body = `<div class="rup">
       <div class="rup-week">
-        ${arrows(`#/news/${prev}`, 'The week before', end > first, '‹')}
-        <span class="rup-wk"><span class="lbl">${current ? 'This week' : 'The week'} · </span><b>${ruRange(from, end)}</b></span>
-        ${arrows(later >= D.today ? '#/' : `#/news/${later}`, later >= D.today ? 'This week' : 'The week after', !current, '›')}
+        ${arrows(`#/news/${prev}`, 'The week before', prev >= first, '‹')}
+        <label class="rup-wk"><span class="lbl">Week · </span><select id="rup-pick" aria-label="Pick a week">${(wks => wks.some(w => w[0] === end) ? wks : wks.concat([[end, ruRange(from, end)]]))(roundupWeeks()).map(([e, dates]) => `<option value="${e}"${e === end ? ' selected' : ''}>${dates}</option>`).join('')}</select></label>
+        ${arrows(`#/news/${later}`, 'The week after', !current, '›')}
         <a class="btn ghost rup-share" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>
       </div>
-      ${hero || `<div class="rup-quiet"><p class="rup-head">A quiet week on court</p><p class="rup-sub">No ladder results ${current ? 'yet this week' : 'that week'}.${next ? ' The next match is below.' : ''}</p></div>`}
+      ${hero || `<div class="rup-quiet"><p class="rup-head">A quiet week on court</p><p class="rup-sub">No ladder results that week.</p></div>`}
       ${res.length || fresh.length ? `<div class="rup-nums">${nums}</div>` : ''}
       ${momentsHtml}${unlocked}
-      ${movers || next ? `<div class="rup-row${movers && next ? '' : ' one'}">${movers}${next}</div>` : ''}
+      ${movers ? `<div class="rup-row one">${movers}</div>` : ''}
       <div class="rup-foot">
         ${fresh.length ? `<span class="rup-new">👋 Welcome ${fresh.map(k => L(k)).join('')}</span>` : ''}
         <span class="rup-links">${res.length ? `<a href="#/results">All ${plural(res.length, 'result')} →</a>` : ''}<a class="btn" href="#/join">Join the ladder</a></span>
       </div>
     </div>`;
-    main.innerHTML = panel({ title: 'Round-up', big: 'Round-up', quiet: true, body });
+    main.innerHTML = panel({ title: 'Round-up', big: 'Round-up', quiet: true, body: `<a class="story-back" href="#/news">← News</a>${body}` });
+    const sel = $('#rup-pick');
+    if (sel) sel.addEventListener('change', () => { location.hash = `#/news/${sel.value}`; });
   }
   function guidePage(r) {
     if (r && r.arg === 'videos') return videosPage(r);
@@ -2733,7 +2787,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       : `${P(m.w).name.split(/\s+/)[0]} beat ${P(m.l).name.split(/\s+/)[0]} ${m.score || ''}`.trim() + (m.moved ? ` · ${P(m.w).name.split(/\s+/)[0]} moves up to #${m.lRank}` : '');
     const LABEL = { showing: 'Showing', draft: 'Draft', hidden: 'Hidden' };
     // Home in this tab follows straight away (the server's list is already in Home's order).
-    const toHome = () => { D.articles = list.filter(a => a.status === 'showing').slice(0, shown).map(({ status, made, edited, ...a }) => a); };
+    const toHome = () => { D.articles = list.filter(a => a.status === 'showing').map(({ status, made, edited, ...a }) => a); };
     const onHome = new Set(list.filter(a => a.status === 'showing').slice(0, shown).map(a => a.id));
     const card = a => {
       const acts = [`<button type="button" class="btn ghost btn-small" data-nw="edit" data-id="${esc(a.id)}">Edit</button>`,
@@ -2749,7 +2803,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const paras = t => String(t).replace(/\r/g, '').split(/\n\s*\n/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
     const preview = f => {
       const a = val(f), el = box.querySelector('#nw-preview');
-      el.innerHTML = a.title || a.body.trim() ? articleHtml({ ...a, id: 'preview', title: a.title || 'Your title', body: paras(a.body) }, true) : '<p class="empty">–</p>';
+      el.innerHTML = a.title || a.body.trim() ? articleHtml({ ...a, title: a.title || 'Your title', body: paras(a.body) }) : '<p class="empty">–</p>';
     };
     const form = a => `<form class="desk-form nw-form" id="nw-form">
         <h3>${a.id ? 'Edit the article' : 'New article'}</h3>
@@ -2765,7 +2819,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <p class="btns"><button type="submit" class="btn" data-status="showing">${a.status === 'showing' ? 'Save' : 'Publish'}</button>
           ${a.status === 'showing' ? '' : `<button type="submit" class="btn ghost" data-status="${a.status === 'hidden' ? 'hidden' : 'draft'}">${a.status === 'hidden' ? 'Save, still hidden' : 'Save as draft'}</button>`}
           <button type="button" class="btn ghost" data-nw="cancel">Cancel</button></p>
-        <h4 class="nw-ph">Preview: how it looks on Home</h4><section class="panel hm-box nw-prev"><div class="hm-bd" id="nw-preview"></div></section>
+        <h4 class="nw-ph">Preview: how it looks on its page</h4><section class="panel hm-box nw-prev"><div class="hm-bd" id="nw-preview"></div></section>
       </form>`;
     const draw = () => {
       onHome.clear(); list.filter(a => a.status === 'showing').slice(0, shown).forEach(a => onHome.add(a.id));

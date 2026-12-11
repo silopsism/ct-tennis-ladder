@@ -1608,25 +1608,14 @@ details.sec[open] { padding-bottom: 14px; }
 .hm-hd { display: flex; align-items: baseline; gap: 10px; padding: 16px 18px 0; }
 .hm-hd h2 { margin: 0; font: 700 24px/1.1 var(--serif); color: var(--gold); white-space: nowrap; }
 .hm-hd .meta { color: var(--muted); font-size: 13px; }
-.hm-tog { margin-left: auto; flex: none; white-space: nowrap; font: 700 12px/1 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); background: none; border: 1px solid rgb(212 180 105 / .4); border-radius: 999px; padding: 7px 12px; cursor: pointer; }
-.hm-tog:hover { border-color: var(--gold); }
 .hm-bd { padding: 12px 18px 18px; }
 .hm-k { display: block; font-size: 11px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold); font-weight: 700; }
-.hm-art { padding: 14px 0; border-top: 1px solid rgb(255 255 255 / .08); }
+.hm-art { display: block; padding: 14px 0; border-top: 1px solid rgb(255 255 255 / .08); color: inherit; text-decoration: none; }
 .hm-art:first-child { border-top: 0; padding-top: 4px; }
 .hm-art h3 { margin: 4px 0 6px; font: 700 21px/1.2 var(--serif); color: var(--ink); }
-.hm-art-hd { display: flex; align-items: flex-start; gap: 12px; }
-.hm-art-hd > div { min-width: 0; flex: 1; }
-.hm-art-hd .hm-tog { margin-top: 2px; }
-.hm-line { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
-.hm-line a { color: inherit; text-decoration: none; }
-.hm-line a:hover { color: var(--ink); text-decoration: underline; }
-.hm-text p { margin: 0 0 10px; line-height: 1.55; font-size: 15px; }
-.hm-art:not(.open) .hm-text p:first-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 0; color: var(--muted); }
-.hm-art:not(.open) .hm-text p:not(:first-child) { display: none; }
-.hm-art.open .hm-text p:first-child { font-size: 16.5px; }
-.hm-more { margin-top: 6px; font-size: 13px; font-weight: 700; color: var(--gold); text-decoration: none; }
-.hm-more:hover { text-decoration: underline; }
+a.hm-art:hover h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.hm-line { margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.hm-ex { margin: 0; font-size: 15px; line-height: 1.5; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hm-ru { display: block; color: inherit; text-decoration: none; }
 .hm-ru h3 { margin: 6px 0 6px; font: italic 900 32px/1.02 var(--font); letter-spacing: -.01em; text-transform: uppercase; color: var(--ink); }
 .hm-ru h3 em { font-style: inherit; color: var(--ball); }
@@ -1645,6 +1634,7 @@ a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; t
   .hm-bd { padding: 10px 14px 16px; }
   .hm-hd h2 { font-size: 21px; }
   .hm-hd .meta { display: none; }
+  .hm-hd .meta.wk { display: inline; font-size: 12px; } /* the Round-up's week: its date, phone too */
   .hm-art h3 { font-size: 18px; }
   .hm-ru h3 { font-size: 26px; }
   .hm-nums span:nth-child(n+4) { display: none; }
@@ -1825,3 +1815,54 @@ a.trk-tile:hover { border-color: var(--gold); }
   padding: 10px 12px 10px 16px; border-radius: 12px; background: var(--court); border: 1px solid var(--accent); color: var(--ink);
   font-size: 15px; box-shadow: 0 6px 24px rgba(0, 0, 0, .45); white-space: nowrap; }
 .new-version button { font: inherit; font-weight: 700; border: 0; border-radius: 999px; padding: 6px 14px; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+
+/* News: every article by week (#/news), any week's Round-up from a pick, and each article on its own page (#/news/a/<id>). */
+.nws-ru { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; background: var(--raised); border-radius: 8px; padding: 12px 14px; margin: 0 0 18px; }
+.nws-ru label { font: 700 17px/1.2 var(--serif); color: var(--ink); }
+.nws-ru label .hm-k { margin-bottom: 3px; }
+.nws-pick, .rup-wk select { font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); color-scheme: dark; max-width: 100%; }
+.nws-pick { flex: 1; min-width: 0; font-size: 14px; }
+.nws-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 16px; }
+.nws-chips button { font: 600 13px var(--font); padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--muted); cursor: pointer; }
+.nws-chips button.on { background: var(--gold); border-color: var(--gold); color: var(--accent-ink); }
+.nws-wk { margin: 0 0 22px; }
+.nws-wk-hd { display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin-bottom: 4px; }
+.nws-wk-hd h3 { margin: 0; font: 700 18px/1.2 var(--serif); color: var(--gold); }
+.nws-wk-hd span { color: var(--muted); font-size: 13px; }
+.nws .hm-art:first-of-type { border-top: 0; }
+.nws-lead { background: var(--raised); border-radius: 8px; border-left: 4px solid var(--ball); padding: 14px 16px !important; margin: 10px 0 6px; }
+.nws-lead h3 { font-size: 26px; }
+.nws-lead .hm-ex { -webkit-line-clamp: 3; color: var(--ink); }
+.story-back { display: inline-block; margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--gold); text-decoration: none; }
+.story-back:hover { text-decoration: underline; }
+.story-page { max-width: 720px; }
+.story h1.story-h { margin: 8px 0 8px; font: 700 32px/1.15 var(--serif); color: var(--chalk); }
+.story-line { margin: 0 0 16px; font-size: 14px; color: var(--muted); }
+.story-line a { color: inherit; }
+.story-text p { margin: 0 0 14px; font-size: 16.5px; line-height: 1.6; }
+.story-text p:first-child { font-size: 18px; color: var(--chalk); }
+.story-tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 26px; }
+.story-more h3 { margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font: 700 18px/1.2 var(--serif); color: var(--gold); }
+.story-more .hm-art:first-of-type { border-top: 0; }
+.story-more .hm-art h3 { font-size: 18px; }
+.rup-wk select { font-weight: 700; letter-spacing: normal; text-transform: none; padding: 5px 8px; }
+.nw-prev .story h1.story-h { font-size: 26px; }
+@media (max-width: 760px) {
+  .nws-lead h3 { font-size: 21px; }
+  .nws-pick { flex: 1 1 100%; }
+  .story h1.story-h { font-size: 25px; }
+  .story-text p { font-size: 16px; }
+  .story-text p:first-child { font-size: 17px; }
+}
+
+/* News on a wide screen: the articles on the left, every week's Round-up down the right (on a phone, the pick instead). */
+.nws-split { grid-template-columns: minmax(0, 1fr) 270px; }
+.nws-split > .hm-main > .panel { margin: 0; }
+.nws-split .nws-ru { display: none; }
+.nws-rl { list-style: none; margin: 0; padding: 0 8px 10px; overflow-y: auto; scrollbar-width: thin; }
+.nws-rl a { display: block; padding: 8px 8px; border-radius: 6px; color: var(--ink); text-decoration: none; }
+.nws-rl a:hover { background: var(--hover); }
+.nws-rl li + li a { border-top: 1px solid rgb(255 255 255 / .05); }
+.nws-rl .d { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; font-weight: 700; color: var(--gold); }
+.nws-rl .h { display: block; margin-top: 2px; font: 700 15px/1.25 var(--serif); }
+@media (max-width: 760px) { .nws-split { grid-template-columns: 1fr; } .nws-split .nws-ru { display: flex; } }

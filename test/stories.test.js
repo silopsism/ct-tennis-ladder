@@ -50,6 +50,8 @@ test('pinning keeps one first, and Home shows six at most', () => {
   assert.equal(s.all().find(a => a.id === 'a').pinned, false, 'hiding unpins');
   for (let i = 1; i <= 8; i++) s.set(s.save({ title: `T${i}`, date: `2026-12-1${i % 10}`, body: 'x' }).id, { status: 'showing' });
   assert.equal(s.shown().length, Stories.SHOWN);
+  assert.equal(s.showing().length, 9, 'the News page has every one showing');
+  assert.deepEqual(s.shown(), s.showing().slice(0, Stories.SHOWN), 'Home has the first of them');
   assert.ok(s.remove('b'));
   assert.ok(!s.remove('b'));
 });
