@@ -512,10 +512,12 @@
     if (!keep) return;
     const fid = keep.dataset.lcKeep, msg = keep.parentNode.querySelector('.lc-msg');
     keep.disabled = true; msg.textContent = 'Checking you’re at the courts…';
+    keep.parentNode.querySelectorAll('.lc-help').forEach(x => x.remove());
     const r = await liveSend(encodeURIComponent(fid), 'POST', { check: true });
     const j = r ? await r.json().catch(() => ({})) : {};
     keep.disabled = false;
     if (!r) { msg.textContent = 'No connection: try again.'; return; }
+    if (!r.ok && geoBlocked) { msg.textContent = ''; msg.insertAdjacentHTML('afterend', blockedHelp()); return; }
     if (!r.ok) { msg.textContent = j.error || 'That didn’t work: try again.'; return; }
     scoring.add(fid);
     const box = keep.closest('.lc');
@@ -594,10 +596,22 @@
   const canScore = f => canPost() || scoring.get().includes(f.id);
   const pinned = f => (D.pins || []).some(k => k.toLowerCase() === String(f.venue || '').trim().toLowerCase());
   // Where the phone is, for each update (a fix up to a minute old will do): { lat, lon, acc }, or {} if it can't say.
+  // geoBlocked: the phone said no to the site having its location (it then stops asking: see blockedHelp).
+  let geoBlocked = false;
   const herePos = () => new Promise(res => {
     if (deskKey.get() || !navigator.geolocation) return res({});
-    navigator.geolocation.getCurrentPosition(p => res({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }), () => res({}), { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+    navigator.geolocation.getCurrentPosition(p => { geoBlocked = false; res({ lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy }); },
+      e => { geoBlocked = !!e && e.code === 1; res({}); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
   });
+  // How to let the site have the location again, for this kind of phone: once blocked, the phone won't ask again.
+  const blockedHelp = () => {
+    const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+    const steps = ios ? ['Tap <span class="k">aA</span> in the address bar, then <b>Website Settings</b>', 'Set <b>Location</b> to <b>Allow</b>']
+      : ['Tap the <span class="k">⚙︎</span> icon to the left of the web address', 'Tap <b>Permissions</b>, then switch on <b>Location</b>'];
+    return `<div class="lc-help"><p><em>Location is blocked for this site on your ${ios || /Android/.test(ua) ? 'phone' : 'browser'}.</em> To turn it on:</p>
+      <ol>${steps.map(x => `<li>${x}</li>`).join('')}</ol>
+      <p class="then">Then tap Update the score again. It’s only checked while you keep the score; it isn’t saved.</p></div>`;
+  };
   const liveSend = async (path, method, body) => fetch(`/api/live/${path}`, { method, headers: { 'Content-Type': 'application/json', 'x-badges-key': deskKey.get(), 'x-admin-key': deskKey.get() }, body: JSON.stringify({ ...(body || {}), ...(await herePos()) }) }).catch(() => null);
   const liveScore = f => { const ps = LIVE[f.id] || []; for (let i = ps.length - 1; i >= 0; i--) if (ps[i].score) return ps[i].score; return ''; };
   const showsCommentary = f => (LIVE[f.id] || []).length > 0 || ((canPost() || pinned(f)) && f.status === 'confirmed' && f.matchDate === D.today && !!courtState(f));
