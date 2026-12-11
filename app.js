@@ -1958,6 +1958,16 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // Traffic: visitors a day for the last 30 days, the pages and profiles opened most, and which players open their
   // own page (their link). The site admin's tab on the admin page.
   const PAGE_NAMES = { home: 'Home', ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', news: 'Round-up', rules: 'Rules', about: 'Mission', rankings: 'Behind the rankings', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
+  // Site adoption: the steps a player takes on the site, each lit once he has done it.
+  const AD_STEPS = [
+    ['link', '🔗', 'Sent his link', p => p.hasLink],
+    ['opened', '👀', 'Opened his page', p => p.days > 0],
+    ['profile', '🪪', 'Profile up', p => p.did && p.did.profile],
+    ['photo', '📷', 'Added a photo', p => p.did && p.did.photo],
+    ['challenged', '🎾', 'Challenged on the site', p => p.did && p.did.challenged],
+    ['timed', '📅', 'Offered or picked a time', p => p.did && p.did.timed],
+    ['result', '✅', 'Entered or confirmed a result', p => p.did && p.did.result],
+  ];
   async function trafficAdmin(box, k) {
     box.innerHTML = '<p class="empty">Loading…</p>';
     const res = await fetch('/api/traffic', { headers: { 'x-badges-key': k } });
@@ -1973,9 +1983,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const pages = t.pages.length ? `<table class="h2h tr-table"><thead><tr><th>Page</th><th class="num">Views</th></tr></thead><tbody>${t.pages.map(([p, n]) => `<tr><td>${esc(PAGE_NAMES[p] || p)}</td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No pages opened yet.</p>';
     const profs = t.profiles.filter(([key]) => D.players[key]).slice(0, 8);
     const profList = profs.length ? `<table class="h2h tr-table"><thead><tr><th>Player</th><th class="num">Views</th></tr></thead><tbody>${profs.map(([key, n]) => `<tr><td><a href="#/p/${esc(key)}">${esc(P(key).name)}</a></td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No profiles opened yet.</p>';
-    const used = t.players.filter(p => p.days), linked = t.players.filter(p => p.hasLink);
     const ago = d => { const n = days(d, t.today); return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
-    const prow = p => `<tr class="${p.days ? '' : 'tr-not'}"><td class="num">${p.rank}</td><td><a href="#/p/${esc(p.key)}">${esc(p.name)}</a></td><td>${p.days ? `${shortDate(p.last)} <span class="muted">(${ago(p.last)})</span>` : p.hasLink ? 'Not yet' : 'No link sent'}</td><td class="num">${p.days || ''}</td></tr>`;
+    const steps = p => `<span class="ad-steps">${AD_STEPS.map(([, ic, label, ok]) => `<span class="ad-s${ok(p) ? ' on' : ''}" title="${esc(label)}${ok(p) ? '' : ': not yet'}" aria-label="${esc(label)}${ok(p) ? '' : ': not yet'}">${ic}</span>`).join('')}</span>`;
+    const prow = p => `<tr class="${p.days ? '' : 'tr-not'}"><td class="num">${p.rank}</td><td><a href="#/p/${esc(p.key)}">${esc(p.name)}</a></td><td>${steps(p)}</td><td>${p.days ? `${shortDate(p.last)} <span class="muted">(${ago(p.last)}${p.days > 1 ? `, ${p.days} days in all` : ''})</span>` : 'Not yet'}</td></tr>`;
     box.innerHTML = `
       <div class="tiles">
         ${tile('Today', plural(t.visitors.today, 'visitor'), plural(t.views.today, 'page view'))}
@@ -1991,9 +2001,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <section class="desk-section"><h3 class="sub">Pages opened <span class="small muted">last 30 days</span></h3>${pages}</section>
         <section class="desk-section"><h3 class="sub">Profiles looked at most <span class="small muted">last 30 days</span></h3>${profList}</section>
       </div>
-      <section class="desk-section"><h3 class="sub">Players using their link</h3>
-        <p class="small muted">${used.length} of ${t.players.length} players on the ladder have opened their own page since ${t.since ? fmtDate(t.since) : 'today'}${linked.length ? ` (${linked.length} have been sent a link)` : ''}. When each last opened it, and on how many days.</p>
-        <table class="h2h tr-table tr-players"><thead><tr><th class="num">#</th><th>Player</th><th>Last opened</th><th class="num">Days</th></tr></thead><tbody>${t.players.map(prow).join('')}</tbody></table>
+      <section class="desk-section"><h3 class="sub">Site adoption</h3>
+        <p class="small muted">What each player on the ladder has done on the site himself, since ${t.since ? fmtDate(t.since) : 'today'}. A step lights up once he has done it.</p>
+        <ul class="ad-sum">${AD_STEPS.map(([, ic, label, ok]) => { const c = t.players.filter(ok).length; return `<li><span class="ad-s on" aria-hidden="true">${ic}</span><span class="ad-l">${label}</span><b>${c}<small> of ${t.players.length}</small></b><i style="width:${t.players.length ? Math.round(c / t.players.length * 100) : 0}%"></i></li>`; }).join('')}</ul>
+        <table class="h2h tr-table tr-players"><thead><tr><th class="num">#</th><th>Player</th><th>Done</th><th>Last opened</th></tr></thead><tbody>${t.players.map(prow).join('')}</tbody></table>
       </section>`;
   }
 
@@ -2016,8 +2027,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const dot = () => unseenNews().length ? '<span class="tab-dot" id="news-dot"><span class="sr-only"> (new)</span></span>' : '';
     // Locked, it is only a key box: no tabs until the key says whose they are.
     const tabs = !role ? '' : `<nav class="tabs tabs-wrap">${Object.entries(TABS).map(([t, label]) => `<a href="#/admin${t === 'todo' ? '' : `/${t}`}"${t === tab ? ' class="on"' : ''}${t === 'todo' ? ' id="tab-todo"' : ''}>${esc(label)}</a>`).join('')}</nav>`;
-    // The banner already says Admin: the panel says whose key it is.
-    main.innerHTML = panel({ title: role === 'owner' ? 'Site admin' : role === 'director' ? 'Ladder Director' : 'Admin', tools: tabs, body: '<div id="checks" class="desk"></div>' });
+    // The banner already says Admin: no title over the tabs.
+    main.innerHTML = panel({ title: '<span class="sr-only">Admin</span>', cls: 'adm-panel', tools: tabs, body: '<div id="checks" class="desk"></div>' });
     const out = $('#checks');
     // To do shows, from any tab, how many things wait on you: results and times to approve, join requests, profiles.
     const n = { ap: 0, jr: 0, pf: 0, ch: 0 };
@@ -2091,20 +2102,20 @@ To: `)}">Mark me unavailable</a></p></div>`;
         roundupAdmin($('#ru-admin'));
         return;
       }
-      // Players: join requests, adding or changing a player, then profiles and their links.
+      // Players: join requests, adding or changing a player, profiles to approve, profile links. Each opens and
+      // closes on its title, so the page stays short; one with something waiting starts open.
       if (tab === 'players') {
-        out.innerHTML = lockOnly(updateNote) + `<p class="desk-jump small">Jump to: <button type="button" class="linkish" data-jump="pl-joins">Join requests</button> · <button type="button" class="linkish" data-jump="add-player">Add or change a player</button> · <button type="button" class="linkish" data-jump="pl-profiles">Profiles and links</button></p>
-          <section class="desk-section" id="pl-joins"><h3 class="ck-h">Join requests</h3><div id="jr-admin"><p class="empty">Loading…</p></div></section>
-          ${addPlayerBox()}
-          <section class="desk-section" id="pl-profiles"><div id="pf-admin"></div></section>`;
+        const sec = (id, title, inner) => `<details class="pl-sec" id="${id}"><summary><span class="pl-t">${title}</span><span class="pl-n" id="${id}-n"></span></summary><div class="pl-body">${inner}</div></details>`;
+        out.innerHTML = lockOnly(updateNote) + sec('pl-joins', 'Join requests', '<div id="jr-admin"><p class="empty">Loading…</p></div>')
+          + sec('pl-add', 'Add or change a player', addPlayerBox()) + '<div id="pf-admin"></div>';
         updateNote = '';
         $('#desk-lock').addEventListener('click', lock);
-        out.querySelectorAll('[data-jump]').forEach(b => b.addEventListener('click', () => $(`#${b.dataset.jump}`).scrollIntoView({ behavior: 'smooth', block: 'start' })));
-        joinAdmin($('#jr-admin'), k, joinCount);
+        const to = { joins: 'pl-joins', add: 'pl-add', profiles: 'pl-waiting', links: 'pl-links' }[r.arg2];
+        const show = () => { const el = to && $(`#${to}`); if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); } };
+        joinAdmin($('#jr-admin'), k, v => { joinCount(v); const c = $('#pl-joins-n'); if (c) c.textContent = v ? ` · ${v} new` : ''; if (v) $('#pl-joins').open = true; });
+        if (to === 'pl-add' || joinPrefill) $('#pl-add').open = true;
         addPlayerForm(k);
-        profileAdmin($('#pf-admin'), k, count);
-        const to = { joins: 'pl-joins', add: 'add-player', profiles: 'pl-profiles' }[r.arg2];
-        if (to) setTimeout(() => { const el = $(`#${to}`); if (el) el.scrollIntoView({ block: 'start' }); }, 500);
+        profileAdmin($('#pf-admin'), k, count).then(show);
         return;
       }
       const res = await fetch(`/api/checks${tab === 'sheet' ? '?fresh' : ''}`, { headers: { 'x-admin-key': k } });
@@ -2366,7 +2377,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const next = [b.b ? `<b>${esc(b.b)}</b>` : '', esc(b.t || '')].filter(Boolean).join(' ');
       return `<li class="trk-c trk-${group}"><details><summary>
           <span class="trk-when">${left}</span>
-          <span class="trk-mid"><span class="trk-who"><span class="trk-id">#${esc(r.id)}</span>${esc(r.challenger)} → ${esc(r.defender)}${b.tags.map(tag).join('')}</span>
+          <span class="trk-mid"><span class="trk-who"><span class="trk-id">#${esc(r.id)}</span>${esc(r.challenger)} → ${esc(r.defender)}${b.tags.filter(x => x.k !== 'me').map(tag).join('')}</span>
             <span class="trk-next">${next}</span></span>
           </summary>
         <div class="trk-more">${stepLine(r)}<p class="small muted">${r.site ? 'Made on the site.' : 'Made in the sheet.'}${b.deadline ? ` To be played by ${fmtDate(b.deadline)}.` : ''} ${rowLink(r)}</p></div>
@@ -2386,7 +2397,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // On To do: only what needs you, less results and times to approve (To do lists those above, with their buttons).
     const todoList = () => {
       const mine = toChase(you);
-      return mine.length ? `<p class="ck-hint">Results to chase, links to send again, things to decide: most urgent first. Your own matches are marked as yours. Tap a line for its steps.</p>
+      return mine.length ? `<p class="ck-hint">Results to chase, links to send again, things to decide: most urgent first. Tap a line for its steps.</p>
         <ul class="trk-list">${mine.map(r => card(r, 'you')).join('')}</ul>` : '<p class="empty">Nothing to chase.</p>';
     };
     onCount(toChase(you).length);
@@ -2647,11 +2658,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const fresh = list.filter(j => j.status === 'New'), done = list.filter(j => j.status !== 'New');
       joinCount(fresh.length);
       box.innerHTML = `
-        <section class="desk-section">
-          <h3 class="desk-count">${fresh.length ? `${fresh.length} new` : 'No new requests'}</h3>
-          ${fresh.length ? `<ul class="jr-list">${fresh.map(j => card(j, list.indexOf(j))).join('')}</ul>` : '<p class="empty">When someone leaves his details on the Join page, he shows up here.</p>'}
-          <p class="small muted">They're kept in the Join Requests tab of the sheet, where you can add your own notes.${canWrite ? '' : " The site can't write to the sheet, so change the Status column there by hand."}</p>
-        </section>
+        ${fresh.length ? `<ul class="jr-list">${fresh.map(j => card(j, list.indexOf(j))).join('')}</ul>` : '<p class="pl-none">–</p>'}
+        ${canWrite ? '' : '<p class="small muted">The site can’t write to the sheet, so change the Status column there by hand.</p>'}
         ${done.length ? `<details class="desk-section jr-done"><summary>Handled (${done.length})</summary><ul class="jr-list">${done.map(j => card(j, list.indexOf(j))).join('')}</ul></details>` : ''}`;
     };
     draw();
@@ -2949,7 +2957,6 @@ To: `)}">Mark me unavailable</a></p></div>`;
     });
 
     setMode(null);
-    form.first.focus();
     // Arrived from a join request's "Add to the ladder": his details filled in, ready for a place and Check.
     if (joinPrefill) {
       const j = joinPrefill; joinPrefill = null;
@@ -3953,19 +3960,35 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const keys = d.fields.map(f => f.key).filter(key => (w.pending[key] || '') !== ((w.live || {})[key] || ''));
       return keys.length ? `<dl class="pf-diff">${keys.map(key => `<div><dt>${esc(label[key])}</dt><dd>${w.pending[key] ? esc(w.pending[key]) : '<i>(removed)</i>'}${w.live && w.live[key] ? `<s>${esc(w.live[key])}</s>` : ''}</dd></div>`).join('')}</dl>` : '<p class="muted">No changes to the answers.</p>';
     };
-    box.innerHTML = `<h3 class="sub">Profiles waiting for approval</h3>
+    const status = p => [p.hasProfile ? 'profile up' : p.hasLink ? 'link sent' : 'no link yet', !p.phone && d.players.some(x => x.phone) ? 'no number: you pick the chat' : ''].filter(Boolean).join(' · ');
+    box.innerHTML = `<details class="pl-sec" id="pl-waiting"${d.waiting.length ? ' open' : ''}><summary><span class="pl-t">Profiles to approve</span><span class="pl-n">${d.waiting.length ? ` · ${d.waiting.length} waiting` : ''}</span></summary><div class="pl-body">
       ${d.waiting.length ? `<ul class="pf-waiting">${d.waiting.map(w => `<li data-key="${esc(w.key)}">
         <div class="pf-who"><b>${esc(w.name)}</b> <span class="muted">sent ${new Date(w.pending.submitted).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></div>
         ${w.pending.photo !== ((w.live || {}).photo || '') ? (w.pending.photo ? `<img class="pf-check-photo" data-photo="${esc(w.pending.photo)}" alt="New photo">` : '<p class="muted">Photo removed.</p>') : ''}
         ${diff(w)}
         <p><button class="btn small-btn" type="button" data-approve="${esc(w.key)}">Approve</button> <button class="btn ghost small-btn" type="button" data-reject="${esc(w.key)}">Reject</button></p>
-      </li>`).join('')}</ul>` : '<p class="empty">Nothing waiting.</p>'}
-      <h3 class="sub">Profile links</h3>
-      <p class="small muted">Send a player their personal link on WhatsApp. Sending a new one cancels their old one, so it's also how to reset a lost link.${d.players.some(p => p.phone) ? '' : ' There are no numbers in the Phone column of the Players tab yet, so WhatsApp will ask which chat to send each link to.'}</p>
-      <ul class="pf-links">${d.players.map(p => {
-        const status = [p.hasProfile ? 'profile up' : p.hasLink ? 'link sent' : '', !p.phone && d.players.some(x => x.phone) ? 'no number: you pick the chat' : ''].filter(Boolean).join(' · ');
-        return `<li><a href="#/p/${esc(p.key)}">${esc(p.name)}</a> <span class="muted pf-status">${status}</span><button type="button" class="btn ghost small-btn" data-send-link="${esc(p.key)}" data-name="${esc(p.name)}"${p.hasLink ? ' data-has-link="1"' : ''}>${p.hasLink ? 'Send a new link' : 'Send link'}</button></li>`;
-      }).join('')}</ul>`;
+      </li>`).join('')}</ul>` : '<p class="pl-none">–</p>'}
+      </div></details>
+      <details class="pl-sec" id="pl-links"><summary><span class="pl-t">Profile links</span></summary><div class="pl-body">
+        <p class="small muted">Sends a player his personal link on WhatsApp. A new one cancels his old one, so it’s also how to reset a lost link.</p>
+        <ul class="pf-links pf-one"><li>
+          <select id="pf-who" aria-label="Player">${d.players.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select>
+          <button type="button" class="btn ghost small-btn" id="pf-send"></button>
+          <span class="muted pf-status"></span>
+        </li></ul>
+      </div></details>`;
+    // The one Send button follows the player picked (the click itself is handled for the whole site, below).
+    const who = box.querySelector('#pf-who'), send = box.querySelector('#pf-send');
+    const pickWho = () => {
+      const p = d.players[+who.value];
+      if (!p) return;
+      Object.assign(send.dataset, { sendLink: p.key, name: p.name });
+      if (p.hasLink) send.dataset.hasLink = '1'; else delete send.dataset.hasLink;
+      send.textContent = p.hasLink ? 'Send a new link' : 'Send link';
+      send.disabled = false;
+      box.querySelector('.pf-status').textContent = status(p);
+    };
+    if (who) { who.addEventListener('change', pickWho); send.addEventListener('click', () => { const p = d.players[+who.value]; if (p) setTimeout(() => { p.hasLink = true; }, 0); }); pickWho(); }
     // Photos waiting for approval aren't public: fetch them with the key.
     for (const img of box.querySelectorAll('[data-photo]')) {
       fetch(`/photos/${img.dataset.photo}`, { headers: { 'x-admin-key': k } }).then(r => r.ok ? r.blob() : null).then(b => { if (b) img.src = URL.createObjectURL(b); });

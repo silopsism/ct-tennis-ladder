@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'Admin → Players: parts that open and close', link: ['#/admin/players', 'Open Players'],
+    text: 'Join requests, Add or change a player, Profiles to approve and Profile links each open on their title, so the page stays short (one with something waiting starts open). Sending a profile link is now a dropdown: pick the player, then Send link. Your own matches are no longer tagged on Challenges and To do.' },
   { date: '2026-12-11', title: 'Admin, tidied into five tabs', link: ['#/admin', 'Open Admin'],
     text: 'Admin now looks like a site of its own, with an Admin badge in the banner and a link back to the ladder (and, on your phone and computer, an Admin link above My ladder page). The tabs are grouped into five: To do (everything waiting on you, with its buttons), Challenges, Players (join requests, adding a player, profiles and links), News (articles and the WhatsApp round-up) and Sheet & rules. What’s new is the link beside Lock. Old links to the earlier tabs still open the right place.' },
   { date: '2026-12-11', title: 'Write your own news articles', link: ['#/admin/news', 'Admin → News'],

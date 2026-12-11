@@ -1718,3 +1718,27 @@ a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; t
 .ru-sec { margin-top: 28px; }
 /* Admin's few tabs wrap onto a second row rather than scroll off a phone's edge. */
 .tabs.tabs-wrap { flex-wrap: wrap; gap: 6px; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+/* Admin → Players: each part opens on its title. */
+.pl-sec { border-bottom: 1px solid var(--line); }
+.pl-sec > summary { display: flex; align-items: baseline; gap: 4px; padding: 14px 0; cursor: pointer; list-style: none; }
+.pl-sec > summary::-webkit-details-marker { display: none; }
+.pl-sec > summary::before { content: "▸"; width: 16px; color: var(--gold); flex: none; transition: transform .15s; }
+.pl-sec[open] > summary::before { transform: rotate(90deg); }
+.pl-t { font-family: var(--serif, inherit); font-size: 18px; font-weight: 700; color: var(--gold); }
+.pl-n { color: var(--ink); font-weight: 700; font-size: 14px; }
+.pl-body { padding: 0 0 18px; }
+.pl-body > .desk-form, .pl-body .jr-list:first-child { margin-top: 0; }
+.pl-none { margin: 0; color: var(--muted); }
+.pf-one li { border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.pf-one select { min-width: 0; flex: 1 1 180px; max-width: 280px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); color-scheme: dark; font: inherit; }
+.adm-panel .panel-head { padding-bottom: 0; }
+/* Site adoption: a step per thing a player can do on the site, lit once he has done it. */
+.ad-sum { list-style: none; margin: 12px 0 16px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.ad-sum li { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 13px; }
+.ad-sum .ad-l { flex: 1; }
+.ad-sum b { font-size: 15px; white-space: nowrap; }
+.ad-sum b small { font-weight: 500; color: var(--muted); font-size: 12px; }
+.ad-sum i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--ball); }
+.ad-steps { display: inline-flex; gap: 3px; }
+.ad-s { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); font-size: 12px; line-height: 1; opacity: .3; filter: grayscale(1); }
+.ad-s.on { opacity: 1; filter: none; border-color: var(--ball); background: rgb(214 232 61 / .14); box-shadow: 0 0 6px rgb(214 232 61 / .35); }

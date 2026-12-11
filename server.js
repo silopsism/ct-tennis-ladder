@@ -2021,9 +2021,18 @@ const server = http.createServer(async (req, res) => {
       if (!isBadgeOwner(req)) return send(res, 403, { error: 'Wrong key' });
       if (!traffic) return send(res, 404, { error: 'Visitors aren’t counted on this site.' });
       const d = await data();
+      // Site adoption: what each player has done on the site himself, from the bookings log.
+      const done = {};
+      for (const it of Object.values(bookings ? bookings.all() : {})) for (const l of it.log || []) {
+        const x = (done[l.by] = done[l.by] || {});
+        if (/^(challenged |opened a WhatsApp challenge)/.test(l.what)) x.challenged = true;
+        if (/^(challenged .*offering|offered |agreed |booked )/.test(l.what)) x.timed = true;
+        if (/^(entered |confirmed the result)/.test(l.what)) x.result = true;
+      }
       const players = d.model.ladder.map(id => d.model.players.get(id)).filter(Boolean).map(p => {
-        const o = traffic.player(p.id.toLowerCase());
-        return { key: p.key, name: p.name, rank: d.model.ladder.indexOf(p.id) + 1, hasLink: !!(profiles && profiles.hasLink(p.id)), first: o ? o.first : '', last: o ? o.last : '', days: o ? o.days : 0 };
+        const o = traffic.player(p.id.toLowerCase()), live = profiles ? profiles.live(p.id) : null, x = done[p.id] || {};
+        return { key: p.key, name: p.name, rank: d.model.ladder.indexOf(p.id) + 1, hasLink: !!(profiles && profiles.hasLink(p.id)), first: o ? o.first : '', last: o ? o.last : '', days: o ? o.days : 0,
+          did: { profile: !!live, photo: !!(live && live.photo), challenged: !!x.challenged, timed: !!x.timed, result: !!x.result } };
       });
       return send(res, 200, { ...traffic.report(d.day), today: d.day, players });
     }
