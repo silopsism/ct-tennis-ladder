@@ -1040,10 +1040,14 @@ function pruneCards() {
 
 // The picture a shared link to the site shows (WhatsApp's preview), and the rest of the preview's tags.
 const cardPath = () => `/card.jpg?v=${fingerprint('card.jpg')}`;
+// Which version of the site is live: changes whenever the page or any of its code does. An open tab asks for it
+// (/api/version) when it comes back into view, and reloads if it's out of date.
+const PAGE_FILES = ['index.html', 'styles.css', 'app.js', 'pages.js', 'medal.js', 'news.js', 'ladder.js', 'roundup.js', 'articles.js'];
+const buildId = () => crypto.createHash('sha1').update(PAGE_FILES.map(fingerprint).join()).digest('hex').slice(0, 10);
 function indexHTML(req) {
   return fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
-    .replace(/\{\{site\}\}/g, siteURL(req)).replace(/\{\{card\}\}/g, cardPath())
-    .replace(/(href|src)="(styles\.css|app\.js|pages\.js|medal\.js|ladder\.js|roundup\.js|articles\.js|favicon\.svg|logo\.webp|hero-player\.webp)"/g, (m, attr, f) => `${attr}="${f}?v=${fingerprint(f)}"`);
+    .replace(/\{\{site\}\}/g, siteURL(req)).replace(/\{\{card\}\}/g, cardPath()).replace(/\{\{build\}\}/g, buildId())
+    .replace(/(href|src)="(styles\.css|app\.js|pages\.js|medal\.js|news\.js|ladder\.js|roundup\.js|articles\.js|favicon\.svg|logo\.webp|hero-player\.webp)"/g, (m, attr, f) => `${attr}="${f}?v=${fingerprint(f)}"`);
 }
 
 function send(res, status, body, type = 'application/json; charset=utf-8', headers = {}) {
@@ -2418,6 +2422,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (url.pathname === '/health') return send(res, 200, { ok: true });
+    if (url.pathname === '/api/version') return send(res, 200, { build: buildId() });
     if (url.pathname === '/' || url.pathname === '/index.html') return send(res, 200, indexHTML(req), 'text/html; charset=utf-8');
     // A share link: a page of preview tags for WhatsApp and the like, which sends people on to the site.
     // The same link with /pic.jpg on the end is its picture, drawn for it (see drawCard).

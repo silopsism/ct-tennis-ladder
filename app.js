@@ -4153,5 +4153,36 @@ To: `)}">Mark me unavailable</a></p></div>`;
     };
   }
 
+
+  // A tab left open keeps the code it was opened with. When it comes back into view (and every half hour
+  // while it's open), ask which version is live; if it's newer, reload. If something has been typed on the
+  // page, or the live score pad is open, offer a Reload button instead so nothing is lost.
+  (() => {
+    const mine = (document.querySelector('meta[name=build]') || {}).content;
+    if (!mine || mine.includes('{{')) return;
+    let typed = false, asked = 0, offered = false;
+    document.addEventListener('input', () => { typed = true; }, true);
+    addEventListener('hashchange', () => { typed = false; });
+    const check = async () => {
+      if (offered || Date.now() - asked < 60000) return;
+      asked = Date.now();
+      try {
+        const { build } = await (await fetch('/api/version', { cache: 'no-store' })).json();
+        if (!build || build === mine) return;
+        if (!typed && !document.querySelector('.lc-form')) return location.reload();
+        offered = true;
+        const bar = document.createElement('div');
+        bar.className = 'new-version';
+        bar.innerHTML = 'The site has been updated. <button type="button">Reload</button>';
+        bar.querySelector('button').onclick = () => location.reload();
+        document.body.append(bar);
+      } catch { /* ask again next time */ }
+    };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    addEventListener('pageshow', e => { if (e.persisted) check(); });
+    addEventListener('focus', check);
+    setInterval(() => { if (document.visibilityState === 'visible') check(); }, 30 * 60000);
+  })();
+
   load();
 })();

@@ -1811,3 +1811,9 @@ a.trk-tile:hover { border-color: var(--gold); }
 .vid-btn { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 12px 22px; border-radius: 999px; background: var(--ball); color: #13200f; font-weight: 700; font-size: 17px; box-shadow: 0 6px 20px rgb(0 0 0 / .45); white-space: nowrap; }
 .vid-play.loading .vid-btn { background: rgb(0 0 0 / .7); color: #fff; }
 .vid-player figcaption { margin-top: 8px; text-align: center; color: var(--muted); font-size: 14px; }
+
+/* An open tab that's out of date, with something typed on it: offer a reload. */
+.new-version { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 12px;
+  padding: 10px 12px 10px 16px; border-radius: 12px; background: var(--court); border: 1px solid var(--accent); color: var(--ink);
+  font-size: 15px; box-shadow: 0 6px 24px rgba(0, 0, 0, .45); white-space: nowrap; }
+.new-version button { font: inherit; font-weight: 700; border: 0; border-radius: 999px; padding: 6px 14px; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
