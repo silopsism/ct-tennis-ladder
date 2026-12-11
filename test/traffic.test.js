@@ -93,3 +93,26 @@ test("a player's phone and computer (both with his link) count as one visitor, i
   u.hit('2026-12-09', { ...laptop, page: 'ladder' });
   assert.strictEqual(u.report('2026-12-09').visitors.today, 2);
 });
+
+test('videos: each step once a day per visitor; pages and videos by period, the last 24 hours by the hour', () => {
+  let clock = new Date('2026-12-10T20:00:00Z');
+  const t = Traffic.makeStore(tmp(), { saveAfterMs: 0, now: () => clock });
+  const a = { ip: '1.1.1.1', ua: 'Mozilla/5.0 (iPhone)' }, b = { ip: '2.2.2.2', ua: 'Mozilla/5.0 (Windows)' };
+  t.hit('2026-12-10', { page: 'guide', ...a });
+  assert.strictEqual(t.video('2026-12-10', a, 'challenge', 'open'), true);
+  assert.strictEqual(t.video('2026-12-10', a, 'challenge', 'open'), false); // the same person again
+  t.video('2026-12-10', a, 'challenge', 'play'); t.video('2026-12-10', a, 'challenge', 'end');
+  assert.strictEqual(t.video('2026-12-10', a, 'challenge', 'skip'), false);
+  assert.strictEqual(t.video('2026-12-10', { ip: '3.3.3.3', ua: 'Googlebot' }, 'challenge', 'open'), false);
+  clock = new Date('2026-12-11T09:00:00Z');
+  t.hit('2026-12-11', { page: 'ladder', ...b });
+  t.video('2026-12-11', b, 'challenge', 'open'); t.video('2026-12-11', b, 'result', 'play');
+  const r = t.report('2026-12-11');
+  assert.deepStrictEqual(r.periods.today.videos, { challenge: { open: 1 }, result: { play: 1 } });
+  assert.deepStrictEqual(r.periods.week.videos, { challenge: { open: 2, play: 1, end: 1 }, result: { play: 1 } });
+  assert.deepStrictEqual(r.periods.today.pages, [['ladder', 1]]);
+  assert.deepStrictEqual(r.periods.day.pages.sort(), [['guide', 1], ['ladder', 1]]); // 13 hours ago counts in the last 24
+  clock = new Date('2026-12-11T21:00:00Z');
+  assert.deepStrictEqual(t.report('2026-12-11').periods.day.pages, [['ladder', 1]]); // 25 hours ago doesn't
+  assert.deepStrictEqual(t.report('2026-12-11').periods.month.pages.sort(), [['guide', 1], ['ladder', 1]]);
+});

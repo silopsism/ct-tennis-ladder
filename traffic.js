@@ -13,16 +13,22 @@ const crypto = require('crypto');
 // The pages counted: the site's sections, a player's public profile (p) and a player's own page (me).
 const PAGES = ['home', 'ladder', 'fixtures', 'results', 'stats', 'guide', 'news', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me', 'rankings'];
 const KEEP_DAYS = 400;
+// The how-to videos: each counted once a day per visitor for each step: opened its page, pressed play, got
+// halfway, watched to the end.
+const VIDEO_STEPS = ['open', 'play', 'half', 'end'];
+// Pages, profiles and videos are also counted by the hour (UTC) for the last 48 hours, for "Last 24 hours".
+const KEEP_HOURS = 48;
 const BOTS = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit|whatsapp|curl|wget|python|node-fetch/i;
 
 const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
-function makeStore(file, { saveAfterMs = 20000 } = {}) {
+function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
   let st = null;
   try { if (file) st = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
   st = st && typeof st === 'object' ? st : {};
   st.days = st.days || {};
   st.players = st.players || {};
+  st.hours = st.hours || {};
   let timer = null;
   const saveNow = () => {
     clearTimeout(timer); timer = null;
@@ -45,6 +51,16 @@ function makeStore(file, { saveAfterMs = 20000 } = {}) {
     st.today.dev = st.today.dev || {}; // scrambled visitor → { phone, player }, for today only
     return st.today;
   };
+  const hourKey = (ago = 0) => new Date(now().getTime() - ago * 3600e3).toISOString().slice(0, 13);
+  const hourOf = () => {
+    const k = hourKey();
+    if (!st.hours[k]) {
+      st.hours[k] = { pages: {}, profiles: {}, videos: {} };
+      const old = hourKey(KEEP_HOURS);
+      for (const x of Object.keys(st.hours)) if (x < old) delete st.hours[x];
+    }
+    return st.hours[k];
+  };
   const scramble = (t, h) => crypto.createHash('sha256').update(`${t.salt}|${h.ip || ''}|${h.ua || ''}`).digest('hex').slice(0, 16);
   // This player's other devices already counted today, besides `who`.
   const others = (t, id, who) => Object.entries(t.dev).filter(([w, v]) => v.player === id && w !== who && t.seen.includes(w));
@@ -55,7 +71,12 @@ function makeStore(file, { saveAfterMs = 20000 } = {}) {
       const d = dayOf(day), t = todays(day);
       d.views++;
       d.pages[h.page] = (d.pages[h.page] || 0) + 1;
-      if (h.page === 'p' && /^[a-z0-9-]{1,60}$/.test(h.arg || '')) d.profiles[h.arg] = (d.profiles[h.arg] || 0) + 1;
+      const hr = hourOf();
+      hr.pages[h.page] = (hr.pages[h.page] || 0) + 1;
+      if (h.page === 'p' && /^[a-z0-9-]{1,60}$/.test(h.arg || '')) {
+        d.profiles[h.arg] = (d.profiles[h.arg] || 0) + 1;
+        hr.profiles[h.arg] = (hr.profiles[h.arg] || 0) + 1;
+      }
       const who = scramble(t, h);
       if (!t.seen.includes(who)) {
         const v = t.dev[who] || (t.dev[who] = {});
@@ -66,6 +87,21 @@ function makeStore(file, { saveAfterMs = 20000 } = {}) {
         // A second device of a player already counted today: the same person, so not another visitor.
         if (same.length) { d.twice = (d.twice || 0) + 1; if (h.phone && !same.some(([, o]) => o.phone)) d.phones++; }
         else { d.visitors++; if (h.phone) d.phones++; }
+      }
+      save();
+      return true;
+    },
+    // A how-to video (its id) and how far this visitor got with it (step: open, play, half, end; { ip, ua }),
+    // once per visitor a day for each step. Returns false when it isn't counted.
+    video(day, h, id, step) {
+      if (!/^[a-z0-9-]{1,30}$/.test(id || '') || !VIDEO_STEPS.includes(step) || BOTS.test(h.ua || '')) return false;
+      const t = todays(day), seen = t.vids || (t.vids = []), k = `${scramble(t, h)}|${id}|${step}`;
+      if (seen.includes(k)) return false;
+      if (seen.length > 20000) return false; // a flood
+      seen.push(k);
+      for (const box of [dayOf(day), hourOf()]) {
+        const v = (box.videos = box.videos || {})[id] || (box.videos[id] = {});
+        v[step] = (v[step] || 0) + 1;
       }
       save();
       return true;
@@ -104,7 +140,8 @@ function makeStore(file, { saveAfterMs = 20000 } = {}) {
     },
     player: id => st.players[id] || null,
     // The last `n` days to `day`, oldest first, plus totals for today, 7 and 30 days, and the pages and profiles
-    // opened most in the last 30 days.
+    // opened most in the last 30 days. periods: the pages, profiles and videos for today, the last 24 hours, 7 days
+    // and 30 days (hoursSince: the first hour counted by the hour, as "Last 24 hours" is short until a day has gone).
     report(day, n = 30) {
       const series = [];
       for (let i = n - 1; i >= 0; i--) {
@@ -119,10 +156,25 @@ function makeStore(file, { saveAfterMs = 20000 } = {}) {
         return Object.entries(out).sort((a, b) => b[1] - a[1]);
       };
       const since = Object.keys(st.days).sort()[0] || '';
-      return { series, views: span('views'), visitors: span('visitors'), phones: span('phones'), twice: span('twice'), pages: tally('pages'), profiles: tally('profiles'), since };
+      // Pages, profiles and videos added up over some days' or hours' boxes.
+      const add = boxes => {
+        const pages = {}, profiles = {}, videos = {};
+        for (const x of boxes) {
+          if (!x) continue;
+          for (const [k, v] of Object.entries(x.pages || {})) pages[k] = (pages[k] || 0) + v;
+          for (const [k, v] of Object.entries(x.profiles || {})) profiles[k] = (profiles[k] || 0) + v;
+          for (const [k, v] of Object.entries(x.videos || {})) { const o = videos[k] || (videos[k] = {}); for (const s of VIDEO_STEPS) if (v[s]) o[s] = (o[s] || 0) + v[s]; }
+        }
+        const sort = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
+        return { pages: sort(pages), profiles: sort(profiles), videos };
+      };
+      const lastDays = k => add(series.slice(n - k).map(s => st.days[s.day]));
+      const periods = { today: lastDays(1), day: add(Array.from({ length: 24 }, (_, i) => st.hours[hourKey(i)])), week: lastDays(7), month: lastDays(Math.min(30, n)) };
+      const hoursSince = Object.keys(st.hours).sort()[0] || '';
+      return { series, views: span('views'), visitors: span('visitors'), phones: span('phones'), twice: span('twice'), pages: tally('pages'), profiles: tally('profiles'), since, periods, hoursSince };
     },
     flush: saveNow,
   };
 }
 
-module.exports = { makeStore, PAGES };
+module.exports = { makeStore, PAGES, VIDEO_STEPS };

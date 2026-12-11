@@ -259,9 +259,21 @@
   // whether it's a phone. No cookies. The Director's and owner's phones aren't counted (set when they unlock).
   const COUNTED = ['home', 'ladder', 'fixtures', 'results', 'stats', 'guide', 'news', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me', 'rankings'];
   function countVisit(r) {
-    if (!COUNTED.includes(r.page) || store.get('ladder-staff')) return;
-    const body = JSON.stringify({ page: r.page, arg: r.page === 'p' ? r.arg : '', phone: matchMedia('(max-width: 700px)').matches });
+    if (!COUNTED.includes(r.page)) return;
+    sendCount({ page: r.page, arg: r.page === 'p' ? r.arg : '', phone: matchMedia('(max-width: 700px)').matches });
+  }
+  function sendCount(o) {
+    if (store.get('ladder-staff')) return;
+    const body = JSON.stringify(o);
     try { if (!(navigator.sendBeacon && navigator.sendBeacon('/api/hit', body))) fetch('/api/hit', { method: 'POST', body, keepalive: true }).catch(() => {}); } catch { /* not counted */ }
+  }
+  // How far someone got with a how-to video (open, play, half, end), each once per page opened.
+  function countVideo(vid, id) {
+    const sent = new Set(), step = s => { if (!sent.has(s)) { sent.add(s); sendCount({ video: id, step: s }); } };
+    step('open');
+    vid.addEventListener('play', () => step('play'));
+    vid.addEventListener('timeupdate', () => { if (vid.duration && vid.currentTime >= vid.duration / 2) step('half'); });
+    vid.addEventListener('ended', () => step('end'));
   }
 
   // The menu bar scrolls sideways on a phone. Keep the current page's item in view, and fade whichever edge
@@ -1855,6 +1867,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // Once it plays, bring all of it (and its controls) into view.
     const vid = $('.vid-player video');
     vid.addEventListener('play', () => { const r = vid.getBoundingClientRect(); if (r.top < 60 || r.bottom > innerHeight) vid.scrollIntoView({ block: 'end', behavior: 'smooth' }); });
+    countVideo(vid, v.id);
   }
   function howPage() {
     main.innerHTML = panel({ kicker: '<a href="#/guide">Guide</a>', title: 'How it works', body: window.Pages.howPictures(D.settings) });
@@ -2022,6 +2035,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     ['picked', '📌', 'Picked a time', p => p.did && p.did.picked],
     ['result', '✅', 'Entered or confirmed a result', p => p.did && p.did.result],
   ];
+  const TR_PERIODS = [['month', 'Last 30 days'], ['week', 'Last 7 days'], ['day', 'Last 24 hours'], ['today', 'Today']];
+  let trPeriod = 'month';
   async function trafficAdmin(box, k) {
     box.innerHTML = '<p class="empty">Loading…</p>';
     const res = await fetch('/api/traffic', { headers: { 'x-badges-key': k } });
@@ -2034,9 +2049,16 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const tip = `${fmtDate(s.day)}: ${plural(s.visitors, 'visitor')}, ${plural(s.views, 'page view')}`;
       return `<li class="tr-bar${s.day === t.today ? ' now' : ''}" tabindex="0" aria-label="${esc(tip)}" data-tip="${esc(tip)}"><i style="height:${s.visitors ? Math.max(3, Math.round(s.visitors / top * 100)) : 0}%"></i>${i % 7 === 1 || s.day === t.today ? `<span>${s.day === t.today ? 'Today' : shortDate(s.day)}</span>` : ''}</li>`;
     }).join('');
-    const pages = t.pages.length ? `<table class="h2h tr-table"><thead><tr><th>Page</th><th class="num">Views</th></tr></thead><tbody>${t.pages.map(([p, n]) => `<tr><td>${esc(PAGE_NAMES[p] || p)}</td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No pages opened yet.</p>';
-    const profs = t.profiles.filter(([key]) => D.players[key]).slice(0, 8);
-    const profList = profs.length ? `<table class="h2h tr-table"><thead><tr><th>Player</th><th class="num">Views</th></tr></thead><tbody>${profs.map(([key, n]) => `<tr><td><a href="#/p/${esc(key)}">${esc(P(key).name)}</a></td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No profiles opened yet.</p>';
+    // Pages, profiles and videos for the period picked (kept while the admin page is open).
+    const per = (t.periods || {})[trPeriod] || { pages: t.pages, profiles: t.profiles, videos: {} };
+    const pages = per.pages.length ? `<table class="h2h tr-table"><thead><tr><th>Page</th><th class="num">Views</th></tr></thead><tbody>${per.pages.map(([p, n]) => `<tr><td>${esc(PAGE_NAMES[p] || p)}</td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No pages opened in this time.</p>';
+    const profs = per.profiles.filter(([key]) => D.players[key]).slice(0, 8);
+    const profList = profs.length ? `<table class="h2h tr-table"><thead><tr><th>Player</th><th class="num">Views</th></tr></thead><tbody>${profs.map(([key, n]) => `<tr><td><a href="#/p/${esc(key)}">${esc(P(key).name)}</a></td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No profiles opened in this time.</p>';
+    const vn = (id, s) => (per.videos[id] || {})[s] || 0;
+    const vids = `<table class="h2h tr-table tr-vids"><thead><tr><th>Video</th><th class="num">Opened</th><th class="num">Played</th><th class="num">Halfway</th><th class="num">To the end</th></tr></thead><tbody>${VIDEOS.map(v => `<tr><td><a href="#/guide/videos/${v.id}">${esc(v.title)}</a></td>${['open', 'play', 'half', 'end'].map(s => `<td class="num">${vn(v.id, s)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const since = t.hoursSince ? new Date(`${t.hoursSince}:00:00Z`) : null;
+    const short24 = trPeriod === 'day' && since && Date.now() - since < 24 * 3600e3;
+    const picker = `<label class="tr-period">Showing <select>${TR_PERIODS.map(([k, l]) => `<option value="${k}"${k === trPeriod ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${short24 ? `<p class="small muted">Counted by the hour since ${since.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}.</p>` : ''}`;
     const ago = d => { const n = days(d, t.today); return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
     const steps = p => `<span class="ad-steps">${AD_STEPS.map(([, ic, label, ok, ph]) => {
       const t = `${label}${ok(p) ? (ph && ph(p) ? ', with a photo' : '') : ': not yet'}`;
@@ -2055,14 +2077,17 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <section class="desk-section"><h3 class="sub">Visitors a day <span class="small muted">last 30 days · busiest: ${plural(top, 'visitor')}</span></h3>
         <ol class="tr-chart" aria-label="Visitors a day, last 30 days">${bars}</ol>
       </section>
+      <div class="tr-per">${picker}</div>
       <div class="tr-two">
-        <section class="desk-section"><h3 class="sub">Pages opened <span class="small muted">last 30 days</span></h3>${pages}</section>
-        <section class="desk-section"><h3 class="sub">Profiles looked at most <span class="small muted">last 30 days</span></h3>${profList}</section>
+        <section class="desk-section"><h3 class="sub">Pages opened</h3>${pages}</section>
+        <section class="desk-section"><h3 class="sub">Profiles looked at most</h3>${profList}</section>
       </div>
+      <section class="desk-section"><h3 class="sub">How-to videos <span class="small muted">people, each counted once a day</span></h3>${vids}</section>
       <section class="desk-section"><h3 class="sub">Site adoption</h3>
         <ul class="ad-sum">${AD_STEPS.map(([, ic, label, ok, ph]) => { const c = t.players.filter(ok).length; return `<li><span class="ad-s on${ph ? ' ph' : ''}" aria-hidden="true">${ic}</span><span class="ad-l">${label}${ph ? ` <small class="muted">(${t.players.filter(ph).length} with a photo)</small>` : ''}</span><b>${c}<small> of ${t.players.length}</small></b><i style="width:${t.players.length ? Math.round(c / t.players.length * 100) : 0}%"></i></li>`; }).join('')}</ul>
         <table class="h2h tr-table tr-players"><thead><tr><th class="num">#</th><th>Player</th><th>Done</th><th class="ad-lastcol">Last opened</th></tr></thead><tbody>${t.players.map(prow).join('')}</tbody></table>
       </section>`;
+    box.querySelector('.tr-period select').addEventListener('change', e => { trPeriod = e.target.value; const y = scrollY; trafficAdmin(box, k).then(() => scrollTo(0, y)); });
     box.querySelector('.tr-players').addEventListener('click', e => { const tr = e.target.closest('tbody tr'); if (tr && !e.target.closest('a')) tr.classList.toggle('open'); });
   }
 

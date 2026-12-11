@@ -653,6 +653,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .tr-bar:nth-last-child(-n+8):hover::after, .tr-bar:nth-last-child(-n+8):focus-visible::after { left: auto; right: 0; transform: none; }
 .tr-bar:last-child span { left: auto; right: 0; transform: none; }
 .tr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 28px; }
+.tr-per { margin: 22px 0 -10px; }
+.tr-period { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
+.tr-period select { font: inherit; font-weight: 400; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); color-scheme: dark; }
+.tr-per .small { margin: 6px 0 0; }
 .tr-table .num { text-align: right; font-variant-numeric: tabular-nums; }
 .tr-players tr.tr-not td { color: var(--muted); }
 @media (max-width: 640px) { .tr-two { grid-template-columns: 1fr; } }

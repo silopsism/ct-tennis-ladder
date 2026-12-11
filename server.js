@@ -2139,7 +2139,12 @@ const server = http.createServer(async (req, res) => {
     // A page opened, from the browser ({ page, arg, phone }): counted for the Traffic tab, nothing kept about who.
     if (url.pathname === '/api/hit' && req.method === 'POST') {
       const h = await readJSON(req, 1024).catch(() => ({}));
-      if (traffic && !tooMany(`hit:${clientIP(req)}`, 600)) traffic.hit(today(), { page: String(h.page || ''), arg: String(h.arg || ''), phone: !!h.phone, ip: clientIP(req), ua: String(req.headers['user-agent'] || '') });
+      const who = { ip: clientIP(req), ua: String(req.headers['user-agent'] || '') };
+      // A how-to video ({ video, step }): how far someone got with it.
+      if (traffic && !tooMany(`hit:${clientIP(req)}`, 600)) {
+        if (h.video) traffic.video(today(), who, String(h.video), String(h.step || ''));
+        else traffic.hit(today(), { page: String(h.page || ''), arg: String(h.arg || ''), phone: !!h.phone, ...who });
+      }
       return send(res, 204, '');
     }
     // Whose key it is, for the admin page's tabs: the site admin's (owner) or the Ladder Director's.
