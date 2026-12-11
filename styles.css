@@ -1725,7 +1725,11 @@ a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; t
 .pl-sec > summary::before { content: "▸"; width: 16px; color: var(--gold); flex: none; transition: transform .15s; }
 .pl-sec[open] > summary::before { transform: rotate(90deg); }
 .pl-t { font-family: var(--serif, inherit); font-size: 18px; font-weight: 700; color: var(--gold); }
-.pl-n { color: var(--ink); font-weight: 700; font-size: 14px; }
+/* A counter beside a section's title: yellow when it waits on you, outlined when it's only to know. Hidden at 0. */
+.pl-n { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--ball); color: #17301f; font: 800 12.5px/1 var(--font); align-self: center; }
+.pl-n.soft { background: none; border: 1px solid var(--line); color: var(--muted); font-weight: 700; }
+.pl-n:empty { display: none; }
+#pf-admin > .pl-sec:last-child { border-bottom: 0; }
 .pl-body { padding: 0 0 18px; }
 .pl-body > .desk-form, .pl-body .jr-list:first-child { margin-top: 0; }
 .pl-none { margin: 0; color: var(--muted); }

@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-11', title: 'Players: counters beside the sections', link: ['#/admin/players', 'Open Players'],
+    text: 'In Admin → Players, Join requests and Profiles to approve show a yellow number when something is waiting for you. Profile links shows, in an outline, how many players haven’t been sent their link yet. A section with nothing to count shows no number.' },
   { date: '2026-12-11', title: 'Admin’s headings in plain bold', link: ['#/admin', 'Open Admin'],
     text: 'The small headings around Admin (like Chase or decide, When and where, Site adoption) are now plain bold in the site’s everyday font, so they take less room. The rest of the site is unchanged.' },
   { date: '2026-12-11', title: 'Site adoption: times offered and picked apart', link: ['#/admin/site', 'Open Site'],

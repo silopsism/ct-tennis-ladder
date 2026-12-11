@@ -2130,7 +2130,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         $('#desk-lock').addEventListener('click', lock);
         const to = { joins: 'pl-joins', add: 'pl-add', profiles: 'pl-waiting', links: 'pl-links' }[r.arg2];
         const show = () => { const el = to && $(`#${to}`); if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); } };
-        joinAdmin($('#jr-admin'), k, v => { joinCount(v); const c = $('#pl-joins-n'); if (c) c.textContent = v ? ` · ${v} new` : ''; if (v) $('#pl-joins').open = true; });
+        joinAdmin($('#jr-admin'), k, v => { joinCount(v); const c = $('#pl-joins-n'); if (c) c.textContent = v || ''; if (v) $('#pl-joins').open = true; });
         if (to === 'pl-add' || joinPrefill) $('#pl-add').open = true;
         addPlayerForm(k);
         profileAdmin($('#pf-admin'), k, count).then(show);
@@ -4069,7 +4069,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       return keys.length ? `<dl class="pf-diff">${keys.map(key => `<div><dt>${esc(label[key])}</dt><dd>${w.pending[key] ? esc(w.pending[key]) : '<i>(removed)</i>'}${w.live && w.live[key] ? `<s>${esc(w.live[key])}</s>` : ''}</dd></div>`).join('')}</dl>` : '<p class="muted">No changes to the answers.</p>';
     };
     const status = p => [p.hasProfile ? 'profile up' : p.hasLink ? 'link sent' : 'no link yet', !p.phone && d.players.some(x => x.phone) ? 'no number: you pick the chat' : ''].filter(Boolean).join(' · ');
-    box.innerHTML = `<details class="pl-sec" id="pl-waiting"${d.waiting.length ? ' open' : ''}><summary><span class="pl-t">Profiles to approve</span><span class="pl-n">${d.waiting.length ? ` · ${d.waiting.length} waiting` : ''}</span></summary><div class="pl-body">
+    box.innerHTML = `<details class="pl-sec" id="pl-waiting"${d.waiting.length ? ' open' : ''}><summary><span class="pl-t">Profiles to approve</span><span class="pl-n" title="Waiting for you">${d.waiting.length || ''}</span></summary><div class="pl-body">
       ${d.waiting.length ? `<ul class="pf-waiting">${d.waiting.map(w => `<li data-key="${esc(w.key)}">
         <div class="pf-who"><b>${esc(w.name)}</b> <span class="muted">sent ${new Date(w.pending.submitted).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></div>
         ${w.pending.photo !== ((w.live || {}).photo || '') ? (w.pending.photo ? `<img class="pf-check-photo" data-photo="${esc(w.pending.photo)}" alt="New photo">` : '<p class="muted">Photo removed.</p>') : ''}
@@ -4077,7 +4077,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <p><button class="btn small-btn" type="button" data-approve="${esc(w.key)}">Approve</button> <button class="btn ghost small-btn" type="button" data-reject="${esc(w.key)}">Reject</button></p>
       </li>`).join('')}</ul>` : '<p class="pl-none">–</p>'}
       </div></details>
-      <details class="pl-sec" id="pl-links"><summary><span class="pl-t">Profile links</span></summary><div class="pl-body">
+      <details class="pl-sec" id="pl-links"><summary><span class="pl-t">Profile links</span><span class="pl-n soft" title="No link sent yet">${d.players.filter(p => !p.hasLink).length || ''}</span></summary><div class="pl-body">
         <ul class="pf-links pf-one"><li>
           <select id="pf-who" aria-label="Player">${d.players.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('')}</select>
           <button type="button" class="btn ghost small-btn" id="pf-send"></button>
@@ -4095,7 +4095,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       send.disabled = false;
       box.querySelector('.pf-status').textContent = status(p);
     };
-    if (who) { who.addEventListener('change', pickWho); send.addEventListener('click', () => { const p = d.players[+who.value]; if (p) setTimeout(() => { p.hasLink = true; }, 0); }); pickWho(); }
+    if (who) { who.addEventListener('change', pickWho); send.addEventListener('click', () => { const p = d.players[+who.value]; if (p) setTimeout(() => { p.hasLink = true; const c = box.querySelector('#pl-links .pl-n'); if (c) c.textContent = d.players.filter(x => !x.hasLink).length || ''; }, 0); }); pickWho(); }
     // Photos waiting for approval aren't public: fetch them with the key.
     for (const img of box.querySelectorAll('[data-photo]')) {
       fetch(`/photos/${img.dataset.photo}`, { headers: { 'x-admin-key': k } }).then(r => r.ok ? r.blob() : null).then(b => { if (b) img.src = URL.createObjectURL(b); });
