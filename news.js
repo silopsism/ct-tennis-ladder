@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-12', title: 'Overdue challenges are on To do only', link: ['#/admin/todo', 'Open To do'],
+    text: 'A challenge past its window used to show on both To do and Sheet & rules. It’s now on To do only, under Chase or decide, marked Overdue and saying “Window ended 10 Dec: get a date booked, or cancel it”, then who it’s waiting on. Once a date is booked it moves to Booked; cancel it by setting its Status to Cancelled. Sheet & rules is now just for mistakes in the sheet. A match booked for a day after its window shows “After its window” in Booked.' },
   { date: '2026-12-11', title: 'Tie-breaks: their own stats, and a match tie-break isn’t a set', link: ['#/stats/tiebreaks', 'See the Tie-breaks table'],
     text: 'A 10-point match tie-break no longer counts as a set: a 6-2 5-7 [11-9] win is now one set each in the Sets stats. It counts as one game to the winner, and the points in any tie-break are never counted as games (the Round-up’s games played was counting them). Each player’s page now shows Tie-breaks (in sets, like 7-6) and Match tie-breaks won and lost, and Stats has a new Tie-breaks table.' },
   { date: '2026-12-11', title: 'One look for the Round-up', link: ['#/news', 'Open News'],

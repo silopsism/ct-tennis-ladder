@@ -416,6 +416,10 @@ test('board: each open challenge by whose move it is', () => {
   assert.deepStrictEqual([r.group, r.tags.map(t => t.t)], ['you', ['Waiting 4 days']]);
   r = B.board(f('finalising', { opened: '2026-11-30' }), offers('2026-12-08T10:00:00Z'), nm, { ...o, opened: () => true });
   assert.deepStrictEqual([r.group, r.tags.map(t => t.t)], ['you', ['Ends 10 Dec']], 'the window nearly over');
+  r = B.board(f('requested', { opened: '2026-11-28' }), {}, nm, { ...o, opened: () => true });
+  assert.deepStrictEqual([r.group, r.b, r.t, r.tags.map(t => t.t)], ['you', 'Window ended 8 Dec: get a date booked, or cancel it.', 'Bo to offer times.', ['Overdue']], 'past its window: the Director decides');
+  r = B.board(f('confirmed', { opened: '2026-11-28', matchDate: '2026-12-12' }), {}, nm, o);
+  assert.deepStrictEqual([r.group, r.tags.map(t => t.t)], ['booked', ['After its window (ended 8 Dec)']], 'booked after the window: noted, not to do');
   r = B.board(f('requested', { challenger: 'x', defender: 'y' }), {}, nm, { ...o, onSite: () => false });
   assert.deepStrictEqual([r.group, r.b, r.act.kind], ['you', 'No time agreed yet.', 'wa-both']);
   r = B.board(f('requested', { challenger: 'f', defender: 'x' }), {}, nm, { ...o, me: 'f' });

@@ -753,7 +753,7 @@ function build(tabs, today, opts = {}) {
       const cur = pending[id] && open.find(x => x.id === pending[id]);
       if (!cur || when(c) < when(cur)) pending[id] = c.id;
     }
-    if (c.deadline < today) warn(c.deadline, `Past its ${c.status === 'rain' ? 'rain-out' : settings.matchWindowDays + '-day'} window, which ended ${dm(c.deadline)}.`, `${CT} row ${c.row}`, { who: `${full(c.challenger)} v ${full(c.defender)}`, fix: 'Enter the result, cancel it, or clear this if you allowed it.' });
+    // A challenge past its window isn't a sheet mistake but the Director's decision: To do lists it (bookings.board).
   }
   for (const f of freezes.filter(f => !f.approved && (!f.to || f.to >= today))) {
     warn(f.from, FREEZES[f.reason].off

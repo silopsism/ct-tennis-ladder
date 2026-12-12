@@ -339,6 +339,8 @@ function board(f, it, nm, o) {
   const won = r => (r.winner ? `${nm(r.winner)} won ${r.score}` : `no result at ${r.score}`);
   const row = (group, b, t, act, x = {}) => ({ group, b, t, act, tags, deadline, left, urgent: 50, since: 0, ...x });
   const rv = it.review || {};
+  // Past its window: the Director decides (get a date booked, or cancel it); the line says so, then who it waits on.
+  const overdue = (b, t) => (left !== null && left < 0 ? [`Window ended ${dm(deadline)}: get a date booked, or cancel it.`, [b, t].filter(Boolean).join(' ')] : [b, t]);
 
   // Over, but put in by one player only: he confirms it with the other.
   if (['played', 'forfeit'].includes(f.status)) {
@@ -365,10 +367,10 @@ function board(f, it, nm, o) {
   if (f.status === 'confirmed' && it.move && !it.move.agreed && !it.report) {
     const mv = it.move, w = mv.offer ? other(mv.offer.by) : other(mv.by), since = ago(mv.offer ? mv.offer.at : mv.at);
     const gone = !!f.matchDate && f.matchDate < today;
-    const b = to(w, 'pick a new time'), t = `${nm(mv.by)} asked to move it${MOVE_WHY[mv.why] ? ` (${MOVE_WHY[mv.why]})` : ''}${f.matchDate ? `${gone ? '; it was' : ' from'} ${when}` : ''}.`;
+    const [b, t] = overdue(to(w, 'pick a new time'), `${nm(mv.by)} asked to move it${MOVE_WHY[mv.why] ? ` (${MOVE_WHY[mv.why]})` : ''}${f.matchDate ? `${gone ? '; it was' : ' from'} ${when}` : ''}.`);
     tags.push({ t: 'Being moved', k: 'ok' });
     const ending = left !== null && left <= BOARD.ending;
-    if (ending) tags.push({ t: left < 0 ? `Window ended ${dm(deadline)}` : `Ends ${dm(deadline)}`, k: 'due' });
+    if (ending) tags.push({ t: left < 0 ? 'Overdue' : `Ends ${dm(deadline)}`, k: 'due' });
     if (w === me) return row('you', b, t, null, { urgent: 4 + Math.max(left ?? 9, 0), since });
     if (ending || since >= BOARD.wait) {
       if (!ending) tags.push({ t: `Waiting ${since} days`, k: 'due' });
@@ -383,6 +385,7 @@ function board(f, it, nm, o) {
     if (f.matchDate && past >= BOARD.late) return row('you', `No result ${past} days after the match.`, `Played ${dm(f.matchDate)}? Ask them how it went.`, { kind: 'wa-both', msg: 'result', label: 'WhatsApp both' }, { urgent: 3 });
     const x = { urgent: 0, date: f.matchDate || '9999' };
     if (f.matchDate && past >= 0) tags.push({ t: past ? 'Result due' : 'Result due today', k: 'ok' });
+    else if (left !== null && left < 0) tags.push({ t: `After its window (ended ${dm(deadline)})`, k: 'due' });
     return row('booked', '', [f.venue, f.format].filter(Boolean).join(' · '), null, x);
   }
 
@@ -404,7 +407,8 @@ function board(f, it, nm, o) {
   const unopened = w && w !== me && onSite(w) && !opened(w);
   if (unopened) { tags.push({ t: 'Hasn’t opened his page', k: 'due' }); t = t || 'He hasn’t opened his ladder page yet.'; }
   const ending = left !== null && left <= BOARD.ending;
-  if (ending) tags.push({ t: left < 0 ? `Window ended ${dm(deadline)}` : `Ends ${dm(deadline)}`, k: 'due' });
+  if (ending) tags.push({ t: left < 0 ? 'Overdue' : `Ends ${dm(deadline)}`, k: 'due' });
+  [b, t] = overdue(b, t);
   if (w === me || mine && nobody) return row('you', b, t, null, { urgent: 4 + Math.max(left ?? 9, 0), since });
   if (nobody) return row('you', b, t, { kind: 'wa-both', msg: 'arrange', label: 'WhatsApp both' }, { urgent: 4 + Math.max(left ?? 9, 0), since });
   if (ending || since >= BOARD.wait) {
