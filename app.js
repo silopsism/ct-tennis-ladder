@@ -277,6 +277,23 @@
     vid.addEventListener('ended', () => step('end'));
   }
 
+  // A news article or a week's Round-up (ru-<its Sunday>): opened, and read to the end (its end in view, at least
+  // 15 seconds after it opened, while it's still on screen). Each once per visitor a day (the server sees to that).
+  function countArticle(id, endEl) {
+    sendCount({ article: id, step: 'open' });
+    if (!endEl || !window.IntersectionObserver) return;
+    const t0 = Date.now(), still = () => document.contains(endEl);
+    let sent = false;
+    const done = () => { if (!sent && still()) { sent = true; sendCount({ article: id, step: 'end' }); } };
+    const io = new IntersectionObserver(es => {
+      if (!es.some(e => e.isIntersecting)) return;
+      io.disconnect();
+      const wait = 15000 - (Date.now() - t0);
+      if (wait <= 0) done(); else setTimeout(done, wait);
+    });
+    io.observe(endEl);
+  }
+
   // The menu bar scrolls sideways on a phone. Keep the current page's item in view, and fade whichever edge
   // has more items past it, so Results and Stats don't just sit off-screen unnoticed.
   const navBar = $('#nav');
@@ -1856,8 +1873,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (!more.length) { more = all.filter(x => x !== a).sort((x, y) => y.date.localeCompare(x.date)); moreH = 'More news'; }
     const body = `<div class="story-page"><a class="story-back" href="#/news">← News</a>${articleHtml(a)}
       <div class="story-tools"><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>${a.match ? `<a class="btn ghost" href="#/results/m/${encodeURIComponent(a.match)}">The match →</a>` : ''}</div>
+<i class="read-end" aria-hidden="true"></i>
       ${more.length ? `<section class="story-more"><h3>${moreH}</h3>${more.slice(0, 3).map(x => artCard(x)).join('')}</section>` : ''}</div>`;
     main.innerHTML = panel({ title: 'News', big: 'News', quiet: true, body });
+    countArticle(a.id, main.querySelector('.story-page .read-end'));
   }
   // A week's Round-up in News: the same as the homepage's, with the week's dates to step through or pick, and a
   // WhatsApp share; every week's Round-up down the right on a wide screen, like the News page.
@@ -1873,10 +1892,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <div class="rup-wk"><span class="lbl">Week · </span>${weekMenu(weeks, end, ruRange(from, end))}</div>
         ${arrows(`#/news/${later}`, 'The week after', !current, '›')}
         <a class="btn ghost rup-share" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>
-      </div>${ruBody(ru)}`;
+      </div>${ruBody(ru)}<i class="read-end" aria-hidden="true"></i>`;
     const side = `<aside class="panel hm-lad nws-side"><div class="hm-hd"><h2>Round-ups</h2></div>
       ${weekList(weeks, end)}</aside>`;
     main.innerHTML = `<div class="hm nws-split"><div class="hm-main">${panel({ title: 'Round-up', big: 'Round-up', quiet: true, body })}</div>${side}</div>`;
+    countArticle(`ru-${end}`, main.querySelector('.hm-main .read-end'));
   }
   function guidePage(r) {
     if (r && r.arg === 'videos') return videosPage(r);
@@ -2135,6 +2155,16 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const profList = profs.length ? `<table class="h2h tr-table"><thead><tr><th>Player</th><th class="num">Views</th></tr></thead><tbody>${profs.map(([key, n]) => `<tr><td><a href="#/p/${esc(key)}">${esc(P(key).name)}</a></td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No profiles opened in this time.</p>';
     const vn = (id, s) => (per.videos[id] || {})[s] || 0;
     const vids = `<table class="h2h tr-table tr-vids"><thead><tr><th>Video</th><th class="num">Opened</th><th class="num">Played</th><th class="num">Halfway</th><th class="num">To the end</th></tr></thead><tbody>${VIDEOS.map(v => `<tr><td><a href="#/guide/videos/${v.id}">${esc(v.title)}</a></td>${['open', 'play', 'half', 'end'].map(s => `<td class="num">${vn(v.id, s)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    // News read: each article and week's Round-up opened, and read to the end (people, once a day each).
+    const arts = Object.entries(per.articles || {}).sort((a, b) => (b[1].open || 0) - (a[1].open || 0) || (b[1].end || 0) - (a[1].end || 0));
+    const artName = id => {
+      const ru = /^ru-(\d{4}-\d{2}-\d{2})$/.exec(id);
+      if (ru) return `<a href="#/news/${ru[1]}">Round-up · ${esc(shortRange(ru[1]))}</a>`;
+      const a = allArticles().find(x => x.id === id);
+      return a ? `<a href="${artHref(a)}">${esc(a.title)}</a>` : `${esc(id)} <span class="muted">(not showing now)</span>`;
+    };
+    const news = arts.length ? `<table class="h2h tr-table tr-news"><thead><tr><th>Article</th><th class="num">Opened</th><th class="num">Read to the end</th></tr></thead><tbody>${arts.map(([id, v]) => `<tr><td>${artName(id)}</td><td class="num">${v.open || 0}</td><td class="num">${v.end || 0}</td></tr>`).join('')}</tbody></table>
+        <p class="small muted">Read to the end: the end of it was on screen at least 15 seconds after it opened. The Round-up on the homepage counts as a Home visit.</p>` : '<p class="empty">No articles or Round-ups opened in this time.</p>';
     const since = t.hoursSince ? new Date(`${t.hoursSince}:00:00Z`) : null;
     const short24 = trPeriod === 'day' && since && Date.now() - since < 24 * 3600e3;
     const picker = `<label class="tr-period">Showing <select class="tr-who" aria-label="Whose visits">${TR_WHO.map(([k, l]) => `<option value="${k}"${k === trWho ? ' selected' : ''}>${l}</option>`).join('')}</select><select class="tr-when" aria-label="When">${TR_PERIODS.map(([k, l]) => `<option value="${k}"${k === trPeriod ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${short24 ? `<p class="small muted">Counting by the hour started ${since.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, so until a full day has gone this shows only what's been opened since then. Today counts from midnight.</p>` : ''}`;
@@ -2170,6 +2200,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <section class="desk-section"><h3 class="sub">Pages opened</h3>${pages}</section>
         <section class="desk-section"><h3 class="sub">Profiles looked at most</h3>${profList}</section>
       </div>
+      <section class="desk-section"><h3 class="sub">News read <span class="small muted">people, each counted once a day</span></h3>${news}</section>
       <section class="desk-section"><h3 class="sub">How-to videos <span class="small muted">people, each counted once a day</span></h3>${vids}</section>
       <section class="desk-section"><h3 class="sub">Site adoption</h3>
         <ul class="su-sum">${AD_STEPS.map(([, ic, label, ok, ph]) => { const c = t.players.filter(ok).length; return `<li><span class="su-s on${ph ? ' ph' : ''}" aria-hidden="true">${ic}</span><span class="su-l">${label}${ph ? ` <small class="muted">(${t.players.filter(ph).length} with a photo)</small>` : ''}</span><b>${c}<small> of ${t.players.length}</small></b><i style="width:${t.players.length ? Math.round(c / t.players.length * 100) : 0}%"></i></li>`; }).join('')}</ul>

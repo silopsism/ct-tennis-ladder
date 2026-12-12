@@ -20,11 +20,13 @@ const KEEP_DAYS = 400;
 // The how-to videos: each counted once a day per visitor for each step: opened its page, pressed play, got
 // halfway, watched to the end.
 const VIDEO_STEPS = ['open', 'play', 'half', 'end'];
+// News articles and Round-ups: opened, and read to the end (the end of it in view, a while after it opened).
+const ARTICLE_STEPS = ['open', 'end'];
 // Pages, profiles and videos are also counted by the hour (UTC) for the last 48 hours, for "Last 24 hours".
 const KEEP_HOURS = 48;
 const BOTS = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit|whatsapp|curl|wget|python|node-fetch/i;
 
-const kindBox = () => ({ views: 0, visitors: 0, phones: 0, pages: {}, profiles: {}, videos: {} });
+const kindBox = () => ({ views: 0, visitors: 0, phones: 0, pages: {}, profiles: {}, videos: {}, articles: {} });
 const kindOf = (box, kind) => { box.k = box.k || {}; return box.k[kind] || (box.k[kind] = kindBox()); };
 const bump = (o, key, n = 1) => { o[key] = (o[key] || 0) + n; if (!o[key]) delete o[key]; };
 const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -73,6 +75,23 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
     return st.hours[k];
   };
   const scramble = (t, h) => crypto.createHash('sha256').update(`${t.salt}|${h.ip || ''}|${h.ua || ''}`).digest('hex').slice(0, 16);
+  // How far a visitor got with a video or an article: each step once per visitor a day, in `field` of the day's
+  // and hour's boxes, and of the players' or others' side.
+  const steps = (day, h, id, step, field, STEPS, idRe) => {
+    if (!idRe.test(id || '') || !STEPS.includes(step) || BOTS.test(h.ua || '')) return false;
+    const t = todays(day), seen = t.vids || (t.vids = []), who = scramble(t, h);
+    const k = field === 'videos' ? `${who}|${id}|${step}` : `${field}|${who}|${id}|${step}`;
+    if (seen.includes(k)) return false;
+    if (seen.length > 20000) return false; // a flood
+    seen.push(k);
+    const dv = t.dev[who], kind = (dv && dv.player) || h.pl ? 'p' : 'o';
+    for (const box of [dayOf(day), hourOf(), kindOf(dayOf(day), kind), kindOf(hourOf(), kind)]) {
+      const v = (box[field] = box[field] || {})[id] || (box[field][id] = {});
+      v[step] = (v[step] || 0) + 1;
+    }
+    save();
+    return true;
+  };
   // This player's other devices already counted today, besides `who`.
   const others = (t, id, who) => Object.entries(t.dev).filter(([w, v]) => v.player === id && w !== who && t.seen.includes(w));
   return {
@@ -110,20 +129,10 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
     },
     // A how-to video (its id) and how far this visitor got with it (step: open, play, half, end; { ip, ua }),
     // once per visitor a day for each step. Returns false when it isn't counted.
-    video(day, h, id, step) {
-      if (!/^[a-z0-9-]{1,30}$/.test(id || '') || !VIDEO_STEPS.includes(step) || BOTS.test(h.ua || '')) return false;
-      const t = todays(day), seen = t.vids || (t.vids = []), k = `${scramble(t, h)}|${id}|${step}`;
-      if (seen.includes(k)) return false;
-      if (seen.length > 20000) return false; // a flood
-      seen.push(k);
-      const dv = t.dev[scramble(t, h)], kind = (dv && dv.player) || h.pl ? 'p' : 'o';
-      for (const box of [dayOf(day), hourOf(), kindOf(dayOf(day), kind), kindOf(hourOf(), kind)]) {
-        const v = (box.videos = box.videos || {})[id] || (box.videos[id] = {});
-        v[step] = (v[step] || 0) + 1;
-      }
-      save();
-      return true;
-    },
+    video(day, h, id, step) { return steps(day, h, id, step, 'videos', VIDEO_STEPS, /^[a-z0-9-]{1,30}$/); },
+    // A news article (its id) or a week's Round-up (ru-<its Sunday>), and how far this visitor got with it (open,
+    // end: read to the end), once per visitor a day for each.
+    article(day, h, id, step) { return steps(day, h, id, step, 'articles', ARTICLE_STEPS, /^[a-z0-9-]{1,80}$/); },
     // A phone or computer with this player's link ({ ip, ua }): if it's his second device counted today, he's one
     // visitor, not two. (It may say so before or after its first page is counted.)
     link(day, h, id) {
@@ -199,15 +208,16 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
       const since = Object.keys(st.days).sort()[0] || '';
       // Pages, profiles and videos added up over some days' or hours' boxes.
       const add = boxes => {
-        const pages = {}, profiles = {}, videos = {};
+        const pages = {}, profiles = {}, videos = {}, articles = {};
         for (const x of boxes) {
           if (!x) continue;
           for (const [k, v] of Object.entries(x.pages || {})) pages[k] = (pages[k] || 0) + v;
           for (const [k, v] of Object.entries(x.profiles || {})) profiles[k] = (profiles[k] || 0) + v;
           for (const [k, v] of Object.entries(x.videos || {})) { const o = videos[k] || (videos[k] = {}); for (const s of VIDEO_STEPS) if (v[s]) o[s] = (o[s] || 0) + v[s]; }
+          for (const [k, v] of Object.entries(x.articles || {})) { const o = articles[k] || (articles[k] = {}); for (const s of ARTICLE_STEPS) if (v[s]) o[s] = (o[s] || 0) + v[s]; }
         }
         const sort = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
-        return { pages: sort(pages), profiles: sort(profiles), videos };
+        return { pages: sort(pages), profiles: sort(profiles), videos, articles };
       };
       const lastDays = k => add(series.slice(n - k).map(s => pick(st.days[s.day])));
       const periods = { today: lastDays(1), day: add(Array.from({ length: 24 }, (_, i) => pick(st.hours[hourKey(i)]))), week: lastDays(7), month: lastDays(Math.min(30, n)) };
@@ -221,4 +231,4 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
   };
 }
 
-module.exports = { makeStore, PAGES, VIDEO_STEPS };
+module.exports = { makeStore, PAGES, VIDEO_STEPS, ARTICLE_STEPS };

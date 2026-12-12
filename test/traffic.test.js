@@ -141,3 +141,19 @@ test('players and others: a device with a player\'s link is a player\'s, its fir
   s.opened('p001', day);
   assert.strictEqual(s.player('p001').first, day, 'his first day opening his page, though his views came first');
 });
+
+test('news read: each article and Round-up opened and read to the end, once per visitor a day, on each side', () => {
+  const now = new Date('2026-12-12T08:00:00Z');
+  const s = Traffic.makeStore('', { now: () => now });
+  const day = '2026-12-12', a = { ip: '1.1.1.1', ua: 'Mozilla/5.0 (iPhone)' }, b = { ip: '2.2.2.2', ua: 'Mozilla/5.0 (Windows)' };
+  assert.ok(s.article(day, { ...a, pl: true }, 'noah-julien-2026-12-08', 'open'));
+  assert.ok(!s.article(day, { ...a, pl: true }, 'noah-julien-2026-12-08', 'open'), 'once a day');
+  s.article(day, { ...a, pl: true }, 'noah-julien-2026-12-08', 'end');
+  s.article(day, b, 'noah-julien-2026-12-08', 'open');
+  s.article(day, b, 'ru-2026-12-06', 'open');
+  assert.ok(!s.article(day, b, 'ru-2026-12-06', 'half'), 'only open and end');
+  const r = s.report(day, 30);
+  assert.deepStrictEqual(r.periods.today.articles, { 'noah-julien-2026-12-08': { open: 2, end: 1 }, 'ru-2026-12-06': { open: 1 } });
+  assert.deepStrictEqual(r.byKind.p.periods.today.articles, { 'noah-julien-2026-12-08': { open: 1, end: 1 } });
+  assert.deepStrictEqual(r.byKind.o.periods.day.articles, { 'noah-julien-2026-12-08': { open: 1 }, 'ru-2026-12-06': { open: 1 } });
+});

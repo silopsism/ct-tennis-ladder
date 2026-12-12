@@ -2143,6 +2143,7 @@ const server = http.createServer(async (req, res) => {
       // A how-to video ({ video, step }): how far someone got with it.
       if (traffic && !tooMany(`hit:${clientIP(req)}`, 600)) {
         if (h.video) traffic.video(today(), { ...who, pl: !!h.pl }, String(h.video), String(h.step || ''));
+        else if (h.article) traffic.article(today(), { ...who, pl: !!h.pl }, String(h.article), String(h.step || ''));
         else traffic.hit(today(), { page: String(h.page || ''), arg: String(h.arg || ''), phone: !!h.phone, pl: !!h.pl, ...who });
       }
       return send(res, 204, '');

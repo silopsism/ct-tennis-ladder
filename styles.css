@@ -657,6 +657,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .tr-period { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; }
 .tr-period select { font: inherit; font-weight: 400; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); color-scheme: dark; }
 .tr-per .small { margin: 6px 0 0; }
+/* Where an article or Round-up ends, for counting it read to the end. */
+.read-end { display: block; height: 1px; }
 .tr-period { flex-wrap: wrap; }
 /* Site adoption: column headings that sort. */
 .tr-sort { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: inherit; white-space: nowrap; }
