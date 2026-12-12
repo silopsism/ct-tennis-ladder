@@ -116,3 +116,28 @@ test('videos: each step once a day per visitor; pages and videos by period, the 
   assert.deepStrictEqual(t.report('2026-12-11').periods.day.pages, [['ladder', 1]]); // 25 hours ago doesn't
   assert.deepStrictEqual(t.report('2026-12-11').periods.month.pages.sort(), [['guide', 1], ['ladder', 1]]);
 });
+
+test('players and others: a device with a player\'s link is a player\'s, its first page moved over once it says whose; each player\'s page views', () => {
+  const now = new Date('2026-12-12T08:00:00Z');
+  const s = Traffic.makeStore('', { now: () => now });
+  const day = '2026-12-12', phone = { ip: '1.1.1.1', ua: 'Mozilla/5.0 (iPhone)' }, pc = { ip: '2.2.2.2', ua: 'Mozilla/5.0 (Windows)' }, anon = { ip: '3.3.3.3', ua: 'Mozilla/5.0 (Mac)' };
+  s.hit(day, { page: 'me', phone: true, ...phone }); // opened his link: its first page comes before it says whose
+  s.link(day, phone, 'p001');
+  s.hit(day, { page: 'ladder', phone: true, pl: true, ...phone });
+  s.hit(day, { page: 'home', pl: true, ...pc }); // his computer: the same person
+  s.link(day, pc, 'p001');
+  s.hit(day, { page: 'p', arg: 'kyle-j', ...anon });
+  s.hit(day, { page: 'home', ...anon });
+  s.video(day, { ...pc, pl: true }, 'activate', 'open');
+  const r = s.report(day, 30), p = r.byKind.p, o = r.byKind.o;
+  assert.deepStrictEqual([r.visitors.today, r.views.today], [2, 5]);
+  assert.deepStrictEqual([p.visitors.today, p.views.today, p.phones.today, o.visitors.today, o.views.today, o.phones.today], [1, 3, 1, 1, 2, 0]);
+  assert.deepStrictEqual(Object.fromEntries(p.periods.today.pages), { me: 1, ladder: 1, home: 1 });
+  assert.deepStrictEqual(Object.fromEntries(o.periods.today.profiles), { 'kyle-j': 1 });
+  assert.deepStrictEqual(Object.fromEntries(p.periods.day.pages), { me: 1, ladder: 1, home: 1 }, 'the hour too');
+  assert.deepStrictEqual([p.periods.today.videos.activate, o.periods.today.videos.activate], [{ open: 1 }, undefined]);
+  assert.strictEqual(r.kindsFrom, day);
+  assert.deepStrictEqual([s.player('p001').views, s.player('p001').viewsFrom], [3, day]);
+  s.opened('p001', day);
+  assert.strictEqual(s.player('p001').first, day, 'his first day opening his page, though his views came first');
+});

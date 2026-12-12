@@ -5,6 +5,10 @@
 //   - for players, only the days they open their own ladder page (their private link) are kept: first, last, how many;
 //   - a phone or computer that has a player's link says so (it asks for his "My ladder page" count), so within the
 //     day his phone and his computer count as one visitor. Which player a visitor was is forgotten at midnight too.
+//   - visitors, page views, pages, profiles and videos are also split into players (a phone or computer with a
+//     player's link; the browser says it has one, never which) and others (the public, and players on a device
+//     without their link), in `k` of each day and hour;
+//   - for each player, how many pages he has opened on the site in all (on a device with his link).
 // Kept in traffic.json next to the profiles. The Director's and owner's own phones aren't counted (the page says so).
 'use strict';
 const fs = require('fs');
@@ -20,6 +24,9 @@ const VIDEO_STEPS = ['open', 'play', 'half', 'end'];
 const KEEP_HOURS = 48;
 const BOTS = /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit|whatsapp|curl|wget|python|node-fetch/i;
 
+const kindBox = () => ({ views: 0, visitors: 0, phones: 0, pages: {}, profiles: {}, videos: {} });
+const kindOf = (box, kind) => { box.k = box.k || {}; return box.k[kind] || (box.k[kind] = kindBox()); };
+const bump = (o, key, n = 1) => { o[key] = (o[key] || 0) + n; if (!o[key]) delete o[key]; };
 const addDays = (iso, n) => { const d = new Date(`${iso}T00:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
@@ -29,6 +36,8 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
   st.days = st.days || {};
   st.players = st.players || {};
   st.hours = st.hours || {};
+  // When counting players and others apart began (days before it have no split).
+  if (!st.kindsFrom) st.kindsFrom = now().toISOString().slice(0, 10);
   // When counting by the hour began (before it, "Last 24 hours" has nothing to show).
   if (!st.hoursFrom) st.hoursFrom = Object.keys(st.hours).sort()[0] || now().toISOString().slice(0, 13);
   let timer = null;
@@ -41,7 +50,7 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
   const save = () => { if (!timer) { timer = setTimeout(saveNow, saveAfterMs); if (timer.unref) timer.unref(); } };
   const dayOf = day => {
     if (!st.days[day]) {
-      st.days[day] = { views: 0, visitors: 0, phones: 0, pages: {}, profiles: {} };
+      st.days[day] = { views: 0, visitors: 0, phones: 0, pages: {}, profiles: {}, k: { p: kindBox(), o: kindBox() } };
       const old = addDays(day, -KEEP_DAYS);
       for (const d of Object.keys(st.days)) if (d < old) delete st.days[d];
     }
@@ -57,7 +66,7 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
   const hourOf = () => {
     const k = hourKey();
     if (!st.hours[k]) {
-      st.hours[k] = { pages: {}, profiles: {}, videos: {} };
+      st.hours[k] = { pages: {}, profiles: {}, videos: {}, k: { p: kindBox(), o: kindBox() } };
       const old = hourKey(KEEP_HOURS);
       for (const x of Object.keys(st.hours)) if (x < old) delete st.hours[x];
     }
@@ -70,28 +79,34 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
     // A page opened: { page, arg (a player's key, for p), phone, ip, ua }. Returns false when it isn't counted.
     hit(day, h) {
       if (!PAGES.includes(h.page) || BOTS.test(h.ua || '')) return false;
-      const d = dayOf(day), t = todays(day);
-      d.views++;
-      d.pages[h.page] = (d.pages[h.page] || 0) + 1;
-      const hr = hourOf();
-      hr.pages[h.page] = (hr.pages[h.page] || 0) + 1;
-      if (h.page === 'p' && /^[a-z0-9-]{1,60}$/.test(h.arg || '')) {
-        d.profiles[h.arg] = (d.profiles[h.arg] || 0) + 1;
-        hr.profiles[h.arg] = (hr.profiles[h.arg] || 0) + 1;
-      }
-      const who = scramble(t, h);
+      const d = dayOf(day), t = todays(day), hr = hourOf(), who = scramble(t, h);
+      const v = t.dev[who] || (t.dev[who] = {});
+      // A player's device (it has his link), or another; which player, once the device has said (link()).
+      const kind = v.player || h.pl ? 'p' : 'o';
+      const prof = h.page === 'p' && /^[a-z0-9-]{1,60}$/.test(h.arg || '') ? h.arg : '';
+      for (const box of [d, kindOf(d, kind)]) { box.views++; bump(box.pages, h.page); if (prof) bump(box.profiles, prof); }
+      for (const box of [hr, kindOf(hr, kind)]) { bump(box.pages, h.page); if (prof) bump(box.profiles, prof); }
+      // Today's pages counted as an other's, so they can move to the players' side if the device turns out to be one.
+      if (kind === 'o') { v.on = (v.on || 0) + 1; v.pg = v.pg || {}; bump(v.pg, h.page); if (prof) { v.pr = v.pr || {}; bump(v.pr, prof); } }
+      if (v.player) this.viewed(v.player, day); else if (h.pl) v.pend = (v.pend || 0) + 1;
       if (!t.seen.includes(who)) {
-        const v = t.dev[who] || (t.dev[who] = {});
-        v.phone = !!h.phone;
+        v.phone = !!h.phone; v.kind = kind;
         const same = v.player ? others(t, v.player, who) : [];
         t.seen.push(who);
         if (t.seen.length > 20000) delete t.dev[t.seen.shift()];
         // A second device of a player already counted today: the same person, so not another visitor.
-        if (same.length) { d.twice = (d.twice || 0) + 1; if (h.phone && !same.some(([, o]) => o.phone)) d.phones++; }
-        else { d.visitors++; if (h.phone) d.phones++; }
+        const k = kindOf(d, kind);
+        if (same.length) { d.twice = (d.twice || 0) + 1; if (h.phone && !same.some(([, o]) => o.phone)) { d.phones++; k.phones++; } }
+        else { d.visitors++; k.visitors++; if (h.phone) { d.phones++; k.phones++; } }
       }
       save();
       return true;
+    },
+    // A page opened by a player (on a device with his link): his total.
+    viewed(id, day) {
+      const p = st.players[id] || (st.players[id] = { first: '', last: '', days: 0 });
+      p.views = (p.views || 0) + 1;
+      if (!p.viewsFrom) p.viewsFrom = day;
     },
     // A how-to video (its id) and how far this visitor got with it (step: open, play, half, end; { ip, ua }),
     // once per visitor a day for each step. Returns false when it isn't counted.
@@ -101,7 +116,8 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
       if (seen.includes(k)) return false;
       if (seen.length > 20000) return false; // a flood
       seen.push(k);
-      for (const box of [dayOf(day), hourOf()]) {
+      const dv = t.dev[scramble(t, h)], kind = (dv && dv.player) || h.pl ? 'p' : 'o';
+      for (const box of [dayOf(day), hourOf(), kindOf(dayOf(day), kind), kindOf(hourOf(), kind)]) {
         const v = (box.videos = box.videos || {})[id] || (box.videos[id] = {});
         v[step] = (v[step] || 0) + 1;
       }
@@ -117,17 +133,37 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
       const v = t.dev[who] || (t.dev[who] = {});
       if (v.player) return;
       v.player = id;
+      // Pages it opened today before it said whose it is: his.
+      if (v.pend) { for (let i = 0; i < v.pend; i++) this.viewed(id, day); v.pend = 0; }
       if (!t.seen.includes(who)) return save(); // not counted yet: hit() sees it's his when it is
+      // Counted as one of the others (its first page came before it said it has a link): over to the players.
+      const o = kindOf(d, 'o'), p = kindOf(d, 'p');
+      if (v.kind === 'o') {
+        o.visitors = Math.max(0, o.visitors - 1); p.visitors++;
+        if (v.phone) { o.phones = Math.max(0, o.phones - 1); p.phones++; }
+        v.kind = 'p';
+      }
+      if (v.on) {
+        o.views -= v.on; p.views += v.on;
+        // In the day, and in this hour (it says whose it is moments after its first page).
+        const hr = hourOf(), ho = kindOf(hr, 'o'), hp = kindOf(hr, 'p');
+        for (const [pg, c] of Object.entries(v.pg || {})) { bump(o.pages, pg, -c); bump(p.pages, pg, c); bump(ho.pages, pg, -c); bump(hp.pages, pg, c); }
+        for (const [pr, c] of Object.entries(v.pr || {})) { bump(o.profiles, pr, -c); bump(p.profiles, pr, c); bump(ho.profiles, pr, -c); bump(hp.profiles, pr, c); }
+        for (let i = 0; i < v.on; i++) this.viewed(id, day);
+        v.on = 0; v.pg = {}; v.pr = {};
+      }
       const same = others(t, id, who);
       if (same.length) {
-        d.visitors = Math.max(0, d.visitors - 1); d.twice = (d.twice || 0) + 1;
-        if (v.phone && same.some(([, o]) => o.phone)) d.phones = Math.max(0, d.phones - 1);
+        const p = kindOf(d, 'p');
+        d.visitors = Math.max(0, d.visitors - 1); p.visitors = Math.max(0, p.visitors - 1); d.twice = (d.twice || 0) + 1;
+        if (v.phone && same.some(([, o]) => o.phone)) { d.phones = Math.max(0, d.phones - 1); p.phones = Math.max(0, p.phones - 1); }
       }
       save();
     },
     // A player opened their own page (by their link): the first and last day, and on how many days.
     opened(id, day) {
       const p = st.players[id] || (st.players[id] = { first: day, last: '', days: 0 });
+      if (!p.first) p.first = day;
       if (p.last === day) return;
       p.last = day; p.days++;
       save();
@@ -136,7 +172,8 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
       from = String(from).toLowerCase(); to = String(to).toLowerCase();
       if (from === to || !st.players[from]) return;
       const a = st.players[from], b = st.players[to];
-      st.players[to] = b ? { first: a.first < b.first ? a.first : b.first, last: a.last > b.last ? a.last : b.last, days: a.days + b.days } : a;
+      const early = (x, y) => (!x ? y : !y ? x : x < y ? x : y);
+      st.players[to] = b ? { first: early(a.first, b.first), last: a.last > b.last ? a.last : b.last, days: a.days + b.days, views: (a.views || 0) + (b.views || 0), viewsFrom: early(a.viewsFrom, b.viewsFrom) } : a;
       delete st.players[from];
       save();
     },
@@ -144,17 +181,19 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
     // The last `n` days to `day`, oldest first, plus totals for today, 7 and 30 days, and the pages and profiles
     // opened most in the last 30 days. periods: the pages, profiles and videos for today, the last 24 hours, 7 days
     // and 30 days (hoursSince: the first hour counted by the hour, as "Last 24 hours" is short until a day has gone).
-    report(day, n = 30) {
+    // kind: 'p' (players) or 'o' (others) for that side alone; with none, everyone, and byKind both sides.
+    report(day, n = 30, kind = '') {
+      const pick = x => (!x ? null : !kind ? x : (x.k && x.k[kind]) || null);
       const series = [];
       for (let i = n - 1; i >= 0; i--) {
-        const d = addDays(day, -i), x = st.days[d];
+        const d = addDays(day, -i), x = pick(st.days[d]);
         series.push({ day: d, views: x ? x.views : 0, visitors: x ? x.visitors : 0, phones: x ? x.phones : 0, twice: x ? x.twice || 0 : 0 });
       }
       const sum = (k, from) => series.slice(from).reduce((a, s) => a + s[k], 0);
       const span = k => ({ today: sum(k, n - 1), week: sum(k, n - 7), month: sum(k, 0) });
       const tally = what => {
         const out = {};
-        for (const s of series) { const x = st.days[s.day]; if (x) for (const [k, v] of Object.entries(x[what])) out[k] = (out[k] || 0) + v; }
+        for (const s of series) { const x = pick(st.days[s.day]); if (x) for (const [k, v] of Object.entries(x[what])) out[k] = (out[k] || 0) + v; }
         return Object.entries(out).sort((a, b) => b[1] - a[1]);
       };
       const since = Object.keys(st.days).sort()[0] || '';
@@ -170,10 +209,13 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
         const sort = o => Object.entries(o).sort((a, b) => b[1] - a[1]);
         return { pages: sort(pages), profiles: sort(profiles), videos };
       };
-      const lastDays = k => add(series.slice(n - k).map(s => st.days[s.day]));
-      const periods = { today: lastDays(1), day: add(Array.from({ length: 24 }, (_, i) => st.hours[hourKey(i)])), week: lastDays(7), month: lastDays(Math.min(30, n)) };
+      const lastDays = k => add(series.slice(n - k).map(s => pick(st.days[s.day])));
+      const periods = { today: lastDays(1), day: add(Array.from({ length: 24 }, (_, i) => pick(st.hours[hourKey(i)]))), week: lastDays(7), month: lastDays(Math.min(30, n)) };
       const hoursSince = st.hoursFrom;
-      return { series, views: span('views'), visitors: span('visitors'), phones: span('phones'), twice: span('twice'), pages: tally('pages'), profiles: tally('profiles'), since, periods, hoursSince };
+      const out = { series, views: span('views'), visitors: span('visitors'), phones: span('phones'), twice: span('twice'), pages: tally('pages'), profiles: tally('profiles'), since, periods, hoursSince };
+      // Players and others apart (kindsFrom: when that began; days before it count only in everyone).
+      if (!kind) Object.assign(out, { byKind: { p: this.report(day, n, 'p'), o: this.report(day, n, 'o') }, kindsFrom: st.kindsFrom });
+      return out;
     },
     flush: saveNow,
   };

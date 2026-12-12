@@ -1105,7 +1105,7 @@ const traffic = PROFILE_DIR ? Traffic.makeStore(path.join(PROFILE_DIR, 'traffic.
 // Who has opened his link: marked whenever it's used from now on; for before, from his visits and challenge steps.
 if (profiles) {
   const seen = [];
-  try { for (const [id, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(PROFILE_DIR, 'traffic.json'), 'utf8')).players || {})) seen.push({ id, at: v.last }); } catch { /* no visits kept yet */ }
+  try { for (const [id, v] of Object.entries(JSON.parse(fs.readFileSync(path.join(PROFILE_DIR, 'traffic.json'), 'utf8')).players || {})) if (v.last) seen.push({ id, at: v.last }); } catch { /* no visits kept yet */ }
   if (bookings) for (const it of Object.values(bookings.all() || {})) for (const l of it.log || []) if (l.by && !['site', 'director'].includes(l.by)) seen.push({ id: l.by, at: l.at });
   profiles.backfillOpened(seen);
 }
@@ -2136,14 +2136,14 @@ const server = http.createServer(async (req, res) => {
       if (!post) return send(res, 400, { error: 'Put in the score.' });
       return send(res, 200, { ok: true, post, metres, known: venueKnown(f.venue) });
     }
-    // A page opened, from the browser ({ page, arg, phone }): counted for the Traffic tab, nothing kept about who.
+    // A page opened, from the browser ({ page, arg, phone, pl: it has a player's link }): counted for the Traffic tab.
     if (url.pathname === '/api/hit' && req.method === 'POST') {
       const h = await readJSON(req, 1024).catch(() => ({}));
       const who = { ip: clientIP(req), ua: String(req.headers['user-agent'] || '') };
       // A how-to video ({ video, step }): how far someone got with it.
       if (traffic && !tooMany(`hit:${clientIP(req)}`, 600)) {
-        if (h.video) traffic.video(today(), who, String(h.video), String(h.step || ''));
-        else traffic.hit(today(), { page: String(h.page || ''), arg: String(h.arg || ''), phone: !!h.phone, ...who });
+        if (h.video) traffic.video(today(), { ...who, pl: !!h.pl }, String(h.video), String(h.step || ''));
+        else traffic.hit(today(), { page: String(h.page || ''), arg: String(h.arg || ''), phone: !!h.phone, pl: !!h.pl, ...who });
       }
       return send(res, 204, '');
     }
@@ -2169,7 +2169,7 @@ const server = http.createServer(async (req, res) => {
       }
       const players = d.model.ladder.map(id => d.model.players.get(id)).filter(Boolean).map(p => {
         const o = traffic.player(p.id.toLowerCase()), live = profiles ? profiles.live(p.id) : null, x = done[p.id] || {};
-        return { key: p.key, name: p.name, rank: d.model.ladder.indexOf(p.id) + 1, hasLink: !!(profiles && profiles.hasLink(p.id)), first: o ? o.first : '', last: o ? o.last : '', days: o ? o.days : 0,
+        return { key: p.key, name: p.name, rank: d.model.ladder.indexOf(p.id) + 1, hasLink: !!(profiles && profiles.hasLink(p.id)), first: o ? o.first : '', last: o ? o.last : '', days: o ? o.days : 0, views: o ? o.views || 0 : 0,
           did: { profile: !!live, photo: !!(live && live.photo), challenged: !!x.challenged, offered: !!x.offered, picked: !!x.picked, result: !!x.result } };
       });
       return send(res, 200, { ...traffic.report(d.day), today: d.day, players });

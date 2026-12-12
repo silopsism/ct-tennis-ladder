@@ -255,8 +255,9 @@
     lastRoute = key;
   }
   window.addEventListener('hashchange', () => render(true));
-  // Each page opened is counted for the owner's Traffic page: which page (a player's private code never), and
-  // whether it's a phone. No cookies. The Director's and owner's phones aren't counted (set when they unlock).
+  // Each page opened is counted for the owner's Traffic page: which page (a player's private code never), whether
+  // it's a phone, and whether this device has a player's link (pl; which player, the server knows only from the
+  // link itself, when the header asks for his count). No cookies. The Director's and owner's phones aren't counted (set when they unlock).
   const COUNTED = ['home', 'ladder', 'fixtures', 'results', 'stats', 'guide', 'news', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me', 'rankings'];
   function countVisit(r) {
     if (!COUNTED.includes(r.page)) return;
@@ -264,7 +265,7 @@
   }
   function sendCount(o) {
     if (store.get('ladder-staff')) return;
-    const body = JSON.stringify(o);
+    const body = JSON.stringify(myLink() ? { ...o, pl: 1 } : o);
     try { if (!(navigator.sendBeacon && navigator.sendBeacon('/api/hit', body))) fetch('/api/hit', { method: 'POST', body, keepalive: true }).catch(() => {}); } catch { /* not counted */ }
   }
   // How far someone got with a how-to video (open, play, half, end), each once per page opened.
@@ -2101,6 +2102,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
   ];
   const TR_PERIODS = [['month', 'Last 30 days'], ['week', 'Last 7 days'], ['day', 'Last 24 hours'], ['today', 'Today']];
   let trPeriod = 'month';
+  // Whose visits the pages, profiles and videos are: everyone, players (a device with a player's link) or others.
+  const TR_WHO = [['', 'Everyone'], ['p', 'Players'], ['o', 'Others']];
+  let trWho = '';
+  // The Site adoption table's order: a column, and which way (each column starts its own natural way).
+  let trSort = { by: 'rank', desc: false };
   async function trafficAdmin(box, k) {
     box.innerHTML = '<p class="empty">Loading…</p>';
     const res = await fetch('/api/traffic', { headers: { 'x-badges-key': k } });
@@ -2108,13 +2114,22 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (!res.ok) { box.innerHTML = `<p class="pf-error">${esc(t.error || 'The visitor counts couldn’t be loaded.')}</p>`; return; }
     const tile = (l, v, s) => `<div class="tile"><span class="tl">${l}</span><span class="tv">${v}</span><span class="ts">${s}</span></div>`;
     const ph = t.visitors.month ? pct(t.phones.month / t.visitors.month) : '–';
+    // Of the visitors, how many were players (from when counting them apart began).
+    const kp = (t.byKind && t.byKind.p) || null, ko = (t.byKind && t.byKind.o) || null;
+    const split = span => {
+      if (!kp) return '';
+      const part = t.kindsFrom && days(t.kindsFrom, t.today) < { today: 0, week: 6, month: 29 }[span];
+      return `<br>${kp.visitors[span]} players · ${ko.visitors[span]} others${part ? ` <span class="muted">(since ${shortDate(t.kindsFrom)})</span>` : ''}`;
+    };
     const top = Math.max(0, ...t.series.map(s => s.visitors));
     const bars = t.series.map((s, i) => {
-      const tip = `${fmtDate(s.day)}: ${plural(s.visitors, 'visitor')}, ${plural(s.views, 'page view')}`;
+      const ps = kp && t.kindsFrom && s.day >= t.kindsFrom ? kp.series[i].visitors : null;
+      const tip = `${fmtDate(s.day)}: ${plural(s.visitors, 'visitor')}${ps !== null ? ` (${ps} players)` : ''}, ${plural(s.views, 'page view')}`;
       return `<li class="tr-bar${s.day === t.today ? ' now' : ''}" tabindex="0" aria-label="${esc(tip)}" data-tip="${esc(tip)}"><i style="height:${s.visitors ? Math.max(3, Math.round(s.visitors / top * 100)) : 0}%"></i>${i % 7 === 1 || s.day === t.today ? `<span>${s.day === t.today ? 'Today' : shortDate(s.day)}</span>` : ''}</li>`;
     }).join('');
     // Pages, profiles and videos for the period picked (kept while the admin page is open).
-    const per = (t.periods || {})[trPeriod] || { pages: t.pages, profiles: t.profiles, videos: {} };
+    const tw = (trWho && t.byKind && t.byKind[trWho]) || t;
+    const per = (tw.periods || {})[trPeriod] || { pages: tw.pages, profiles: tw.profiles, videos: {} };
     const pages = per.pages.length ? `<table class="h2h tr-table"><thead><tr><th>Page</th><th class="num">Views</th></tr></thead><tbody>${per.pages.map(([p, n]) => `<tr><td>${esc(PAGE_NAMES[p] || p)}</td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No pages opened in this time.</p>';
     const profs = per.profiles.filter(([key]) => D.players[key]).slice(0, 8);
     const profList = profs.length ? `<table class="h2h tr-table"><thead><tr><th>Player</th><th class="num">Views</th></tr></thead><tbody>${profs.map(([key, n]) => `<tr><td><a href="#/p/${esc(key)}">${esc(P(key).name)}</a></td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No profiles opened in this time.</p>';
@@ -2122,7 +2137,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const vids = `<table class="h2h tr-table tr-vids"><thead><tr><th>Video</th><th class="num">Opened</th><th class="num">Played</th><th class="num">Halfway</th><th class="num">To the end</th></tr></thead><tbody>${VIDEOS.map(v => `<tr><td><a href="#/guide/videos/${v.id}">${esc(v.title)}</a></td>${['open', 'play', 'half', 'end'].map(s => `<td class="num">${vn(v.id, s)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     const since = t.hoursSince ? new Date(`${t.hoursSince}:00:00Z`) : null;
     const short24 = trPeriod === 'day' && since && Date.now() - since < 24 * 3600e3;
-    const picker = `<label class="tr-period">Showing <select>${TR_PERIODS.map(([k, l]) => `<option value="${k}"${k === trPeriod ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${short24 ? `<p class="small muted">Counting by the hour started ${since.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, so until a full day has gone this shows only what's been opened since then. Today counts from midnight.</p>` : ''}`;
+    const picker = `<label class="tr-period">Showing <select class="tr-who" aria-label="Whose visits">${TR_WHO.map(([k, l]) => `<option value="${k}"${k === trWho ? ' selected' : ''}>${l}</option>`).join('')}</select><select class="tr-when" aria-label="When">${TR_PERIODS.map(([k, l]) => `<option value="${k}"${k === trPeriod ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${short24 ? `<p class="small muted">Counting by the hour started ${since.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, so until a full day has gone this shows only what's been opened since then. Today counts from midnight.</p>` : ''}`;
     const ago = d => { const n = days(d, t.today); return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
     const steps = p => `<span class="su-steps">${AD_STEPS.map(([, ic, label, ok, ph]) => {
       const t = `${label}${ok(p) ? (ph && ph(p) ? ', with a photo' : '') : ': not yet'}`;
@@ -2130,18 +2145,27 @@ To: `)}">Mark me unavailable</a></p></div>`;
     }).join('')}</span>`;
     // When he last opened his page: its own column on a computer; on a phone, under his name when his row is tapped.
     const lastOpened = p => p.days ? `${shortDate(p.last)} <span class="muted">(${ago(p.last)}${p.days > 1 ? `, ${p.days} days in all` : ''})</span>` : 'Not yet';
-    const prow = p => `<tr class="${p.days ? '' : 'tr-not'}"><td class="num">${p.rank}</td><td><a href="#/p/${esc(p.key)}">${esc(p.name)}</a><span class="su-last">Last opened: ${lastOpened(p)}</span></td><td>${steps(p)}</td><td class="su-lastcol">${lastOpened(p)}</td></tr>`;
+    const prow = p => `<tr class="${p.days ? '' : 'tr-not'}"><td class="num">${p.rank}</td><td><a href="#/p/${esc(p.key)}">${esc(p.name)}</a><span class="su-last">Page views: ${p.views || 0} · Last opened: ${lastOpened(p)}</span></td><td>${steps(p)}</td><td class="num su-viewcol">${p.views || ''}</td><td class="su-lastcol">${lastOpened(p)}</td></tr>`;
+    // Sorting: the steps done (a photo counts a little), page views, last opened, name or place on the ladder.
+    const doneN = p => AD_STEPS.filter(([, , , ok]) => ok(p)).length + (p.did && p.did.photo ? 0.5 : 0);
+    const SORTS = { rank: [p => p.rank, false], name: [p => p.name.toLowerCase(), false], done: [doneN, true], views: [p => p.views || 0, true], last: [p => p.last || '', true] };
+    const sorted = () => {
+      const [f] = SORTS[trSort.by];
+      return t.players.slice().sort((a, b) => { const x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * (trSort.desc ? -1 : 1) || a.rank - b.rank; });
+    };
+    const th = (by, label, cls = '') => `<th class="${cls}"${trSort.by === by ? ` aria-sort="${trSort.desc ? 'descending' : 'ascending'}"` : ''}><button type="button" class="tr-sort${trSort.by === by ? ' on' : ''}" data-sort="${by}">${label}${trSort.by === by ? `<i>${trSort.desc ? '▼' : '▲'}</i>` : ''}</button></th>`;
+    const phead = () => `<tr>${th('rank', '#', 'num')}${th('name', 'Player')}${th('done', 'Done')}${th('views', 'Page views', 'num su-viewcol')}${th('last', 'Last opened', 'su-lastcol')}</tr>`;
     box.innerHTML = `
       <div class="tiles">
-        ${tile('Today', plural(t.visitors.today, 'visitor'), plural(t.views.today, 'page view'))}
-        ${tile('Last 7 days', plural(t.visitors.week, 'visitor'), plural(t.views.week, 'page view'))}
-        ${tile('Last 30 days', plural(t.visitors.month, 'visitor'), plural(t.views.month, 'page view'))}
+        ${tile('Today', plural(t.visitors.today, 'visitor'), plural(t.views.today, 'page view') + split('today'))}
+        ${tile('Last 7 days', plural(t.visitors.week, 'visitor'), plural(t.views.week, 'page view') + split('week'))}
+        ${tile('Last 30 days', plural(t.visitors.month, 'visitor'), plural(t.views.month, 'page view') + split('month'))}
         ${tile('On a phone', ph, 'of visitors, last 30 days')}
       </div>
       <section class="desk-section"><h3 class="sub">Visitors a day <span class="small muted">last 30 days · busiest: ${plural(top, 'visitor')}</span></h3>
         <ol class="tr-chart" aria-label="Visitors a day, last 30 days">${bars}</ol>
       </section>
-      <div class="tr-per">${picker}</div>
+      <div class="tr-per">${picker}${trWho && t.kindsFrom && days(t.kindsFrom, t.today) < 30 ? `<p class="small muted">Players and others have been counted apart since ${fmtDate(t.kindsFrom)}; before that, only Everyone.</p>` : ''}</div>
       <div class="tr-two">
         <section class="desk-section"><h3 class="sub">Pages opened</h3>${pages}</section>
         <section class="desk-section"><h3 class="sub">Profiles looked at most</h3>${profList}</section>
@@ -2149,10 +2173,23 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <section class="desk-section"><h3 class="sub">How-to videos <span class="small muted">people, each counted once a day</span></h3>${vids}</section>
       <section class="desk-section"><h3 class="sub">Site adoption</h3>
         <ul class="su-sum">${AD_STEPS.map(([, ic, label, ok, ph]) => { const c = t.players.filter(ok).length; return `<li><span class="su-s on${ph ? ' ph' : ''}" aria-hidden="true">${ic}</span><span class="su-l">${label}${ph ? ` <small class="muted">(${t.players.filter(ph).length} with a photo)</small>` : ''}</span><b>${c}<small> of ${t.players.length}</small></b><i style="width:${t.players.length ? Math.round(c / t.players.length * 100) : 0}%"></i></li>`; }).join('')}</ul>
-        <table class="h2h tr-table tr-players"><thead><tr><th class="num">#</th><th>Player</th><th>Done</th><th class="su-lastcol">Last opened</th></tr></thead><tbody>${t.players.map(prow).join('')}</tbody></table>
+        <table class="h2h tr-table tr-players"><thead>${phead()}</thead><tbody>${sorted().map(prow).join('')}</tbody></table>
+        <p class="small muted">Page views: every page a player opens on a phone or computer with his link, counted from ${fmtDate(t.kindsFrom || t.today)}. Tap a column to sort by it.</p>
       </section>`;
-    box.querySelector('.tr-period select').addEventListener('change', e => { trPeriod = e.target.value; const y = scrollY; trafficAdmin(box, k).then(() => scrollTo(0, y)); });
-    box.querySelector('.tr-players').addEventListener('click', e => { const tr = e.target.closest('tbody tr'); if (tr && !e.target.closest('a')) tr.classList.toggle('open'); });
+    const redraw = () => { const y = scrollY; trafficAdmin(box, k).then(() => scrollTo(0, y)); };
+    box.querySelector('.tr-when').addEventListener('change', e => { trPeriod = e.target.value; redraw(); });
+    box.querySelector('.tr-who').addEventListener('change', e => { trWho = e.target.value; redraw(); });
+    box.querySelector('.tr-players').addEventListener('click', e => {
+      const b = e.target.closest('[data-sort]');
+      if (b) {
+        const by = b.dataset.sort;
+        trSort = trSort.by === by ? { by, desc: !trSort.desc } : { by, desc: SORTS[by][1] };
+        const tb = box.querySelector('.tr-players');
+        tb.tHead.innerHTML = phead(); tb.tBodies[0].innerHTML = sorted().map(prow).join('');
+        return;
+      }
+      const tr = e.target.closest('tbody tr'); if (tr && !e.target.closest('a')) tr.classList.toggle('open');
+    });
   }
 
   // Locked: one sentence on what the tab is for, a key, Unlock. The key says who it is: the Ladder Director's opens
