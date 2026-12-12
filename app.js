@@ -2081,14 +2081,23 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // Traffic: visitors a day for the last 30 days, the pages and profiles opened most, and which players open their
   // own page (their link). The site admin's tab on the admin page.
   const PAGE_NAMES = { home: 'Home', ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', news: 'Round-up', rules: 'Rules', about: 'Mission', rankings: 'Behind the rankings', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
-  // Site adoption: the steps a player takes on the site, each lit once he has done it.
+  // Site adoption: the steps a player takes on the site, each lit once he has done it. Drawn here, not emoji, as
+  // some computers' browsers show no emoji at all.
+  const AD_IC = {
+    eye: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M1.8 10S5 4.5 10 4.5 18.2 10 18.2 10 15 15.5 10 15.5 1.8 10 1.8 10z"/><circle cx="10" cy="10" r="2.6"/></svg>',
+    card: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="16" height="12" rx="2"/><circle cx="7" cy="9" r="1.9"/><path d="M4.6 13.3c.5-1.4 1.4-2 2.4-2s1.9.6 2.4 2M11.5 8.5h4M11.5 11.5h3"/></svg>',
+    ball: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7.5"/><path d="M4.2 5.2c2.6 2.6 2.6 7 0 9.6M15.8 5.2c-2.6 2.6-2.6 7 0 9.6"/></svg>',
+    cal: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="15" height="13" rx="2"/><path d="M2.5 8h15M6.5 2.3v3.2M13.5 2.3v3.2M6 11.2h2M9.5 11.2h2M13 11.2h1.5M6 14h2M9.5 14h2"/></svg>',
+    pin: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 18s5.5-5.3 5.5-9.5a5.5 5.5 0 0 0-11 0C4.5 12.7 10 18 10 18z"/><circle cx="10" cy="8.5" r="2"/></svg>',
+    tick: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7.5"/><path d="M6.6 10.2l2.3 2.3 4.6-4.8"/></svg>',
+  };
   const AD_STEPS = [
-    ['opened', '👀', 'Opened his page', p => p.days > 0],
-    ['profile', '🪪', 'Profile up', p => p.did && p.did.profile, p => p.did && p.did.photo], // the last: with a photo (a camera on the card)
-    ['challenged', '🎾', 'Challenged on the site', p => p.did && p.did.challenged],
-    ['offered', '📅', 'Offered times', p => p.did && p.did.offered],
-    ['picked', '📌', 'Picked a time', p => p.did && p.did.picked],
-    ['result', '✅', 'Entered or confirmed a result', p => p.did && p.did.result],
+    ['opened', AD_IC.eye, 'Opened his page', p => p.days > 0],
+    ['profile', AD_IC.card, 'Profile up', p => p.did && p.did.profile, p => p.did && p.did.photo], // the last: with a photo (a dot on the card)
+    ['challenged', AD_IC.ball, 'Challenged on the site', p => p.did && p.did.challenged],
+    ['offered', AD_IC.cal, 'Offered times', p => p.did && p.did.offered],
+    ['picked', AD_IC.pin, 'Picked a time', p => p.did && p.did.picked],
+    ['result', AD_IC.tick, 'Entered or confirmed a result', p => p.did && p.did.result],
   ];
   const TR_PERIODS = [['month', 'Last 30 days'], ['week', 'Last 7 days'], ['day', 'Last 24 hours'], ['today', 'Today']];
   let trPeriod = 'month';
