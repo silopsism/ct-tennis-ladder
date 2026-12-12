@@ -1727,17 +1727,18 @@ a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; t
 .pf-one li { border: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .pf-one select { min-width: 0; flex: 1 1 180px; max-width: 280px; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); color-scheme: dark; font: inherit; }
 .adm-panel .panel-head { padding-bottom: 0; }
-/* Site adoption: a step per thing a player can do on the site, lit once he has done it. */
-.ad-sum { list-style: none; margin: 12px 0 16px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
-.ad-sum li { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 13px; }
-.ad-sum .ad-l { flex: 1; }
-.ad-sum b { font-size: 15px; white-space: nowrap; }
-.ad-sum b small { font-weight: 500; color: var(--muted); font-size: 12px; }
-.ad-sum i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--ball); }
-.ad-steps { display: inline-flex; gap: 6px; }
-.ad-s { display: inline-flex; width: 20px; height: 20px; color: var(--muted); opacity: .35; }
-.ad-s svg { width: 100%; height: 100%; }
-.ad-s.on { color: var(--ball); opacity: 1; }
+/* Site adoption: a step per thing a player can do on the site, lit once he has done it. su-, never ad-: ad blockers
+   hide classes like .ad-s. */
+.su-sum { list-style: none; margin: 12px 0 16px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.su-sum li { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; font-size: 13px; }
+.su-sum .su-l { flex: 1; }
+.su-sum b { font-size: 15px; white-space: nowrap; }
+.su-sum b small { font-weight: 500; color: var(--muted); font-size: 12px; }
+.su-sum i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--ball); }
+.su-steps { display: inline-flex; gap: 6px; }
+.su-s { display: inline-flex; width: 20px; height: 20px; color: var(--muted); opacity: .35; }
+.su-s svg { width: 100%; height: 100%; }
+.su-s.on { color: var(--ball); opacity: 1; }
 a.trk-tile { color: inherit; text-decoration: none; }
 a.trk-tile:hover { border-color: var(--gold); }
 #td-tiles:empty { display: none; }
@@ -1770,13 +1771,13 @@ a.trk-tile:hover { border-color: var(--gold); }
 .ce-diff s { color: var(--muted); }
 .ce-diff b { color: var(--ball); }
 .ce-warn { color: #e07a5f; border-color: rgb(224 122 95 / .5); }
-.ad-s { position: relative; }
-.ad-s.ph::after { content: ''; position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px var(--surface, #1d3320); }
-.tr-players .ad-last { display: none; }
+.su-s { position: relative; }
+.su-s.ph::after { content: ''; position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px var(--surface, #1d3320); }
+.tr-players .su-last { display: none; }
 @media (max-width: 640px) {
-  .tr-players .ad-lastcol { display: none; }
+  .tr-players .su-lastcol { display: none; }
   .tr-players tbody tr { cursor: pointer; }
-  .tr-players tr.open .ad-last { display: block; margin-top: 4px; font-size: 12.5px; color: var(--ink); }
+  .tr-players tr.open .su-last { display: block; margin-top: 4px; font-size: 12.5px; color: var(--ink); }
 }
 /* Admin's mini headers: plain bold in the site's own font, not the serif. */
 .adm-panel .desk-count { font: 700 19px/1.25 var(--font); color: var(--ink); }

@@ -2124,13 +2124,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const short24 = trPeriod === 'day' && since && Date.now() - since < 24 * 3600e3;
     const picker = `<label class="tr-period">Showing <select>${TR_PERIODS.map(([k, l]) => `<option value="${k}"${k === trPeriod ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${short24 ? `<p class="small muted">Counting by the hour started ${since.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, so until a full day has gone this shows only what's been opened since then. Today counts from midnight.</p>` : ''}`;
     const ago = d => { const n = days(d, t.today); return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
-    const steps = p => `<span class="ad-steps">${AD_STEPS.map(([, ic, label, ok, ph]) => {
+    const steps = p => `<span class="su-steps">${AD_STEPS.map(([, ic, label, ok, ph]) => {
       const t = `${label}${ok(p) ? (ph && ph(p) ? ', with a photo' : '') : ': not yet'}`;
-      return `<span class="ad-s${ok(p) ? ' on' : ''}${ph && ph(p) ? ' ph' : ''}" title="${esc(t)}" aria-label="${esc(t)}">${ic}</span>`;
+      return `<span class="su-s${ok(p) ? ' on' : ''}${ph && ph(p) ? ' ph' : ''}" title="${esc(t)}" aria-label="${esc(t)}">${ic}</span>`;
     }).join('')}</span>`;
     // When he last opened his page: its own column on a computer; on a phone, under his name when his row is tapped.
     const lastOpened = p => p.days ? `${shortDate(p.last)} <span class="muted">(${ago(p.last)}${p.days > 1 ? `, ${p.days} days in all` : ''})</span>` : 'Not yet';
-    const prow = p => `<tr class="${p.days ? '' : 'tr-not'}"><td class="num">${p.rank}</td><td><a href="#/p/${esc(p.key)}">${esc(p.name)}</a><span class="ad-last">Last opened: ${lastOpened(p)}</span></td><td>${steps(p)}</td><td class="ad-lastcol">${lastOpened(p)}</td></tr>`;
+    const prow = p => `<tr class="${p.days ? '' : 'tr-not'}"><td class="num">${p.rank}</td><td><a href="#/p/${esc(p.key)}">${esc(p.name)}</a><span class="su-last">Last opened: ${lastOpened(p)}</span></td><td>${steps(p)}</td><td class="su-lastcol">${lastOpened(p)}</td></tr>`;
     box.innerHTML = `
       <div class="tiles">
         ${tile('Today', plural(t.visitors.today, 'visitor'), plural(t.views.today, 'page view'))}
@@ -2148,8 +2148,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       </div>
       <section class="desk-section"><h3 class="sub">How-to videos <span class="small muted">people, each counted once a day</span></h3>${vids}</section>
       <section class="desk-section"><h3 class="sub">Site adoption</h3>
-        <ul class="ad-sum">${AD_STEPS.map(([, ic, label, ok, ph]) => { const c = t.players.filter(ok).length; return `<li><span class="ad-s on${ph ? ' ph' : ''}" aria-hidden="true">${ic}</span><span class="ad-l">${label}${ph ? ` <small class="muted">(${t.players.filter(ph).length} with a photo)</small>` : ''}</span><b>${c}<small> of ${t.players.length}</small></b><i style="width:${t.players.length ? Math.round(c / t.players.length * 100) : 0}%"></i></li>`; }).join('')}</ul>
-        <table class="h2h tr-table tr-players"><thead><tr><th class="num">#</th><th>Player</th><th>Done</th><th class="ad-lastcol">Last opened</th></tr></thead><tbody>${t.players.map(prow).join('')}</tbody></table>
+        <ul class="su-sum">${AD_STEPS.map(([, ic, label, ok, ph]) => { const c = t.players.filter(ok).length; return `<li><span class="su-s on${ph ? ' ph' : ''}" aria-hidden="true">${ic}</span><span class="su-l">${label}${ph ? ` <small class="muted">(${t.players.filter(ph).length} with a photo)</small>` : ''}</span><b>${c}<small> of ${t.players.length}</small></b><i style="width:${t.players.length ? Math.round(c / t.players.length * 100) : 0}%"></i></li>`; }).join('')}</ul>
+        <table class="h2h tr-table tr-players"><thead><tr><th class="num">#</th><th>Player</th><th>Done</th><th class="su-lastcol">Last opened</th></tr></thead><tbody>${t.players.map(prow).join('')}</tbody></table>
       </section>`;
     box.querySelector('.tr-period select').addEventListener('change', e => { trPeriod = e.target.value; const y = scrollY; trafficAdmin(box, k).then(() => scrollTo(0, y)); });
     box.querySelector('.tr-players').addEventListener('click', e => { const tr = e.target.closest('tbody tr'); if (tr && !e.target.closest('a')) tr.classList.toggle('open'); });
