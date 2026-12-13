@@ -971,6 +971,18 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .pl-form { margin: 8px 0 0; }
 .pl-slot { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 10px; margin: 0 0 8px; }
 .pl-format { max-width: 260px; margin: 4px 0 6px; }
+.sc { margin: 0 0 14px; }
+.sc-t { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
+.sc-grid { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 54px); gap: 8px; align-items: center; max-width: 380px; }
+.sc-h { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: center; }
+.sc-nm { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sc-nm small { font-weight: 400; color: var(--muted); font-size: 13px; }
+.sc-in { width: 54px; height: 50px; box-sizing: border-box; padding: 0; text-align: center; font: 700 22px/1 var(--font); border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: var(--ink); }
+.sc-in:focus { outline: 2px solid var(--gold); outline-offset: 1px; border-color: var(--gold); }
+.sc-in.won { color: var(--gold); border-color: color-mix(in srgb, var(--gold) 60%, transparent); }
+.sc-sum { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.sc-sum.ok { color: var(--win, var(--ink)); font-weight: 600; }
+.sc-sum.bad { color: var(--loss, var(--ink)); }
 .pl-winner { border: 0; padding: 0; margin: 0 0 8px; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14.5px; }
 .pl-winner legend { font-size: 13px; font-weight: 600; padding: 0; margin-bottom: 4px; }
 .pl-picks { display: grid; gap: 6px; margin: 6px 0; }
