@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-13', title: 'A Site stats tab', link: ['#/admin/stats', 'Open Site stats'],
+    text: 'Admin has a new Site stats tab, after Sheet & rules. It shows how many people visit the site each day (and how many of them are players, on a phone or computer with their ladder link), the pages and profiles they open, which news articles and Round-ups are read to the end, the how-to videos watched, and Site adoption: what each player has done on the site so far and how many pages he has opened. Tap a column in Site adoption to sort by it. Your own visits aren’t counted.' },
   { date: '2026-12-12', title: 'Overdue challenges are on To do only', link: ['#/admin/todo', 'Open To do'],
     text: 'A challenge past its window used to show on both To do and Sheet & rules. It’s now on To do only, under Chase or decide, marked Overdue and saying “Window ended 10 Dec: get a date booked, or cancel it”, then who it’s waiting on. Once a date is booked it moves to Booked; cancel it by setting its Status to Cancelled. Sheet & rules is now just for mistakes in the sheet. A match booked for a day after its window shows “After its window” in Booked.' },
   { date: '2026-12-11', title: 'Tie-breaks: their own stats, and a match tie-break isn’t a set', link: ['#/stats/tiebreaks', 'See the Tie-breaks table'],
@@ -33,7 +35,7 @@ window.News = [
     text: 'In Admin → Players, Join requests and Profiles to approve show a yellow number when something is waiting for you. Profile links shows, in an outline, how many players haven’t been sent their link yet. A section with nothing to count shows no number.' },
   { date: '2026-12-11', title: 'Admin’s headings in plain bold', link: ['#/admin', 'Open Admin'],
     text: 'The small headings around Admin (like Chase or decide, When and where, Site adoption) are now plain bold in the site’s everyday font, so they take less room. The rest of the site is unchanged.' },
-  { date: '2026-12-11', title: 'Site adoption: times offered and picked apart', link: ['#/admin/site', 'Open Site'],
+  { date: '2026-12-11', title: 'Site adoption: times offered and picked apart', link: ['#/admin/stats', 'Open Site stats'],
     text: 'Site adoption now has Offered times and Picked a time as two steps. Profile and photo are one step: the card icon has a little camera on it once his profile has a photo. On a phone, tap a player’s row to see when he last opened his page. In News, + New article is now on the left.' },
   { date: '2026-12-11', title: 'Admin: a little more room', link: ['#/admin/tracker', 'Open Challenges'],
     text: 'What’s new and Lock are now at the bottom of each Admin tab. In Challenges, Open is everything still to sort out (a match being moved included) and Booked is only matches with a time agreed; Finished is now called Done. Sheet & rules no longer has a button to read the sheet (it’s read by itself every minute). Site adoption’s icons are bigger, without circles.' },

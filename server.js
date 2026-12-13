@@ -2154,9 +2154,9 @@ const server = http.createServer(async (req, res) => {
       const role = keyMatches(k, BADGE_PAGE_KEY) ? 'owner' : keyMatches(k, ADMIN_KEY) ? 'director' : '';
       return role ? send(res, 200, { role }) : send(res, 403, { error: 'Wrong key' });
     }
-    // The site admin's Traffic tab on the admin page (#/admin/traffic): visitors by day, the pages they open, and which players open their own page.
+    // The admin page's Site stats tab (#/admin/stats), on either key: visitors by day, the pages they open, and which players open their own page.
     if (url.pathname === '/api/traffic' && req.method === 'GET') {
-      if (!isBadgeOwner(req)) return send(res, 403, { error: 'Wrong key' });
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
       if (!traffic) return send(res, 404, { error: 'Visitors aren’t counted on this site.' });
       const d = await data();
       // Site adoption: what each player has done on the site himself, from the bookings log.

@@ -2129,7 +2129,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   let trSort = { by: 'rank', desc: false };
   async function trafficAdmin(box, k) {
     box.innerHTML = '<p class="empty">Loading…</p>';
-    const res = await fetch('/api/traffic', { headers: { 'x-badges-key': k } });
+    const res = await fetch('/api/traffic', { headers: { 'x-admin-key': k } });
     const t = await res.json().catch(() => ({}));
     if (!res.ok) { box.innerHTML = `<p class="pf-error">${esc(t.error || 'The visitor counts couldn’t be loaded.')}</p>`; return; }
     const tile = (l, v, s) => `<div class="tile"><span class="tl">${l}</span><span class="tv">${v}</span><span class="ts">${s}</span></div>`;
@@ -2225,10 +2225,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
 
   // Locked: one sentence on what the tab is for, a key, Unlock. The key says who it is: the Ladder Director's opens
   // his tabs; the site admin's (the owner key) opens those and his own. Unlocked: a status line with Lock, then the tab.
-  const FIN_TABS = { todo: 'To do', tracker: 'Challenges', players: 'Players', news: 'News', sheet: 'Sheet & rules' };
+  const FIN_TABS = { todo: 'To do', tracker: 'Challenges', players: 'Players', news: 'News', sheet: 'Sheet & rules', stats: 'Site stats' };
   const OWNER_TABS = { site: 'Site' };
   // The tabs before they were grouped: old addresses (in WhatsApp messages and bookmarks) open the tab that holds them now.
-  const OLD_TABS = { checks: 'sheet', approvals: 'todo', joins: 'players', profiles: 'players', roundup: 'news', traffic: 'site', feedback: 'site', badges: 'site' };
+  const OLD_TABS = { checks: 'sheet', approvals: 'todo', joins: 'players', profiles: 'players', roundup: 'news', traffic: 'stats', feedback: 'site', badges: 'site' };
   const whoIs = k => fetch('/api/admin/whoami', { headers: { 'x-admin-key': k } }).then(x => x.ok ? x.json() : null).then(b => b && b.role).catch(() => null);
   async function admin(r) {
     let saved = deskKey.get();
@@ -2300,13 +2300,18 @@ To: `)}">Mark me unavailable</a></p></div>`;
       };
       if (!['todo', 'sheet', 'updates'].includes(tab)) counts();
       if (OWNER_TABS[tab]) {
-        out.innerHTML = lockOnly() + `<section class="desk-section"><h3 class="ck-h">Traffic</h3><div id="ow-traffic"></div></section>
-          <section class="desk-section"><h3 class="ck-h">Site feedback</h3><div id="ow-feedback"></div></section>
+        out.innerHTML = lockOnly() + `<section class="desk-section"><h3 class="ck-h">Site feedback</h3><div id="ow-feedback"></div></section>
           <details class="desk-section ow-more"><summary class="ck-h">All badges</summary><div id="ow-badges"></div></details>`;
         $('#desk-lock').addEventListener('click', lock);
-        trafficAdmin($('#ow-traffic'), k);
         feedbackBox($('#ow-feedback'), k);
         badgesBox($('#ow-badges'), k);
+        return;
+      }
+      // Site stats: visitors, what they open and read, and how far each player has taken to the site. Both keys.
+      if (tab === 'stats') {
+        out.innerHTML = lockOnly() + '<div id="ow-traffic"><p class="empty">Loading…</p></div>';
+        $('#desk-lock').addEventListener('click', lock);
+        trafficAdmin($('#ow-traffic'), k);
         return;
       }
       if (tab === 'tracker') {
