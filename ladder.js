@@ -942,24 +942,50 @@ function openWeeks(state, me, them, opts = {}) {
   const moving = new Set(state.moving || []);
   const used = (id, side) => new Set(id ? (state.fixtures || []).filter(f => f.id !== opts.skip && !moving.has(f.id) && f[side] === id && holdsWeek(f)).map(f => weekOf(f.matchDate)) : []);
   const mine = used(me, 'challenger'), theirs = used(them, 'defender');
+  // A new challenge (not one being booked, opts.skip): the days his declines have cost him are out too.
+  const blocks = me && !opts.skip && !opts.noDeclines ? declineBlocks(state, me) : [];
   const away = opts.withAway ? [] : [me, them].flatMap(k => (k && state.players && state.players[k] && state.players[k].away) || []);
   const out = [];
   for (let d = state.today; d <= end; d = addDays(d, 1)) {
     const w = weekOf(d);
     if (mine.has(w) || theirs.has(w)) continue;
-    if (away.some(x => x.from <= d && (!x.to || x.to >= d))) continue;
+    if (away.some(x => x.from <= d && (!x.to || x.to >= d)) || blockedOn(blocks, d)) continue;
     const last = out[out.length - 1];
     if (last && last.week === w && last.to === addDays(d, -1)) last.to = d; else out.push({ week: w, from: d, to: d });
   }
   return out;
 }
 
-// The challenge `me` declined whose window is still running (the latest-ending), or null: till then he can't make
-// one of his own (rules, Dec 2026). Declines from before the rule began don't count.
-function declinedLock(state, me) {
-  return (state.fixtures || []).filter(f => f.status === 'declined' && f.defender === me && (f.issued || '') >= NEW_RULES_FROM && f.deadline >= state.today)
-    .sort((x, y) => y.deadline.localeCompare(x.deadline))[0] || null;
+// Declining (rules, Dec 2026): each challenge a player declines costs him 14 days of his own challenges: no
+// challenge he made can be played on them, counted from the day he declines, so it's the same whatever day of the
+// week that is. A day in a week whose challenge-made slot is already taken (he's playing one he made that week)
+// doesn't count, so the time moves on and a decline is never free; days he's unavailable do count. Booking a time
+// on a challenge he received after the decline halves it to 7 days (each acceptance for one decline). Declines add
+// up. A decline the Director turns into Cancelled costs nothing. The decline's day: endedOn (when it was declined
+// on the site), else the day the challenge was made; declines before the rule began don't count.
+// Returns the stretches: [{ from, to, by (the challenger he declined) }].
+const DECLINE_DAYS = 14;
+function declineBlocks(state, me) {
+  const fx = state.fixtures || [];
+  const on = f => f.endedOn || f.issued || '';
+  const declines = fx.filter(f => f.defender === me && f.status === 'declined' && on(f) >= NEW_RULES_FROM).sort((a, b) => on(a).localeCompare(on(b)));
+  if (!declines.length) return [];
+  const made = new Set(fx.filter(f => f.challenger === me && holdsWeek(f)).map(f => weekOf(f.matchDate)));
+  const accepted = fx.filter(f => f.defender === me && holdsWeek(f)).map(f => ({ on: f.confirmedOn || f.issued || '', used: false })).sort((a, b) => a.on.localeCompare(b.on));
+  const taken = new Set(), out = [];
+  for (const f of declines) {
+    const back = accepted.find(x => !x.used && x.on >= on(f));
+    if (back) back.used = true;
+    let n = back ? DECLINE_DAYS / 2 : DECLINE_DAYS, cur = null;
+    for (let d = on(f), i = 0; n > 0 && i < 400; d = addDays(d, 1), i++) {
+      if (taken.has(d) || made.has(weekOf(d))) { cur = null; continue; }
+      taken.add(d); n--;
+      if (cur && cur.to === addDays(d, -1)) cur.to = d; else out.push(cur = { from: d, to: d, by: f.challenger });
+    }
+  }
+  return out.sort((a, b) => a.from.localeCompare(b.from));
 }
+const blockedOn = (blocks, d) => blocks.some(x => x.from <= d && x.to >= d);
 
 // Beyond the usual range (rules, Dec 2026): `me` may challenge `them`, more than challengeRange places up, only in a
 // week when none of the challengeRange players directly above him is available, and then no further than the nearest
@@ -1001,13 +1027,16 @@ function canChallenge(state, me, them) {
     const o = r[owe.other];
     return no(`Reply to ${o ? o.name : 'the other player'}'s ${owe.move ? 'request to move your match' : 'challenge'} first${owe.move ? ': pick a new time, or keep the one you have' : ': pick one of his times, offer others, or decline it'}`, true);
   }
-  // Declined (rules, Dec 2026): a player who declines a challenge can't make one of his own until that challenge's
-  // window is over, as he couldn't play in it.
-  const declined = declinedLock(state, me);
-  if (declined) return no(`You declined ${(r[declined.challenger] || {}).name || 'a'}'s challenge, so you can't make one of your own until its window is over: from ${dm(addDays(declined.deadline, 1))}`);
+
   const s = state.settings, many = s.openRequestsMax || 4;
   const asking = (state.fixtures || []).filter(f => f.challenger === me && ARRANGING.has(f.status) && !f.agreed).length;
   if (asking >= many) return no(`You already have ${many} challenges being arranged: once one is booked, the others are cancelled`, true);
+  // Declining costs days of your own challenges (declineBlocks).
+  if (!openWeeks(state, me, them).length && openWeeks(state, me, them, { noDeclines: true }).length) {
+    const dw = declineBlocks(state, me).filter(x => x.to >= state.today);
+    const by = [...new Set(dw.map(x => (r[x.by] || {}).name).filter(Boolean))];
+    return no(`You declined ${by.length ? `${by.join(' and ')}'s challenge${by.length > 1 ? 's' : ''}` : 'a challenge'}, so no challenge of your own can be played ${dw.map(x => x.from <= state.today ? `until ${dm(addDays(x.to, 1))}` : `from ${dm(x.from)} to ${dm(x.to)}`).join(', or ')}`);
+  }
   if (!openWeeks(state, me, them).length && openWeeks(state, me, them, { withAway: true }).length) {
     const x = [a, b].find(p => (p.away || []).some(f => f.from <= addDays(state.today, s.matchWindowDays)));
     if (x) return no(`${x === a ? "You're" : `${b.name} is`} away on the days still free in the match window`);
@@ -1349,6 +1378,6 @@ function nextFreeRow(rows) {
   return last + 1;
 }
 
-const api = { shortDay: dm, reachWeeks, declinedLock, UNAVAILABLE_DAYS, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+const api = { shortDay: dm, reachWeeks, declineBlocks, blockedOn, DECLINE_DAYS, UNAVAILABLE_DAYS, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);

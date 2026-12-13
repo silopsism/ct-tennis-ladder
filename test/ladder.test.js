@@ -399,15 +399,31 @@ test('challenges made before the new rules are checked by the old ones', () => {
   assert.ok(!/\(#3\) from #8/.test(w), w);
 });
 
-test('declining a challenge: no challenges of your own until its window is over', () => {
+test('declining costs 14 days of your own challenges, 7 if you accept one after; never free, and they add up', () => {
   const k = n => `first${n}-l`;
-  const v = { ...L.publicView(L.build(tabs(), '2026-12-15')), today: '2026-12-15' };
-  const fx = (issued, deadline) => ({ id: '9', challenger: k(9), defender: k(8), status: 'declined', issued, deadline });
-  const dec = { ...v, fixtures: [fx('2026-12-14', '2026-12-24')] };
-  const c = L.canChallenge(dec, k(8), k(6));
-  assert.ok(!c.ok && /You declined .* until its window is over: from 25 Dec/.test(c.why), c.why);
-  assert.strictEqual(L.opensOn(dec, k(8), k(6)).date, '2026-12-25');
-  assert.strictEqual(L.canChallenge({ ...dec, today: '2026-12-25' }, k(8), k(6)).ok, true);
-  // Declines from before the rule began don't count.
-  assert.strictEqual(L.canChallenge({ ...v, fixtures: [fx('2026-12-10', '2026-12-20')] }, k(8), k(6)).ok, true);
+  const base = { ...L.publicView(L.build(tabs(), '2026-12-15')), today: '2026-12-15' }; // Tue 15 Dec
+  const dec = (id, by, endedOn) => ({ id, challenger: k(by), defender: k(8), status: 'declined', issued: endedOn, endedOn, deadline: L.addDays(endedOn, 10) });
+  const spans = v => L.declineBlocks(v, k(8)).map(x => `${x.from}..${x.to}`);
+  // One decline on Tue 15 Dec: 15 to 28 Dec.
+  const one = { ...base, fixtures: [dec('1', 9, '2026-12-15')] };
+  assert.deepStrictEqual(spans(one), ['2026-12-15..2026-12-28']);
+  const c = L.canChallenge(one, k(8), k(6));
+  assert.ok(!c.ok && /You declined .*'s challenge, so no challenge of your own can be played until 29 Dec/.test(c.why), c.why);
+  assert.strictEqual(L.opensOn(one, k(8), k(6)).date, '2026-12-19'); // the window reaches 29 Dec on Sat 19 Dec
+  // The same on a Sunday: still 14 days.
+  assert.deepStrictEqual(spans({ ...base, today: '2026-12-20', fixtures: [dec('1', 9, '2026-12-20')] }), ['2026-12-20..2027-01-02']);
+  // Accept a challenge after it: 7 days.
+  const took = { ...one, fixtures: [...one.fixtures, { id: '2', challenger: k(10), defender: k(8), status: 'confirmed', issued: '2026-12-15', confirmedOn: '2026-12-16', matchDate: '2026-12-19' }] };
+  assert.deepStrictEqual(spans(took), ['2026-12-15..2026-12-21']);
+  assert.ok(L.inWeeks(L.openWeeks(took, k(8), k(6)), '2026-12-22'));
+  // A challenge of his own already booked this week: this week's days don't count, so it runs 21 Dec to 3 Jan.
+  const had = { ...one, fixtures: [...one.fixtures, { id: '3', challenger: k(8), defender: k(5), status: 'confirmed', issued: '2026-12-14', matchDate: '2026-12-17' }] };
+  assert.deepStrictEqual(spans(had), ['2026-12-21..2027-01-03']);
+  // Two declines: 28 days.
+  assert.deepStrictEqual(spans({ ...one, fixtures: [dec('1', 9, '2026-12-15'), dec('4', 10, '2026-12-16')] }), ['2026-12-15..2026-12-28', '2026-12-29..2027-01-11']);
+  // Turned into Cancelled by the Director, or declined before the rule began: nothing.
+  assert.deepStrictEqual(spans({ ...one, fixtures: [{ ...dec('1', 9, '2026-12-15'), status: 'cancelled' }] }), []);
+  assert.deepStrictEqual(spans({ ...one, fixtures: [dec('1', 9, '2026-12-10')] }), []);
+  // Booking a challenge he made before the decline isn't stopped (only new ones are).
+  assert.ok(L.openWeeks(one, k(8), k(5), { skip: '3' }).length);
 });

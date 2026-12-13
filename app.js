@@ -3805,11 +3805,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const weeksNote = (challenger, defender, opts, from, to) => {
     if (!to) return '';
     const weeks = opts.weeks || Ladder.openWeeks(D, challenger, defender, opts);
-    if (opts.weeks) return `<p class="small"><b>Pick times from ${esc(weeks.map(w => w.from === w.to ? fmtDate(w.from) : `${fmtDate(w.from)} to ${fmtDate(w.to)}`).join(', or '))}</b>: ${esc(P(defender).name)} is more than ${D.settings.challengeRange || 4} places up, so he’s only in range when none of the ${D.settings.challengeRange || 4} above you is available.</p>`;
+    const dw = opts.skip ? [] : Ladder.declineBlocks(D, challenger).filter(x => x.from <= to && x.to >= from);
+    const decl = dw.length ? `<p class="small">You declined ${esc([...new Set(dw.map(x => P(x.by).name))].join(' and '))}’s challenge, so no challenge you make can be played ${esc(dw.map(x => x.from <= from ? `until ${fmtDate(Ladder.addDays(x.to, 1))}` : `from ${fmtDate(x.from)} to ${fmtDate(x.to)}`).join(', or '))}.</p>` : '';
+    if (opts.weeks) return decl + `<p class="small"><b>Pick times from ${esc(weeks.map(w => w.from === w.to ? fmtDate(w.from) : `${fmtDate(w.from)} to ${fmtDate(w.to)}`).join(', or '))}</b>: ${esc(P(defender).name)} is more than ${D.settings.challengeRange || 4} places up, so he’s only in range when none of the ${D.settings.challengeRange || 4} above you is available.</p>`;
     const days = weeks.reduce((n, w) => n + Ladder.daysBetween(w.from, w.to) + 1, 0);
-    if (days >= Ladder.daysBetween(from, to) + 1) return '';
+    if (days >= Ladder.daysBetween(from, to) + 1) return decl;
     const spans = weeks.map(w => w.from === w.to ? fmtDate(w.from) : `${fmtDate(w.from)} to ${fmtDate(w.to)}`).join(', or ');
-    return `<p class="small">${weeks.length ? `<b>Pick times from ${esc(spans)}</b>, a week you're both free` : '<b>There’s no free week left to play it in</b>'} (one challenge made and one received a week).</p>`;
+    return decl + `<p class="small">${weeks.length ? `<b>Pick times from ${esc(spans)}</b>, a week you're both free` : '<b>There’s no free week left to play it in</b>'} (one challenge made and one received a week).</p>`;
   };
   // A time agreed on WhatsApp with a player who isn't on the site: put in here, it's booked (the Ladder Director
   // checks it later). It can be a day just gone, for a match already played: its result goes in next.
@@ -3837,12 +3839,27 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // Calling off a challenge before it's booked, at any step up to the Director's approval: the player challenged
   // declines it (no penalty), the challenger withdraws it. A reason if he likes; the other player sees it.
   const END_WHY = [['', 'Rather not say'], ['injury', 'Injured or ill'], ['away', 'Away or travelling'], ['busy', 'No time in the match window'], ['break', 'Taking a break from the ladder'], ['other', 'Something else']];
+  // What declining this challenge would cost (Ladder.declineBlocks): the days no challenge of his own can be played.
+  const declineCost = c => {
+    const me = c.defender, today = D.today;
+    const days = list => new Set(list.flatMap(x => { const o = []; for (let d = x.from; d <= x.to; d = Ladder.addDays(d, 1)) o.push(d); return o; }));
+    const was = days(Ladder.declineBlocks(D, me));
+    const sim = { ...D, fixtures: D.fixtures.map(f => (f.id === c.id ? { ...f, status: 'declined', endedOn: today } : f)) };
+    const add = [...days(Ladder.declineBlocks(sim, me))].filter(d => !was.has(d)).sort();
+    if (!add.length) return 'Declining is allowed, with no penalty in the ladder.';
+    // The new days as stretches (a week he's already playing one of his own is skipped, so there can be two).
+    const spans = [];
+    for (const d of add) { const l = spans[spans.length - 1]; if (l && Ladder.addDays(l[1], 1) === d) l[1] = d; else spans.push([d, d]); }
+    const say = ([a, b]) => (a === today ? `until ${shortDate(b)}` : `from ${shortDate(a)} to ${shortDate(b)}`);
+    const half = add[Ladder.DECLINE_DAYS / 2 - 1];
+    return `Declining costs you ${Ladder.DECLINE_DAYS} days of your own challenges: no challenge you make can be played ${spans.map(say).join(', or ')}. Accept a challenge after this and it’s ${Ladder.DECLINE_DAYS / 2} days${half ? `, to ${shortDate(half)}` : ''}.`;
+  };
   const endForm = c => {
     if (c.kind) return '';
     const dec = c.you === 'defender', on = esc(P(dec ? c.challenger : c.defender).name);
     return `<details class="pl-more pl-end"><summary>${dec ? 'Can’t play this one? Decline it' : 'Withdraw this challenge'}</summary>
-      <form class="pl-form" data-pl-form="end" data-id="${esc(c.id)}" data-how="${dec ? 'decline' : 'withdraw'}"${dec && c.deadline ? ` data-until="${esc(fmtDate(Ladder.addDays(c.deadline, 1)))}"` : ''}>
-        ${dec ? `<p class="small"><b>If you decline, you can’t make a challenge of your own until this one’s window is over${c.deadline ? `: from ${fmtDate(Ladder.addDays(c.deadline, 1))}` : ''}.</b></p>` : ''}
+      <form class="pl-form" data-pl-form="end" data-id="${esc(c.id)}" data-how="${dec ? 'decline' : 'withdraw'}"${dec ? ` data-until="${esc(declineCost(c))}"` : ''}>
+        ${dec ? `<p class="small"><b>${esc(declineCost(c))}</b></p>` : ''}
         <p class="small muted">${dec ? `Declining is allowed, with no penalty: nobody moves. ${on} sees your reason, and can challenge again.` : `${on} sees your reason.`}${c.status === 'approval' ? ' The Ladder Director hears too, in case the court is booked.' : ''}</p>
         <label class="pf-field"><span>Why</span><select name="why">${END_WHY.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
         <label class="pf-field"><span>Anything to add <span class="muted">(optional, ${on} sees it)</span></span><input name="note" maxlength="80"></label>
@@ -4103,9 +4120,16 @@ To: `)}">Mark me unavailable</a></p></div>`;
   function weekStrip(k) {
     const w0 = Ladder.weekOf(D.today), weeks = [[w0, 'This week'], [Ladder.addDays(w0, 7), 'Next week']];
     const span = w => { const end = Ladder.addDays(w, 6); return w.slice(5, 7) === end.slice(5, 7) ? `${+w.slice(8)}–${shortDate(end)}` : `${shortDate(w)} – ${shortDate(end)}`; };
+    const blocked = Ladder.declineBlocks(D, k);
     const slot = (w, side, label) => {
       const f = D.fixtures.find(x => x[side] === k && !isMoving(x) && Ladder.holdsWeek(x) && Ladder.weekOf(x.matchDate) === w);
       const opp = f && (side === 'challenger' ? f.defender : f.challenger);
+      // Days a decline has cost him this week: none of his own challenges then.
+      const end = Ladder.addDays(w, 6), bl = !f && side === 'challenger' && blocked.find(x => x.from <= end && x.to >= w && x.to >= D.today);
+      if (bl) {
+        const all = bl.from <= (w > D.today ? w : D.today) && bl.to >= end;
+        return `<p class="blocked"><i>✕</i>${all ? 'No challenge of yours this week' : `No challenge of yours ${bl.from > w && bl.from > D.today ? `from ${shortDate(bl.from)} ` : ''}to ${shortDate(bl.to)}`}: you declined ${esc(P(bl.by).name)}’s</p>`;
+      }
       return f ? `<p><i class="${f.agreed ? 'pen' : 'on'}"></i>${side === 'challenger' ? 'You play' : 'Challenged by'} ${esc(P(opp).name)}</p>`
         : `<p class="free"><i>✓</i>${side === 'challenger' ? 'You can still challenge someone' : 'You can still be challenged'}</p>`;
     };
@@ -4269,7 +4293,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         act('move', { id, slots, why: v.get('why') || '' }, btn);
       } else if (kind === 'end') {
         const dec = f.dataset.how === 'decline';
-        const after = dec && f.dataset.until ? ` You then can’t make a challenge of your own until ${f.dataset.until}.` : '';
+        const after = dec && f.dataset.until ? ` ${f.dataset.until}` : '';
         if (confirm(dec ? `Decline this challenge? It will be marked Declined, with no penalty.${after}` : 'Withdraw this challenge? It will be marked Cancelled.')) act(f.dataset.how, { id, why: v.get('why') || '', note: v.get('note') || '' }, btn);
       } else if (kind === 'move-pick') {
         if (v.get('slot') === null) { showErr('Pick one of the times.', btn.closest('p')); return; }

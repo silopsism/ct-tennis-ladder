@@ -1636,7 +1636,17 @@ async function playAction(req, res, code, action) {
 
 // The fixtures two players are moving (a new time being arranged), for the Fixtures page.
 // The view with them, for the weekly limits: a match being moved holds no week until its new time is picked.
-const withMoves = d => ({ ...d.view, moving: movingIds() || [], owes: owesOf(d) });
+const withMoves = d => ({ ...d.view, fixtures: withEnded(d.view.fixtures), moving: movingIds() || [], owes: owesOf(d) });
+// The public challenges, with the day each declined one was declined on the site (endedOn), for the weeks a
+// decline costs (Ladder.declineBlocks).
+const localDay = iso => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
+function withEnded(list) {
+  if (!bookings || !list) return list;
+  return list.map(f => {
+    const e = f.status === 'declined' && (bookings.get(f.id) || {}).ended;
+    return e && e.how === 'declined' && e.at ? { ...f, endedOn: localDay(e.at) } : f;
+  });
+}
 // Replies owed (rules, Dec 2026: no new challenge while one is owed), by player key: [{ id, other (key), move }].
 // Owed by whoever has the other player's times to pick from, on a challenge being arranged or a booked match being
 // moved; or, on one with no times offered yet, by the player challenged (when he's on the site).
@@ -2405,7 +2415,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/ladder') {
       const d = await data(url.searchParams.has('fresh'));
       const md = onlineMode(d);
-      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, moving: movingIds(), owes: owesOf(d), articles: stories ? stories.showing() : undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined, pins: Object.keys(VENUES) });
+      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, fixtures: withEnded(d.view.fixtures), moving: movingIds(), owes: owesOf(d), articles: stories ? stories.showing() : undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined, pins: Object.keys(VENUES) });
     }
     // The full rules from the Director's doc (fetched by the Rules page only, as they're long).
     if (url.pathname === '/api/rules') return rulesDoc ? send(res, 200, { html: rulesDoc.html, at: rulesDoc.at }) : send(res, 404, { error: 'No rules doc read yet' });
