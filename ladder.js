@@ -809,7 +809,8 @@ function playerStats(players, matches, history, ladder, today) {
   for (const id of players.keys()) {
     out.set(id, { played: 0, wins: 0, losses: 0, fw: 0, fl: 0, setsW: 0, setsL: 0, gamesW: 0, gamesL: 0, tbW: 0, tbL: 0, mtbW: 0, mtbL: 0, form: [], streak: 0, bestStreak: 0, upsets: 0, spotsGained: 0, recent: 0, lastPlayed: '', mv30: 0 });
   }
-  const month = addDays(today, -30);
+  // The last 30 days: today and the 29 before it (a result drops out on its 31st day). rank30: the rank 30 days ago.
+  const month = addDays(today, -29);
   const sorted = matches.filter(m => m.counts).sort((a, b) => a.date.localeCompare(b.date) || a.row - b.row);
   for (const m of sorted) {
     const w = out.get(m.w), l = out.get(m.l);
@@ -859,7 +860,7 @@ function playerStats(players, matches, history, ladder, today) {
     s.bestRank = h.length ? Math.min(...h.map(x => x[1])) : 0;
     s.startRank = h.length ? h[0][1] : 0;
     s.rank7 = rankAt(id, addDays(today, -7)) || s.startRank;
-    s.rank30 = rankAt(id, month) || s.startRank;
+    s.rank30 = rankAt(id, addDays(today, -30)) || s.startRank;
     const decided = s.wins + s.losses + s.fw + s.fl;
     s.winRate = decided ? (s.wins + s.fw) / decided : 0;
     s.form = s.form.slice(-5);

@@ -321,6 +321,9 @@ test('▲▼ counts only places won or lost in your own matches, over 30 days', 
   assert.deepStrictEqual([8, 5, 6, 4, 7, 1, 10].map(now), [3, -1, 3, -1, 0, 0, 0]);
   const later = mv('2026-11-10'); // both matches more than 30 days ago
   assert.deepStrictEqual([8, 5, 6, 4].map(later), [0, 0, 0, 0]);
+  // Exactly 30 days: a result on 5 Oct counts on its 30th day (3 Nov) and is gone on its 31st (4 Nov).
+  assert.deepStrictEqual([8, 5].map(mv('2026-11-03')), [3, -1]);
+  assert.deepStrictEqual([8, 5].map(mv('2026-11-04')), [0, 0]);
   // A forfeit penalty counts against the player who forfeited.
   const f = L.build(tabs({ matches: [
     ['2026-10-05', P(4), P(3), P(4), '', 'Forfeit'],
