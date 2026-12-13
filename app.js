@@ -2659,7 +2659,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   function challengeEditor(box, k, data, h) {
     const api = body => fetch('/api/admin/challenge', { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(async x => { const b = await x.json().catch(() => ({})); if (!x.ok) throw new Error(b.error || x.status); return b; });
-    let rows = data.rows, filter = 'open', find = '', openId = '', step = null; // step: { kind, body, plan } while checking
+    let rows = data.rows, filter = 'open', find = '', openId = '', step = null, act = {}; // step: { plan } once saved; act: the action picked, by challenge
     const booked = r => ['confirmed', 'approval', 'rain'].includes(r.status) && !r.end;
     const moving = r => /^(Being moved|Move with)/.test(r.now || '');
     const isBooked = r => r.open && r.status === 'confirmed' && !moving(r); // a time agreed, nothing to sort out: the rest are Open
@@ -2672,42 +2672,51 @@ To: `)}">Mark me unavailable</a></p></div>`;
       && (!find || `#${r.id} ${r.challenger} ${r.defender}`.toLowerCase().includes(find)));
     const nice = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtDate(v) : v;
     const opt = (v, label, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
+    // One match open: what it is, then one thing to do at a time (enter the result, change the time, or close it),
+    // picked from buttons, the likely one already picked. As Fin fills it in, what will go into the sheet shows
+    // under it (and who moves), and one button saves it.
+    const ACTS = { result: 'Enter the result', when: 'Change the time', close: 'Close it' };
+    const actOf = r => act[r.id] || ((['played', 'forfeit'].includes(r.status) && !r.end) || (booked(r) && r.matchDate && r.matchDate <= D.today) ? 'result' : 'when');
+    const HINT = { result: 'Fill in the score. What goes into the sheet shows here before you save.', when: 'Change what you need. What goes into the sheet shows here before you save.', close: 'Pick how it ended. What goes into the sheet shows here before you save.' };
     const editor = r => {
-      if (step) {
+      if (step && step.plan && step.plan.saved) {
         const p = step.plan;
-        return `<div class="ce-check">${p.saved ? `<div class="pl-flash" role="status"><p><b>Saved.</b> ${esc(p.said || '')}</p><p class="btns">${(p.messages || []).map(m => `<a class="btn small-btn" target="_blank" rel="noopener" href="${esc(m.whatsapp)}">Tell ${esc(m.to.split(' ')[0])} on WhatsApp</a>`).join('')}</p></div>
-            <p class="btns"><button type="button" class="btn ghost btn-small" data-ce-done>Close</button></p>`
-          : `<ul class="ce-diff">${p.changes.map(c => `<li><span>${esc(c.what)}</span><span>${c.was ? `<s>${esc(nice(c.was))}</s> → ` : ''}<b>${esc(nice(c.now))}</b></span></li>`).join('')}</ul>
-            ${p.note ? `<p class="small">${esc(p.note)}</p>` : ''}
-            <p class="btns"><button type="button" class="btn" data-ce-save${p.canWrite ? '' : ' disabled'}>Save to the sheet</button><button type="button" class="btn ghost" data-ce-back>Back</button></p>`}</div>`;
+        return `<div class="ce-check"><div class="pl-flash" role="status"><p><b>Saved.</b> ${esc(p.said || '')}</p><p class="btns">${(p.messages || []).map(m => `<a class="btn small-btn" target="_blank" rel="noopener" href="${esc(m.whatsapp)}">Tell ${esc(m.to.split(' ')[0])} on WhatsApp</a>`).join('')}</p></div>
+            <p class="btns"><button type="button" class="btn ghost btn-small" data-ce-done>Done</button></p></div>`;
       }
-      const played = ['played', 'forfeit'].includes(r.status) && !r.end;
-      const [hh, mm] = String(r.time || '').split(':');
-      return `<div class="ce-edit">${h.stepLine(r)}
-        <details class="pl-sec"${played ? '' : ' open'}><summary><span class="pl-t">When and where</span></summary><form class="pl-body ce-form" data-ce="when">
+      const played = ['played', 'forfeit'].includes(r.status) && !r.end, now = actOf(r);
+      // The balls already in ("Dunlop Fort, new tin", "Other brand, used balls"), picked in the menus.
+      const ballBrand = !r.balls ? '' : data.balls.find(b => r.balls.toLowerCase().startsWith(b.toLowerCase())) || (/^other/i.test(r.balls) ? 'other' : '');
+      const label = k => k === 'result' && played ? 'Change the result' : k === 'when' && !r.matchDate ? 'Set the time' : ACTS[k];
+      const acts = `<div class="ce-acts" role="group" aria-label="What to do">${Object.keys(ACTS).map(k => `<button type="button" data-ce-act="${k}" aria-pressed="${k === now}"${k === now ? ' class="on"' : ''}>${label(k)}</button>`).join('')}</div>`;
+      const will = `<div class="ce-will" aria-live="polite"><p class="muted small">${HINT[now]}</p></div>`;
+      const form = now === 'when' ? `<form class="ce-form" data-ce="when">
           <div class="pf-grid">
             <label class="pf-field"><span>Date</span><input type="date" name="date" value="${esc(r.matchDate || '')}"></label>
             ${timeField('time')}
             <label class="pf-field"><span>Venue</span><input name="venue" list="ce-venues" maxlength="60" value="${esc(r.venue || D.settings.homeClub || '')}"></label>
             <label class="pf-field"><span>3rd set</span><select name="format">${opt('', 'Keep as it is', !r.format)}${data.formats.map(f => opt(f, f, f === r.format)).join('')}</select></label>
-          </div>
-          <p class="btns"><button class="btn">Check</button></p></form></details>
-        <details class="pl-sec"${played ? ' open' : ''}><summary><span class="pl-t">Result</span></summary><form class="pl-body ce-form" data-ce="result">
+          </div>${will}
+          <p class="btns"><button class="btn">${r.matchDate ? 'Save the new time' : 'Save the time'}</button></p></form>`
+        : now === 'result' ? `<form class="ce-form" data-ce="result">
+          ${scoreBoxes([{ label: esc(r.challenger), short: r.challenger.split(/\s+/)[0], win: 'challenger' }, { label: esc(r.defender), short: r.defender.split(/\s+/)[0], win: 'defender' }], bookedThird(r))}
           <div class="pf-grid">
-            <div class="ce-score">${scoreBoxes([{ label: esc(r.challenger), short: r.challenger.split(/\s+/)[0], win: 'challenger' }, { label: esc(r.defender), short: r.defender.split(/\s+/)[0], win: 'defender' }], bookedThird(r))}</div>
-            <label class="pf-field"><span>Winner</span><select name="winner">${opt('', 'Pick…')}${opt('challenger', r.challenger, r.winner === r.challenger)}${opt('defender', r.defender, r.winner === r.defender)}${opt('none', 'No result')}</select></label>
+            <label class="pf-field"><span>Winner <span class="muted">(picked from the score)</span></span><select name="winner">${opt('', 'Pick…')}${opt('challenger', r.challenger, r.winner === r.challenger)}${opt('defender', r.defender, r.winner === r.defender)}${opt('none', 'No result (play stopped)')}</select></label>
             <label class="pf-field"><span>Played on</span><input type="date" name="date" value="${esc(r.matchDate && r.matchDate <= D.today ? r.matchDate : D.today)}" max="${D.today}"></label>
-            <label class="pf-field"><span>Balls</span><select name="ballBrand">${opt('', '–')}${data.balls.map(b => opt(b, b)).join('')}${opt('other', 'Other')}</select></label>
-            <label class="pf-field"><span>New or used</span><select name="ballState">${opt('', '–')}${opt('new', 'New tin')}${opt('used', 'Used balls')}</select></label>
           </div>
-          <p class="btns"><button class="btn">Check</button></p></form></details>
-        <details class="pl-sec"><summary><span class="pl-t">Close it</span></summary><form class="pl-body ce-form" data-ce="close">
+          <details class="ce-more"${r.balls ? ' open' : ''}><summary>Balls used ${r.balls ? `<span class="muted">· ${esc(r.balls)}</span>` : '<span class="muted">(optional)</span>'}</summary><div class="pf-grid">
+            <label class="pf-field"><span>Balls</span><select name="ballBrand">${opt('', '–')}${data.balls.map(b => opt(b, b, ballBrand === b)).join('')}${opt('other', 'Other', ballBrand === 'other')}</select></label>
+            <label class="pf-field"><span>New or used</span><select name="ballState">${opt('', '–')}${opt('new', 'New tin', /new tin/i.test(r.balls || ''))}${opt('used', 'Used balls', /used balls/i.test(r.balls || ''))}</select></label>
+          </div></details>${will}
+          <p class="btns"><button class="btn">${played ? 'Save the new result' : 'Save the result'}</button></p></form>`
+        : `<form class="ce-form" data-ce="close">
           <div class="pf-grid">
-            <label class="pf-field"><span>How</span><select name="how">${opt('', 'Pick…')}${opt('withdrew', `Withdrawn by ${r.challenger}`)}${opt('declined', `Declined by ${r.defender}`)}${opt('cancelled', 'Cancelled')}${opt('forfeit-d', `Forfeit: ${r.defender} didn’t play`)}${opt('forfeit-c', `Forfeit: ${r.challenger} didn’t play`)}</select></label>
-            <label class="pf-field"><span>Why</span><input name="why" maxlength="200"></label>
-          </div>
-          <p class="btns"><button class="btn ghost ce-warn">Check</button></p></form></details>
-        <p class="small muted">${h.rowLink(r)}</p></div>`;
+            <label class="pf-field"><span>How it ended</span><select name="how">${opt('', 'Pick…')}${opt('withdrew', `Withdrawn by ${r.challenger}`)}${opt('declined', `Declined by ${r.defender}`)}${opt('cancelled', 'Cancelled')}${opt('forfeit-d', `Forfeit: ${r.defender} didn’t play`)}${opt('forfeit-c', `Forfeit: ${r.challenger} didn’t play`)}</select></label>
+            <label class="pf-field"><span>Why <span class="muted">(the players see it)</span></span><input name="why" maxlength="200"></label>
+          </div>${will}
+          <p class="btns"><button class="btn ce-warn">Close the challenge</button></p></form>`;
+      return `<div class="ce-edit">${h.stepLine(r)}${acts}<div class="ce-body">${form}</div>
+        <p class="small muted ce-row-link">${h.rowLink(r)}</p></div>`;
     };
     const item = r => {
       const [label, cls] = pill(r);
@@ -2744,6 +2753,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const li = e.target.closest('[data-ce-id]');
       if (!li) return;
       if (e.target.closest('[data-ce-edit]')) { openId = openId === li.dataset.ceId ? '' : li.dataset.ceId; step = null; drawList(); return; }
+      const pickAct = e.target.closest('[data-ce-act]');
+      if (pickAct) { act[li.dataset.ceId] = pickAct.dataset.ceAct; drawList(); return; }
       if (e.target.closest('[data-ce-back]')) { step = null; drawList(); return; }
       if (e.target.closest('[data-ce-done]')) { step = null; openId = ''; drawList(); return; }
       const save = e.target.closest('[data-ce-save]');
@@ -2757,13 +2768,32 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const form = e.target.closest('[data-ce]');
       if (!form) return;
       e.preventDefault();
-      const body = { id: openId, kind: form.dataset.ce, ...Object.fromEntries(new FormData(form)) };
-      const btn = form.querySelector('button');
+      // One button: it goes straight into the sheet (the server checks it again against the sheet as it is now).
+      const body = { id: openId, kind: form.dataset.ce, ...Object.fromEntries(new FormData(form)), confirm: true };
+      const btn = form.querySelector('.btns .btn');
       btn.disabled = true;
       form.querySelectorAll('.pf-error-inline').forEach(x => x.remove());
-      try { step = { body, plan: await api(body) }; drawList(); }
+      try { step = { plan: await api(body) }; await reload(); drawList(); load(true); }
       catch (err) { btn.disabled = false; btn.insertAdjacentHTML('afterend', ` <span class="pf-error-inline">${esc(err.message)}</span>`); }
     };
+    // What will go into the sheet, worked out by the server as Fin fills it in (nothing is saved until he taps Save).
+    let wait = null, asked = 0;
+    const willOf = form => {
+      const v = Object.fromEntries(new FormData(form)), box2 = form.querySelector('.ce-will');
+      if (!box2) return;
+      const hint = HINT[form.dataset.ce];
+      if (form.dataset.ce === 'result' && (!v.score || !v.winner)) { box2.innerHTML = `<p class="muted small">${!v.score ? hint : 'Pick who won.'}</p>`; return; }
+      if (form.dataset.ce === 'close' && !v.how) { box2.innerHTML = `<p class="muted small">${hint}</p>`; return; }
+      const n = ++asked;
+      api({ id: openId, kind: form.dataset.ce, ...v }).then(p => {
+        if (n !== asked) return;
+        box2.innerHTML = `<p class="ce-will-h">Goes into the sheet</p><ul class="ce-diff">${p.changes.map(c => `<li><span>${esc(c.what)}</span><span>${c.was ? `<s>${esc(nice(c.was))}</s> → ` : ''}<b>${esc(nice(c.now))}</b></span></li>`).join('')}</ul>
+          ${p.note ? `<p class="small ce-note">${esc(p.note.replace(/\.\.$/, '.'))}</p>` : ''}${p.canWrite ? '' : '<p class="small pf-error">The site can’t write to the sheet: change the Fixtures tab by hand.</p>'}`;
+      }).catch(err => { if (n === asked) box2.innerHTML = `<p class="small muted">${/Nothing would change/.test(err.message) ? 'Nothing has changed yet.' : esc(err.message)}</p>`; });
+    };
+    const soon = e => { const form = e.target.closest && e.target.closest('[data-ce]'); if (!form) return; clearTimeout(wait); wait = setTimeout(() => willOf(form), 350); };
+    box.addEventListener('input', soon);
+    box.addEventListener('change', soon);
   }
 
   // What To do lists from the tracker: what needs you, less results and times to approve (To do lists those itself).

@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-13', title: 'Challenges: one thing at a time, and no more Check', link: ['#/admin/tracker', 'Open Challenges'],
+    text: 'Opening a match in Challenges now gives you three buttons: Enter the result, Change the time and Close it. Only the one you pick shows, and the likely one is already picked (Enter the result once the match day has come). As you fill it in, a “Goes into the sheet” box shows exactly what will change and who moves on the ladder, and one button saves it: no separate Check step any more. The balls are under “Balls used”, and a result that already has them shows them.' },
   { date: '2026-12-13', title: 'Entering a result: boxes for the score',
     text: 'Players now enter the score in boxes instead of typing it: a row for each player, with their names, and a box for each set (the third headed Tiebreak or Short set if that’s what was booked). The keypad comes up and each number moves on to the next box. Under the boxes it says how it reads (“You won 6-4 3-6 [10-7]”), and who won is ticked from the score. For a retirement, they fill in the score as far as they got and tick the winner, and it goes in as retired. Your own Result section in Admin → Challenges has the same boxes, with the winner picked from the score; a result already in shows in them when you open it.' },
   { date: '2026-12-13', title: 'React to the news', link: ['#/news', 'Open News'],

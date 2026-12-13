@@ -972,6 +972,19 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .pl-slot { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 10px; margin: 0 0 8px; }
 .pl-format { max-width: 260px; margin: 4px 0 6px; }
 .sc { margin: 0 0 14px; }
+.ce-acts { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 16px; }
+.ce-acts button { padding: 9px 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font: 600 14px/1 var(--font); cursor: pointer; }
+.ce-acts button:hover { border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
+.ce-acts button.on { background: var(--gold); border-color: var(--gold); color: var(--bg); }
+.ce-body { padding: 14px 0 0; border-top: 1px solid var(--line); }
+.ce-more { margin: 4px 0 10px; font-size: 14px; }
+.ce-more summary { cursor: pointer; color: var(--muted); }
+.ce-will { margin: 6px 0 12px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.ce-will p { margin: 0; }
+.ce-will-h { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px !important; }
+.ce-will .ce-diff { margin: 0; }
+.ce-note { margin-top: 6px !important; font-weight: 600; }
+.ce-row-link { margin-top: 14px; }
 .ce-score { grid-column: 1 / -1; }
 .sc-t { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
 .sc-grid { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 54px); gap: 8px; align-items: center; max-width: 380px; }
@@ -1802,6 +1815,7 @@ a.trk-tile:hover { border-color: var(--gold); }
 .ce-diff s { color: var(--muted); }
 .ce-diff b { color: var(--ball); }
 .ce-warn { color: #e07a5f; border-color: rgb(224 122 95 / .5); }
+.btn.ce-warn:not(.ghost) { background: #c45b42; border-color: #c45b42; color: #fff8ee; }
 .su-s { position: relative; }
 .su-s.ph::after { content: ''; position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px var(--surface, #1d3320); }
 .tr-players .su-last { display: none; }
