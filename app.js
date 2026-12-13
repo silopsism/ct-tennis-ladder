@@ -774,7 +774,7 @@
       return `${grouped ? '' : `<span class="st st-finalising">Being moved</span>`}<span><span class="rs-was">${old}</span> · new time to be agreed${f.venue ? ` · ${esc(f.venue)}` : ''}</span>`;
     }
     const s = f.status === 'confirmed' ? soonText(f) : null; // no countdown to a date that isn't fixed
-    const soon = s ? `<span class="due ${s[0]}">${s[0] === 'live' ? '<span class="live-dot"></span>' : ''}${s[1]}</span>` : '';
+    const soon = s ? `<span class="due ${s[0]}">${s[0] === 'live' ? '<span class="live-dot"></span>' : ''}${s[1]}</span>${s[0] === 'live' ? wxTag('line', f.venue, f.matchDate, f.time, f.id) : ''}` : '';
     const third = f.format ? `<span class="fx-format">3rd set: ${thirdSet(f)}</span>` : '';
     return `${grouped ? '' : `<span class="st st-${f.status}">${STATUS[f.status] || ''}</span>`}${f.placement ? '<span class="chip new">Placement</span>' : ''}<span>${when}</span>${third}${soon}`;
   }
@@ -850,6 +850,7 @@
         <span class="bn-p"><span class="bn-rank">#${c.rank || '–'}</span>${link(f.challenger)}${live ? srvBall(f, 0) : ''}</span>
         <span class="bn-p"><span class="bn-rank">#${d.rank || '–'}</span>${link(f.defender)}${live ? srvBall(f, 1) : ''}</span>
         ${live ? liveChip(f) : ''}
+        ${live ? `<span class="bn-wx">${wxTag('line', f.venue, f.matchDate, f.time, f.id)}</span>` : ''}
         ${info ? `<span class="bn-info">${info}</span>` : ''}
         ${feature ? '<span class="bn-more">Tale of the tape</span>' : ''}
       </span>${feature ? '' : '<span class="bn-chev" aria-hidden="true"></span>'}`;
@@ -3626,6 +3627,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const max = (x, y) => (x == null ? y : y == null ? x : Math.max(x, y));
     return { t: Math.round((a[0] + b[0]) / 2), w: Math.round((a[1] + b[1]) / 2), d: a[2], g: max(a[3], b[3]), r: max(a[4], b[4]) };
   };
+  // One hour's weather (for the hour a match is on court now): { t, w, d, g, r }.
+  const wxHour = (p, date, hour) => {
+    const a = p && p.days[date] && p.days[date][hour - p.from];
+    return a && a[0] != null && a[1] != null ? { t: a[0], w: a[1], d: a[2], g: a[3], r: a[4] } : null;
+  };
   const WX_ICON = {
     temp: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6.5 9.6V3.2a1.5 1.5 0 0 1 3 0v6.4a2.9 2.9 0 1 1-3 0z" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="8" cy="12" r="1.3" fill="currentColor"/></svg>',
     wind: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 6h8.2a2 2 0 1 0-2-2M2 9.5h11a2 2 0 1 1-2 2M2 13h5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>',
@@ -3636,22 +3642,23 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const tempWord = t => (t >= 30 ? 'hot' : t >= 25 ? 'warm' : t >= 18 ? 'mild' : 'cool');
   const windWord = s => (s.w >= 20 && s.d === 'SE' ? 'south-easter' : s.w >= 34 ? 'very windy' : s.w >= 20 ? 'breezy' : s.w >= 10 ? 'light' : 'calm');
   // One line: 27° · 36 km/h SE · 5%. played: what it was ("Played in"), from the Fixtures tab.
-  const wxLine = (s, played) => `<span class="wx">${played ? '<span class="wx-tag">Played in</span>' : ''}<span title="Temperature">${WX_ICON.temp}<b>${s.t}°</b></span><span class="${windLvl(s.w)}" title="Wind">${WX_ICON.wind}<b>${s.w}</b> km/h${s.d ? ` ${s.d}` : ''}</span>${s.r == null ? '' : `<span class="${s.r >= 40 ? 'wet' : ''}" title="Chance of rain">${WX_ICON.rain}<b>${s.r}%</b></span>`}</span>`;
-  const wxBox = (s, title, p) => {
+  const wxLine = (s, played) => `<span class="wx">${played ? `<span class="wx-tag">${played === true ? 'Played in' : esc(played)}</span>` : ''}<span title="Temperature">${WX_ICON.temp}<b>${s.t}°</b></span><span class="${windLvl(s.w)}" title="Wind">${WX_ICON.wind}<b>${s.w}</b> km/h${s.d ? ` ${s.d}` : ''}</span>${s.r == null ? '' : `<span class="${s.r >= 40 ? 'wet' : ''}" title="Chance of rain">${WX_ICON.rain}<b>${s.r}%</b></span>`}</span>`;
+  const wxBox = (s, title, p, foot = 'Forecast from Open-Meteo · it can still change') => {
     const word = windWord(s);
     return `<div class="wx-box"><h5>${title}</h5><div class="wx-cells">
       <div><b>${s.t}°C</b><span>${tempWord(s.t)}</span></div>
       <div class="${windLvl(s.w)}"><b>${s.w} km/h</b><span>${word}${s.d && word !== 'south-easter' ? ` from the ${s.d}` : ''}</span></div>
       <div class="${s.r >= 40 ? 'wet' : ''}"><b>${s.r ?? '–'}%</b><span>chance of rain</span></div></div>
-      <p class="wx-foot">${p.known ? '' : `${esc(p.venue)}’s weather (that venue isn’t on the map) · `}Forecast from Open-Meteo · it can still change</p></div>`;
+      <p class="wx-foot">${p.known ? '' : `${esc(p.venue)}’s weather (that venue isn’t on the map) · `}${foot}</p></div>`;
   };
   // A place for a match's forecast, filled in once it's on the page (fillWx): a line, or a box with more. Only for
   // a match from today to 15 days ahead, with a time.
   const wxSoon = date => !!date && date >= D.today && date <= Ladder.addDays(D.today, 15);
-  const wxTag = (kind, venue, date, time) => {
+  // id: a booked match's, so once it's started the place shows the weather on court now (courtState).
+  const wxTag = (kind, venue, date, time, id) => {
     if (!wxSoon(date) || hourOf(time) == null) return '';
     const tag = kind === 'box' ? 'div' : 'span';
-    return `<${tag} class="wx-ph" data-wx="${kind}" data-v="${esc(venue || '')}" data-d="${esc(date)}" data-t="${hourOf(time)}" data-at="${esc(niceTime(time))}"></${tag}>`;
+    return `<${tag} class="wx-ph" data-wx="${kind}" data-v="${esc(venue || '')}" data-d="${esc(date)}" data-t="${hourOf(time)}" data-at="${esc(niceTime(time))}"${id ? ` data-id="${esc(id)}"` : ''}></${tag}>`;
   };
   // The weather table on the offer and challenge forms: each day he could play (today to the last day of the
   // window), morning, afternoon and evening. Days in a week he can't use are greyed. It starts hidden (Show opens
@@ -3680,14 +3687,18 @@ To: `)}">Mark me unavailable</a></p></div>`;
       for (let d = ol.dataset.from; d <= ol.dataset.to && p.days[d]; d = Ladder.addDays(d, 1)) list.push(d);
       const now = capeHour();
       const rows = list.map(d => {
-        const wd = dt(d).toLocaleDateString('en-ZA', { weekday: 'short', timeZone: 'UTC' }), off = !free(d);
+        const wd = dt(d).toLocaleDateString('en-ZA', { weekday: 'short', timeZone: 'UTC' }), off = !free(d), isToday = d === D.today;
         const cells = OL_SLOTS.map(([h]) => {
-          const s = wxSlot(p, d, h);
-          if (!s || (d === D.today && h <= now)) return '<td></td>';
-          return `<td><button type="button" class="c w${windLvl(s.w) === 'vhi' ? 3 : windLvl(s.w) ? 2 : 1}${s.r >= 40 ? ' wet' : ''}" data-d="${d}" data-h="${h}"${off ? ' disabled' : ''} title="${esc(`${fmtDate(d)} ${h}:00: ${s.t}°C, wind ${s.w} km/h${s.d ? ` from the ${s.d}` : ''}${s.r != null ? `, ${s.r}% chance of rain` : ''}`)}"><b>${s.t}°</b><span><b>${s.w}</b><i> km/h ${s.d || ''}</i></span></button></td>`;
+          // Today's slots that have started stay in (to compare with what it's like out there) but can't be
+          // picked; the one going on now shows this hour's.
+          const started = d === D.today && h <= now, isNow = started && now < h + 2;
+          const s = isNow ? wxHour(p, d, now) : wxSlot(p, d, h);
+          if (!s) return '<td></td>';
+          return `<td><button type="button" class="c w${windLvl(s.w) === 'vhi' ? 3 : windLvl(s.w) ? 2 : 1}${s.r >= 40 ? ' wet' : ''}${isNow ? ' now' : started || (off && isToday) ? ' past' : ''}" data-d="${d}" data-h="${h}"${off || started ? ' disabled' : ''} title="${esc(`${isNow ? `Now (${now}:00)` : `${fmtDate(d)} ${h}:00`}: ${s.t}°C, wind ${s.w} km/h${s.d ? ` from the ${s.d}` : ''}${s.r != null ? `, ${s.r}% chance of rain` : ''}`)}">${isNow ? '<em>Now</em>' : ''}<b>${s.t}°</b><span><b>${s.w}</b><i> km/h ${s.d || ''}</i></span></button></td>`;
         }).join('');
         if (!cells.includes('<button')) return ''; // nothing left of the day
-        return `<tr class="${off ? 'off' : ''}"><td class="d${/^(Sat|Sun)/.test(wd) ? ' we' : ''}">${wd}<small>${esc(shortDate(d))}</small></td>${cells}</tr>`;
+        // Today's row isn't greyed as a whole (it's there to compare with what it's like now): its cells are.
+        return `<tr class="${off && !isToday ? 'off' : ''}"><td class="d${/^(Sat|Sun)/.test(wd) ? ' we' : ''}">${wd}<small>${esc(shortDate(d))}</small></td>${cells}</tr>`;
       }).join('');
       body.innerHTML = `<p class="ol-head">°C · wind km/h · ${esc(p.venue)}${p.known ? '' : ' (that venue isn’t on the map)'}</p>
         <table><thead><tr><th class="d"></th>${OL_SLOTS.map(([, n, span]) => `<th>${n}<small>${span}</small></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
@@ -3713,9 +3724,18 @@ To: `)}">Mark me unavailable</a></p></div>`;
     document.querySelectorAll('.wx-ph:not([data-done])').forEach(el => {
       el.dataset.done = '1';
       wxFor(el.dataset.v).then(p => {
+        const at = el.dataset.at, end = `${String(+at.slice(0, 2) + 2).padStart(2, '0')}${at.slice(2)}`;
+        // A booked match that's started: the weather on court this hour; once it's over, the hours it was played.
+        const f = el.dataset.id && D.fixtures.find(x => x.id === el.dataset.id), cs = f ? courtState(f) : '';
+        if (cs === 'live') {
+          const h = capeHour(), s = wxHour(p, el.dataset.d, h);
+          if (!s) return;
+          el.innerHTML = el.dataset.wx === 'box' ? wxBox(s, `On court now · ${h}:00 · ${esc(p.venue)}`, p, 'Open-Meteo’s figures for this hour') : wxLine(s, 'Conditions now');
+          return;
+        }
         const s = wxSlot(p, el.dataset.d, +el.dataset.t);
         if (!s) return;
-        const at = el.dataset.at, end = `${String(+at.slice(0, 2) + 2).padStart(2, '0')}${at.slice(2)}`;
+        if (cs === 'done') { el.innerHTML = el.dataset.wx === 'box' ? wxBox(s, `Played in · ${esc(at)} to ${esc(end)} · ${esc(p.venue)}`, p, 'Open-Meteo’s figures for those hours') : wxLine(s, true); return; }
         el.innerHTML = el.dataset.wx === 'box' ? wxBox(s, `Forecast · ${esc(at)} to ${esc(end)} · ${esc(p.venue)}`, p) : wxLine(s);
       });
     });
@@ -3954,7 +3974,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const moving = !!(c.move && !c.move.agreed && !c.report); // its time is being changed: show the old one struck out
     const when = c.matchDate ? `<b${moving ? ' class="rs-was"' : ''}>${fmtDate(c.matchDate)}${c.time ? ` · ${esc(niceTime(c.time))}` : ''}</b>` : 'Date to be arranged';
     const ics = cal && !moving && c.matchDate && c.matchDate >= play.today ? icsLink(c, opp) : '';
-    const wx = c.matchDate && !moving && !c.report && ['confirmed', 'approval'].includes(c.status) ? wxTag('box', c.venue, c.matchDate, c.time) : '';
+    const wx = c.matchDate && !moving && !c.report && ['confirmed', 'approval'].includes(c.status) ? wxTag('box', c.venue, c.matchDate, c.time, c.id) : '';
     return `<div class="pl-when"><p class="pl-booked">${when}${c.venue ? ` · ${esc(c.venue)}` : ''}${c.format ? `<span class="pl-fmt">3rd set: ${thirdSet(c)}</span>` : ''}</p>${ics}</div>${wx}`;
   }
 

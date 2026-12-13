@@ -1350,6 +1350,9 @@ details.sec[open] { padding-bottom: 14px; }
 .wx .vhi, .wx .vhi b { color: var(--loss); }
 .wx .wet, .wx .wet b { color: var(--frost); }
 .wx-tag { color: var(--faint); }
+/* The weather on court, on a match that's being played (the Fixtures banners). */
+.bn-wx { display: block; margin: 4px 0 2px; font-size: 12px; }
+.bn-wx:empty, .bn-wx > .wx-ph:empty { display: none; }
 .bn-wx { display: block; margin-top: 4px; }
 .bn-wx:empty, .wx-ph:empty { display: none; }
 .pl-pick { flex-wrap: wrap; }
@@ -1395,6 +1398,10 @@ details.sec[open] { padding-bottom: 14px; }
 .ol button.c.wet { box-shadow: inset 0 -3px 0 var(--frost); }
 .ol button.c.on { border-color: var(--ink); }
 .ol button.c:disabled { cursor: default; }
+/* Today's slots that have started: still shown, to compare, but not to pick; the one on now is outlined. */
+.ol button.c.past { opacity: .55; }
+.ol button.c.now { border-color: var(--gold); }
+.ol button.c em { font: 700 9px var(--font); letter-spacing: .06em; text-transform: uppercase; font-style: normal; color: var(--gold); }
 .ol tr.off td { opacity: .35; }
 .ol-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 6px 0 0; font-size: 11px; color: var(--faint); }
 .ol-key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
