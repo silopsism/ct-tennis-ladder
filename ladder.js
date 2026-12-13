@@ -1035,7 +1035,7 @@ function canChallenge(state, me, them) {
   if (!openWeeks(state, me, them).length && openWeeks(state, me, them, { noDeclines: true }).length) {
     const dw = declineBlocks(state, me).filter(x => x.to >= state.today);
     const by = [...new Set(dw.map(x => (r[x.by] || {}).name).filter(Boolean))];
-    return no(`You declined ${by.length ? `${by.join(' and ')}'s challenge${by.length > 1 ? 's' : ''}` : 'a challenge'}, so no challenge of your own can be played ${dw.map(x => x.from <= state.today ? `until ${dm(addDays(x.to, 1))}` : `from ${dm(x.from)} to ${dm(x.to)}`).join(', or ')}`);
+    return no(`You declined ${by.length ? `${by.join(' and ')}'s challenge${by.length > 1 ? 's' : ''}` : 'a challenge'}, so no challenge of your own can be played ${dw.map(x => x.from <= state.today ? `before ${dm(addDays(x.to, 1))}` : `from ${dm(x.from)} to ${dm(x.to)}`).join(', or ')}`);
   }
   if (!openWeeks(state, me, them).length && openWeeks(state, me, them, { withAway: true }).length) {
     const x = [a, b].find(p => (p.away || []).some(f => f.from <= addDays(state.today, s.matchWindowDays)));

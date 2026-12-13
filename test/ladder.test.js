@@ -408,7 +408,7 @@ test('declining costs 14 days of your own challenges, 7 if you accept one after;
   const one = { ...base, fixtures: [dec('1', 9, '2026-12-15')] };
   assert.deepStrictEqual(spans(one), ['2026-12-15..2026-12-28']);
   const c = L.canChallenge(one, k(8), k(6));
-  assert.ok(!c.ok && /You declined .*'s challenge, so no challenge of your own can be played until 29 Dec/.test(c.why), c.why);
+  assert.ok(!c.ok && /You declined .*'s challenge, so no challenge of your own can be played before 29 Dec/.test(c.why), c.why);
   assert.strictEqual(L.opensOn(one, k(8), k(6)).date, '2026-12-19'); // the window reaches 29 Dec on Sat 19 Dec
   // The same on a Sunday: still 14 days.
   assert.deepStrictEqual(spans({ ...base, today: '2026-12-20', fixtures: [dec('1', 9, '2026-12-20')] }), ['2026-12-20..2027-01-02']);
