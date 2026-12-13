@@ -28,14 +28,57 @@ test('defender win changes nothing', () => {
   assert.deepStrictEqual(order(m), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 });
 
-test('frozen players are skipped when counting the 4-spot range', () => {
-  const t = tabs({ freezes: [[P(5), 'Holiday', '2026-10-01', '2026-10-14', 'TRUE']] });
-  const view = L.publicView(L.build(t, '2026-10-05'));
+test('unavailable: only while away 7 days or more; away for less, still challengeable, but not on those days', () => {
   const k = n => `first${n}-l`;
-  assert.strictEqual(L.canChallenge(view, k(8), k(3)).ok, true);  // 7, 6, 4, 3: #5 skipped
-  assert.strictEqual(L.canChallenge(view, k(8), k(2)).ok, false);
-  assert.strictEqual(L.canChallenge(view, k(8), k(5)).ok, false); // frozen
-  assert.strictEqual(L.canChallenge(view, k(8), k(9)).ok, false); // below
+  const view = day => L.publicView(L.build(tabs({ freezes: [[P(5), 'Holiday', '2026-10-01', '2026-10-14', 'TRUE'], [P(6), 'TSA tournament', '2026-10-06', '2026-10-09', 'TRUE']] }), day));
+  // 5 Oct: #5 is back on 15 Oct (10 days): unavailable. #6 is away 6–9 Oct (a short event): not unavailable.
+  const v = view('2026-10-05');
+  assert.ok(v.players[k(5)].frozen && v.players[k(5)].frozen.free === '2026-10-09');
+  assert.strictEqual(v.players[k(6)].frozen, null);
+  assert.strictEqual(L.canChallenge(v, k(8), k(5)).ok, false);
+  assert.strictEqual(L.canChallenge(v, k(8), k(6)).ok, true);
+  // Booking leaves out the days he's away.
+  assert.ok(!L.inWeeks(L.openWeeks(v, k(8), k(6)), '2026-10-07') && L.inWeeks(L.openWeeks(v, k(8), k(6)), '2026-10-10'));
+  // 8 Oct: back in 7 days, still unavailable; 9 Oct: back in 6, available again.
+  assert.ok(view('2026-10-08').players[k(5)].frozen);
+  assert.strictEqual(view('2026-10-09').players[k(5)].frozen, null);
+  assert.strictEqual(L.canChallenge(view('2026-10-09'), k(8), k(5)).ok, true);
+});
+
+test('the 4 places directly above count, unavailable or not; further only when none of them is available', () => {
+  const k = n => `first${n}-l`;
+  const away = ns => ns.map(n => [P(n), 'Injury', '2026-10-01', '2026-10-31', 'TRUE']);
+  // One of the 4 above #8 unavailable: still only #4 to #7.
+  const one = L.publicView(L.build(tabs({ freezes: away([5]) }), '2026-10-05'));
+  assert.strictEqual(L.canChallenge(one, k(8), k(4)).ok, true);
+  assert.strictEqual(L.canChallenge(one, k(8), k(3)).ok, false);
+  // All 4 unavailable (#4 to #7): the nearest available above them, #3, and no further.
+  const all = L.publicView(L.build(tabs({ freezes: away([4, 5, 6, 7]) }), '2026-10-05'));
+  const c = L.canChallenge(all, k(8), k(3));
+  assert.ok(c.ok && c.weeks.length, c.why);
+  assert.strictEqual(L.canChallenge(all, k(8), k(2)).ok, false);
+  // #3 already has a challenge he received booked this week, and next: not available then, so #2 is the nearest.
+  const fx = (id, d) => ({ id, challenger: k(9), defender: k(3), status: 'confirmed', matchDate: d });
+  const held = { ...all, fixtures: [fx('1', '2026-10-06'), fx('2', '2026-10-13')] };
+  assert.strictEqual(L.canChallenge(held, k(8), k(3)).ok, false);
+  assert.strictEqual(L.canChallenge(held, k(8), k(2)).ok, true);
+  assert.strictEqual(L.canChallenge(held, k(8), k(1)).ok, false); // #1: only #2, in a Title Match
+  // The sheet check agrees (from the day the rules began): a challenge to #3 made then isn't flagged; one to #2 is.
+  const t = tabs({ freezes: [4, 5, 6, 7].map(n => [P(n), 'Injury', '2026-12-01', '2026-12-31', 'TRUE']) });
+  t.Challenges.push(['C1', '2026-12-14', P(8), P(3), 'Requested'], ['C2', '2026-12-14', P(8), P(2), 'Requested']);
+  const w = L.build(t, '2026-12-14').warnings.map(x => x.text || x.msg || JSON.stringify(x)).join('\n');
+  assert.ok(!/\(#3\) from #8/.test(w) && /\(#2\) from #8/.test(w), w);
+});
+
+test('no new challenge while a reply is owed', () => {
+  const k = n => `first${n}-l`;
+  const v = L.publicView(L.build(tabs(), '2026-10-05'));
+  const owing = { ...v, owes: { [k(8)]: [{ id: '7', other: k(3) }] } };
+  const c = L.canChallenge(owing, k(8), k(6));
+  assert.ok(!c.ok && /Reply to .* challenge first/.test(c.why), c.why);
+  const moving = { ...v, owes: { [k(8)]: [{ id: '7', other: k(3), move: true }] } };
+  assert.match(L.canChallenge(moving, k(8), k(6)).why, /request to move your match/);
+  assert.strictEqual(L.canChallenge(owing, k(7), k(6)).ok, true); // someone else isn't held up
 });
 
 test('three forfeits in a row add a 5-spot drop', () => {
@@ -347,4 +390,11 @@ test('a placement win is where a newcomer goes in, not a climb; the player he be
   assert.strictEqual(m.stats.get(P(3)).mv30, -1, 'beaten in a placement match: down one');
   assert.ok(m.movements.some(x => x.id === 'P11' && x.kind === 'move' && /placed at #3/.test(x.text)));
   assert.strictEqual(L.publicView(m).matches.find(x => x.wRank === 11).placed, 3);
+});
+
+test('challenges made before the new rules are checked by the old ones', () => {
+  const t = tabs({ freezes: [[P(5), 'Holiday', '2026-10-01', '2026-10-14', 'TRUE']] });
+  t.Challenges.push(['C1', '2026-10-05', P(8), P(3), 'Requested']); // #5 frozen: 7, 6, 4, 3 under the old rules
+  const w = L.build(t, '2026-10-05').warnings.map(x => JSON.stringify(x)).join('\n');
+  assert.ok(!/\(#3\) from #8/.test(w), w);
 });

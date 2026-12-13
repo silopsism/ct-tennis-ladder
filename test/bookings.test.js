@@ -152,10 +152,10 @@ test('suggestions fill up to three with players locked out for now, and the day 
   const s = L.suggest(met, me);
   assert.deepStrictEqual(s.map(x => [x.rank, x.opens || '']), [[7, ''], [4, L.addDays(TODAY, cool - 5)], [6, L.addDays(TODAY, cool - 3)]]);
   assert.match(s[1].lock, /rematch cooldown/);
-  // A frozen player with an end date opens up the day after it.
-  const until = L.addDays(TODAY, 10);
-  const frozen = { ...view, players: { ...view.players, [view.ladder[6]]: { ...view.players[view.ladder[6]], frozen: { label: 'Injury', until, canIssue: true } } } };
-  assert.strictEqual(L.opensOn(frozen, me, view.ladder[6]).date, L.addDays(until, 1));
+  // An unavailable player with an end date opens up when he's back in under 7 days (free: 6 days before he's back).
+  const until = L.addDays(TODAY, 10), free = L.addDays(until, -5);
+  const frozen = { ...view, players: { ...view.players, [view.ladder[6]]: { ...view.players[view.ladder[6]], frozen: { label: 'Injury', until, free, canIssue: true } } } };
+  assert.strictEqual(L.opensOn(frozen, me, view.ladder[6]).date, free);
   // Nobody free today because you've made one this week and next (Tue 10 Nov: the window runs to Fri 20 Nov): all
   // three open the day the window reaches a free week (Fri 13 Nov, to Mon 23 Nov), with the reason.
   const booked = { ...view, fixtures: [['5', '2026-11-12'], ['6', '2026-11-18']].map(([id, d], i) => ({ id, challenger: me, defender: view.ladder[i], status: 'confirmed', matchDate: d })) };

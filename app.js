@@ -59,6 +59,8 @@
   const canChallenge = (a, b) => D.startsOn
     ? { ok: false, why: `Challenges open when the ladder starts on ${fmtDate(D.startsOn)}` }
     : Ladder.canChallenge(D, a, b);
+  // Away soon (a freeze that doesn't make him unavailable): from today to the end of the match window.
+  const awaySoon = p => (p.away || []).filter(x => x.from <= Ladder.addDays(D.today, D.settings.matchWindowDays || 10) && (!x.to || x.to >= D.today));
   const frozenText = f => f ? `${f.label}${f.until ? ` until ${shortDate(f.until)}` : ''}` : '';
   // A freeze (the rules' and the sheet's word) shows as Unavailable, with a red no-entry sign.
   const UNAVAIL = '<svg class="ua-ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3.7 12.3 12.3 3.7" stroke="currentColor" stroke-width="2"/></svg>';
@@ -1268,6 +1270,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${!p.member ? 'Visitor' : p.club === (D.settings.homeClub || 'Claremont') ? 'Member' : `${esc(D.settings.homeClub || 'Claremont')} member`}</span>${p.joined && p.joined > D.today ? `<span class="muted">joins ${shortDate(p.joined)}</span>` : D.startsOn ? `<span class="muted">starts ${shortDate(D.startsOn)}</span>` : !p.rank ? '<span class="muted">not on the ladder at the moment</span>' : p.joined ? `<span class="muted">on the ladder since ${shortDate(p.joined)}</span>` : ''}
         ${shareBtn(`/s/p/${encodeURIComponent(k)}`, p.name, own ? 'Share your profile' : 'Share')}</div>
         ${p.frozen ? `<div class="banner frozen">${UNAVAIL} <b>Unavailable</b>${p.frozen.label === 'Unavailable' ? '' : `: ${esc(p.frozen.label.toLowerCase().replace(/^tsa/, 'TSA').replace(/^singles league/, 'Singles League').replace(/^club champs/, 'Club Champs'))}`}${p.frozen.until ? ` until ${fmtDate(p.frozen.until)}` : ' (open-ended)'}.${['injury', 'illness'].includes(p.frozen.reason) ? ' Injury breaks over 2 weeks cost places.' : ''}</div>` : ''}
+        ${!p.frozen && awaySoon(p).length ? `<div class="banner">Away ${esc(awaySoon(p).map(x => x.to ? (x.from === x.to ? shortDate(x.from) : `${shortDate(x.from)} to ${shortDate(x.to)}`) : `from ${shortDate(x.from)}`).join(', '))}: he can still challenge and be challenged, but matches can’t be booked on those days.</div>` : ''}
         ${p.placementDue ? '<div class="banner new">New to the ladder: placement match due (one challenge, capped at #2, approved by the Director).</div>' : ''}
         ${profileCard(k, p)}
         ${D.badges ? badgeShelf(k, p) : ''}
@@ -3801,7 +3804,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // form says which days are left.
   const weeksNote = (challenger, defender, opts, from, to) => {
     if (!to) return '';
-    const weeks = Ladder.openWeeks(D, challenger, defender, opts);
+    const weeks = opts.weeks || Ladder.openWeeks(D, challenger, defender, opts);
+    if (opts.weeks) return `<p class="small"><b>Pick times from ${esc(weeks.map(w => w.from === w.to ? fmtDate(w.from) : `${fmtDate(w.from)} to ${fmtDate(w.to)}`).join(', or '))}</b>: ${esc(P(defender).name)} is more than ${D.settings.challengeRange || 4} places up, so he’s only in range when none of the ${D.settings.challengeRange || 4} above you is available.</p>`;
     const days = weeks.reduce((n, w) => n + Ladder.daysBetween(w.from, w.to) + 1, 0);
     if (days >= Ladder.daysBetween(from, to) + 1) return '';
     const spans = weeks.map(w => w.from === w.to ? fmtDate(w.from) : `${fmtDate(w.from)} to ${fmtDate(w.to)}`).join(', or ');
@@ -3884,8 +3888,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // viaWA: the opponent isn't on the site, so the challenge and its times go to the Ladder Director on WhatsApp.
   const challengeForm = (k, play, viaWA) => timesForm(play, {
     kind: 'challenge', uid: `new-${k}`, attrs: `data-opp="${esc(k)}"${viaWA ? ' data-wa="1"' : ''}`, deadline: play.newDeadline, who: P(k).name, cancel: true,
-    weeks: Ladder.openWeeks(D, play.me, k, {}),
-    lead: `<p><b>Challenge ${esc(P(k).name)}</b></p>${weeksNote(play.me, k, {}, play.today, play.newDeadline)}${viaWA ? `<p class="small">${esc(P(k).name)} isn't on the site yet, so this goes to the Ladder Director on WhatsApp, with your times, for him to check and activate.</p>` : ''}`,
+    weeks: canChallenge(play.me, k).weeks || Ladder.openWeeks(D, play.me, k, {}),
+    lead: `<p><b>Challenge ${esc(P(k).name)}</b></p>${weeksNote(play.me, k, { weeks: canChallenge(play.me, k).weeks }, play.today, play.newDeadline)}${viaWA ? `<p class="small">${esc(P(k).name)} isn't on the site yet, so this goes to the Ladder Director on WhatsApp, with your times, for him to check and activate.</p>` : ''}`,
     button: viaWA ? 'Confirm challenge to Ladder Director' : 'Send the challenge',
   });
   // The WhatsApp to the Ladder Director for a challenge made on the site to someone who isn't on it.

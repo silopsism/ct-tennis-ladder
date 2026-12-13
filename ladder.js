@@ -43,7 +43,15 @@ const MATCH_TYPES = {
   friendly: { label: 'Friendly', counts: false },
 };
 
-// What a freeze reason allows. No frozen player can challenge or be challenged. During an event freeze (rules
+// Unavailable (rules, Dec 2026): a player is only marked Unavailable while he's away for 7 days or more from that day
+// (his return 7 or more days off, or no end date), whatever the reason. Away for less, he can challenge and be
+// challenged as usual: only the days he's away can't be booked (openWeeks leaves them out). So a short event
+// (a TSA tournament, say) doesn't make anyone unavailable.
+const UNAVAILABLE_DAYS = 7;
+// From this day the sheet checks go by these rules; challenges made before it are checked by the old ones (any
+// freeze made a player unavailable, and unavailable players were skipped when counting the range).
+const NEW_RULES_FROM = '2026-12-13';
+// What a freeze reason allows. No unavailable player can challenge or be challenged. During an event freeze (rules
 // section 6) the official event's own matches against other ladder players still count (section 7): those are
 // outside matches, never challenges, so nothing here stops them (the Director confirmed this, 6 Dec 2026).
 const FREEZES = {
@@ -365,6 +373,25 @@ function build(tabs, today, opts = {}) {
   }
   // Off-ladder rows aren't freezes on the ladder: the player is taken off it instead (see 'off' below).
   const frozenOn = (id, date) => freezes.find(f => f.approved && !FREEZES[f.reason].off && f.id === id && f.from <= date && (!f.to || f.to >= date));
+  // The day he's back from the freeze he's on at `date` (back-to-back freezes run on): '' if it has no end.
+  const backOn = (id, date) => {
+    let f = frozenOn(id, date);
+    for (let i = 0; f && i < 20; i++) {
+      if (!f.to) return '';
+      const next = frozenOn(id, addDays(f.to, 1));
+      if (!next) return addDays(f.to, 1);
+      f = next;
+    }
+    return '';
+  };
+  // Unavailable on `date`: away that day, and for 7 days or more from it.
+  const unavailableOn = (id, date) => {
+    if (!frozenOn(id, date)) return false;
+    const back = backOn(id, date);
+    return !back || daysBetween(date, back) >= UNAVAILABLE_DAYS;
+  };
+  // For the sheet checks: as the rules stood on that day (before NEW_RULES_FROM, any freeze).
+  const unavailableThen = (id, date) => (date < NEW_RULES_FROM ? !!frozenOn(id, date) : unavailableOn(id, date));
   const offs = freezes.filter(f => f.approved && FREEZES[f.reason].off);
 
   // Holiday allowance: 14 days, once every 6 months (the festive break doesn't count).
@@ -588,16 +615,19 @@ function build(tabs, today, opts = {}) {
     ladder.splice(i, 1); ladder.splice(to, 0, id);
     return to - i;
   };
-  // How far up a player may challenge: the next N players above who aren't frozen (frozen ones are skipped).
+  // How far up a player may challenge: the N places directly above him (unavailable or not). Further only when
+  // none of those N is available, and then no further than the nearest player above them who is (rules, Dec 2026).
+  // The site goes by the week (canChallenge: free that week); the sheet check goes by the day the challenge was made.
   const inRange = (from, to, date) => {
     const own = players.get(ladder[from - 1]).range, theirs = players.get(ladder[to - 1]).range;
     if (own || theirs) return from - to <= Math.min(own || Infinity, theirs || Infinity);
-    let count = 0;
-    for (let i = from - 2; i >= to - 1; i--) {
-      if (frozenOn(ladder[i], date)) continue;
-      count++;
-    }
-    return count <= settings.challengeRange;
+    const R = settings.challengeRange;
+    if (from - to <= R) return true;
+    const free = i => !unavailableThen(ladder[i], date);
+    if (date < NEW_RULES_FROM) { let n = 0; for (let i = from - 2; i >= to - 1; i--) if (free(i)) n++; return n <= R; }
+    for (let i = from - 2; i >= from - 1 - R; i--) if (free(i)) return false;
+    for (let i = from - 2 - R; i > to - 1; i--) if (free(i)) return false;
+    return true;
   };
 
   for (const e of events) {
@@ -678,10 +708,11 @@ function build(tabs, today, opts = {}) {
       else if (dr === 1 && cr !== 2) warn(d, `Challenged #1 from #${cr}. Only #2 can, in a Title Match.`, where, cx);
       else if (dr === 1 && (titleRun.get(c.challenger) || 0) < 3) warn(d, `Challenged #1 with ${titleRun.get(c.challenger) || 0} wins in a row. A Title Shot needs 3.`, where, cx);
       else if (!inRange(cr, dr, d)) warn(d, `Challenged ${full(c.defender)} (#${dr}) from #${cr}: more than ${settings.challengeRange} spots up.`, where, cx);
-      const fz = frozenOn(c.defender, d);
-      if (fz) warn(d, `Challenged by ${full(c.challenger)} while frozen (${FREEZES[fz.reason].label}).`, where, { ...cx, who: full(c.defender) });
-      const fc = frozenOn(c.challenger, d);
-      if (fc && !FREEZES[fc.reason].canIssue) warn(d, `Challenged ${full(c.defender)} while frozen (${FREEZES[fc.reason].label}).`, where, cx);
+      // Unavailable: away for 7 days or more from that day. Away for less is fine (the match is just booked around it).
+      const fz = unavailableThen(c.defender, d) && frozenOn(c.defender, d);
+      if (fz) warn(d, `Challenged by ${full(c.challenger)} while unavailable (${FREEZES[fz.reason].label}).`, where, { ...cx, who: full(c.defender) });
+      const fc = unavailableThen(c.challenger, d) && frozenOn(c.challenger, d);
+      if (fc && !FREEZES[fc.reason].canIssue) warn(d, `Challenged ${full(c.defender)} while unavailable (${FREEZES[fc.reason].label}).`, where, cx);
       const lm = lastMet.get(pair(c.challenger, c.defender));
       if (lm && daysBetween(lm, d) < settings.rematchCooldownDays) warn(d, `Challenge again within ${settings.rematchCooldownDays / 7} weeks of their last match (${dm(lm)}).`, where, { ...cx, who: `${full(c.challenger)} v ${full(c.defender)}` });
       // A challenge that ended with no result doesn't start the rematch wait: they can play it again when they like.
@@ -795,10 +826,18 @@ function build(tabs, today, opts = {}) {
     return { id, name: nm(id), from: f ? f.from : '', until: f ? f.to : '', at };
   });
 
-  const frozenNow = new Map();
+  // Unavailable today (away 7 days or more from today): until, the last day away ('' for no end); free, the first day
+  // he can challenge and be challenged again (6 days before he's back). awayNow: every freeze from today on (Off
+  // aside), the days he's away, which can't be booked, unavailable or not.
+  const frozenNow = new Map(), awayNow = new Map();
   for (const id of ladder) {
     const f = frozenOn(id, today);
-    if (f) frozenNow.set(id, { reason: f.reason, label: FREEZES[f.reason].label, from: f.from, until: f.to, canIssue: FREEZES[f.reason].canIssue });
+    if (f && unavailableOn(id, today)) {
+      const back = backOn(id, today);
+      frozenNow.set(id, { reason: f.reason, label: FREEZES[f.reason].label, from: f.from, until: back ? addDays(back, -1) : '', free: back ? addDays(back, 1 - UNAVAILABLE_DAYS) : '', canIssue: FREEZES[f.reason].canIssue });
+    }
+    const away = freezes.filter(x => x.approved && !FREEZES[x.reason].off && x.id === id && (!x.to || x.to >= today)).map(x => ({ from: x.from, to: x.to || '' }));
+    if (away.length) awayNow.set(id, away);
   }
 
   const stats = playerStats(players, matches, history, ladder, today);
@@ -808,7 +847,7 @@ function build(tabs, today, opts = {}) {
   }
 
   warnings.sort((a, b) => b.date.localeCompare(a.date));
-  return { settings, players, ladder, matches, challenges, freezes, frozenNow, pending, awaiting, active, lastMet, history, record, movements, stats, placementDue, titleRun, offNow, warnings, today };
+  return { settings, players, ladder, matches, challenges, freezes, frozenNow, awayNow, pending, awaiting, active, lastMet, history, record, movements, stats, placementDue, titleRun, offNow, warnings, today };
 }
 
 // ---------- stats ----------
@@ -896,19 +935,41 @@ const holdsWeek = c => !!c.matchDate && (['confirmed', 'rain', 'played', 'forfei
 // A booked match that's being moved (state.moving: its ID) holds no week until its new time is picked: it's
 // treated like a challenge still being arranged.
 // [{ week, from, to }]: each week's Monday, and its first and last days that can be used.
+// The days either player is away (a freeze, unavailable or not) are left out too: they can't be booked
+// (opts.withAway keeps them, to tell the two apart). A week can then come in more than one stretch.
 function openWeeks(state, me, them, opts = {}) {
   const end = opts.end || addDays(state.today, state.settings.matchWindowDays);
   const moving = new Set(state.moving || []);
   const used = (id, side) => new Set(id ? (state.fixtures || []).filter(f => f.id !== opts.skip && !moving.has(f.id) && f[side] === id && holdsWeek(f)).map(f => weekOf(f.matchDate)) : []);
   const mine = used(me, 'challenger'), theirs = used(them, 'defender');
+  const away = opts.withAway ? [] : [me, them].flatMap(k => (k && state.players && state.players[k] && state.players[k].away) || []);
   const out = [];
   for (let d = state.today; d <= end; d = addDays(d, 1)) {
     const w = weekOf(d);
     if (mine.has(w) || theirs.has(w)) continue;
+    if (away.some(x => x.from <= d && (!x.to || x.to >= d))) continue;
     const last = out[out.length - 1];
-    if (last && last.week === w) last.to = d; else out.push({ week: w, from: d, to: d });
+    if (last && last.week === w && last.to === addDays(d, -1)) last.to = d; else out.push({ week: w, from: d, to: d });
   }
   return out;
+}
+
+// Beyond the usual range (rules, Dec 2026): `me` may challenge `them`, more than challengeRange places up, only in a
+// week when none of the challengeRange players directly above him is available, and then no further than the nearest
+// player above them who is. Available in a week: not marked unavailable, with a day he's around in that week, and
+// that week still free for him to receive a challenge (one received a week). Returns the weeks it's allowed in,
+// as openWeeks gives them (the days both are free), or [].
+function reachWeeks(state, me, them) {
+  const a = state.players[me], b = state.players[them], R = state.settings.challengeRange || 4;
+  if (!a || !b || !a.rank || !b.rank || a.rank - b.rank <= R) return [];
+  const free = (k, week) => !state.players[k].frozen && openWeeks(state, null, k).some(x => x.week === week);
+  const both = openWeeks(state, me, them);
+  const ok = new Set([...new Set(both.map(x => x.week))].filter(week => {
+    for (let r = a.rank - 1; r >= a.rank - R; r--) if (free(state.ladder[r - 1], week)) return false;
+    for (let r = a.rank - R - 1; r > b.rank; r--) if (free(state.ladder[r - 1], week)) return false;
+    return true;
+  }));
+  return both.filter(x => ok.has(x.week));
 }
 const inWeeks = (weeks, date) => weeks.some(w => date >= w.from && date <= w.to);
 
@@ -925,10 +986,21 @@ function canChallenge(state, me, them) {
   // A freeze shows on the site as Unavailable.
   const uaWhy = f => f.label === 'Unavailable' ? '' : ` (${f.label.toLowerCase().replace(/^tsa/, 'TSA')})`;
   if (a.frozen && !a.frozen.canIssue) return no(`You're marked unavailable${uaWhy(a.frozen)}`, !a.frozen.until);
-  if (b.frozen) return no(`${b.name} is unavailable${uaWhy(b.frozen)}${b.frozen.until ? ` until ${b.frozen.until}` : ''}`, !b.frozen.until);
+  if (b.frozen) return no(`${b.name} is unavailable${uaWhy(b.frozen)}${b.frozen.until ? ` until ${dm(b.frozen.until)}` : ''}`, !b.frozen.until);
+  // A reply owed comes first (rules, Dec 2026): times another player offered, on a challenge or to move a booked
+  // match, waiting for him to pick one (or a challenge he was sent with no times yet, for him to offer some).
+  const owe = ((state.owes || {})[me] || [])[0];
+  if (owe) {
+    const o = r[owe.other];
+    return no(`Reply to ${o ? o.name : 'the other player'}'s ${owe.move ? 'request to move your match' : 'challenge'} first: you can challenge again once you've answered it`, true);
+  }
   const s = state.settings, many = s.openRequestsMax || 4;
   const asking = (state.fixtures || []).filter(f => f.challenger === me && ARRANGING.has(f.status) && !f.agreed).length;
   if (asking >= many) return no(`You already have ${many} challenges being arranged: once one is booked, the others are cancelled`, true);
+  if (!openWeeks(state, me, them).length && openWeeks(state, me, them, { withAway: true }).length) {
+    const x = [a, b].find(p => (p.away || []).some(f => f.from <= addDays(state.today, s.matchWindowDays)));
+    if (x) return no(`${x === a ? "You're" : `${b.name} is`} away on the days still free in the match window`);
+  }
   if (!openWeeks(state, me, them).length) {
     const span = n => n > 2 ? 'this week and the next two' : n > 1 ? 'this week and next' : 'this week';
     const n = openWeeks(state, null, null).length;
@@ -952,13 +1024,13 @@ function canChallenge(state, me, them) {
     if (a.rank - b.rank > lim) return no(`Out of range: this match must be within ${lim} place${lim === 1 ? '' : 's'}`, true);
     return { ok: true, why: `${b.name} is within range` };
   }
-  let count = 0;
-  for (let rank = a.rank - 1; rank >= b.rank; rank--) {
-    const p = r[state.ladder[rank - 1]];
-    if (!p.frozen) count++;
-  }
-  if (count > s.challengeRange) return no(`Out of range: you can challenge up to ${s.challengeRange} players above you`, true);
-  return { ok: true, why: `${b.name} is within your ${s.challengeRange}-spot range` };
+  const R = s.challengeRange;
+  if (a.rank - b.rank <= R) return { ok: true, why: `${b.name} is within your ${R}-spot range` };
+  // Further only in a week when none of the R above you is available, as far as the nearest who is.
+  const weeks = reachWeeks(state, me, them);
+  if (!weeks.length) return no(`Out of range: you can challenge up to ${R} places above you, or further only in a week when none of those ${R} is available`, true);
+  const w0 = weekOf(state.today), names = [...new Set(weeks.map(x => x.week === w0 ? 'this week' : x.week === addDays(w0, 7) ? 'next week' : `the week of ${dm(x.week)}`))];
+  return { ok: true, weeks, why: `None of the ${R} above you is available ${names.join(' or ')}, so ${b.name} is in range then (only ${names.join(' or ')})` };
 }
 
 // When a player says they're free (their profile's "Ladder availability", free text): the days and times of day
@@ -1022,7 +1094,7 @@ function opensOn(state, me, them) {
   if (now.ok || now.lasting) return null;
   for (let i = 1; i <= 90; i++) {
     const day = addDays(state.today, i);
-    const thaw = p => (p.frozen && p.frozen.until && p.frozen.until < day ? { ...p, frozen: null } : p);
+    const thaw = p => (p.frozen && p.frozen.free && p.frozen.free <= day ? { ...p, frozen: null } : p);
     const c = canChallenge({ ...state, today: day, players: { ...state.players, [me]: thaw(a), [them]: thaw(b) } }, me, them);
     if (c.ok) return { date: day, c };
     if (c.lasting) return null;
@@ -1161,7 +1233,8 @@ function suggest(state, me, opts = {}) {
     if (busy) add(PICK.busy, 'Already arranging another challenge');
     const sum = one(parts.reduce((t, p) => t + p.pts, 0));
     const pick = Math.max(0, Math.min(10, sum));
-    return { key: k, rank: b.rank, climb, score: sum, pick, ...pickTier(pick), parts, why, reply: rr, placement: !!c.placement, title: !!c.title };
+    if (c.weeks) why.unshift(c.why); // beyond the usual range: only in the week(s) it's allowed in
+    return { key: k, rank: b.rank, climb, score: sum, pick, ...pickTier(pick), parts, why, reply: rr, placement: !!c.placement, title: !!c.title, weeks: c.weeks };
   };
   const now = [], later = [];
   for (const k of state.ladder) {
@@ -1202,6 +1275,7 @@ function publicView(model, extra = {}) {
       name: p.name, club: p.club, member: p.member, // age groups (division()) are dropped for now
       joined: p.joined, rank: s.rank, bestRank: s.bestRank, startRank: s.startRank, rank7: s.rank7, rank30: s.rank30, mv30: s.mv30,
       frozen: frozenNow.get(p.id) || null,
+      away: (model.awayNow && model.awayNow.get(p.id)) || undefined,
       placementDue: model.placementDue.has(p.id) || undefined,
       titleRun: model.titleRun.get(p.id) || 0,
       range: p.range || undefined,
@@ -1264,6 +1338,6 @@ function nextFreeRow(rows) {
   return last + 1;
 }
 
-const api = { shortDay: dm, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+const api = { shortDay: dm, reachWeeks, UNAVAILABLE_DAYS, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);

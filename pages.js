@@ -106,7 +106,7 @@ window.Pages = (() => {
         <li>Beat them and you take their place; everyone in between moves down one.</li>
         <li>Matches are best of three sets, played within ${s.matchWindowDays} days of the challenge, usually at Claremont.</li>
         <li>Results from the Cape Town Singles League, TSA tournaments, club champs and club ladders count too when both players are on the ladder.</li>
-        <li>Going on holiday, injured or playing a tournament? Tell the Ladder Director and he marks you unavailable (a freeze), so nobody can challenge you meanwhile.</li>
+        <li>Going on holiday, injured or playing a tournament? Tell the Ladder Director (a freeze). Away for a week or more, you're marked unavailable, so nobody can challenge you meanwhile; away for less, you can still be challenged, just not on the days you're away.</li>
       </ul>
       <h3>Who runs it</h3>
       <p>The ladder is run by ${s.director}, the Ladder Director, who seeds new players, approves freezes and settles disputes. It's hosted by <a href="https://claremonttennis.co.za/" target="_blank" rel="noopener">Claremont Tennis Club</a>, which also runs Sunday Singles.</p>
@@ -127,7 +127,8 @@ window.Pages = (() => {
 
       <h3 id="challenges">2. Challenges and movement</h3>
       <ul>
-        <li><b>Range:</b> challenge up to <b>${s.challengeRange} places above you</b> (#8 may challenge #7, #6, #5 or #4). Frozen players don't count, so a freeze nearby lets you reach higher. The ladder shows who is frozen.</li>
+        <li><b>Range:</b> challenge up to <b>${s.challengeRange} places above you</b> (#8 may challenge #7, #6, #5 or #4), whether or not they're available. Only when <b>none of those ${s.challengeRange}</b> is available in a week (unavailable, or already holding a challenge they received that week) can you go further, and then only as far as the nearest player above them who is, for a match that week.</li>
+        <li><b>Reply first:</b> while a challenge someone sent you (or a request to move your match) is waiting for your answer, you can't make a challenge of your own. Pick one of their times, or offer others, and you're free again.</li>
         <li><b>Leapfrog:</b> if the challenger wins, they take the loser's place and the loser and everyone in between move down one. If the defender wins, nothing changes.</li>
         <li><b>One a week each way:</b> each week (Monday to Sunday, by the day it's played) you can play <b>one challenge you made</b> and <b>one you received</b>. You can also book one in for the following week, made or received. A challenge counts once its time is agreed.</li>
         <li><b>Challenging on the site:</b> you can have up to <b>${s.openRequestsMax || 4} challenges</b> out at once while they're being arranged. As soon as one is booked, the site cancels the others. That doesn't count as you cancelling them.</li>
@@ -177,10 +178,10 @@ window.Pages = (() => {
       </ul>
 
       <h3 id="freezes">8. Freezes</h3>
-      <p>A frozen player shows on the site as <b>Unavailable</b>.</p>
+      <p>Whatever the reason, a frozen player shows on the site as <b>Unavailable</b> only while he's away for <b>7 days or more</b> (or with no end date): he can't challenge or be challenged. Away for less than a week, he can challenge and be challenged as usual, but matches can't be booked on the days he's away. So a long freeze stops showing as Unavailable once he's back within 6 days.</p>
       <ul>
-        <li><b>Event freezes</b> (no drop): official CT Singles League fixtures, TSA tournaments, and club champs at any Cape Town club. You can't challenge or be challenged until it ends, but the event's own matches against other ladder players still count (see below). Others can still pass you by beating someone above you.</li>
-        <li><b>Injury:</b> tell the Ladder Director before accepting or confirming a match. Injured players can't be challenged or play. Nothing changes for the first 2 weeks. Then you drop 2 places at 4 weeks, 2 more at 6, 8 and 10 weeks (8 in all), then 1 more every 2 weeks until you're fit.</li>
+        <li><b>Event freezes</b> (no drop): official CT Singles League fixtures, TSA tournaments, and club champs at any Cape Town club. A short event doesn't make you unavailable; the event's own matches against other ladder players still count (see below). Others can still pass you by beating someone above you.</li>
+        <li><b>Injury:</b> tell the Ladder Director before accepting or confirming a match. Injured players can't play while they're injured. Nothing changes for the first 2 weeks. Then you drop 2 places at 4 weeks, 2 more at 6, 8 and 10 weeks (8 in all), then 1 more every 2 weeks until you're fit.</li>
         <li><b>Holiday:</b> up to 14 days, once every 6 months, if you tell the Ladder Director in advance (before being challenged, with no open challenge). If you didn't, and you're challenged and can't play in the window, it's a forfeit.</li>
         <li><b>Festive break</b> (19 Dec 2026 to 3 Jan 2027): an optional freeze that doesn't use up your holiday allowance. Matches carry on for everyone else. December is holiday season, so be patient about availability: if you're away you can freeze or hold challenges until the new year without penalty.</li>
         <li>Only the Ladder Director can approve a freeze.</li>

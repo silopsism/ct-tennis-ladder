@@ -1299,6 +1299,9 @@ async function playAction(req, res, code, action) {
     const c = Ladder.canChallenge(withMoves(d), p.key, them.key);
     if (!c.ok) return fail(`You can't challenge ${them.name}: ${c.why}.`);
     const type = c.placement ? 'Placement' : 'Challenge';
+    // Beyond the usual range: only in the week(s) it's allowed in.
+    const outWeek = c.weeks && (Array.isArray(body.slots) ? body.slots : []).find(x => x && !Ladder.inWeeks(c.weeks, Ladder.parseDate(x.date) || ''));
+    if (outWeek) return fail(`${them.name} is only in range ${c.weeks.map(x => x.from === x.to ? dayText(x.from) : `${dayText(x.from)} to ${dayText(x.to)}`).join(', or ')}: pick times then.`);
     // A challenge comes with the challenger's times, so the other player can book it in one tap.
     const r = Bookings.checkSlots(body.slots, d.day, Ladder.addDays(d.day, s.matchWindowDays));
     if (r.error) return fail(r.error);
@@ -1633,7 +1636,25 @@ async function playAction(req, res, code, action) {
 
 // The fixtures two players are moving (a new time being arranged), for the Fixtures page.
 // The view with them, for the weekly limits: a match being moved holds no week until its new time is picked.
-const withMoves = d => ({ ...d.view, moving: movingIds() || [] });
+const withMoves = d => ({ ...d.view, moving: movingIds() || [], owes: owesOf(d) });
+// Replies owed (rules, Dec 2026: no new challenge while one is owed), by player key: [{ id, other (key), move }].
+// Owed by whoever has the other player's times to pick from, on a challenge being arranged or a booked match being
+// moved; or, on one with no times offered yet, by the player challenged (when he's on the site).
+function owesOf(d) {
+  if (!bookings || !d.model) return undefined;
+  const out = {}, key = id => (d.model.players.get(id) || {}).key;
+  const other = (f, id) => (id === f.challenger ? f.defender : f.challenger);
+  for (const f of fixturesOf(d)) {
+    if (f.outside) continue;
+    const it = bookings.get(f.id) || {};
+    let w = null, move = false;
+    if (f.status === 'confirmed' && it.move && !it.move.agreed && !it.report) { w = other(f, it.move.offer ? it.move.offer.by : it.move.by); move = true; }
+    else if (['requested', 'finalising'].includes(f.status) && !it.report) w = it.offers ? other(f, it.offers.by) : profiles && profiles.hasLink(f.defender) ? f.defender : null;
+    if (!w || !key(w)) continue;
+    (out[key(w)] = out[key(w)] || []).push({ id: f.id, other: key(other(f, w)), move: move || undefined });
+  }
+  return out;
+}
 const movingIds = () => {
   if (!bookings) return undefined;
   const ids = Object.entries(bookings.all()).filter(([, it]) => it.move).map(([id]) => id);
@@ -2384,7 +2405,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/ladder') {
       const d = await data(url.searchParams.has('fresh'));
       const md = onlineMode(d);
-      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, moving: movingIds(), articles: stories ? stories.showing() : undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined, pins: Object.keys(VENUES) });
+      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, moving: movingIds(), owes: owesOf(d), articles: stories ? stories.showing() : undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined, pins: Object.keys(VENUES) });
     }
     // The full rules from the Director's doc (fetched by the Rules page only, as they're long).
     if (url.pathname === '/api/rules') return rulesDoc ? send(res, 200, { html: rulesDoc.html, at: rulesDoc.at }) : send(res, 404, { error: 'No rules doc read yet' });
