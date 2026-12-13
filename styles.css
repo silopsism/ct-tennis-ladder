@@ -1863,12 +1863,21 @@ a.trk-tile:hover { border-color: var(--gold); }
 .story-line a { color: inherit; }
 .story-text p { margin: 0 0 14px; font-size: 16.5px; line-height: 1.6; }
 .story-text p:first-child { font-size: 18px; color: var(--chalk); }
-.rx { display: flex; gap: 8px; flex-wrap: wrap; margin: 22px 0 0; }
-.rx-b { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--ink) 4%, transparent); color: var(--ink); font: 600 14px/1 var(--font); cursor: pointer; }
+.rx { display: flex; gap: 6px; flex-wrap: wrap; margin: 22px 0 0; }
+.rx-b { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 999px; background: color-mix(in srgb, var(--ink) 4%, transparent); color: var(--ink); font: 600 14px/1 var(--font); cursor: pointer; }
 .rx-b:hover { border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
 .rx-b .rx-e { font-size: 19px; line-height: 1; }
 .rx-b.on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--chalk); }
 .rx-b:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.rx-add-w { position: relative; display: inline-flex; }
+.rx-add { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 40px; min-height: 40px; padding: 6px 10px; border: 1px dashed var(--line); border-radius: 999px; background: transparent; color: var(--muted); font: 600 14px/1 var(--font); cursor: pointer; }
+.rx-add:hover, .rx-add[aria-expanded="true"] { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
+.rx-add.rx-first { border-style: solid; padding: 6px 14px 6px 12px; }
+.rx-add:focus-visible, .rx-pick button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.rx-pick { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 20; display: flex; gap: 2px; padding: 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--raised, var(--surface)); box-shadow: 0 6px 20px rgb(0 0 0 / .35); }
+.rx-pick button { width: 42px; height: 42px; border: 0; border-radius: 50%; background: transparent; font-size: 22px; line-height: 1; cursor: pointer; transition: transform .12s; }
+.rx-pick button:hover { transform: scale(1.18); background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.rx-pick button.on { background: color-mix(in srgb, var(--gold) 20%, transparent); }
 .rx-sum { display: flex; gap: 12px; margin-top: 8px; font-size: 13px; color: var(--muted); }
 .story-tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 26px; }
 .story-more h3 { margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font: 700 18px/1.2 var(--serif); color: var(--gold); }

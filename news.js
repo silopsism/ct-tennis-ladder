@@ -4,7 +4,7 @@
 // link: [where it goes, what the link says] (optional).
 window.News = [
   { date: '2026-12-13', title: 'React to the news', link: ['#/news', 'Open News'],
-    text: 'Under every article in News there’s now a row of reactions: 🎾 🔥 👏 😂 😮 💪. Anyone reading can tap one, no sign-in needed, and tap it again to take it back. Each phone or browser counts once per emoji. The most popular ones show under each article on the homepage and on News. If an article’s reactions ever need clearing, Admin → News has a Clear reactions button.' },
+    text: 'Every article in News now has a React button at the end: tap it and pick 🎾 🔥 👏 😂 😮 💪. The reactions people have given show beside it with their counts; tap one to add yours too, or tap yours again to take it back. Anyone reading can react, no sign-in needed, and each phone or browser counts once per emoji. The most popular ones show under each article on the homepage and on News. If an article’s reactions ever need clearing, Admin → News has a Clear reactions button.' },
   { date: '2026-12-13', title: 'The weather on court: all of today, and while a match is on', link: ['#/fixtures', 'See the fixtures'],
     text: 'The weather table on the challenge and offer forms now keeps the whole of today, so you can check the forecast against what it’s like out there: the times already gone are dimmed, and the one going on now shows this hour’s. And once a match has started, its Fixtures banner and both players’ pages show the conditions on court that hour; after it, the players’ pages show what it was for the hours it was played.' },
   { date: '2026-12-13', title: 'New challenge rules: unavailable means a week or more, the 4 above you, and reply first', link: ['#/rules/challenges', 'Read the rules'],

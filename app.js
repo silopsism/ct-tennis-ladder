@@ -1644,22 +1644,38 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const rxCounts = id => (D.reactions || {})[id] || {};
   // Tapped here and still counted (an admin may have cleared them since).
   const rxOn = (id, e) => (rxMine()[id] || []).includes(e) && (rxCounts(id)[e] || 0) > 0;
-  // Under the article: every emoji, its count if anyone tapped it, the ones this browser tapped lit.
-  const rxRow = a => `<div class="rx" role="group" aria-label="React to this article" data-rx="${esc(a.id)}">${RX.map(e => {
-    const n = rxCounts(a.id)[e] || 0, on = rxOn(a.id, e);
-    return `<button type="button" class="rx-b${on ? ' on' : ''}" data-rx-e="${e}" aria-pressed="${on}" aria-label="${e} ${n} ${n === 1 ? 'reaction' : 'reactions'}"><span class="rx-e">${e}</span>${n ? `<span class="rx-n">${n}</span>` : ''}</button>`;
-  }).join('')}</div>`;
+  // Under the article: only the emoji someone has used, each with its count (the ones this browser tapped lit; tap
+  // one to add yours or take it back), then a React button that opens all six. With none yet, just the button.
+  const RX_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20.9 13.5A9 9 0 1 1 10.5 3.1"/><path d="M9 10h.01M15 10h.01"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M19 2v6M16 5h6"/></svg>';
+  const rxRow = (a, open) => {
+    const c = rxCounts(a.id), used = RX.filter(e => c[e]);
+    const chip = e => { const n = c[e], on = rxOn(a.id, e); return `<button type="button" class="rx-b${on ? ' on' : ''}" data-rx-e="${e}" aria-pressed="${on}" aria-label="${e} ${n} ${n === 1 ? 'reaction' : 'reactions'}${on ? ', yours' : ''}"><span class="rx-e">${e}</span><span class="rx-n">${n}</span></button>`; };
+    return `<div class="rx" role="group" aria-label="Reactions" data-rx="${esc(a.id)}">${used.map(chip).join('')}<span class="rx-add-w">
+      <button type="button" class="rx-add${used.length ? '' : ' rx-first'}" data-rx-open aria-expanded="${!!open}" aria-label="Add a reaction">${RX_ICON}${used.length ? '' : '<span>React</span>'}</button>
+      ${open ? `<span class="rx-pick" role="menu">${RX.map(e => `<button type="button" role="menuitem" class="${rxOn(a.id, e) ? 'on' : ''}" data-rx-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</span>` : ''}</span></div>`;
+  };
   // On a card: the three most tapped, with their counts.
   const rxSum = a => {
     const c = rxCounts(a.id), top = RX.filter(e => c[e]).sort((x, y) => c[y] - c[x]).slice(0, 3);
     return top.length ? `<span class="rx-sum" aria-label="Reactions">${top.map(e => `<span>${e} ${c[e]}</span>`).join('')}</span>` : '';
   };
+  // The React button opens the six and closes them; tapping anywhere else, or Escape, closes them.
+  const rxClose = () => { for (const r of document.querySelectorAll('.rx .rx-pick')) { const row = r.closest('[data-rx]'); row.outerHTML = rxRow({ id: row.dataset.rx }); } };
+  document.addEventListener('click', e => {
+    const o = e.target.closest('[data-rx-open]');
+    if (o) { const row = o.closest('[data-rx]'), was = o.getAttribute('aria-expanded') === 'true'; rxClose(); const now = document.querySelector(`[data-rx="${CSS.escape(row.dataset.rx)}"]`); if (!was && now) { now.outerHTML = rxRow({ id: row.dataset.rx }, true); const f = document.querySelector(`[data-rx="${CSS.escape(row.dataset.rx)}"] .rx-pick button`); if (f) f.focus(); } return; }
+    if (!e.target.closest('.rx-pick')) rxClose();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.rx .rx-pick')) { const id = document.querySelector('.rx .rx-pick').closest('[data-rx]').dataset.rx; rxClose(); const b = document.querySelector(`[data-rx="${CSS.escape(id)}"] [data-rx-open]`); if (b) b.focus(); } });
   const rxBusy = new Set(); // an article whose tap is still on its way: the next waits
   document.addEventListener('click', async e => {
     const b = e.target.closest('[data-rx-e]');
     let row = b && b.closest('[data-rx]');
     if (!row || rxBusy.has(row.dataset.rx)) return;
-    const id = row.dataset.rx, emoji = b.dataset.rxE, on = !rxOn(id, emoji), device = rxDevice();
+    const id = row.dataset.rx, emoji = b.dataset.rxE, fromPick = !!b.closest('.rx-pick'), device = rxDevice();
+    // From the six, it's added (already yours: the menu just closes); on a chip, it's added or taken back.
+    if (fromPick && rxOn(id, emoji)) { row.outerHTML = rxRow({ id }); return; }
+    const on = fromPick || !rxOn(id, emoji);
     if (!device) return;
     const keep = (counts, mine) => {
       D.reactions = { ...(D.reactions || {}), [id]: counts };
