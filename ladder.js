@@ -954,6 +954,13 @@ function openWeeks(state, me, them, opts = {}) {
   return out;
 }
 
+// The challenge `me` declined whose window is still running (the latest-ending), or null: till then he can't make
+// one of his own (rules, Dec 2026). Declines from before the rule began don't count.
+function declinedLock(state, me) {
+  return (state.fixtures || []).filter(f => f.status === 'declined' && f.defender === me && (f.issued || '') >= NEW_RULES_FROM && f.deadline >= state.today)
+    .sort((x, y) => y.deadline.localeCompare(x.deadline))[0] || null;
+}
+
 // Beyond the usual range (rules, Dec 2026): `me` may challenge `them`, more than challengeRange places up, only in a
 // week when none of the challengeRange players directly above him is available, and then no further than the nearest
 // player above them who is. Available in a week: not marked unavailable, with a day he's around in that week, and
@@ -992,8 +999,12 @@ function canChallenge(state, me, them) {
   const owe = ((state.owes || {})[me] || [])[0];
   if (owe) {
     const o = r[owe.other];
-    return no(`Reply to ${o ? o.name : 'the other player'}'s ${owe.move ? 'request to move your match' : 'challenge'} first: you can challenge again once you've answered it`, true);
+    return no(`Reply to ${o ? o.name : 'the other player'}'s ${owe.move ? 'request to move your match' : 'challenge'} first${owe.move ? ': pick a new time, or keep the one you have' : ': pick one of his times, offer others, or decline it'}`, true);
   }
+  // Declined (rules, Dec 2026): a player who declines a challenge can't make one of his own until that challenge's
+  // window is over, as he couldn't play in it.
+  const declined = declinedLock(state, me);
+  if (declined) return no(`You declined ${(r[declined.challenger] || {}).name || 'a'}'s challenge, so you can't make one of your own until its window is over: from ${dm(addDays(declined.deadline, 1))}`);
   const s = state.settings, many = s.openRequestsMax || 4;
   const asking = (state.fixtures || []).filter(f => f.challenger === me && ARRANGING.has(f.status) && !f.agreed).length;
   if (asking >= many) return no(`You already have ${many} challenges being arranged: once one is booked, the others are cancelled`, true);
@@ -1338,6 +1349,6 @@ function nextFreeRow(rows) {
   return last + 1;
 }
 
-const api = { shortDay: dm, reachWeeks, UNAVAILABLE_DAYS, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+const api = { shortDay: dm, reachWeeks, declinedLock, UNAVAILABLE_DAYS, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);

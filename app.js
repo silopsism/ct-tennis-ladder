@@ -3841,7 +3841,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (c.kind) return '';
     const dec = c.you === 'defender', on = esc(P(dec ? c.challenger : c.defender).name);
     return `<details class="pl-more pl-end"><summary>${dec ? 'Can’t play this one? Decline it' : 'Withdraw this challenge'}</summary>
-      <form class="pl-form" data-pl-form="end" data-id="${esc(c.id)}" data-how="${dec ? 'decline' : 'withdraw'}">
+      <form class="pl-form" data-pl-form="end" data-id="${esc(c.id)}" data-how="${dec ? 'decline' : 'withdraw'}"${dec && c.deadline ? ` data-until="${esc(fmtDate(Ladder.addDays(c.deadline, 1)))}"` : ''}>
+        ${dec ? `<p class="small"><b>If you decline, you can’t make a challenge of your own until this one’s window is over${c.deadline ? `: from ${fmtDate(Ladder.addDays(c.deadline, 1))}` : ''}.</b></p>` : ''}
         <p class="small muted">${dec ? `Declining is allowed, with no penalty: nobody moves. ${on} sees your reason, and can challenge again.` : `${on} sees your reason.`}${c.status === 'approval' ? ' The Ladder Director hears too, in case the court is booked.' : ''}</p>
         <label class="pf-field"><span>Why</span><select name="why">${END_WHY.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
         <label class="pf-field"><span>Anything to add <span class="muted">(optional, ${on} sees it)</span></span><input name="note" maxlength="80"></label>
@@ -4268,7 +4269,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
         act('move', { id, slots, why: v.get('why') || '' }, btn);
       } else if (kind === 'end') {
         const dec = f.dataset.how === 'decline';
-        if (confirm(dec ? 'Decline this challenge? It will be marked Declined, with no penalty.' : 'Withdraw this challenge? It will be marked Cancelled.')) act(f.dataset.how, { id, why: v.get('why') || '', note: v.get('note') || '' }, btn);
+        const after = dec && f.dataset.until ? ` You then can’t make a challenge of your own until ${f.dataset.until}.` : '';
+        if (confirm(dec ? `Decline this challenge? It will be marked Declined, with no penalty.${after}` : 'Withdraw this challenge? It will be marked Cancelled.')) act(f.dataset.how, { id, why: v.get('why') || '', note: v.get('note') || '' }, btn);
       } else if (kind === 'move-pick') {
         if (v.get('slot') === null) { showErr('Pick one of the times.', btn.closest('p')); return; }
         act('move-pick', { id, slot: +v.get('slot') }, btn);

@@ -398,3 +398,16 @@ test('challenges made before the new rules are checked by the old ones', () => {
   const w = L.build(t, '2026-10-05').warnings.map(x => JSON.stringify(x)).join('\n');
   assert.ok(!/\(#3\) from #8/.test(w), w);
 });
+
+test('declining a challenge: no challenges of your own until its window is over', () => {
+  const k = n => `first${n}-l`;
+  const v = { ...L.publicView(L.build(tabs(), '2026-12-15')), today: '2026-12-15' };
+  const fx = (issued, deadline) => ({ id: '9', challenger: k(9), defender: k(8), status: 'declined', issued, deadline });
+  const dec = { ...v, fixtures: [fx('2026-12-14', '2026-12-24')] };
+  const c = L.canChallenge(dec, k(8), k(6));
+  assert.ok(!c.ok && /You declined .* until its window is over: from 25 Dec/.test(c.why), c.why);
+  assert.strictEqual(L.opensOn(dec, k(8), k(6)).date, '2026-12-25');
+  assert.strictEqual(L.canChallenge({ ...dec, today: '2026-12-25' }, k(8), k(6)).ok, true);
+  // Declines from before the rule began don't count.
+  assert.strictEqual(L.canChallenge({ ...v, fixtures: [fx('2026-12-10', '2026-12-20')] }, k(8), k(6)).ok, true);
+});
