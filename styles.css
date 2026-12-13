@@ -972,6 +972,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .pl-slot { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px 10px; margin: 0 0 8px; }
 .pl-format { max-width: 260px; margin: 4px 0 6px; }
 .sc { margin: 0 0 14px; }
+.ce-score { grid-column: 1 / -1; }
 .sc-t { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
 .sc-grid { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 54px); gap: 8px; align-items: center; max-width: 380px; }
 .sc-h { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); text-align: center; }

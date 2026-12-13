@@ -2694,8 +2694,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
           <p class="btns"><button class="btn">Check</button></p></form></details>
         <details class="pl-sec"${played ? ' open' : ''}><summary><span class="pl-t">Result</span></summary><form class="pl-body ce-form" data-ce="result">
           <div class="pf-grid">
+            <div class="ce-score">${scoreBoxes([{ label: esc(r.challenger), short: r.challenger.split(/\s+/)[0], win: 'challenger' }, { label: esc(r.defender), short: r.defender.split(/\s+/)[0], win: 'defender' }], bookedThird(r))}</div>
             <label class="pf-field"><span>Winner</span><select name="winner">${opt('', 'Pick…')}${opt('challenger', r.challenger, r.winner === r.challenger)}${opt('defender', r.defender, r.winner === r.defender)}${opt('none', 'No result')}</select></label>
-            <label class="pf-field"><span>Score</span><input name="score" value="${esc(r.score || '')}" placeholder="6-4 3-6 10-7"></label>
             <label class="pf-field"><span>Played on</span><input type="date" name="date" value="${esc(r.matchDate && r.matchDate <= D.today ? r.matchDate : D.today)}" max="${D.today}"></label>
             <label class="pf-field"><span>Balls</span><select name="ballBrand">${opt('', '–')}${data.balls.map(b => opt(b, b)).join('')}${opt('other', 'Other')}</select></label>
             <label class="pf-field"><span>New or used</span><select name="ballState">${opt('', '–')}${opt('new', 'New tin')}${opt('used', 'Used balls')}</select></label>
@@ -2724,6 +2724,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
       $('#ce-list').innerHTML = list.length ? list.map(item).join('') : '<li class="pl-none">–</li>';
       const r = rows.find(x => x.id === openId);
       if (r && !step) { const f = box.querySelector('[data-ce="when"]'); if (f) setTime(f, 'time', /^\d{2}:\d{2}$/.test(r.time || '') ? r.time : ''); }
+      // A result already in goes into the boxes, the challenger's games first (the sheet has it from the winner's side).
+      const rf = r && !step && box.querySelector('[data-ce="result"]');
+      if (rf) scoreFill(rf, r.winner === r.defender ? String(r.score || '').replace(/(\d{1,2})\s*[-–:\/]\s*(\d{1,2})/g, '$2-$1') : r.score);
     };
     box.innerHTML = `<div class="ce-bar"><div class="ce-chips" id="ce-chips"></div>
       <input type="search" id="ce-find" placeholder="Find a player or #" aria-label="Find a challenge"></div>
@@ -4026,20 +4029,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
   function resultForm(c, play) {
     const opp = c.you === 'challenger' ? c.defender : c.challenger;
     const day = c.matchDate && c.matchDate <= play.today ? c.matchDate : play.today;
-    const third = bookedThird(c), first = k => esc(P(k).name.split(/\s+/)[0]);
-    // The score as boxes: a row for each player, a box for each set. The winner is worked out from it.
-    const row = (k, r, label) => `<span class="sc-nm">${label}</span>${[0, 1, 2].map(i => `<input class="sc-in" data-r="${r}" data-s="${i}" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" aria-label="${r ? `${first(k)}’s` : 'Your'} ${i === 2 && third === 'tb' ? 'tiebreak points' : `games, set ${i + 1}`}">`).join('')}`;
+    const first = k => P(k).name.split(/\s+/)[0];
     return `<form class="pl-form" data-pl-form="report" data-id="${esc(c.id)}">
-      <div class="sc" data-sc data-third="${third}">
-        <p class="sc-t">The score</p>
-        <div class="sc-grid">
-          <span></span><span class="sc-h">Set 1</span><span class="sc-h">Set 2</span><span class="sc-h">${third === 'tb' ? 'Tiebreak' : third === 'short' ? 'Short set' : 'Set 3'}</span>
-          ${row(play.me, 0, `${first(play.me)} <small>(you)</small>`)}
-          ${row(opp, 1, esc(P(opp).name))}
-        </div>
-        <p class="sc-sum" aria-live="polite">Fill in the games, set by set.</p>
-        <input type="hidden" name="score">
-      </div>
+      ${scoreBoxes([{ label: `${esc(first(play.me))} <small>(you)</small>`, short: first(play.me), win: play.me }, { label: esc(P(opp).name), short: first(opp), win: opp }], bookedThird(c), true)}
       <fieldset class="pl-winner"><legend>Who won?</legend>
         <label><input type="radio" name="winner" value="${esc(play.me)}"> I did</label>
         <label><input type="radio" name="winner" value="${esc(opp)}"> ${esc(P(opp).name)}</label>
@@ -4053,17 +4045,42 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <p><button class="btn" type="submit">Send the result</button></p>
     </form>`;
   }
-  // The score boxes: each set's bigger number lit, the cursor on to the next box as you type, and under them what
-  // the result will say. The hidden score is your games first ("6-4 3-6 10-7"); the server turns it round.
+  // The score as boxes: a row for each player (rows: [{ label (HTML), short (a first name), win (the winner value
+  // that player has in the form) }]), a box for each set; third: the booked 3rd set ('tb', 'short', 'full' or '').
+  // you: the first row is the person filling it in. The hidden score is the first row's games first; the server
+  // turns it round to the winner's side.
+  function scoreBoxes(rows, third, you) {
+    const row = ({ label, short }, r) => `<span class="sc-nm">${label}</span>${[0, 1, 2].map(i => `<input class="sc-in" data-r="${r}" data-s="${i}" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" aria-label="${you && !r ? 'Your' : `${esc(short)}’s`} ${i === 2 && third === 'tb' ? 'tiebreak points' : `games, set ${i + 1}`}">`).join('')}`;
+    return `<div class="sc" data-sc data-third="${third}" data-you="${you ? 1 : 0}" data-n0="${esc(rows[0].short)}" data-n1="${esc(rows[1].short)}" data-w0="${esc(rows[0].win)}" data-w1="${esc(rows[1].win)}">
+        <p class="sc-t">The score</p>
+        <div class="sc-grid">
+          <span></span><span class="sc-h">Set 1</span><span class="sc-h">Set 2</span><span class="sc-h">${third === 'tb' ? 'Tiebreak' : third === 'short' ? 'Short set' : 'Set 3'}</span>
+          ${row(rows[0], 0)}${row(rows[1], 1)}
+        </div>
+        <p class="sc-sum" aria-live="polite">Fill in the games, set by set.</p>
+        <input type="hidden" name="score">
+      </div>`;
+  }
+  // A score already in (the first row's games first) put into the boxes.
+  function scoreFill(form, text) {
+    const box = form.querySelector('[data-sc]'), sets = [...String(text || '').matchAll(/(\d{1,2})\s*[-–:\/]\s*(\d{1,2})/g)].slice(0, 3);
+    sets.forEach((m, i) => { box.querySelector(`.sc-in[data-r="0"][data-s="${i}"]`).value = m[1]; box.querySelector(`.sc-in[data-r="1"][data-s="${i}"]`).value = m[2]; });
+    scoreUpdate(form);
+  }
   function scoreRead(box) {
     const v = (r, i) => box.querySelector(`.sc-in[data-r="${r}"][data-s="${i}"]`).value;
     const sets = [];
     for (let i = 0; i < 3; i++) if (v(0, i) !== '' && v(1, i) !== '') sets.push([+v(0, i), +v(1, i)]); else break;
     const won = side => sets.filter((st, i) => Ladder.setDone(st, i) && st[side] > st[1 - side]).length;
-    const tb = box.dataset.third === 'tb';
-    const odd = sets.findIndex(([a, b], i) => i === 2 && tb ? false : Math.max(a, b) > 7 || (Math.max(a, b) === 7 && Math.min(a, b) < 5));
-    return { sets, me: won(0), them: won(1), odd, text: sets.map(([a, b], i) => i === 2 && tb ? `[${a}-${b}]` : `${a}-${b}`).join(' ') };
+    // The 3rd set is a match tiebreak if it was booked as one, or (not booked as anything) if it went to 10 or more.
+    const tbAt = ([a, b], i) => i === 2 && (box.dataset.third === 'tb' || (!box.dataset.third && Math.max(a, b) >= 10));
+    const odd = sets.findIndex((st, i) => tbAt(st, i) ? false : Math.max(...st) > 7 || (Math.max(...st) === 7 && Math.min(...st) < 5));
+    // text(1): from the second row's side, for when that player won.
+    const text = (side = 0) => sets.map((st, i) => { const [a, b] = side ? [st[1], st[0]] : st; return tbAt(st, i) ? `[${a}-${b}]` : `${a}-${b}`; }).join(' ');
+    return { sets, w0: won(0), w1: won(1), odd, text };
   }
+  // Each set's bigger number lit, the winner picked from the score (radios or a menu, named winner), and under the
+  // boxes what the result will say. A winner picked for a score that stops short is a retirement.
   function scoreUpdate(form) {
     const box = form.querySelector('[data-sc]'), sc = scoreRead(box), sum = box.querySelector('.sc-sum');
     for (const i of [0, 1, 2]) {
@@ -4071,16 +4088,18 @@ To: `)}">Mark me unavailable</a></p></div>`;
       a.classList.toggle('won', a.value !== '' && b.value !== '' && +a.value > +b.value);
       b.classList.toggle('won', a.value !== '' && b.value !== '' && +b.value > +a.value);
     }
-    const radios = [...form.querySelectorAll('[name=winner]')], pick = (radios.find(r => r.checked) || {}).value;
-    const me = radios[0].value, opp = radios[1].value, oppName = radios[1].parentNode.textContent.trim().split(/\s+/)[0];
+    const wc = form.elements.winner, pick = wc ? wc.value : '', you = box.dataset.you === '1';
+    const { n0, n1, w0, w1 } = box.dataset;
     let say = 'Fill in the games, set by set.', ret = false, cls = '';
     if (sc.odd >= 0) { say = `Set ${sc.odd + 1} doesn’t look right: ${sc.sets[sc.odd].join('-')}.`; cls = 'bad'; }
-    else if (sc.me >= 2 || sc.them >= 2) {
-      const w = sc.me >= 2 ? me : opp;
-      if (pick !== 'none') radios.find(r => r.value === w).checked = true;
-      say = `${w === me ? 'You won' : `${oppName} won`} ${sc.text}`; cls = 'ok';
-    } else if (sc.sets.length && pick && pick !== 'none') { ret = true; say = `${pick === me ? `${oppName} retired: you won` : `You retired: ${oppName} won`} at ${sc.text}`; cls = 'ok'; }
-    else if (sc.sets.length) say = `So far: ${sc.text}. Nobody has won two sets yet.`;
+    else if (sc.w0 >= 2 || sc.w1 >= 2) {
+      const first = sc.w0 >= 2;
+      if (wc && pick !== 'none') wc.value = first ? w0 : w1;
+      say = `${first ? (you ? 'You' : n0) : n1} won ${sc.text(first ? 0 : 1)}`; cls = 'ok';
+    } else if (sc.sets.length && (pick === w0 || pick === w1)) {
+      ret = true; cls = 'ok';
+      say = pick === w0 ? `${n1} retired: ${you ? 'you' : n0} won at ${sc.text(0)}` : `${you ? 'You' : n0} retired: ${n1} won at ${sc.text(1)}`;
+    } else if (sc.sets.length) say = `So far: ${sc.text()}. Nobody has won two sets yet.`;
     sum.className = `sc-sum ${cls}`;
     sum.textContent = (cls === 'ok' ? '✓ ' : '') + say;
     form.querySelector('input[name=score]').value = sc.sets.length ? sc.sets.map(st => st.join('-')).join(' ') + (ret ? ' ret' : '') : '';
@@ -4090,7 +4109,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (!inp) return;
     const form = inp.closest('form'), box = inp.closest('[data-sc]'), s = +inp.dataset.s, r = +inp.dataset.r;
     // Games are one digit; tiebreak points up to two (a 1 waits for the next digit). Any more go on to the next box.
-    const tb = s === 2 && box.dataset.third === 'tb', d = inp.value.replace(/\D/g, '');
+    const tb = s === 2 && ['tb', ''].includes(box.dataset.third), d = inp.value.replace(/\D/g, ''); // not booked: it may be a tiebreak
     const keep = tb ? (d.length >= 2 || (d && d[0] !== '1') ? d.slice(0, d[0] === '1' ? 2 : 1) : d) : d.slice(0, 1), rest = d.slice(keep.length);
     inp.value = keep;
     scoreUpdate(form);
@@ -4101,7 +4120,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (rest) { next.value = rest; next.dispatchEvent(new Event('input', { bubbles: true })); }
     }
   });
-  main.addEventListener('change', e => { if (e.target.name === 'winner' && e.target.closest('[data-sc]') === null && e.target.form && e.target.form.querySelector('[data-sc]')) scoreUpdate(e.target.form); });
+  main.addEventListener('change', e => { if (e.target.name === 'winner' && e.target.form && e.target.form.querySelector('[data-sc]')) scoreUpdate(e.target.form); });
   main.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('sc-in')) e.target.select(); });
 
   // The balls a match was played with (optional): the ladder's balls, or Other, and a new tin or used balls. On the
