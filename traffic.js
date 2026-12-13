@@ -122,10 +122,26 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
       return true;
     },
     // A page opened by a player (on a device with his link): his total.
+    // Also by day (vd, the last 60 days) and by hour (vh, the last 48 hours), for his visits a day and the time picked.
     viewed(id, day) {
       const p = st.players[id] || (st.players[id] = { first: '', last: '', days: 0 });
       p.views = (p.views || 0) + 1;
       if (!p.viewsFrom) p.viewsFrom = day;
+      const vd = p.vd || (p.vd = {}), vh = p.vh || (p.vh = {}), hk = hourKey();
+      vd[day] = (vd[day] || 0) + 1;
+      vh[hk] = (vh[hk] || 0) + 1;
+      const oldDay = addDays(day, -60), oldHour = hourKey(KEEP_HOURS);
+      for (const d of Object.keys(vd)) if (d < oldDay) delete vd[d];
+      for (const h of Object.keys(vh)) if (h < oldHour) delete vh[h];
+    },
+    // A player's page views: each of the last n days to `day` (oldest first), and in all for today, the last 24
+    // hours, 7 days, 30 days and ever.
+    playerViews(id, day, n = 30) {
+      const p = st.players[id] || {}, vd = p.vd || {}, vh = p.vh || {};
+      const daily = Array.from({ length: n }, (_, i) => vd[addDays(day, i - n + 1)] || 0);
+      const last = k => daily.slice(n - k).reduce((a, b) => a + b, 0);
+      const hours = Array.from({ length: 24 }, (_, i) => vh[hourKey(i)] || 0).reduce((a, b) => a + b, 0);
+      return { daily, today: last(1), day: hours, week: last(7), month: last(Math.min(30, n)), all: p.views || 0 };
     },
     // A how-to video (its id) and how far this visitor got with it (step: open, play, half, end; { ip, ua }),
     // once per visitor a day for each step. Returns false when it isn't counted.

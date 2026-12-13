@@ -157,3 +157,17 @@ test('news read: each article and Round-up opened and read to the end, once per 
   assert.deepStrictEqual(r.byKind.p.periods.today.articles, { 'noah-julien-2026-12-08': { open: 1, end: 1 } });
   assert.deepStrictEqual(r.byKind.o.periods.day.articles, { 'noah-julien-2026-12-08': { open: 1 }, 'ru-2026-12-06': { open: 1 } });
 });
+
+test('a player\'s page views by day for the last 30 days, and for today, 24 hours, 7 and 30 days', () => {
+  let now = new Date('2026-12-01T08:00:00Z');
+  const s = Traffic.makeStore('', { now: () => now });
+  s.viewed('p001', '2026-12-01'); s.viewed('p001', '2026-12-01');
+  now = new Date('2026-12-10T08:00:00Z'); s.viewed('p001', '2026-12-10');
+  now = new Date('2026-12-13T07:00:00Z'); s.viewed('p001', '2026-12-13');
+  now = new Date('2026-12-13T09:00:00Z');
+  const v = s.playerViews('p001', '2026-12-13');
+  assert.strictEqual(v.daily.length, 30);
+  assert.deepStrictEqual([v.daily[29], v.daily[26], v.daily[17], v.daily.filter(Boolean).length], [1, 1, 2, 3]);
+  assert.deepStrictEqual([v.today, v.day, v.week, v.month, v.all], [1, 1, 2, 4, 4]);
+  assert.deepStrictEqual(s.playerViews('nobody', '2026-12-13').daily.filter(Boolean), []);
+});

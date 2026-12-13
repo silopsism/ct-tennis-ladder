@@ -2170,7 +2170,7 @@ const server = http.createServer(async (req, res) => {
       }
       const players = d.model.ladder.map(id => d.model.players.get(id)).filter(Boolean).map(p => {
         const o = traffic.player(p.id.toLowerCase()), live = profiles ? profiles.live(p.id) : null, x = done[p.id] || {};
-        return { key: p.key, name: p.name, rank: d.model.ladder.indexOf(p.id) + 1, hasLink: !!(profiles && profiles.hasLink(p.id)), first: o ? o.first : '', last: o ? o.last : '', days: o ? o.days : 0, views: o ? o.views || 0 : 0,
+        return { key: p.key, name: p.name, rank: d.model.ladder.indexOf(p.id) + 1, hasLink: !!(profiles && profiles.hasLink(p.id)), first: o ? o.first : '', last: o ? o.last : '', days: o ? o.days : 0, views: o ? o.views || 0 : 0, pv: traffic.playerViews(p.id.toLowerCase(), d.day),
           did: { profile: !!live, photo: !!(live && live.photo), challenged: !!x.challenged, offered: !!x.offered, picked: !!x.picked, result: !!x.result } };
       });
       return send(res, 200, { ...traffic.report(d.day), today: d.day, players });

@@ -2168,23 +2168,36 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const since = t.hoursSince ? new Date(`${t.hoursSince}:00:00Z`) : null;
     const short24 = trPeriod === 'day' && since && Date.now() - since < 24 * 3600e3;
     const picker = `<label class="tr-period">Showing <select class="tr-who" aria-label="Whose visits">${TR_WHO.map(([k, l]) => `<option value="${k}"${k === trWho ? ' selected' : ''}>${l}</option>`).join('')}</select><select class="tr-when" aria-label="When">${TR_PERIODS.map(([k, l]) => `<option value="${k}"${k === trPeriod ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${short24 ? `<p class="small muted">Counting by the hour started ${since.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, so until a full day has gone this shows only what's been opened since then. Today counts from midnight.</p>` : ''}`;
-    const ago = d => { const n = days(d, t.today); return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`; };
     const steps = p => `<span class="su-steps">${AD_STEPS.map(([, ic, label, ok, ph]) => {
       const t = `${label}${ok(p) ? (ph && ph(p) ? ', with a photo' : '') : ': not yet'}`;
       return `<span class="su-s${ok(p) ? ' on' : ''}${ph && ph(p) ? ' ph' : ''}" title="${esc(t)}" aria-label="${esc(t)}">${ic}</span>`;
     }).join('')}</span>`;
     // When he last opened his page: its own column on a computer; on a phone, under his name when his row is tapped.
-    const lastOpened = p => p.days ? `${shortDate(p.last)} <span class="muted">(${ago(p.last)}${p.days > 1 ? `, ${p.days} days in all` : ''})</span>` : 'Not yet';
-    const prow = p => `<tr class="${p.days ? '' : 'tr-not'}"><td class="num">${p.rank}</td><td><a href="#/p/${esc(p.key)}">${esc(p.name)}</a><span class="su-last">Page views: ${p.views || 0} · Last opened: ${lastOpened(p)}</span></td><td>${steps(p)}</td><td class="num su-viewcol">${p.views || ''}</td><td class="su-lastcol">${lastOpened(p)}</td></tr>`;
-    // Sorting: the steps done (a photo counts a little), page views, last opened, name or place on the ladder.
+    // When he last opened his own page: just the date.
+    const lastOpened = p => p.days ? shortDate(p.last) : 'Not yet';
+    // His page views for the time picked above (Last 24 hours: by the hour), and on each of the last 30 days.
+    const pvOf = p => (p.pv || {})[trPeriod] || 0;
+    const dayMax = Math.max(1, ...t.players.map(p => Math.max(0, ...((p.pv || {}).daily || []))));
+    const daysOn = p => ((p.pv || {}).daily || []).filter(Boolean).length;
+    const strip = p => {
+      const dl = (p.pv || {}).daily || [];
+      const on = dl.filter(Boolean).length;
+      const label = on ? `On the site ${plural(on, 'day')} of the last 30` : 'Not on the site in the last 30 days';
+      return `<span class="su-days" role="img" aria-label="${label}" title="${label}">${dl.map((n, i) => {
+        const d = Ladder.addDays(t.today, i - dl.length + 1);
+        return `<i class="${n ? 'on' : ''}${d === t.today ? ' now' : ''}" style="height:${n ? Math.max(25, Math.round(n / dayMax * 100)) : 12}%" title="${esc(`${fmtDate(d)}: ${plural(n, 'page')}`)}"></i>`;
+      }).join('')}</span><span class="su-dn">${on || ''}</span>`;
+    };
+    const prow = p => `<tr class="${p.days ? '' : 'tr-not'}"><td class="num">${p.rank}</td><td><a href="#/p/${esc(p.key)}">${esc(p.name)}</a><span class="su-last">Page views: ${pvOf(p)} · Last opened: ${lastOpened(p)}<span class="su-days-m">${strip(p)}</span></span></td><td>${steps(p)}</td><td class="num su-viewcol">${pvOf(p) || ''}</td><td class="su-lastcol su-dayscol">${strip(p)}</td><td class="su-lastcol">${lastOpened(p)}</td></tr>`;
+    // Sorting: the steps done (a photo counts a little), page views, days on the site, last opened, name or place.
     const doneN = p => AD_STEPS.filter(([, , , ok]) => ok(p)).length + (p.did && p.did.photo ? 0.5 : 0);
-    const SORTS = { rank: [p => p.rank, false], name: [p => p.name.toLowerCase(), false], done: [doneN, true], views: [p => p.views || 0, true], last: [p => p.last || '', true] };
+    const SORTS = { rank: [p => p.rank, false], name: [p => p.name.toLowerCase(), false], done: [doneN, true], views: [pvOf, true], days: [daysOn, true], last: [p => p.last || '', true] };
     const sorted = () => {
       const [f] = SORTS[trSort.by];
       return t.players.slice().sort((a, b) => { const x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * (trSort.desc ? -1 : 1) || a.rank - b.rank; });
     };
     const th = (by, label, cls = '') => `<th class="${cls}"${trSort.by === by ? ` aria-sort="${trSort.desc ? 'descending' : 'ascending'}"` : ''}><button type="button" class="tr-sort${trSort.by === by ? ' on' : ''}" data-sort="${by}">${label}${trSort.by === by ? `<i>${trSort.desc ? '▼' : '▲'}</i>` : ''}</button></th>`;
-    const phead = () => `<tr>${th('rank', '#', 'num')}${th('name', 'Player')}${th('done', 'Done')}${th('views', 'Page views', 'num su-viewcol')}${th('last', 'Last opened', 'su-lastcol')}</tr>`;
+    const phead = () => `<tr>${th('rank', '#', 'num')}${th('name', 'Player')}${th('done', 'Done')}${th('views', 'Page views', 'num su-viewcol')}${th('days', 'Last 30 days', 'su-lastcol')}${th('last', 'Last opened', 'su-lastcol')}</tr>`;
     box.innerHTML = `
       <div class="tiles">
         ${tile('Today', plural(t.visitors.today, 'visitor'), plural(t.views.today, 'page view') + split('today'))}
@@ -2205,7 +2218,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <section class="desk-section"><h3 class="sub">Site adoption</h3>
         <ul class="su-sum">${AD_STEPS.map(([, ic, label, ok, ph]) => { const c = t.players.filter(ok).length; return `<li><span class="su-s on${ph ? ' ph' : ''}" aria-hidden="true">${ic}</span><span class="su-l">${label}${ph ? ` <small class="muted">(${t.players.filter(ph).length} with a photo)</small>` : ''}</span><b>${c}<small> of ${t.players.length}</small></b><i style="width:${t.players.length ? Math.round(c / t.players.length * 100) : 0}%"></i></li>`; }).join('')}</ul>
         <table class="h2h tr-table tr-players"><thead>${phead()}</thead><tbody>${sorted().map(prow).join('')}</tbody></table>
-        <p class="small muted">Page views: every page a player opens on a phone or computer with his link, counted from ${fmtDate(t.kindsFrom || t.today)}. Tap a column to sort by it.</p>
+        <p class="small muted">Page views: the pages a player opened in the time picked above (${esc((TR_PERIODS.find(x => x[0] === trPeriod) || [, ''])[1].toLowerCase())}), on a phone or computer with his link. Last 30 days: a bar for each day he was on the site, taller the more pages he opened; the number is how many days. Last opened: the last day he opened his own page. Counted from ${fmtDate(t.kindsFrom || t.today)}. Tap a column to sort by it.</p>
       </section>`;
     const redraw = () => { const y = scrollY; trafficAdmin(box, k).then(() => scrollTo(0, y)); };
     box.querySelector('.tr-when').addEventListener('change', e => { trPeriod = e.target.value; redraw(); });

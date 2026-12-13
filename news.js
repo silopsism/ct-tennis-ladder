@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-13', title: 'Site adoption: each player’s last 30 days', link: ['#/admin/stats', 'Open Site stats'],
+    text: 'In Site stats → Site adoption, each player now has a Last 30 days strip: a bar for every day he was on the site (taller the more pages he opened), and how many days that was. Page views now follow the time picked at Showing (today, last 24 hours, 7 or 30 days), and Last opened shows just the date he last opened his own page. Every column sorts.' },
   { date: '2026-12-13', title: 'A Site stats tab', link: ['#/admin/stats', 'Open Site stats'],
     text: 'Admin has a new Site stats tab, after Sheet & rules. It shows how many people visit the site each day (and how many of them are players, on a phone or computer with their ladder link), the pages and profiles they open, which news articles and Round-ups are read to the end, the how-to videos watched, and Site adoption: what each player has done on the site so far and how many pages he has opened. Tap a column in Site adoption to sort by it. Your own visits aren’t counted.' },
   { date: '2026-12-12', title: 'Overdue challenges are on To do only', link: ['#/admin/todo', 'Open To do'],

@@ -1782,6 +1782,14 @@ a.trk-tile:hover { border-color: var(--gold); }
 .su-s { position: relative; }
 .su-s.ph::after { content: ''; position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px var(--surface, #1d3320); }
 .tr-players .su-last { display: none; }
+/* A player's last 30 days: a bar a day he was on the site (taller, more pages), a stub for the days he wasn't. */
+.su-days { display: inline-flex; align-items: flex-end; gap: 1px; height: 18px; vertical-align: middle; }
+.su-days i { display: block; width: 3px; background: var(--line); border-radius: 1px 1px 0 0; }
+.su-days i.on { background: var(--ball); }
+.su-days i.now { box-shadow: 0 1px 0 var(--gold); }
+.su-dn { display: inline-block; min-width: 1.6em; margin-left: 6px; font-size: 12.5px; color: var(--muted); vertical-align: middle; }
+.su-days-m { display: block; margin-top: 6px; }
+.tr-players .su-dayscol { white-space: nowrap; }
 @media (max-width: 640px) {
   .tr-players .su-lastcol, .tr-players .su-viewcol { display: none; }
   .tr-players tbody tr { cursor: pointer; }
