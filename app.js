@@ -2180,15 +2180,17 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // His page views for the time picked above (Last 24 hours: by the hour), and on each of the last 30 days.
     const pvOf = p => (p.pv || {})[trPeriod] || 0;
     const dayMax = Math.max(1, ...t.players.map(p => Math.max(0, ...((p.pv || {}).daily || []))));
-    const daysOn = p => ((p.pv || {}).daily || []).filter(Boolean).length;
+    // Days on the site: a day with pages counted, or one he opened his own page on before pages were counted by day.
+    const daysOn = p => { const pv = p.pv || {}, sn = pv.seen || []; return (pv.daily || []).filter((n, i) => n || sn[i]).length; };
     const strip = p => {
-      const dl = (p.pv || {}).daily || [];
-      const on = dl.filter(Boolean).length;
+      const dl = (p.pv || {}).daily || [], sn = (p.pv || {}).seen || [];
+      const on = daysOn(p);
       const early = (p.pv || {}).early || 0;
       const label = (on ? `On the site ${plural(on, 'day')} of the last 30` : 'No days on the site to show') + (early ? `, plus ${plural(early, 'page')} from before ${fmtDate(t.vdFrom)}, by day not known` : '');
       return `<span class="su-days" role="img" aria-label="${label}" title="${label}">${dl.map((n, i) => {
         const d = Ladder.addDays(t.today, i - dl.length + 1);
-        return `<i class="${n ? 'on' : ''}${d === t.today ? ' now' : ''}" style="height:${n ? Math.max(25, Math.round(n / dayMax * 100)) : 12}%" title="${esc(`${fmtDate(d)}: ${plural(n, 'page')}`)}"></i>`;
+        const was = !n && sn[i];
+        return `<i class="${n ? 'on' : was ? 'on was' : ''}${d === t.today ? ' now' : ''}" style="height:${n ? Math.max(25, Math.round(n / dayMax * 100)) : was ? 25 : 12}%" title="${esc(`${fmtDate(d)}: ${was ? 'opened his own page (pages weren’t counted by day yet)' : plural(n, 'page')}`)}"></i>`;
       }).join('')}</span><span class="su-dn">${on || ''}</span>`;
     };
     const prow = p => `<tr class="${p.days ? '' : 'tr-not'}"><td class="num">${p.rank}</td><td><a href="#/p/${esc(p.key)}">${esc(p.name)}</a><span class="su-last">Page views: ${pvOf(p)} · Last opened: ${lastOpened(p)}<span class="su-days-m">${strip(p)}</span></span></td><td>${steps(p)}</td><td class="num su-viewcol">${pvOf(p) || ''}</td><td class="su-lastcol su-dayscol">${strip(p)}</td><td class="su-lastcol">${lastOpened(p)}</td></tr>`;
@@ -2221,7 +2223,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <section class="desk-section"><h3 class="sub">Site adoption</h3>
         <ul class="su-sum">${AD_STEPS.map(([, ic, label, ok, ph]) => { const c = t.players.filter(ok).length; return `<li><span class="su-s on${ph ? ' ph' : ''}" aria-hidden="true">${ic}</span><span class="su-l">${label}${ph ? ` <small class="muted">(${t.players.filter(ph).length} with a photo)</small>` : ''}</span><b>${c}<small> of ${t.players.length}</small></b><i style="width:${t.players.length ? Math.round(c / t.players.length * 100) : 0}%"></i></li>`; }).join('')}</ul>
         <table class="h2h tr-table tr-players"><thead>${phead()}</thead><tbody>${sorted().map(prow).join('')}</tbody></table>
-        <p class="small muted">Page views: the pages a player opened in the time picked above (${esc((TR_PERIODS.find(x => x[0] === trPeriod) || [, ''])[1].toLowerCase())}), on a phone or computer with his link. Last 30 days: a bar for each day he was on the site, taller the more pages he opened; the number is how many days. Last opened: the last day he opened his own page. Counted from ${fmtDate(t.kindsFrom || t.today)}${t.vdFrom && t.kindsFrom && t.vdFrom > t.kindsFrom ? `; until ${fmtDate(t.vdFrom)} only as totals, so those are in 7 and 30 days but not in today, the last 24 hours or the bars` : ''}. Tap a column to sort by it.</p>
+        <p class="small muted">Page views: the pages a player opened in the time picked above (${esc((TR_PERIODS.find(x => x[0] === trPeriod) || [, ''])[1].toLowerCase())}), on a phone or computer with his link. Last 30 days: a bar for each day he was on the site, taller the more pages he opened; the number is how many days. Last opened: the last day he opened his own page. Page views are counted from ${fmtDate(t.kindsFrom || t.today)}; the days before that show the days he opened his own page (a short bar). Tap a column to sort by it.</p>
       </section>`;
     const redraw = () => { const y = scrollY; trafficAdmin(box, k).then(() => scrollTo(0, y)); };
     box.querySelector('.tr-when').addEventListener('change', e => { trPeriod = e.target.value; redraw(); });

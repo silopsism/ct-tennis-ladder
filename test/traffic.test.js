@@ -182,3 +182,30 @@ test('page views counted before they were kept by day still count in 7 and 30 da
   assert.deepStrictEqual([v.early, v.today, v.week, v.month, v.all, v.daily.filter(Boolean).length], [5, 1, 6, 6, 6, 1]);
   assert.strictEqual(s.playerViews('p001', '2027-01-20').month, 0, 'gone once 12 Dec is out of the 30 days');
 });
+
+test('once: a player\'s views from before they were kept by day are put on their days, as the records tell', () => {
+  const fs = require('fs'), os = require('os'), path = require('path');
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'tr-')), 'traffic.json');
+  fs.writeFileSync(file, JSON.stringify({
+    kindsFrom: '2026-12-12', vdFrom: '2026-12-13',
+    days: { '2026-12-12': { views: 20, k: { p: { views: 11 }, o: { views: 9 } } } },
+    today: { day: '2026-12-13', salt: 'x', seen: ['d1'], dev: { d1: { player: 'a' } } },
+    players: {
+      a: { first: '2026-12-08', last: '2026-12-13', days: 6, views: 10, viewsFrom: '2026-12-12', vd: { '2026-12-13': 2 }, vh: { '2026-12-13T08': 2 } }, // on both days
+      b: { first: '2026-12-07', last: '2026-12-10', days: 2, views: 5, viewsFrom: '2026-12-12' }, // not on today: all on the 12th
+      c: { first: '', last: '', days: 0, views: 3, viewsFrom: '2026-12-13' }, // began on the 13th
+    },
+  }));
+  const now = new Date('2026-12-13T10:30:00Z');
+  const s = Traffic.makeStore(file, { now: () => now });
+  const v = id => s.playerViews(id, '2026-12-13');
+  // a: the 12th's players' total (11) less b's 5 is a's 6 on the 12th; the other 2 on the 13th, with the 2 after.
+  assert.deepStrictEqual([v('a').daily[28], v('a').daily[29], v('a').early, v('a').today, v('a').day], [6, 4, 0, 4, 4]);
+  assert.deepStrictEqual([v('b').daily[28], v('b').daily[29], v('c').daily[29], v('c').day], [5, 0, 3, 3]);
+  // Days known from his own page, before views were kept by day: a opened it on each day 8–13 Dec, b on 7 and 10 Dec.
+  assert.deepStrictEqual(v('a').seen.slice(24, 28), [1, 1, 1, 1]);
+  assert.deepStrictEqual([v('b').seen[23], v('b').seen[24], v('b').seen[26]], [1, 0, 1]);
+  // Only once: loading the file again changes nothing.
+  const again = Traffic.makeStore(file, { now: () => now });
+  assert.strictEqual(again.playerViews('a', '2026-12-13').daily[28], 6);
+});

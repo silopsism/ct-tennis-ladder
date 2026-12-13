@@ -96,6 +96,46 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
   };
   // This player's other devices already counted today, besides `who`.
   const others = (t, id, who) => Object.entries(t.dev).filter(([w, v]) => v.player === id && w !== who && t.seen.includes(w));
+  // Once: a player's page views from before they were kept by day (viewsFrom to vdFrom, only his total) put on their
+  // days, as far as the records tell. All on vdFrom if he began then; all on the day(s) before if none of today's
+  // phones or computers was his (only when vdFrom is still today); otherwise the players' total for the day before
+  // (k.p) is shared out among those it can't tell, in proportion, and the rest is vdFrom's. The ones on vdFrom go
+  // in its first hour for Last 24 hours. Close, though not exact when several players were on both days.
+  const rebuild = () => {
+    const vdFrom = st.vdFrom, before = addDays(vdFrom, -1);
+    const onToday = new Set(st.today && st.today.day === vdFrom ? Object.values(st.today.dev || {}).map(v => v.player).filter(Boolean) : []);
+    const early = Object.entries(st.players).map(([id, p]) => {
+      const n = Math.max(0, (p.views || 0) - Object.values(p.vd || {}).reduce((a, b) => a + b, 0));
+      return { id, p, n };
+    }).filter(x => x.n && x.p.viewsFrom);
+    const put = (x, day, n) => { if (!n) return; const vd = x.p.vd || (x.p.vd = {}); vd[day] = (vd[day] || 0) + n; };
+    const unsure = [];
+    let sure = 0;
+    for (const x of early) {
+      if (x.p.viewsFrom >= vdFrom) put(x, vdFrom, x.n);
+      else if (!onToday.has(x.id) && st.today && st.today.day === vdFrom) { put(x, before, x.n); sure += x.n; }
+      else unsure.push(x);
+    }
+    const dayBefore = ((st.days[before] || {}).k || {}).p;
+    let left = Math.max(0, (dayBefore ? dayBefore.views : 0) - sure);
+    const all = unsure.reduce((a, x) => a + x.n, 0);
+    unsure.forEach((x, i) => {
+      const share = Math.min(x.n, left, i === unsure.length - 1 ? left : Math.round(left * x.n / all));
+      put(x, before, share);
+      put(x, vdFrom, x.n - share);
+      left -= share;
+    });
+    const firstHour = `${before}T22`; // Cape Town's midnight, in UTC
+    for (const x of early) {
+      const n = (x.p.vd || {})[vdFrom] || 0, later = Object.values(x.p.vh || {}).reduce((a, b) => a + b, 0);
+      const add = Math.max(0, n - later);
+      if (add) { const vh = x.p.vh || (x.p.vh = {}); vh[firstHour] = (vh[firstHour] || 0) + add; }
+    }
+    st.vdRebuilt = new Date().toISOString();
+    saveNow();
+  };
+  if (!st.vdRebuilt && Object.keys(st.players).length) rebuild();
+  else if (!st.vdRebuilt) st.vdRebuilt = 'nothing to rebuild';
   return {
     // A page opened: { page, arg (a player's key, for p), phone, ip, ua }. Returns false when it isn't counted.
     hit(day, h) {
@@ -146,7 +186,14 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
       const inside = k => early && p.viewsFrom && p.viewsFrom >= addDays(day, 1 - k) ? early : 0;
       const last = k => daily.slice(n - k).reduce((a, b) => a + b, 0) + inside(k);
       const hours = Array.from({ length: 24 }, (_, i) => vh[hourKey(i)] || 0).reduce((a, b) => a + b, 0);
-      return { daily, early, today: daily[n - 1], day: hours, week: last(7), month: last(Math.min(30, n)), all: p.views || 0 };
+      // Days he's known to have been on the site without a count by day: the days he opened his own page (first,
+      // last, and every day between when he opened it on all of them), before views were kept by day.
+      const known = new Set([p.first, p.last].filter(Boolean));
+      if (p.first && p.last && p.days > 2 && p.days === Math.round((Date.parse(p.last) - Date.parse(p.first)) / 864e5) + 1) {
+        for (let d = p.first; d <= p.last; d = addDays(d, 1)) known.add(d);
+      }
+      const seen = daily.map((c, i) => !c && known.has(addDays(day, i - n + 1)) && addDays(day, i - n + 1) < (st.vdFrom || day) ? 1 : 0);
+      return { daily, seen, early, today: daily[n - 1], day: hours, week: last(7), month: last(Math.min(30, n)), all: p.views || 0 };
     },
     // A how-to video (its id) and how far this visitor got with it (step: open, play, half, end; { ip, ua }),
     // once per visitor a day for each step. Returns false when it isn't counted.
