@@ -99,7 +99,9 @@ function week(view, end, clock) {
 
   // New players: by the day they came onto the ladder (a place), which can be after the day they joined.
   const arrived = p => ((p.history || [])[0] || [])[0] || p.joined || '';
-  const fresh = Object.keys(view.players).filter(k => arrived(P(k)) >= from && arrived(P(k)) <= end && rankOn(P(k), end));
+  // Someone who's off the ladder now without having played a match never really joined: no welcome.
+  const gone = p => p.rank === 0 && !(p.stats && p.stats.played);
+  const fresh = Object.keys(view.players).filter(k => !gone(P(k)) && arrived(P(k)) >= from && arrived(P(k)) <= end && rankOn(P(k), end));
   return { from, end, current: end === latest, all, res, top, moves, fresh, climbed: res.reduce((t, x) => t + (x.moved || 0), 0) };
 }
 
