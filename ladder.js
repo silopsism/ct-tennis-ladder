@@ -706,14 +706,23 @@ function build(tabs, today, opts = {}) {
         if (lm && lm !== d && daysBetween(lm, d) < settings.rematchCooldownDays) warn(d, `Played again within ${settings.rematchCooldownDays / 7} weeks of their last match (${dm(lm)}).`, where, { who: `${full(m.w)} v ${full(m.l)}`, fix: `Clear this if you allowed it.` });
         if (!inRange(rankOf(lower), rankOf(higher), d)) warn(d, `#${rankOf(lower)} v #${rankOf(higher)}: more than ${settings.challengeRange} spots apart.`, where, { who: `${full(lower)} v ${full(higher)}`, fix: `Clear this if you allowed it.` });
       }
-      if (['challenge', 'placement', 'forfeit'].includes(m.type)) placementUsed.add(lower); // a newcomer's first challenge is their placement
+      // A newcomer's first ladder match is his placement match: winning it is where he goes in (m.placed), not a climb.
+      if (['challenge', 'placement', 'forfeit'].includes(m.type)) { if (newcomer) m.placement = true; placementUsed.add(lower); }
       lastMet.set(pair(m.w, m.l), d);
       titleRun.set(m.w, (titleRun.get(m.w) || 0) + 1); titleRun.set(m.l, 0);
       // Leapfrog: a lower-ranked winner takes the loser's spot; everyone in between slides down one.
       if (wr > lr) {
         ladder.splice(wr - 1, 1); ladder.splice(lr - 1, 0, m.w);
-        m.moved = wr - lr;
-        movements.push({ date: d, kind: 'climb', id: m.w, other: m.l, text: `beat ${nm(m.l)}: #${wr} → #${lr}` });
+        if (m.placement) {
+          // Placed: his rank history starts here (so "started", "best" and places climbed go from #lr), and it's
+          // not a climb (no ▲, Climbers, places gained or Giant-killers). The player he beat still slides one.
+          m.placed = lr;
+          history.get(m.w).length = 0;
+          movements.push({ date: d, kind: 'move', id: m.w, other: m.l, text: `placed at #${lr}, beating ${nm(m.l)} in his placement match` });
+        } else {
+          m.moved = wr - lr;
+          movements.push({ date: d, kind: 'climb', id: m.w, other: m.l, text: `beat ${nm(m.l)}: #${wr} → #${lr}` });
+        }
       }
       if (m.type === 'forfeit') {
         const run = (forfeitRun.get(m.l) || 0) + 1;
@@ -831,8 +840,9 @@ function playerStats(players, matches, history, ladder, today) {
     if (m.moved) { w.upsets++; w.spotsGained += m.moved; }
     // The ladder's ▲▼: places won or lost through a player's own results in the last 30 days. A winner from below
     // takes the loser's spot (the loser slides one); a forfeit penalty counts too. Places moved because of
-    // others (someone joining above, other players' matches, the Director's moves) don't.
-    if (m.date >= month) { w.mv30 += m.moved || 0; l.mv30 -= (m.moved ? 1 : 0) + (m.penalty || 0); }
+    // others (someone joining above, other players' matches, the Director's moves) don't. A placement win isn't a
+    // climb, but the player beaten in it still slides one.
+    if (m.date >= month) { w.mv30 += m.moved || 0; l.mv30 -= (m.moved || m.placed ? 1 : 0) + (m.penalty || 0); }
   }
   // An incomplete match (play stopped, no result) is no win or loss and moves nobody, but its finished sets and
   // all its games go into the stats.
@@ -1204,7 +1214,7 @@ function publicView(model, extra = {}) {
     .slice().sort((a, b) => b.date.localeCompare(a.date) || b.row - a.row)
     .map(m => ({
       date: m.date, w: k(m.w), l: k(m.l), type: m.type, label: m.drawn ? 'No result' : MATCH_TYPES[m.type].label, counts: m.counts, drawn: m.drawn || undefined,
-      score: m.score ? m.score.text : m.scoreRaw, event: m.event, wRank: m.wRank, lRank: m.lRank, moved: m.moved || 0,
+      score: m.score ? m.score.text : m.scoreRaw, event: m.event, wRank: m.wRank, lRank: m.lRank, moved: m.moved || 0, placed: m.placed || undefined,
       temp: m.temp ?? undefined, wind: m.wind ?? undefined,
     }));
   out.fixtures = model.challenges

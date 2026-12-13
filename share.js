@@ -125,6 +125,7 @@ function result(m, P) {
     : m.type === 'forfeit' ? `${w.name} beat ${l.name} by walkover`
     : `${w.name} beat ${l.name}${m.score ? ` ${m.score}` : ''}`;
   const what = m.drawn ? 'Match to be finished' : !m.counts ? m.label || 'Friendly'
+    : m.placed ? `${w.name} is placed at #${m.placed}`
     : m.moved ? (m.lRank === 1 ? `${w.name} is the new #1` : `${w.name} climbs to #${m.lRank}`)
     : m.wRank && m.lRank && m.wRank < m.lRank ? `${w.name} holds #${m.wRank}` : '';
   return {
@@ -139,7 +140,7 @@ function result(m, P) {
       sides: [side(w, m.wRank), side(l, m.lRank)],
       vs: m.drawn ? 'v' : 'beat',
       dim: !m.drawn,
-      note: m.drawn ? '' : m.moved ? (m.lRank === 1 ? 'THE NEW #1' : `CLIMBS TO #${m.lRank}`) : 'WON',
+      note: m.drawn ? '' : m.placed ? `PLACED AT #${m.placed}` : m.moved ? (m.lRank === 1 ? 'THE NEW #1' : `CLIMBS TO #${m.lRank}`) : 'WON',
       score: m.type === 'forfeit' ? 'Walkover' : m.score || '',
     },
   };

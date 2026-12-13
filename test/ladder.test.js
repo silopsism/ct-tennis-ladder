@@ -332,3 +332,19 @@ test('▲▼ counts only places won or lost in your own matches, over 30 days', 
   ] }), '2026-10-25');
   assert.strictEqual(f.stats.get(P(3)).mv30, -7); // slid one three times, then the penalty: #6 to the bottom (#10)
 });
+
+test('a placement win is where a newcomer goes in, not a climb; the player he beat still slides one', () => {
+  const t = tabs({ matches: [
+    ['2026-10-15', 'P11', P(3), 'P11', '6-3 6-3', 'Challenge'], // his first ladder match: his placement
+    ['2026-10-20', 'P11', P(2), 'P11', '6-4 6-4', 'Challenge'], // then an ordinary climb
+  ] });
+  t.Players.push(['P11', 'New', 'Guy', 'Constantia', '2026-10-08', 0]); // joins at the bottom (#11)
+  const m = L.build(t, '2026-10-25'), s = m.stats.get('P11');
+  const [placing, climb] = m.matches.filter(x => x.w === 'P11');
+  assert.deepStrictEqual([placing.placement, placing.placed, placing.moved || 0], [true, 3, 0]);
+  assert.deepStrictEqual([climb.placement, climb.moved], [undefined, 1]);
+  assert.deepStrictEqual([s.mv30, s.spotsGained, s.upsets, s.startRank, s.rank], [1, 1, 1, 3, 2]);
+  assert.strictEqual(m.stats.get(P(3)).mv30, -1, 'beaten in a placement match: down one');
+  assert.ok(m.movements.some(x => x.id === 'P11' && x.kind === 'move' && /placed at #3/.test(x.text)));
+  assert.strictEqual(L.publicView(m).matches.find(x => x.wRank === 11).placed, 3);
+});

@@ -59,7 +59,7 @@ function week(view, end, clock) {
 
   // The headline: a new #1, else the biggest climb, else the highest place defended.
   const climbs = res.filter(m => m.moved).sort((a, b) => (a.lRank === 1 ? -1 : 0) - (b.lRank === 1 ? -1 : 0) || b.moved - a.moved || b.date.localeCompare(a.date));
-  const m = climbs[0] || res.filter(x => x.type === 'challenge' && x.wRank).sort((a, b) => a.wRank - b.wRank)[0];
+  const m = climbs[0] || res.filter(x => x.type === 'challenge' && x.wRank && !x.placed && x.wRank < x.lRank).sort((a, b) => a.wRank - b.wRank)[0];
   let top = null;
   if (m) {
     const kind = m.moved && m.lRank === 1 ? 'top' : m.moved ? 'climb' : 'hold';
@@ -81,8 +81,8 @@ function week(view, end, clock) {
   // before the week, or where he came in if he joined during it.
   const moved = {};
   for (const x of res) {
-    if (!x.moved) continue;
-    moved[x.w] = (moved[x.w] || 0) + x.moved;
+    if (!x.moved && !x.placed) continue;
+    if (x.moved) moved[x.w] = (moved[x.w] || 0) + x.moved; // a placement win isn't a climb: he's in New players
     moved[x.l] = (moved[x.l] || 0) - 1;
   }
   const before = Ladder.addDays(from, -1);

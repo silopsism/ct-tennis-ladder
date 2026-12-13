@@ -327,7 +327,7 @@ function planPlace(tabs, model, p, target, opts) {
     // Everything public about the others: each result (who, whether and how far it moved anyone, the ranks it was
     // played at, his own rank aside), the other players' movements, and the warnings.
     const others = m => JSON.stringify([
-      m.matches.map(x => [x.row, x.w, x.l, x.counts, x.moved || 0, x.penalty || 0, x.w === p.id ? 0 : x.wRank, x.l === p.id ? 0 : x.lRank]),
+      m.matches.map(x => [x.row, x.w, x.l, x.counts, x.moved || 0, x.placed || 0, x.penalty || 0, x.w === p.id ? 0 : x.wRank, x.l === p.id ? 0 : x.lRank]),
       m.movements.filter(x => x.id !== p.id).map(x => [x.date, x.kind, x.id, x.text]),
       m.warnings.map(w => w.text).sort(),
     ]);

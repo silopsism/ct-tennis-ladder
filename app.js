@@ -1027,7 +1027,8 @@
     const what = matchWhat(m);
     const tag = m.drawn ? '<span class="chip dim">No result</span>' : !m.counts ? `<span class="chip dim">${esc(m.label)} · doesn't count</span>` : m.type !== 'challenge' ? `<span class="chip">${esc(what)}</span>` : '';
     // On a profile, show the move from that player's side: the winner's climb, or the loser's one-place slide.
-    const moved = !m.moved ? '' : from && from === m.l
+    const moved = m.placed ? (from && from === m.l ? `<span class="mv down" title="${esc(P(m.w).name)} was placed in this spot">▼1</span>` : `<span class="chip new" title="His placement match: where he goes in">Placed at #${m.placed}</span>`)
+      : !m.moved ? '' : from && from === m.l
       ? `<span class="mv down" title="${esc(P(m.w).name)} took this spot">▼1</span>`
       : `<span class="mv up" title="${esc(P(m.w).name)} moved up ${m.moved}">▲${m.moved}</span>`;
     return `<li class="result${m.counts || m.drawn ? '' : ' nc'}">
@@ -1093,6 +1094,7 @@
     const info = [
       title ? '<span class="bn-tag">★ Title match</span>' : '',
       m.moved ? `<span class="mv up">▲${m.moved}</span> ${m.lRank === 1 ? `${esc(P(m.w).name)} is the new #1` : `Climbs to #${m.lRank}`}` : '',
+      m.placed ? `Placement match: ${esc(P(m.w).name)} goes in at #${m.placed}` : '',
       m.type === 'forfeit' ? 'Won by forfeit' : '',
       ...(read ? read.notes : []),
       !read && m.type !== 'forfeit' && m.score ? esc(m.score) : '',
@@ -2512,7 +2514,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       for (const m of res) {
         const score = m.type === 'forfeit' ? 'by walkover' : m.score || '';
         const kind = m.type === 'challenge' || m.type === 'forfeit' ? '' : ` (${String(m.label || '').toLowerCase()})`;
-        lines.push(m.moved
+        lines.push(m.placed ? `• ${N(m.w)} beat ${N(m.l)} ${score} – placed at #${m.placed} (placement match)`
+          : m.moved
           ? `▲ ${N(m.w)} (#${m.wRank}) beat ${N(m.l)} ${score} – ${m.lRank === 1 ? 'the new #1' : `climbs to #${m.lRank}`}${kind}`
           : `• ${N(m.w)} beat ${N(m.l)} ${score}${m.type === 'challenge' && m.wRank && m.lRank && m.wRank < m.lRank ? ` – holds #${m.wRank}` : ''}${kind}`);
       }
@@ -2525,7 +2528,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       }).filter(x => x.decider || x.tb).sort((a, b) => b.score - a.score)[0];
       if (close) {
         const m = close.m, mtb = String(m.score).match(/\[(\d+)-(\d+)\]/);
-        const won = m.moved ? `took #${m.lRank}` : `beat ${N(m.l)}`;
+        const won = m.moved || m.placed ? `took #${m.lRank}` : `beat ${N(m.l)}`;
         lines.push('', `🔥 *Closest match:* ${N(m.w)} ${mtb ? `${won} in a match tie-break, ${mtb[1]}-${mtb[2]}` : close.decider ? `${won} in three sets, ${m.score}` : `${won} ${m.score}`}`);
       }
     }
@@ -2881,7 +2884,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const results = D.matches.filter(m => m.counts && m.date >= Ladder.addDays(D.today, -45)).sort((a, b) => b.date.localeCompare(a.date));
     const mkey = m => `${m.date}~${m.w}~${m.l}`;
     const lineFor = m => m.type === 'forfeit' ? `${P(m.w).name.split(/\s+/)[0]} beat ${P(m.l).name.split(/\s+/)[0]} by walkover`
-      : `${P(m.w).name.split(/\s+/)[0]} beat ${P(m.l).name.split(/\s+/)[0]} ${m.score || ''}`.trim() + (m.moved ? ` · ${P(m.w).name.split(/\s+/)[0]} moves up to #${m.lRank}` : '');
+      : `${P(m.w).name.split(/\s+/)[0]} beat ${P(m.l).name.split(/\s+/)[0]} ${m.score || ''}`.trim() + (m.placed ? ` · ${P(m.w).name.split(/\s+/)[0]} placed at #${m.placed}` : m.moved ? ` · ${P(m.w).name.split(/\s+/)[0]} moves up to #${m.lRank}` : '');
     const LABEL = { showing: 'Showing', draft: 'Draft', hidden: 'Hidden' };
     // Home in this tab follows straight away (the server's list is already in Home's order).
     const toHome = () => { D.articles = list.filter(a => a.status === 'showing').map(({ status, made, edited, ...a }) => a); };

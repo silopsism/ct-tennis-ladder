@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-13', title: 'A placement win is where a newcomer goes in, not a climb', link: ['#/results', 'See the results'],
+    text: 'When a newcomer wins his placement match, the result now says “Placed at #X”: it’s where he goes in, so it no longer counts as places climbed (no ▲, and not in Climbers, places gained or Giant-killers), and his starting place is where he was placed. The player he beat still slides one place, as with any win from below.' },
   { date: '2026-12-13', title: 'Site adoption: each player’s last 30 days', link: ['#/admin/stats', 'Open Site stats'],
     text: 'In Site stats → Site adoption, each player now has a Last 30 days strip: a bar for every day he was on the site (taller the more pages he opened), and how many days that was. Page views now follow the time picked at Showing (today, last 24 hours, 7 or 30 days), and Last opened shows just the date he last opened his own page. Every column sorts.' },
   { date: '2026-12-13', title: 'A Site stats tab', link: ['#/admin/stats', 'Open Site stats'],
