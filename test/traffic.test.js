@@ -171,3 +171,14 @@ test('a player\'s page views by day for the last 30 days, and for today, 24 hour
   assert.deepStrictEqual([v.today, v.day, v.week, v.month, v.all], [1, 1, 2, 4, 4]);
   assert.deepStrictEqual(s.playerViews('nobody', '2026-12-13').daily.filter(Boolean), []);
 });
+
+test('page views counted before they were kept by day still count in 7 and 30 days', () => {
+  const now = new Date('2026-12-13T09:00:00Z');
+  const s = Traffic.makeStore('', { now: () => now });
+  // As on the live site: totals from 12 Dec, by day only from 13 Dec.
+  s.viewed('p001', '2026-12-13');
+  const st = s.player('p001'); st.views += 5; st.viewsFrom = '2026-12-12';
+  const v = s.playerViews('p001', '2026-12-13');
+  assert.deepStrictEqual([v.early, v.today, v.week, v.month, v.all, v.daily.filter(Boolean).length], [5, 1, 6, 6, 6, 1]);
+  assert.strictEqual(s.playerViews('p001', '2027-01-20').month, 0, 'gone once 12 Dec is out of the 30 days');
+});

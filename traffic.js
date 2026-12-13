@@ -40,6 +40,8 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
   st.hours = st.hours || {};
   // When counting players and others apart began (days before it have no split).
   if (!st.kindsFrom) st.kindsFrom = now().toISOString().slice(0, 10);
+  // When players' page views began to be kept by day (before it, only his total: from viewsFrom to here).
+  if (!st.vdFrom) st.vdFrom = now().toISOString().slice(0, 10);
   // When counting by the hour began (before it, "Last 24 hours" has nothing to show).
   if (!st.hoursFrom) st.hoursFrom = Object.keys(st.hours).sort()[0] || now().toISOString().slice(0, 13);
   let timer = null;
@@ -139,9 +141,12 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
     playerViews(id, day, n = 30) {
       const p = st.players[id] || {}, vd = p.vd || {}, vh = p.vh || {};
       const daily = Array.from({ length: n }, (_, i) => vd[addDays(day, i - n + 1)] || 0);
-      const last = k => daily.slice(n - k).reduce((a, b) => a + b, 0);
+      // Views from before they were kept by day (from viewsFrom to vdFrom): in a period that starts by viewsFrom.
+      const early = Math.max(0, (p.views || 0) - Object.values(vd).reduce((a, b) => a + b, 0));
+      const inside = k => early && p.viewsFrom && p.viewsFrom >= addDays(day, 1 - k) ? early : 0;
+      const last = k => daily.slice(n - k).reduce((a, b) => a + b, 0) + inside(k);
       const hours = Array.from({ length: 24 }, (_, i) => vh[hourKey(i)] || 0).reduce((a, b) => a + b, 0);
-      return { daily, today: last(1), day: hours, week: last(7), month: last(Math.min(30, n)), all: p.views || 0 };
+      return { daily, early, today: daily[n - 1], day: hours, week: last(7), month: last(Math.min(30, n)), all: p.views || 0 };
     },
     // A how-to video (its id) and how far this visitor got with it (step: open, play, half, end; { ip, ua }),
     // once per visitor a day for each step. Returns false when it isn't counted.
@@ -238,7 +243,7 @@ function makeStore(file, { saveAfterMs = 20000, now = () => new Date() } = {}) {
       const lastDays = k => add(series.slice(n - k).map(s => pick(st.days[s.day])));
       const periods = { today: lastDays(1), day: add(Array.from({ length: 24 }, (_, i) => pick(st.hours[hourKey(i)]))), week: lastDays(7), month: lastDays(Math.min(30, n)) };
       const hoursSince = st.hoursFrom;
-      const out = { series, views: span('views'), visitors: span('visitors'), phones: span('phones'), twice: span('twice'), pages: tally('pages'), profiles: tally('profiles'), since, periods, hoursSince };
+      const out = { vdFrom: st.vdFrom, series, views: span('views'), visitors: span('visitors'), phones: span('phones'), twice: span('twice'), pages: tally('pages'), profiles: tally('profiles'), since, periods, hoursSince };
       // Players and others apart (kindsFrom: when that began; days before it count only in everyone).
       if (!kind) Object.assign(out, { byKind: { p: this.report(day, n, 'p'), o: this.report(day, n, 'o') }, kindsFrom: st.kindsFrom });
       return out;
