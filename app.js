@@ -1628,8 +1628,61 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // text, all one link to the article's own page.
   function artCard(a, cls = '') {
     return `<a class="hm-art${cls}" href="${artHref(a)}"><span class="hm-k">${a.pinned ? '📌 ' : ''}${esc(a.kind || 'News')} · ${ruDay(a.date)}</span>
-      <h3>${esc(a.title)}</h3>${a.line ? `<p class="hm-line">${esc(a.line)}</p>` : ''}${a.body && a.body[0] ? `<p class="hm-ex">${esc(a.body[0])}</p>` : ''}</a>`;
+      <h3>${esc(a.title)}</h3>${a.line ? `<p class="hm-line">${esc(a.line)}</p>` : ''}${a.body && a.body[0] ? `<p class="hm-ex">${esc(a.body[0])}</p>` : ''}${rxSum(a)}</a>`;
   }
+  // Reactions on an article: a fixed set of emoji (the server's reactions.js has the same), anyone taps one on or
+  // off, counted once per browser. This browser's random ID and the ones it tapped are kept in its localStorage.
+  const RX = ['🎾', '🔥', '👏', '😂', '😮', '💪'];
+  const rxDevice = () => {
+    try {
+      let d = localStorage.getItem('rx-device');
+      if (!/^[0-9a-f]{32}$/.test(d || '')) { d = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('rx-device', d); }
+      return d;
+    } catch { return ''; }
+  };
+  const rxMine = () => { try { return JSON.parse(localStorage.getItem('rx-mine') || '{}') || {}; } catch { return {}; } };
+  const rxCounts = id => (D.reactions || {})[id] || {};
+  // Tapped here and still counted (an admin may have cleared them since).
+  const rxOn = (id, e) => (rxMine()[id] || []).includes(e) && (rxCounts(id)[e] || 0) > 0;
+  // Under the article: every emoji, its count if anyone tapped it, the ones this browser tapped lit.
+  const rxRow = a => `<div class="rx" role="group" aria-label="React to this article" data-rx="${esc(a.id)}">${RX.map(e => {
+    const n = rxCounts(a.id)[e] || 0, on = rxOn(a.id, e);
+    return `<button type="button" class="rx-b${on ? ' on' : ''}" data-rx-e="${e}" aria-pressed="${on}" aria-label="${e} ${n} ${n === 1 ? 'reaction' : 'reactions'}"><span class="rx-e">${e}</span>${n ? `<span class="rx-n">${n}</span>` : ''}</button>`;
+  }).join('')}</div>`;
+  // On a card: the three most tapped, with their counts.
+  const rxSum = a => {
+    const c = rxCounts(a.id), top = RX.filter(e => c[e]).sort((x, y) => c[y] - c[x]).slice(0, 3);
+    return top.length ? `<span class="rx-sum" aria-label="Reactions">${top.map(e => `<span>${e} ${c[e]}</span>`).join('')}</span>` : '';
+  };
+  const rxBusy = new Set(); // an article whose tap is still on its way: the next waits
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-rx-e]');
+    let row = b && b.closest('[data-rx]');
+    if (!row || rxBusy.has(row.dataset.rx)) return;
+    const id = row.dataset.rx, emoji = b.dataset.rxE, on = !rxOn(id, emoji), device = rxDevice();
+    if (!device) return;
+    const keep = (counts, mine) => {
+      D.reactions = { ...(D.reactions || {}), [id]: counts };
+      const all = rxMine(); all[id] = mine; if (!mine.length) delete all[id];
+      try { localStorage.setItem('rx-mine', JSON.stringify(all)); } catch { /* not kept */ }
+      row.outerHTML = rxRow({ id });
+    };
+    // Straight away on the page, then the server's own numbers.
+    const before = { ...rxCounts(id) }, was = (rxMine()[id] || []).slice();
+    const counts = { ...before, [emoji]: Math.max(0, (before[emoji] || 0) + (on ? 1 : -1)) };
+    if (!counts[emoji]) delete counts[emoji];
+    keep(counts, on ? [...new Set([...was, emoji])] : was.filter(x => x !== emoji));
+    rxBusy.add(id);
+    try {
+      const r = await fetch(`/api/reactions/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji, on, device }) });
+      const j = await r.json().catch(() => ({}));
+      const now = document.querySelector(`[data-rx="${CSS.escape(id)}"]`);
+      if (!now) return;
+      if (r.ok) { row = now; keep(j.counts || {}, j.mine || []); }
+      else { row = now; keep(before, was); }
+    } catch { const now = document.querySelector(`[data-rx="${CSS.escape(id)}"]`); if (now) { row = now; keep(before, was); } }
+    finally { rxBusy.delete(id); }
+  });
   // The whole article, on its own page (and the admin's preview).
   function articleHtml(a) {
     const line = a.match ? `<a href="#/results/m/${encodeURIComponent(a.match)}">${esc(a.line || '')}</a>` : esc(a.line || '');
@@ -1878,7 +1931,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     let more = all.filter(x => x !== a && Ladder.weekOf(x.date) === mon), moreH = newsWeek(mon) === 'This week' ? 'Also this week' : 'Also that week';
     if (!more.length) { more = all.filter(x => x !== a).sort((x, y) => y.date.localeCompare(x.date)); moreH = 'More news'; }
     const body = `<div class="story-page"><a class="story-back" href="#/news">← News</a>${articleHtml(a)}
-      <div class="story-tools"><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>${a.match ? `<a class="btn ghost" href="#/results/m/${encodeURIComponent(a.match)}">The match →</a>` : ''}</div>
+      ${rxRow(a)}<div class="story-tools"><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>${a.match ? `<a class="btn ghost" href="#/results/m/${encodeURIComponent(a.match)}">The match →</a>` : ''}</div>
 <i class="read-end" aria-hidden="true"></i>
       ${more.length ? `<section class="story-more"><h3>${moreH}</h3>${more.slice(0, 3).map(x => artCard(x)).join('')}</section>` : ''}</div>`;
     main.innerHTML = panel({ title: 'News', big: 'News', quiet: true, body });
@@ -2900,10 +2953,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
         a.status === 'showing' ? `<button type="button" class="btn ghost btn-small" data-nw="hide" data-id="${esc(a.id)}">Hide</button>`
           : `<button type="button" class="btn btn-small" data-nw="show" data-id="${esc(a.id)}">${a.status === 'draft' ? 'Publish' : 'Show'}</button>`,
         a.status === 'showing' ? `<button type="button" class="btn ghost btn-small" data-nw="pin" data-id="${esc(a.id)}">${a.pinned ? 'Unpin' : '📌 Pin to top'}</button>` : '',
-        a.status !== 'showing' ? `<button type="button" class="linkish" data-nw="delete" data-id="${esc(a.id)}">Delete</button>` : ''].join('');
+        a.status !== 'showing' ? `<button type="button" class="linkish" data-nw="delete" data-id="${esc(a.id)}">Delete</button>` : '',
+        rxSum(a) ? `<button type="button" class="linkish" data-nw="rxclear" data-id="${esc(a.id)}">Clear reactions</button>` : ''].join('');
       const note = a.status === 'showing' && !onHome.has(a.id) ? ` <span class="muted">· not on Home (only the newest ${shown} show)</span>` : '';
       return `<li class="jr nw-it nw-${a.status}"><div class="jr-top"><span class="nw-k">${a.pinned ? '📌 ' : ''}${esc(a.kind)} · ${ruDay(a.date)}</span><span class="chip nw-st">${LABEL[a.status]}</span></div>
-        <p class="nw-t">${esc(a.title)}</p>${a.line ? `<p class="jr-phone">${esc(a.line)}${note}</p>` : note ? `<p class="jr-phone">${note}</p>` : ''}<div class="btns">${acts}</div></li>`;
+        <p class="nw-t">${esc(a.title)}</p>${a.line ? `<p class="jr-phone">${esc(a.line)}${note}</p>` : note ? `<p class="jr-phone">${note}</p>` : ''}${rxSum(a)}<div class="btns">${acts}</div></li>`;
     };
     const val = f => { const v = new FormData(f); return { id: editing && editing.id || '', kind: v.get('kind'), date: v.get('date'), match: v.get('match') || '', line: String(v.get('line') || '').trim(), title: String(v.get('title') || '').trim(), body: String(v.get('body') || '') }; };
     const paras = t => String(t).replace(/\r/g, '').split(/\n\s*\n/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
@@ -2965,6 +3019,16 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (what === 'cancel') { editing = null; draw(); return; }
       if (what === 'edit' && a) { editing = { ...a }; flash = ''; draw(); return; }
       if (!a) return;
+      if (what === 'rxclear') {
+        if (!confirm(`Clear the reactions on “${a.title}”? The counts go back to nothing.`)) return;
+        b.disabled = true;
+        try {
+          await api(`/api/reactions/${encodeURIComponent(a.id)}`, { clear: true });
+          D.reactions = { ...(D.reactions || {}) }; delete D.reactions[a.id];
+          flash = `Cleared the reactions on “${esc(a.title)}”.`; draw();
+        } catch (err) { b.disabled = false; alert(`That didn't go through: ${err.message}`); }
+        return;
+      }
       if (what === 'delete' && !confirm(`Delete “${a.title}”? It can’t be brought back.`)) return;
       b.disabled = true;
       try {

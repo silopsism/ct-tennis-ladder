@@ -14,6 +14,7 @@ const Bookings = require('./bookings.js');
 const Weather = require('./weather');
 const Traffic = require('./traffic.js');
 const Commentary = require('./commentary.js');
+const Reactions = require('./reactions.js');
 const Stories = require('./stories.js');
 const Share = require('./share.js');
 const vm = require('vm');
@@ -1117,6 +1118,8 @@ const seedArticles = () => {
   catch (e) { console.error('Articles seed:', e.message); return []; }
 };
 const stories = PROFILE_DIR ? Stories.makeStore(path.join(PROFILE_DIR, 'articles.json'), seedArticles()) : null;
+// Reactions on the articles (reactions.js): anyone taps an emoji, counted once per browser.
+const reacts = PROFILE_DIR ? Reactions.makeStore(path.join(PROFILE_DIR, 'reactions.json')) : null;
 let VENUES = {};
 try { VENUES = JSON.parse(fs.readFileSync(path.join(__dirname, 'venues.json'), 'utf8')); } catch { /* no pins: nobody is "at the courts" */ }
 // Minutes past midnight now, Cape Town time.
@@ -2167,6 +2170,23 @@ const server = http.createServer(async (req, res) => {
       if (!post) return send(res, 400, { error: 'Put in the score.' });
       return send(res, 200, { ok: true, post, metres, known: venueKnown(f.venue) });
     }
+    // Reactions on a News article: { emoji, on, device } taps one on or off; the reply is the article's counts and
+    // which of them are this browser's. The admins clear an article's with { clear: true }.
+    const rm = /^\/api\/reactions\/([\w-]{1,80})$/.exec(url.pathname);
+    if (rm && req.method === 'POST') {
+      if (!reacts) return send(res, 503, { error: 'Reactions aren’t switched on here.' });
+      const b = await readJSON(req, 1024).catch(() => null);
+      if (!b) return send(res, 400, { error: 'Couldn’t read that.' });
+      if (b.clear) {
+        if (!isAdmin(req) && !isBadgeOwner(req)) return send(res, 403, { error: 'Wrong key' });
+        reacts.clear(rm[1]);
+        return send(res, 200, { ok: true, counts: {} });
+      }
+      if (tooMany(`rx:${clientIP(req)}`, 300)) return send(res, 429, { error: 'That’s a lot of reactions: try again in a while.' });
+      if (stories && !stories.showing().some(a => a.id === rm[1])) return send(res, 404, { error: 'That article isn’t showing.' });
+      const r = reacts.set(rm[1], String(b.emoji || ''), String(b.device || ''), !!b.on);
+      return r.error ? send(res, 400, { error: r.error }) : send(res, 200, { ok: true, ...r });
+    }
     // A page opened, from the browser ({ page, arg, phone, pl: it has a player's link }): counted for the Traffic tab.
     if (url.pathname === '/api/hit' && req.method === 'POST') {
       const h = await readJSON(req, 1024).catch(() => ({}));
@@ -2233,7 +2253,7 @@ const server = http.createServer(async (req, res) => {
         const id = String(f.id || '');
         const r = url.pathname === '/api/admin/articles' ? stories.save(f)
           : url.pathname === '/api/admin/articles/set' ? stories.set(id, { status: f.status, pinned: f.pinned })
-          : url.pathname === '/api/admin/articles/delete' ? (stories.remove(id) ? { ok: true } : { error: 'That article isn’t there any more.' })
+          : url.pathname === '/api/admin/articles/delete' ? (stories.remove(id) ? (reacts && reacts.clear(id), { ok: true }) : { error: 'That article isn’t there any more.' })
           : { error: 'Not found' };
         return r.error ? send(res, 400, { error: r.error }) : send(res, 200, { ok: true, article: r.id ? r : undefined, articles: stories.all() });
       }
@@ -2415,7 +2435,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/ladder') {
       const d = await data(url.searchParams.has('fresh'));
       const md = onlineMode(d);
-      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, fixtures: withEnded(d.view.fixtures), moving: movingIds(), owes: owesOf(d), articles: stories ? stories.showing() : undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined, pins: Object.keys(VENUES) });
+      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, fixtures: withEnded(d.view.fixtures), moving: movingIds(), owes: owesOf(d), articles: stories ? stories.showing() : undefined, reactions: reacts ? reacts.counts() : undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined, pins: Object.keys(VENUES) });
     }
     // The full rules from the Director's doc (fetched by the Rules page only, as they're long).
     if (url.pathname === '/api/rules') return rulesDoc ? send(res, 200, { html: rulesDoc.html, at: rulesDoc.at }) : send(res, 404, { error: 'No rules doc read yet' });
