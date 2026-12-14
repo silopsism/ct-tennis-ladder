@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-14', title: 'Round-up: no more welcoming founders', link: ['#/news', 'Open News'],
+    text: 'Moving a founder quietly on the Adjustments tab made the Round-up welcome him as a new player. It now goes by his Joined date, so only people who joined after the launch get the 👋 Welcome.' },
   { date: '2026-12-13', title: 'Challenges: one thing at a time, and no more Check', link: ['#/admin/tracker', 'Open Challenges'],
     text: 'Opening a match in Challenges now gives you three buttons: Enter the result, Change the time and Close it. Only the one you pick shows, and the likely one is already picked (Enter the result once the match day has come). As you fill it in, a “Goes into the sheet” box shows exactly what will change and who moves on the ladder, and one button saves it: no separate Check step any more. The balls are under “Balls used”, and a result that already has them shows them.' },
   { date: '2026-12-13', title: 'Entering a result: boxes for the score',

@@ -84,6 +84,14 @@ test('a new player counts in the week he came onto the ladder, not the day he jo
   assert.deepEqual(Roundup.week(v).fresh, ['ja']);
 });
 
+test('no welcome for a founder the Director moved quietly later', () => {
+  const v = { today: '2026-12-14', matches: [], settings: { launchDate: '2026-11-29' }, players: {
+    ch: { name: 'Ch C.', joined: '2026-11-29', history: [['2026-12-08', 14]] },
+    ja: { name: 'Ja J.', joined: '2026-12-05', history: [['2026-12-08', 17]] },
+  } };
+  assert.deepEqual(Roundup.week(v).fresh, ['ja']);
+});
+
 test('no welcome for someone who left the ladder before playing a match', () => {
   const gone = { ...view, players: { ...view.players, di: { ...view.players.di, rank: 0, stats: { played: 0 } } } };
   assert.deepEqual(Roundup.week(gone, '2026-12-03').fresh, []);
