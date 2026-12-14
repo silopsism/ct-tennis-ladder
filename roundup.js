@@ -52,7 +52,15 @@ function week(view, end, clock) {
   const latest = latestEnd(view.today, clock);
   end = /^\d{4}-\d\d-\d\d$/.test(end || '') ? sundayOf(end) : latest;
   if (end > latest) end = latest;
-  const from = Ladder.addDays(end, -6);
+  return span(view, Ladder.addDays(end, -6), end, end === latest);
+}
+
+// The last 7 days, today included, rolling day by day: the homepage's Latest on the ladder (the weekly Round-ups
+// stay in News).
+const recent = view => span(view, Ladder.addDays(view.today, -6), view.today, true);
+
+// Any 7 days, from `from` to `end`: what week and recent tell.
+function span(view, from, end, current) {
   const P = k => view.players[k] || {};
   const all = view.matches.filter(m => m.counts).sort((a, b) => a.date.localeCompare(b.date));
   const res = all.filter(m => m.date >= from && m.date <= end);
@@ -103,7 +111,7 @@ function week(view, end, clock) {
   // Someone who's off the ladder now without having played a match never really joined: no welcome.
   const gone = p => p.rank === 0 && !(p.stats && p.stats.played);
   const fresh = Object.keys(view.players).filter(k => !gone(P(k)) && arrived(P(k)) >= from && arrived(P(k)) <= end);
-  return { from, end, current: end === latest, all, res, top, moves, fresh, climbed: res.reduce((t, x) => t + (x.moved || 0), 0) };
+  return { from, end, current, all, res, top, moves, fresh, climbed: res.reduce((t, x) => t + (x.moved || 0), 0) };
 }
 
 // The headline's line underneath, as plain words.
@@ -116,6 +124,6 @@ function sub(top, places) {
   return `Saw off #${m.lRank} ${top.loser} ${score}.`;
 }
 
-const api = { week, sub, how, rankOn, day, range, latestEnd, sundayOf };
+const api = { week, recent, sub, how, rankOn, day, range, latestEnd, sundayOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Roundup = api;
 })(this);

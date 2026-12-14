@@ -50,6 +50,17 @@ test('an earlier week, and new players', () => {
   assert.equal(Roundup.range('2026-11-28', '2026-12-04'), 'Sat 28 Nov – Fri 4 Dec');
 });
 
+test('the last 7 days roll day by day, across the weeks', () => {
+  // Monday 14 Dec: Tue 8 – Mon 14 Dec, so Cy's win on the 8th is in, and the 1st isn't.
+  const r = Roundup.recent(view);
+  assert.deepEqual([r.from, r.end, r.current], ['2026-12-08', '2026-12-14', true]);
+  assert.equal(r.top.text, 'Cy C. is the new #1');
+  // A day later the 8th has rolled out: a quiet few days, though the week's Round-up still has it.
+  const next = Roundup.recent({ ...view, today: '2026-12-15' });
+  assert.deepEqual([next.from, next.res.length, next.top], ['2026-12-09', 0, null]);
+  assert.equal(Roundup.week({ ...view, today: '2026-12-15' }).top.text, 'Cy C. is the new #1');
+});
+
 test('each mover carries his whole week, knock-ons included, when it can be told', () => {
   // Xa climbs one place over Yo, but a new player came in above both earlier in the week: Xa is level on the
   // week, Yo down two. Zu's history starts again mid-week (the Director placed him), so his week can't be told.

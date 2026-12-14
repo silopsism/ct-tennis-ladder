@@ -1662,7 +1662,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // (#/news/<date>, else today) and starts 6 days before, like the admin page's WhatsApp round-up.
   // The week itself (its results, headline, numbers and movers) comes from roundup.js, shared with the share picture.
   const TIER_ORDER = ['club', 'challenger', 'special', 'masters', 'slam'];
-  // The homepage: a ticker of the whole ladder, then News (the articles) and the latest Round-up, in full, with the
+  // The homepage: a ticker of the whole ladder, then News (the articles) and Latest on the ladder (the last 7 days, told like a Round-up), with the
   // ladder beside them on a wide screen. Each article opens on its own page in News.
   // Ticker versions of the homepage (the ticker on a computer too, no ladder column), at unlisted addresses to show
   // the Ladder Director: ticker1 has the Round-up under the news, ticker2 beside it (the first address is ticker2).
@@ -1767,12 +1767,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
   function homePage(r) {
     const tkn = (r && r.page === 'preview' && TICKER_PREVIEWS[r.arg]) || 0, tkv = !!tkn;
     const arts = homeArticles();
-    const ru = roundup('', 4), next = nextUp();
-    const thisWeek = arts.filter(a => a.date >= Ladder.weekOf(D.today)); // News is of this week; the Round-up of the last
+    const ru = roundup('', 4, true), next = nextUp();
+    const thisWeek = arts.filter(a => a.date >= Ladder.weekOf(D.today)); // News is of this week
     const newsMeta = thisWeek.length ? `${plural(thisWeek.length, thisWeek.every(a => /report/i.test(a.kind || '')) ? 'match report' : 'article')} this week` : '';
     const newsBody = arts.length ? arts.map(a => artCard(a)).join('') : '<p class="empty">No news yet. Match reports will appear here.</p>';
 
-    const before = Ladder.addDays(ru.end, -7);
+    // The weekly Round-ups are in News: the latest complete week's at the foot.
+    const lastWeek = Roundup.latestEnd(D.today);
 
     // News has no button: each article opens on its own page, and "All news" opens the News page.
     const box = (key, title, meta, body) => `<section class="panel hm-box"><div class="hm-hd"><h2>${title}</h2>${meta ? `<span class="meta${key === 'ru' ? ' wk' : ''}">${meta}</span>` : ''}
@@ -1780,23 +1781,24 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // A narrow ladder beside them on a wide screen (it keeps its place as the page scrolls); on a phone, the ticker.
     const lad = D.ladder.length && !tkv ? `<aside class="panel hm-lad"><div class="hm-hd"><h2>The Ladder</h2><a class="hm-full" href="#/ladder">Full →</a></div>
       <ol class="hl">${D.ladder.map(k => { const p = P(k); return `<li${p.frozen ? ' class="is-frozen"' : ''}><a href="#/p/${k}"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span>${moveTag(p.mv30)}</a></li>`; }).join('')}</ol></aside>` : '';
-    main.innerHTML = ticker(tkv) + `<div class="hm${tkn === 2 ? ' tkv' : tkn === 1 ? ' tkv1' : ''}"><div class="hm-main">${box('news', 'News', newsMeta, newsBody)}${next ? box('next', 'Playing soon', '', next) : ''}${box('ru', 'Round-up', ruRange(ru.from, ru.end), ruBody(ru, before >= ru.first ? `<a href="#/news/${before}">Earlier weeks →</a>` : ''))}</div>${lad}</div>`;
+    main.innerHTML = ticker(tkv) + `<div class="hm${tkn === 2 ? ' tkv' : tkn === 1 ? ' tkv1' : ''}"><div class="hm-main">${box('news', 'News', newsMeta, newsBody)}${next ? box('next', 'Playing soon', '', next) : ''}${box('ru', 'Latest on the ladder', 'Last 7 days', ruBody(ru, lastWeek >= ru.first ? `<a href="#/news/${lastWeek}">Weekly Round-ups →</a>` : ''))}</div>${lad}</div>`;
   }
-  // A week's Round-up, the same on the homepage (the latest) and in News (any week): the headline, the week in
-  // numbers as blocks, the moments, the badges, the movers and the new players. link: one at the foot.
+  // A week's Round-up in News (any week), and the homepage's Latest on the ladder (the last 7 days, rolling), told
+  // the same way: the headline, the numbers as blocks, the moments, the badges, the movers and the new players.
+  // link: one at the foot.
   function ruBody(ru, link = '') {
-    const inner = `<span class="hm-k">${ru.kick || 'The week'}</span>
-      <h3>${ru.headHtml || 'A quiet week <em>on court</em>'}</h3><p>${ru.subHtml || 'No ladder results that week.'}</p>`;
+    const inner = `<span class="hm-k">${ru.kick || (ru.rolling ? 'The last 7 days' : 'The week')}</span>
+      <h3>${ru.headHtml || (ru.rolling ? 'Quiet days <em>on court</em>' : 'A quiet week <em>on court</em>')}</h3><p>${ru.subHtml || (ru.rolling ? 'No ladder results in the last 7 days.' : 'No ladder results that week.')}</p>`;
     const teaser = ru.heroHref ? `<a class="hm-ru" href="${ru.heroHref}">${inner}</a>` : `<div class="hm-ru">${inner}</div>`;
     const nums = ru.res.length || ru.fresh.length ? `<div class="rup-nums hm-tiles">${ru.nums}</div>` : '';
     const foot = ru.fresh.length || link ? `<div class="rup-foot">${ru.fresh.length ? `<span class="rup-new">👋 Welcome ${ru.fresh.map(k => { const by = P(k).invitedBy; return by && D.players[by] ? ru.L(k).replace(/<\/a>$/, ` <small>· invited by ${esc(P(by).name)}</small></a>`) : ru.L(k); }).join('')}</span>` : ''}
       ${link ? `<span class="rup-links">${link}</span>` : ''}</div>` : '';
     return `${teaser}${nums}<div class="rup hm-rest">${ru.momentsHtml}${ru.unlocked}${ru.movers ? `<div class="rup-row one">${ru.movers}</div>` : ''}${foot}</div>`;
   }
-  // The week's Round-up in parts (ruBody puts them together).
-  function roundup(arg, medals = 4) {
+  // The week's Round-up in parts (ruBody puts them together); rolling: the last 7 days instead, for the homepage.
+  function roundup(arg, medals = 4, rolling = false) {
     const N = k => esc(P(k).name), L = k => `<a href="#/p/${k}">${N(k)}</a>`;
-    const wk = Roundup.week(D, arg), { end, from, current, all, res, fresh } = wk;
+    const wk = rolling ? Roundup.recent(D) : Roundup.week(D, arg), { end, from, current, all, res, fresh } = wk;
     const first = all.length ? all[0].date : D.today;
     const read = m => {
       const x = m.type === 'forfeit' ? null : readScore(m.score), sets = x ? x.sets : [];
@@ -1888,7 +1890,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const shown = [...byBadge.values()].slice(0, medals), more = week.length - shown.reduce((t, g) => t + g.ks.length, 0);
       const rarity = ({ b, ks }) => b.holders <= 1 ? 'The only player with it' : b.holders === ks.length ? `The only ${b.holders} with it`
         : firstOf[b.id] === b.date ? `The first ${ks.length > 1 ? `${ks.length} of ${b.holders}` : `of ${b.holders}`} to earn it` : `${b.holders} players have it`;
-      if (shown.length) unlocked = `<section class="rup-unl"><div class="rup-unl-head"><span class="rup-kick">🏅 Unlocked that week</span>${more > 0 ? `<span class="rup-unl-more">+ ${plural(more, 'more badge')} earned</span>` : ''}</div>
+      if (shown.length) unlocked = `<section class="rup-unl"><div class="rup-unl-head"><span class="rup-kick">🏅 Unlocked ${rolling ? 'in the last 7 days' : 'that week'}</span>${more > 0 ? `<span class="rup-unl-more">+ ${plural(more, 'more badge')} earned</span>` : ''}</div>
         <div class="rup-unl-row">${shown.map(g => `<a class="rup-unl-it" href="#/p/${g.ks[0]}"><span class="rup-md">${medal(g.b, 76, { centre: true })}</span>
           <span class="rup-unl-tx"><span class="tier t-${esc(g.b.tier)}">${esc(TIER[g.b.tier] ? TIER[g.b.tier].label : '')}</span><span class="nm">${esc(g.b.name)}</span><span class="who">${andList(g.ks.map(N))}</span>
           <span class="rar">${rarity(g)}</span></span></a>`).join('')}</div></section>`;
@@ -1901,11 +1903,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const most = Math.max(1, ...moves.map(x => Math.abs(x.n)));
     // Under a mover's name, his whole week when it differs from his own matches (someone climbing past, a new
     // player above, a break): "Up 3 on the week".
-    const weekNote = x => x.week === null || x.week === x.n ? '' : `<span class="rup-wkn">${x.week > 0 ? `Up ${x.week}` : x.week < 0 ? `Down ${-x.week}` : 'Level'} on the week</span>`;
+    const weekNote = x => x.week === null || x.week === x.n ? '' : `<span class="rup-wkn">${x.week > 0 ? `Up ${x.week}` : x.week < 0 ? `Down ${-x.week}` : 'Level'} ${rolling ? 'over the 7 days' : 'on the week'}</span>`;
     const mover = x => `<li class="${x.n > 0 ? 'up' : 'dn'}"><span class="t">${x.n > 0 ? '▲' : '▼'}${Math.abs(x.n)}</span><span class="n"><span class="bar" style="width:${Math.round(12 + 60 * Math.abs(x.n) / most)}px"></span><span>${L(x.k)} <small>#${x.rank}</small>${weekNote(x)}</span></span></li>`;
     const movers = ups.length || downs.length ? `<div class="rup-box"><h4 class="rup-h">Movers</h4><ul class="rup-mv">${ups.map(mover).join('')}${downs.map(mover).join('')}</ul></div>` : '';
 
-    return { end, from, current, res, fresh, first, heroText, heroHref: top ? `#/p/${top.m.w}` : '', headHtml, subHtml, kick, numList, nums, momentsHtml, unlocked, movers, L };
+    return { end, from, current, rolling, res, fresh, first, heroText, heroHref: top ? `#/p/${top.m.w}` : '', headHtml, subHtml, kick, numList, nums, momentsHtml, unlocked, movers, L };
   }
   // Next up, on the homepage (not part of the Round-up, which is of a week gone by): the feature match, else the
   // next dated one, with a countdown, and what else is coming.
@@ -2298,7 +2300,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       return a ? `<a href="${artHref(a)}">${esc(a.title)}</a>` : `${esc(id)} <span class="muted">(not showing now)</span>`;
     };
     const news = arts.length ? `<table class="h2h tr-table tr-news"><thead><tr><th>Article</th><th class="num">Opened</th><th class="num">Read to the end</th></tr></thead><tbody>${arts.map(([id, v]) => `<tr><td>${artName(id)}</td><td class="num">${v.open || 0}</td><td class="num">${v.end || 0}</td></tr>`).join('')}</tbody></table>
-        <p class="small muted">Read to the end: the end of it was on screen at least 15 seconds after it opened. The Round-up on the homepage counts as a Home visit.</p>` : '<p class="empty">No articles or Round-ups opened in this time.</p>';
+        <p class="small muted">Read to the end: the end of it was on screen at least 15 seconds after it opened. Latest on the ladder, on the homepage, counts as a Home visit.</p>` : '<p class="empty">No articles or Round-ups opened in this time.</p>';
     const since = t.hoursSince ? new Date(`${t.hoursSince}:00:00Z`) : null;
     const short24 = trPeriod === 'day' && since && Date.now() - since < 24 * 3600e3;
     const picker = `<label class="tr-period">Showing <select class="tr-who" aria-label="Whose visits">${TR_WHO.map(([k, l]) => `<option value="${k}"${k === trWho ? ' selected' : ''}>${l}</option>`).join('')}</select><select class="tr-when" aria-label="When">${TR_PERIODS.map(([k, l]) => `<option value="${k}"${k === trPeriod ? ' selected' : ''}>${l}</option>`).join('')}</select></label>${short24 ? `<p class="small muted">Counting by the hour started ${since.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}, so until a full day has gone this shows only what's been opened since then. Today counts from midnight.</p>` : ''}`;

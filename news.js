@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-14', title: 'Homepage: Latest on the ladder, the last 7 days', link: ['#/', 'Open the homepage'],
+    text: 'The Round-up box on the homepage is now “Latest on the ladder”: the last 7 days, rolling day by day, so a result shows there the day it goes in instead of waiting for the week to end. It’s told the same way (the headline, the numbers, the moments, the movers and the welcomes). The weekly Round-ups, Monday to Sunday, are still kept in News, and “Weekly Round-ups →” at the foot of the box opens the latest one.' },
   { date: '2026-12-14', title: 'Profiles: “joined” instead of “on the ladder since”',
     text: 'Under a player’s name, “on the ladder since 1 Oct” now reads “joined 1 Oct”, so his club, Member or Visitor and the date fit on one line on a phone.' },
   { date: '2026-12-14', title: 'Invite a friend', link: ['#/admin/players', 'Open Players'],
