@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-14', title: 'Stats: wins, win rate and streaks in one table', link: ['#/stats/wins', 'Open Stats'],
+    text: 'Most wins, Win rate and Win streaks are now one Wins tab with a column each: tap a heading to sort by it. Every Stats table shows a player’s ladder place after his name instead of his club tag (the Club filter is still there), so the tables are narrower on a phone.' },
   { date: '2026-12-14', title: 'Moving a player keeps his history and Joined date', link: ['#/admin', 'Open Admin'],
     text: 'Before placements start (1 Jan), a Move to row on the Adjustments tab corrects where someone went in. It used to start his ladder history again from that day, so a founder you moved looked brand new (Chad, Egon, Kevin and Brett were welcomed in the Round-up). Now his history and Joined date stay; only his “started” and “best” count from the new place. Dates also read the same everywhere now, like “Sun 13 Dec”.' },
   { date: '2026-12-14', title: 'Round-up: no more welcoming founders', link: ['#/news', 'Open News'],
