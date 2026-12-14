@@ -3095,7 +3095,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const acts = [`<button type="button" class="btn ghost btn-small" data-nw="edit" data-id="${esc(a.id)}">Edit</button>`,
         a.status === 'showing' ? `<button type="button" class="btn ghost btn-small" data-nw="hide" data-id="${esc(a.id)}">Hide from site</button>`
           : `<button type="button" class="btn btn-small" data-nw="show" data-id="${esc(a.id)}">${a.status === 'draft' ? 'Publish' : 'Show again'}</button>`,
-        a.status === 'showing' ? `<button type="button" class="btn ghost btn-small" data-nw="${a.offHome ? 'onhome' : 'offhome'}" data-id="${esc(a.id)}">${a.offHome ? 'Put on homepage' : 'Take off homepage'}</button>` : '',
+        a.status === 'showing' ? `<button type="button" class="btn btn-small nw-home${a.offHome ? ' off' : ''}" data-nw="${a.offHome ? 'onhome' : 'offhome'}" data-id="${esc(a.id)}" aria-pressed="${!a.offHome}" title="${a.offHome ? 'Put it on the homepage' : 'Take it off the homepage (it stays on the News page)'}">Home: ${a.offHome ? 'Off' : 'On'}</button>` : '',
         a.status === 'showing' && !a.offHome ? `<button type="button" class="btn ghost btn-small" data-nw="pin" data-id="${esc(a.id)}">${a.pinned ? 'Unpin' : '📌 Pin to top'}</button>` : '',
         a.status !== 'showing' ? `<button type="button" class="linkish" data-nw="delete" data-id="${esc(a.id)}">Delete</button>` : '',
         rxSum(a) ? `<button type="button" class="linkish" data-nw="rxclear" data-id="${esc(a.id)}">Clear reactions</button>` : ''].join('');
@@ -3153,7 +3153,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       onHome.clear(); list.filter(a => a.status === 'showing' && !a.offHome).slice(0, shown).forEach(a => onHome.add(a.id));
       box.innerHTML = editing ? form(editing) : `<div class="nw-head">
           <button type="button" class="btn" data-nw="new">+ New article</button></div>
-        <p class="small muted nw-how">The homepage shows the newest ${shown} articles; the News page shows them all. <b>Take off homepage</b> leaves an article on the News page only. <b>Hide from site</b> takes it off both.</p>
+        <p class="small muted nw-how">The homepage shows the newest ${shown} articles; the News page shows them all. <b>Home: On</b> or <b>Off</b> puts an article on the homepage or keeps it on the News page only. <b>Hide from site</b> takes it off both.</p>
         ${flash ? `<p class="banner">${flash}</p>` : ''}
         ${list.length ? `<ul class="jr-list">${list.map(card).join('')}</ul>` : '<p class="empty">No articles yet.</p>'}`;
       const f = box.querySelector('#nw-form');
