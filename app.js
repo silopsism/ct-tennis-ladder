@@ -1186,13 +1186,13 @@
         <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'll be unavailable for the ladder (${p.name}).
 Reason (holiday / injury / tournament): 
 From: 
-To: `)}">Mark me unavailable</a></p>${inviteBlock(k)}</div>`;
+To: `)}">Mark me unavailable</a></p></div>`;
     }
     if (me === k) {
       return `<div class="cbox mine"><p><b>This is you.</b> Send results, and say when you'll be unavailable, to the Ladder Director:</p>
         <p class="btns"><a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, ladder result:\n${p.name} v \nWinner: \nScore: \nDate: \nType (challenge / league / TSA / club champs): \nBalls (brand, new tin or used): `)}">Report a result</a>
         <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'll be unavailable for the ladder (${p.name}).\nReason (holiday / injury / tournament): \nFrom: \nTo: `)}">Mark me unavailable</a>
-        <a class="btn ghost" target="_blank" rel="noopener" href="${activateLink(p)}">Activate your profile</a></p>${inviteBlock(k)}</div>`;
+        <a class="btn ghost" target="_blank" rel="noopener" href="${activateLink(p)}">Activate your profile</a></p></div>`;
     }
     const c = canChallenge(me, k);
     const mine = P(me);
@@ -1286,7 +1286,7 @@ To: `)}">Mark me unavailable</a></p>${inviteBlock(k)}</div>`;
       big: 'Profile', bigKeep: true,
       tools: `<div class="big-rank${p.rank ? '' : ' off'}"><span>${p.rank ? `#${p.rank}` : 'Off'}</span><small>${p.rank ? (p.mv30 ? `${moveTag(p.mv30)} in 30 days` : '') : 'the ladder'}</small></div>`,
       body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${!p.member ? 'Visitor' : p.club === (D.settings.homeClub || 'Claremont') ? 'Member' : `${esc(D.settings.homeClub || 'Claremont')} member`}</span>${p.joined && p.joined > D.today ? `<span class="muted">joins ${shortDate(p.joined)}</span>` : D.startsOn ? `<span class="muted">starts ${shortDate(D.startsOn)}</span>` : !p.rank ? '<span class="muted">not on the ladder at the moment</span>' : p.joined ? `<span class="muted">joined ${shortDate(p.joined)}</span>` : ''}
-        ${shareBtn(`/s/p/${encodeURIComponent(k)}`, p.name, own ? 'Share your profile' : 'Share')}${inviteLine(k, p)}</div>
+        <span class="who-btns">${shareBtn(`/s/p/${encodeURIComponent(k)}`, p.name, own ? 'Share your profile' : 'Share')}${own || me === k ? inviteBtn(k) : ''}</span>${inviteLine(k, p)}</div>
         ${p.frozen ? `<div class="banner frozen">${UNAVAIL} <b>Unavailable</b>${p.frozen.label === 'Unavailable' ? '' : `: ${esc(p.frozen.label.toLowerCase().replace(/^tsa/, 'TSA').replace(/^singles league/, 'Singles League').replace(/^club champs/, 'Club Champs'))}`}${p.frozen.until ? ` until ${fmtDate(p.frozen.until)}` : ' (open-ended)'}.${['injury', 'illness'].includes(p.frozen.reason) ? ' Injury breaks over 2 weeks cost places.' : ''}</div>` : ''}
         ${!p.frozen && awaySoon(p).length ? `<div class="banner">Away ${esc(awaySoon(p).map(x => x.to ? (x.from === x.to ? shortDate(x.from) : `${shortDate(x.from)} to ${shortDate(x.to)}`) : `from ${shortDate(x.from)}`).join(', '))}: he can still challenge and be challenged, but matches can’t be booked on those days.</div>` : ''}
         ${p.placementDue ? '<div class="banner new">New to the ladder: placement match due (one challenge, capped at #2, approved by the Director).</div>' : ''}
@@ -1294,7 +1294,6 @@ To: `)}">Mark me unavailable</a></p>${inviteBlock(k)}</div>`;
         ${D.badges ? badgeShelf(k, p) : ''}
         ${pend ? `<ul class="fixtures inline">${fixtureCard(pend)}</ul>` : ''}
         ${p.rank && !own ? challengeBox(k) : ''}
-        ${own && !exampleNow ? `<div class="cbox mine">${inviteBlock(k).replace('class="cb-inv"', 'class="cb-inv first"')}</div>` : ''}
         ${mine.length || rpTile ? `<div class="tiles">${rpTile}${mine.length ? tiles : ''}</div>` : ''}
         <h3 class="sub">Ladder position</h3>
         ${rankChart(p)}
@@ -1481,9 +1480,9 @@ To: `)}">Mark me unavailable</a></p>${inviteBlock(k)}</div>`;
     if (D.players[r.arg]) invite.set(r.arg);
     location.replace('#/join');
   }
-  // The invite section in a player's own "This is you" box: his invite link, with a message, to share.
-  const inviteBlock = k => exampleNow ? '' : `<div class="cb-inv"><p><b>Know someone who'd enjoy the ladder?</b> Send them your invite. When they join, they'll show as invited by you.</p>
-      <p class="btns"><button type="button" class="btn share-btn" data-share="/s/i/${esc(encodeURIComponent(k))}" data-share-title="${esc(`Join me on the ${D.settings.ladderName || 'Cape Town Challengers Ladder'}`)}" data-share-text="${esc(`Join me on the ${D.settings.ladderName || 'Cape Town Challengers Ladder'}: year-round singles, every club welcome.`)}">${SHARE_IC}<span>Invite a friend</span></button></p></div>`;
+  const INVITE_IC = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="6" cy="5" r="2.6"/><path d="M1.5 14c0-2.6 2-4.4 4.5-4.4s4.5 1.8 4.5 4.4M13 5.5v5M10.5 8h5"/></svg>';
+  // Invite a friend: on a player's own profile, beside Share. It shares his invite link, with a message.
+  const inviteBtn = k => exampleNow ? '' : `<button type="button" class="btn ghost small-btn share-btn" data-share="/s/i/${esc(encodeURIComponent(k))}" data-share-title="${esc(`Join me on the ${D.settings.ladderName || 'Cape Town Challengers Ladder'}`)}" data-share-text="${esc(`Join me on the ${D.settings.ladderName || 'Cape Town Challengers Ladder'}: year-round singles, every club welcome.`)}">${INVITE_IC}<span>Invite a friend</span></button>`;
   const joinWA = () => {
     const s = D.settings, fin = window.Pages.first(s), by = invite.get();
     const msg = `I'd like to join The Challenger's Ladder.${by ? ` ${P(by).name} invited me.` : ''} What do I have to do?`;
