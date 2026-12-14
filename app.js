@@ -1301,13 +1301,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // Wins, Win rate and Win streaks are one table (Wins) with three columns, sorted by any of them:
     // #/stats/wins, #/stats/win-rate or #/stats/streaks.
     { key: 'wins', label: 'Wins', pair: true, note: 'Ladder wins, walkovers included. Streak: the longest run of wins, and “now” if he’s on one. Tap a heading to sort by it.', min: s => s.wins + s.losses + s.fw + s.fl > 0, value: s => s.wins + s.fw, then: s => s.winRate, show: s => s.wins + s.fw, sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
-    { key: 'win-rate', label: 'Win rate', pair: true, note: 'Win rate needs at least 3 results. Wins include walkovers. Tap a heading to sort by it.', min: s => s.wins + s.losses + s.fw + s.fl >= 3, any: s => s.wins + s.losses + s.fw + s.fl > 0, below: 'Fewer than 3 results so far', value: s => s.winRate, then: s => s.wins + s.fw, show: s => pct(s.winRate), sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
+    { key: 'win-rate', label: 'Win rate', pair: true, note: 'Win rate is ranked from 3 results; players with fewer follow, unranked. Wins include walkovers. Tap a heading to sort by it.', min: s => s.wins + s.losses + s.fw + s.fl >= 3, any: s => s.wins + s.losses + s.fw + s.fl > 0, value: s => s.winRate, then: s => s.wins + s.fw, show: s => pct(s.winRate), sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
     { key: 'form', label: 'Form', note: 'Last five results, the most recent weighted most.', min: s => s.form.length > 0, value: s => s.form.reduce((t, r, i) => t + (r === 'W' ? i + 1 : 0), 0) + s.form.length / 100, show: s => formDots(s.form), sub: () => '' },
     { key: 'climbers', label: 'Climbers', note: 'Places won in their own matches over the last 30 days.', min: (s, p) => p.mv30 > 0, value: (s, p) => p.mv30, show: (s, p) => moveTag(p.mv30), sub: () => "" },
     { key: 'giant-killers', label: 'Giant-killers', note: 'Places taken by beating higher-ranked players.', min: s => s.spotsGained > 0, value: s => s.spotsGained, show: s => `+${s.spotsGained}`, sub: s => plural(s.upsets, 'upset') },
     { key: 'active', label: 'Most active', note: 'Matches played in the last 30 days.', min: s => s.recent > 0, value: s => s.recent, show: s => s.recent, sub: s => s.lastPlayed ? `last ${shortDate(s.lastPlayed)}` : '' },
     { key: 'streaks', label: 'Win streaks', pair: true, note: 'Streak: the longest run of wins, and “now” if he’s on one. Tap a heading to sort by it.', min: s => s.wins + s.losses + s.fw + s.fl > 0, value: s => s.bestStreak + (s.streak > 0 ? 0.5 : 0), then: s => s.wins + s.fw, show: s => `W${s.bestStreak}`, sub: s => s.streak > 0 ? `on W${s.streak} now` : '' },
-    { key: 'sets', label: 'Sets won', note: 'Share of sets won, at least 6 sets. A 10-point match tie-break isn’t a set.', min: s => s.setsW + s.setsL >= 6, any: s => s.setsW + s.setsL > 0, below: 'Fewer than 6 sets so far', value: s => s.setsW / (s.setsW + s.setsL), show: s => pct(s.setsW / (s.setsW + s.setsL)), sub: s => `${s.setsW}–${s.setsL}` },
+    { key: 'sets', label: 'Sets won', note: 'Share of sets won, ranked from 6 sets; players with fewer follow, unranked. A 10-point match tie-break isn’t a set.', min: s => s.setsW + s.setsL >= 6, any: s => s.setsW + s.setsL > 0, value: s => s.setsW / (s.setsW + s.setsL), show: s => pct(s.setsW / (s.setsW + s.setsL)), sub: s => `${s.setsW}–${s.setsL}` },
     { key: 'tiebreaks', label: 'Tie-breaks', note: 'Tie-breaks won: in sets (7-6) and 10-point match tie-breaks. Most won first.', min: s => s.tbW + s.tbL + s.mtbW + s.mtbL > 0, value: s => (s.tbW + s.mtbW) * 1000 - (s.tbL + s.mtbL), show: s => `${s.tbW + s.mtbW}–${s.tbL + s.mtbL}`, sub: s => [s.tbW + s.tbL ? `sets ${s.tbW}–${s.tbL}` : '', s.mtbW + s.mtbL ? `match ${s.mtbW}–${s.mtbL}` : ''].filter(Boolean).join(' · ') },
   ];
   // Giant-killers: places taken by beating someone ranked above you (a lower-ranked winner takes the loser's spot).
@@ -1412,8 +1412,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       (!filters.member || (filters.member === 'member') === p.member);
     const order = (a, b) => t.value(b[1].stats, b[1]) - t.value(a[1].stats, a[1]) || (t.then ? t.then(b[1].stats) - t.then(a[1].stats) : 0) || a[1].rank - b[1].rank;
     const rows = ranked.filter(keep).filter(([, p]) => !t.min || t.min(p.stats, p)).sort(order);
-    // A table with a minimum (win rate, sets) still lists everyone else who has played, below the line and unranked,
-    // so it isn't empty early in the season.
+    // A table with a minimum (win rate, sets) still lists everyone else who has played, straight after the ranked
+    // players and unranked (dimmed, no position), so it isn't empty early in the season.
     const others = t.any ? ranked.filter(keep).filter(([, p]) => !t.min(p.stats, p) && t.any(p.stats, p)).sort(order) : [];
     // The player's ladder place sits after his name (the club is in the filter above, so no club tag).
     const who = (k, p) => `<td><div class="who"><div>${link(k)}<span class="st-rk">#${p.rank || '–'}</span></div></div></td>`;
@@ -1427,7 +1427,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const v = t.value(r[1].stats, r[1]);
       if (v !== prev) { pos = i + 1; prev = v; }
       return row(r, pos);
-    }).join('') + (others.length ? `<tr class="below-line"><td colspan="${t.pair ? 5 : 4}">${t.below}: not ranked yet</td></tr>${others.map(r => row(r, 0)).join('')}` : '');
+    }).join('') + others.map(r => row(r, 0)).join('');
     // Wins / Win rate: each column header sorts by it.
     const sortTh = (key, label) => `<th class="num st-sort${t.key === key ? ' on' : ''}"${t.key === key ? ' aria-sort="descending"' : ''}><a href="#/stats/${key}">${label}${t.key === key ? ' <span aria-hidden="true">▼</span>' : ''}</a></th>`;
     const head = t.pair ? `<th>#</th><th>Player</th>${sortTh('wins', 'Wins')}${sortTh('win-rate', 'Win rate')}${sortTh('streaks', 'Streak')}`
