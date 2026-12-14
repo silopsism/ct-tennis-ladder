@@ -294,6 +294,11 @@ test('a Move to before Placements From is a quiet correction: no movement line, 
   assert.deepStrictEqual(h2[h2.length - 1], ['2026-10-05', 7]);
   assert.ok(h2[0][0] < '2026-10-05', 'his history from the day he joined stays');
   assert.strictEqual(m.history.get(P(11))[0][0], '2026-10-02', 'a late entry still starts on his Joined date');
+  // Moved to the place he already had: no new history entry, but he still starts there.
+  t.Adjustments.push(['2026-10-06', P(4), 'Move to', 3, 'place corrected']);
+  const same = L.build(t, '2026-10-10');
+  assert.strictEqual(same.stats.get(P(4)).startRank, 3);
+  assert.deepStrictEqual(L.sinceRestart(same.history.get(P(4)), same.restart.get(P(4)))[0], ['2026-10-06', 3]);
   assert.strictEqual(m.stats.get(P(2)).startRank, 7);
   assert.strictEqual(m.stats.get(P(2)).bestRank, 7);
   // From Placements From on, a move is in the movements as before.

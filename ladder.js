@@ -855,6 +855,17 @@ function build(tabs, today, opts = {}) {
 
 // ---------- stats ----------
 
+// His rank history from a quiet correction or placement win on (from): his place that day, then what came after.
+// No from: the whole history. The whole history is still kept; this is what "started", "best", the badges' places
+// climbed and his profile's chart go by.
+function sinceRestart(all, from) {
+  if (!from) return all || [];
+  let at = 0;
+  for (const [d, r] of all || []) { if (d <= from) at = r; else break; }
+  const after = (all || []).filter(([d]) => d > from);
+  return at ? [[from, at], ...after] : after;
+}
+
 function playerStats(players, matches, history, ladder, today, restart = new Map()) {
   const out = new Map();
   for (const id of players.keys()) {
@@ -907,8 +918,7 @@ function playerStats(players, matches, history, ladder, today, restart = new Map
     return r;
   };
   for (const [id, s] of out) {
-    const all = history.get(id) || [], from = restart.get(id);
-    const after = from ? all.filter(([d]) => d >= from) : all, h = after.length ? after : all;
+    const h = sinceRestart(history.get(id), restart.get(id));
     s.rank = ladder.indexOf(id) + 1;
     s.bestRank = h.length ? Math.min(...h.map(x => x[1])) : 0;
     s.startRank = h.length ? h[0][1] : 0;
@@ -1325,6 +1335,7 @@ function publicView(model, extra = {}) {
       range: p.range || undefined,
       stats: { played: s.played, wins: s.wins, losses: s.losses, fw: s.fw, fl: s.fl, setsW: s.setsW, setsL: s.setsL, gamesW: s.gamesW, gamesL: s.gamesL, tbW: s.tbW, tbL: s.tbL, mtbW: s.mtbW, mtbL: s.mtbL, form: s.form, streak: s.streak, bestStreak: s.bestStreak, upsets: s.upsets, spotsGained: s.spotsGained, recent: s.recent, lastPlayed: s.lastPlayed, winRate: s.winRate },
       history: model.history.get(p.id),
+      since: (model.restart && model.restart.get(p.id)) || undefined, // a quiet correction or placement: his chart starts here
       record: model.record.get(p.id),
     };
   }
@@ -1382,6 +1393,6 @@ function nextFreeRow(rows) {
   return last + 1;
 }
 
-const api = { shortDay: dm, reachWeeks, declineBlocks, blockedOn, DECLINE_DAYS, UNAVAILABLE_DAYS, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+const api = { shortDay: dm, sinceRestart, reachWeeks, declineBlocks, blockedOn, DECLINE_DAYS, UNAVAILABLE_DAYS, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);

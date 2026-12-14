@@ -1146,7 +1146,8 @@
   // ---------- profile ----------
 
   function rankChart(p) {
-    const h = (p.history || []).slice();
+    // From a quiet correction of where he went in (or his placement win) on: before it was a place he never really had.
+    const h = Ladder.sinceRestart(p.history, p.since).slice();
     if (!h.length) return '';
     // On their first day there's only one point to plot.
     if (h.length === 1 && h[0][0] >= D.today) return `<p class="empty">Started at #${h[0][1]} on ${shortDate(h[0][0])}. The chart draws itself as the ladder moves.</p>`;
