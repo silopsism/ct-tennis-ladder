@@ -1603,6 +1603,9 @@ details.sec[open] { padding-bottom: 14px; }
 .rup-next:hover { background-color: var(--hover); }
 .rup-next .vs { font: italic 800 26px/1.05 var(--font); text-transform: uppercase; color: #fff; margin: 6px 0; }
 .rup-next .vs small { font: 700 14px var(--font); color: var(--gold); }
+/* Each player (name and place) wraps as one piece, the "v" with the second, so a narrow phone breaks the line
+   between them, never inside a name. A name too long for a line on its own still wraps inside it. */
+.rup-next .vs-p { display: inline-block; max-width: 100%; }
 .rup-next .when { font-size: 13.5px; }
 .rup-next .cd { display: inline-block; margin-top: 10px; font: 800 12px var(--font); letter-spacing: .1em; text-transform: uppercase; color: #17301f; background: var(--ball); padding: 4px 8px; border-radius: 4px; }
 .rup-next .also { font-size: 13px; color: var(--muted); margin: 10px 0 0; }

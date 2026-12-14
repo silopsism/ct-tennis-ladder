@@ -1872,7 +1872,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         const others = soon.filter(f => f !== ft);
         const also = [others.length ? `Also coming up: ${others.slice(0, 3).map(f => `${N(f.challenger)} v ${N(f.defender)}`).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}` : '', arranging ? `${plural(arranging, 'challenge')} being arranged` : ''].filter(Boolean).join(' · ');
         next = `<a class="rup-next" href="#/fixtures/${encodeURIComponent(ft.id)}"><span class="rup-kick">${title ? 'Title match' : featureMatch() === ft ? 'Feature match' : 'The next match'}</span>
-          <div class="vs">${met ? 'The rematch: ' : ''}${esc(c.name)} <small>#${c.rank || '–'}</small> v ${esc(d.name)} <small>#${d.rank || '–'}</small></div>
+          <div class="vs">${met ? 'The rematch: ' : ''}<span class="vs-p">${esc(c.name)} <small>#${c.rank || '–'}</small></span> <span class="vs-p">v ${esc(d.name)} <small>#${d.rank || '–'}</small></span></div>
           <div class="when">${[ft.matchDate ? ruDay(ft.matchDate) : '', ft.time ? esc(niceTime(ft.time)) : '', ft.venue ? esc(ft.venue) : ''].filter(Boolean).join(' · ')}</div>
           <span class="cd">${cd}</span>${also ? `<p class="also">${also}</p>` : ''}</a>`;
       }
