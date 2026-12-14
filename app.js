@@ -3085,19 +3085,21 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const lineFor = m => m.type === 'forfeit' ? `${P(m.w).name.split(/\s+/)[0]} beat ${P(m.l).name.split(/\s+/)[0]} by walkover`
       : `${P(m.w).name.split(/\s+/)[0]} beat ${P(m.l).name.split(/\s+/)[0]} ${m.score || ''}`.trim() + (m.placed ? ` · ${P(m.w).name.split(/\s+/)[0]} placed at #${m.placed}` : m.moved ? ` · ${P(m.w).name.split(/\s+/)[0]} moves up to #${m.lRank}` : '');
     const LABEL = { showing: 'Showing', draft: 'Draft', hidden: 'Hidden' };
-    const chip = a => a.status === 'showing' && a.offHome ? 'News only' : LABEL[a.status];
+    // Where a showing one is: on the homepage and the News page, or only the News page (taken off the homepage, or
+    // older than the newest few the homepage has room for).
+    const chip = a => a.status !== 'showing' ? LABEL[a.status] : onHome.has(a.id) ? 'Homepage + News' : 'News only';
     // Home in this tab follows straight away (the server's list is already in Home's order).
     const toHome = () => { D.articles = list.filter(a => a.status === 'showing').map(({ status, made, edited, ...a }) => a); };
     const onHome = new Set();
     const card = a => {
       const acts = [`<button type="button" class="btn ghost btn-small" data-nw="edit" data-id="${esc(a.id)}">Edit</button>`,
-        a.status === 'showing' ? `<button type="button" class="btn ghost btn-small" data-nw="hide" data-id="${esc(a.id)}">Hide</button>`
-          : `<button type="button" class="btn btn-small" data-nw="show" data-id="${esc(a.id)}">${a.status === 'draft' ? 'Publish' : 'Show'}</button>`,
-        a.status === 'showing' ? `<button type="button" class="btn ghost btn-small" data-nw="${a.offHome ? 'onhome' : 'offhome'}" data-id="${esc(a.id)}">${a.offHome ? 'Put back on Home' : 'Off Home'}</button>` : '',
+        a.status === 'showing' ? `<button type="button" class="btn ghost btn-small" data-nw="hide" data-id="${esc(a.id)}">Hide from site</button>`
+          : `<button type="button" class="btn btn-small" data-nw="show" data-id="${esc(a.id)}">${a.status === 'draft' ? 'Publish' : 'Show again'}</button>`,
+        a.status === 'showing' ? `<button type="button" class="btn ghost btn-small" data-nw="${a.offHome ? 'onhome' : 'offhome'}" data-id="${esc(a.id)}">${a.offHome ? 'Put on homepage' : 'Take off homepage'}</button>` : '',
         a.status === 'showing' && !a.offHome ? `<button type="button" class="btn ghost btn-small" data-nw="pin" data-id="${esc(a.id)}">${a.pinned ? 'Unpin' : '📌 Pin to top'}</button>` : '',
         a.status !== 'showing' ? `<button type="button" class="linkish" data-nw="delete" data-id="${esc(a.id)}">Delete</button>` : '',
         rxSum(a) ? `<button type="button" class="linkish" data-nw="rxclear" data-id="${esc(a.id)}">Clear reactions</button>` : ''].join('');
-      const note = a.status === 'showing' && !a.offHome && !onHome.has(a.id) ? ` <span class="muted">· not on Home (only the newest ${shown} show)</span>` : '';
+      const note = a.status === 'showing' && !a.offHome && !onHome.has(a.id) ? ` <span class="muted">· off the homepage: it only has room for the newest ${shown}</span>` : '';
       return `<li class="jr nw-it nw-${a.status}${a.status === 'showing' && a.offHome ? ' nw-offhome' : ''}"><div class="jr-top"><span class="nw-k">${a.pinned ? '📌 ' : ''}${esc(a.kind)} · ${ruDay(a.date)}</span><span class="chip nw-st">${chip(a)}</span></div>
         <p class="nw-t">${esc(a.title)}</p>${a.line ? `<p class="jr-phone">${esc(a.line)}${note}</p>` : note ? `<p class="jr-phone">${note}</p>` : ''}${rxSum(a)}<div class="btns">${acts}</div></li>`;
     };
@@ -3151,7 +3153,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       onHome.clear(); list.filter(a => a.status === 'showing' && !a.offHome).slice(0, shown).forEach(a => onHome.add(a.id));
       box.innerHTML = editing ? form(editing) : `<div class="nw-head">
           <button type="button" class="btn" data-nw="new">+ New article</button></div>
-        <p class="small muted nw-how">Home shows the newest ${shown} that are showing. <b>Off Home</b> keeps an article in News but off the homepage; <b>Hide</b> takes it off the whole site.</p>
+        <p class="small muted nw-how">The homepage shows the newest ${shown} articles; the News page shows them all. <b>Take off homepage</b> leaves an article on the News page only. <b>Hide from site</b> takes it off both.</p>
         ${flash ? `<p class="banner">${flash}</p>` : ''}
         ${list.length ? `<ul class="jr-list">${list.map(card).join('')}</ul>` : '<p class="empty">No articles yet.</p>'}`;
       const f = box.querySelector('#nw-form');
@@ -3189,7 +3191,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         if (photo === 'keep' && editing.photoShape) a.photoShape = editing.photoShape;
         const r = await api('/api/admin/articles', { ...a, photo, status: btn.dataset.status });
         list = r.articles; editing = null;
-        flash = btn.dataset.status === 'showing' ? `Saved: “${esc(a.title)}” is ${r.article && r.article.offHome ? 'in News (it’s off Home)' : 'on Home'}.` : `Saved: “${esc(a.title)}” as ${btn.dataset.status === 'draft' ? 'a draft' : 'hidden'}.`;
+        flash = btn.dataset.status === 'showing' ? `Saved: “${esc(a.title)}” is ${r.article && r.article.offHome ? 'on the News page (not the homepage)' : 'on the homepage and the News page'}.` : `Saved: “${esc(a.title)}” as ${btn.dataset.status === 'draft' ? 'a draft' : 'hidden'}.`;
         draw(); toHome();
       } catch (err) { box.querySelector('#nw-err').textContent = `That didn't save: ${err.message}`; btn.disabled = false; }
     });
@@ -3218,7 +3220,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         const r = what === 'delete' ? await api('/api/admin/articles/delete', { id: a.id })
           : await api('/api/admin/articles/set', what === 'pin' ? { id: a.id, pinned: !a.pinned } : what === 'offhome' || what === 'onhome' ? { id: a.id, home: what === 'onhome' } : { id: a.id, status: what === 'hide' ? 'hidden' : 'showing' });
         list = r.articles;
-        flash = what === 'delete' ? `Deleted “${esc(a.title)}”.` : what === 'hide' ? `“${esc(a.title)}” is hidden: off Home and out of News. Show it again any time.` : what === 'offhome' ? `“${esc(a.title)}” is off Home. It stays in News.` : what === 'onhome' ? `“${esc(a.title)}” is back on Home.` : what === 'pin' ? (a.pinned ? `Unpinned “${esc(a.title)}”.` : `“${esc(a.title)}” is pinned first on Home.`) : a.offHome ? `“${esc(a.title)}” is showing in News (it’s off Home).` : `“${esc(a.title)}” is showing on Home and in News.`;
+        flash = what === 'delete' ? `Deleted “${esc(a.title)}”.` : what === 'hide' ? `“${esc(a.title)}” is hidden: off the homepage and the News page. Show it again any time.` : what === 'offhome' ? `“${esc(a.title)}” is off the homepage. It’s still on the News page.` : what === 'onhome' ? `“${esc(a.title)}” is back on the homepage.` : what === 'pin' ? (a.pinned ? `Unpinned “${esc(a.title)}”.` : `“${esc(a.title)}” is pinned first on the homepage.`) : a.offHome ? `“${esc(a.title)}” is back on the News page (not the homepage).` : `“${esc(a.title)}” is back on the homepage and the News page.`;
         draw(); toHome();
       } catch (err) { b.disabled = false; alert(`That didn't go through: ${err.message}`); }
     });
