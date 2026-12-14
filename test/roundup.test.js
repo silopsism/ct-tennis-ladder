@@ -78,18 +78,13 @@ test('the Round-up rolls over at 10pm on Sunday, Cape Town time', () => {
   assert.equal(Roundup.latestEnd('2026-12-14', at('2026-12-14', '00:30')), '2026-12-13');
 });
 
-test('a new player counts in the week he came onto the ladder, not the day he joined', () => {
-  const v = { today: '2026-12-14', matches: [], players: { ja: { name: 'Ja J.', joined: '2026-12-05', history: [['2026-12-08', 17]] } } };
-  assert.deepEqual(Roundup.week(v, '2026-12-06').fresh, []);
-  assert.deepEqual(Roundup.week(v).fresh, ['ja']);
-});
-
-test('no welcome for a founder the Director moved quietly later', () => {
+test('a new player is welcomed in the week of his Joined date, whatever the Director corrects later', () => {
   const v = { today: '2026-12-14', matches: [], settings: { launchDate: '2026-11-29' }, players: {
-    ch: { name: 'Ch C.', joined: '2026-11-29', history: [['2026-12-08', 14]] },
-    ja: { name: 'Ja J.', joined: '2026-12-05', history: [['2026-12-08', 17]] },
+    ch: { name: 'Ch C.', joined: '2026-11-29', history: [['2026-11-29', 16], ['2026-12-08', 14]] },
+    ja: { name: 'Ja J.', joined: '2026-12-05', history: [['2026-12-05', 46], ['2026-12-08', 17]] },
   } };
-  assert.deepEqual(Roundup.week(v).fresh, ['ja']);
+  assert.deepEqual(Roundup.week(v, '2026-12-06').fresh, ['ja']);
+  assert.deepEqual(Roundup.week(v).fresh, []);
 });
 
 test('no welcome for someone who left the ladder before playing a match', () => {

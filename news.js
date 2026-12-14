@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-14', title: 'Moving a player keeps his history and Joined date', link: ['#/admin', 'Open Admin'],
+    text: 'Before placements start (1 Jan), a Move to row on the Adjustments tab corrects where someone went in. It used to start his ladder history again from that day, so a founder you moved looked brand new (Chad, Egon, Kevin and Brett were welcomed in the Round-up). Now his history and Joined date stay; only his “started” and “best” count from the new place. Dates also read the same everywhere now, like “Sun 13 Dec”.' },
   { date: '2026-12-14', title: 'Round-up: no more welcoming founders', link: ['#/news', 'Open News'],
     text: 'Moving a founder quietly on the Adjustments tab made the Round-up welcome him as a new player. It now goes by his Joined date, so only people who joined after the launch get the 👋 Welcome.' },
   { date: '2026-12-13', title: 'Challenges: one thing at a time, and no more Check', link: ['#/admin/tracker', 'Open Challenges'],

@@ -22,8 +22,13 @@
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const dt = iso => new Date(`${iso}T12:00:00Z`);
-  const fmtDate = (iso, year) => iso ? dt(iso).toLocaleDateString('en-ZA', { weekday: 'short', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' }) : '';
-  const shortDate = iso => iso ? dt(iso).toLocaleDateString('en-ZA', { day: 'numeric', month: 'short', timeZone: 'UTC' }) : '';
+  // Dates read the same everywhere: "Sun 13 Dec", "13 Dec", "Sun 13 Dec 2026" (as the Round-up and News write them;
+  // the en-ZA locale would put a comma after the day and a 0 before single-digit dates).
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MO = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const shortDate = iso => { if (!iso) return ''; const d = dt(iso); return `${d.getUTCDate()} ${MO[d.getUTCMonth()]}`; };
+  const fmtDate = (iso, year) => iso ? `${WD[dt(iso).getUTCDay()]} ${shortDate(iso)}${year ? ` ${dt(iso).getUTCFullYear()}` : ''}` : '';
+  // A moment (an ISO time) in Cape Town, the same way: "13 Dec, 17:05", or with the day, "Sun 13 Dec, 17:05".
+  const stamp = (iso, day) => { if (!iso) return ''; const c = new Date(iso).toLocaleString('sv-SE', { timeZone: 'Africa/Johannesburg' }); return `${(day ? fmtDate : shortDate)(c.slice(0, 10))}, ${c.slice(11, 16)}`; };
   const days = (a, b) => Math.round((dt(b) - dt(a)) / 86400000);
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : /(ch|sh|s|x)$/.test(w) ? 'es' : 's'}`; // 2 matches, 2 wins
   const pct = x => `${Math.round(x * 100)}%`;
@@ -1531,7 +1536,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const body = await res.json().catch(() => ({}));
     if (!res.ok) { out.innerHTML = `<p class="pf-error">${esc(body.error || 'Not available')}</p>`; return; }
     const items = body.items || [];
-    const when = iso => new Date(iso).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    const when = iso => stamp(iso);
     out.innerHTML = items.length ? `<p class="muted">${items.filter(x => x.status === 'New').length} new of ${items.length}.</p><ul class="fb-list">${items.map(x => `<li class="fb-item${x.status === 'Done' ? ' done' : ''}">
         <div class="fb-top"><span class="chip">${esc(x.kind)}</span> <b>${esc(x.name || 'No name')}</b>${x.contact ? ` · ${esc(x.contact)}` : ''} <span class="muted small">${esc(when(x.at))}</span></div>
         <p class="fb-msg">${esc(x.message)}</p>
@@ -2919,7 +2924,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
           ${c.undo ? '' : `<p class="small muted">It has moved on since (played, or changed in the sheet), so it can’t be undone here, only ${c.must ? 'confirmed' : 'marked OK'}.</p>`}
         </li>`;
     };
-    const enteredWhen = iso => iso ? new Date(iso).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    const enteredWhen = iso => stamp(iso, true);
     // On To do, an empty list isn't shown at all: only what's waiting.
     const section = (title, items) => !items.length ? '' : `<section class="desk-section">
           <h3 class="desk-count">${title}${items.length ? ` · ${items.length} waiting` : ''}</h3>
@@ -3354,7 +3359,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const whoMoves = !pl ? '' : n ? ` ${n === 1 ? '1 player moves' : `${n} players move`}: ${esc(pl.moved.slice(0, 6).map(m => `${m.name} #${m.was} → #${m.now}`).join(', '))}${n > 6 ? ` and ${n - 6} more` : ''}.` : ' Nobody else moves.';
       const placeText = !pl ? '' : pl.how === 'entry'
         ? `<p><b>#${pl.from} → #${pl.to}</b>, as if he'd gone in there on ${fmtDate(pl.joined)}: his Entry Position ${shownAs(String(pl.entry.was))} → ${pl.entry.now}. No result and nobody else's history changes, and nothing on the site says he was moved.${pl.cleared ? ' Today’s Move to row for him on the Adjustments tab is cleared.' : ''}${whoMoves}</p>`
-        : `<p><b>#${pl.from} → #${pl.to}</b> from today, with a row on the Adjustments tab (Move to ${pl.to}, “place corrected”). Changing where he went in would change other players’ results or history, so that stays as it was, ${pl.quiet ? 'but as it’s before Placements From, nothing on the site says he was moved, and his rank history starts again from his new place' : 'and the ladder\'s movements show the move'}.${whoMoves}</p>`;
+        : `<p><b>#${pl.from} → #${pl.to}</b> from today, with a row on the Adjustments tab (Move to ${pl.to}, “place corrected”). Changing where he went in would change other players’ results or history, so that stays as it was, ${pl.quiet ? 'but as it’s before Placements From, nothing on the site says he was moved, and his “started” and “best” count from his new place. His Joined date and his history before it stay' : 'and the ladder\'s movements show the move'}.${whoMoves}</p>`;
       result.innerHTML = placeText + (p.changes.length ? `<p>This changes ${p.changes.length === 1 ? 'one thing' : `${p.changes.length} things`} in his row of the Players tab:</p>` : pl ? '' : '<p>His row of the Players tab stays as it is.</p>')
         + (p.changes.length ? `<ul class="ap-changes">${p.changes.map(c => `<li><span>${esc(c.field)}</span> ${shownAs(c.was)} <span class="muted">→</span> ${shownAs(c.now)}</li>`).join('')}</ul>` : '')
         + (nRefs ? `<p>His name is also changed to <b>${esc(p.name)}</b> in ${nRefs === 1 ? '1 row' : `${nRefs} rows`} that name him: ${refs.map(([t, n]) => `${esc(t)} ${n}`).join(', ')}.</p>` : '')
@@ -4538,7 +4543,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const status = p => [p.hasProfile ? 'profile up' : p.hasLink ? 'link sent' : 'no link yet', !p.phone && d.players.some(x => x.phone) ? 'no number: you pick the chat' : ''].filter(Boolean).join(' · ');
     box.innerHTML = `<details class="pl-sec" id="pl-waiting"${d.waiting.length ? ' open' : ''}><summary><span class="pl-t">Profiles to approve</span><span class="pl-n" title="Waiting for you">${d.waiting.length || ''}</span></summary><div class="pl-body">
       ${d.waiting.length ? `<ul class="pf-waiting">${d.waiting.map(w => `<li data-key="${esc(w.key)}">
-        <div class="pf-who"><b>${esc(w.name)}</b> <span class="muted">sent ${new Date(w.pending.submitted).toLocaleString('en-ZA', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</span></div>
+        <div class="pf-who"><b>${esc(w.name)}</b> <span class="muted">sent ${stamp(w.pending.submitted)}</span></div>
         ${w.pending.photo !== ((w.live || {}).photo || '') ? (w.pending.photo ? `<img class="pf-check-photo" data-photo="${esc(w.pending.photo)}" alt="New photo">` : '<p class="muted">Photo removed.</p>') : ''}
         ${diff(w)}
         <p><button class="btn small-btn" type="button" data-approve="${esc(w.key)}">Approve</button> <button class="btn ghost small-btn" type="button" data-reject="${esc(w.key)}">Reject</button></p>

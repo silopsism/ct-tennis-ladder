@@ -279,7 +279,7 @@ test('Move rows on the same date land exactly where written, in any row order', 
   assert.strictEqual(m.warnings.length, 0);
 });
 
-test('a Move to before Placements From is a quiet correction: no movement line, his history starts again there', () => {
+test('a Move to before Placements From is a quiet correction: no movement line, started and best count from there', () => {
   const t = tabs({
     matches: [['2026-10-03', P(6), P(5), P(6), '6-4 6-4', 'Challenge']],
     adjustments: [['2026-10-05', P(2), 'Move to', 7, 'place corrected']],
@@ -290,7 +290,10 @@ test('a Move to before Placements From is a quiet correction: no movement line, 
   const m = L.build(t, '2026-10-10');
   assert.deepStrictEqual(order(m), [1, 3, 4, 6, 5, 7, 2, 8, 11, 9, 10]);
   assert.deepStrictEqual(m.movements.map(x => x.text), ['joined at #9', 'beat First5 L.: #7 → #6']);  // his join line shows where he was put
-  assert.deepStrictEqual(m.history.get(P(2)), [['2026-10-05', 7]]);
+  const h2 = m.history.get(P(2));
+  assert.deepStrictEqual(h2[h2.length - 1], ['2026-10-05', 7]);
+  assert.ok(h2[0][0] < '2026-10-05', 'his history from the day he joined stays');
+  assert.strictEqual(m.history.get(P(11))[0][0], '2026-10-02', 'a late entry still starts on his Joined date');
   assert.strictEqual(m.stats.get(P(2)).startRank, 7);
   assert.strictEqual(m.stats.get(P(2)).bestRank, 7);
   // From Placements From on, a move is in the movements as before.

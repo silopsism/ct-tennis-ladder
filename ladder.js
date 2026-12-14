@@ -581,6 +581,9 @@ function build(tabs, today, opts = {}) {
   const ladder = [];
   const rankOf = id => { const i = ladder.indexOf(id); return i < 0 ? 0 : i + 1; };
   const history = new Map([...players.keys()].map(id => [id, []]));
+  // A quiet correction of where someone went in, or a placement win, is where his "started" and "best" count
+  // from: the day it happened. His rank history itself is never cut, so the day he joined stays his first.
+  const restart = new Map();
   const record = new Map([...players.keys()].map(id => [id, []]));
   const movements = [];
   const forfeitRun = new Map();
@@ -667,15 +670,15 @@ function build(tabs, today, opts = {}) {
         if (twin && a.spots && twin.spots === a.spots) warn(d, `Both moved to #${a.spots} on ${dm(d)}.`, `Adjustments row ${a.row}`, { who: `${full(twin.id)} and ${full(a.id)}`, fix: 'Change one of them.' });
       });
       // Before Placements From (the December head start) a move is a quiet correction of where he went in: no
-      // movement line, and his rank history starts again from the new place (so "started", "best" and the
-      // places-climbed count go from there). Everyone in between still slides, as with any move.
+      // movement line, and his "started" and "best" count from the new place (his rank history and Joined date
+      // stay as they were). Everyone in between still slides, as with any move.
       const quiet = !!settings.placementsFrom && d < settings.placementsFrom;
       for (const a of list) { const r = rankOf(a.id); if (r) ladder.splice(r - 1, 1); }
       for (const a of list) {
         const to = Math.min(Math.max((a.spots || ladder.length + 1) - 1, 0), ladder.length);
         ladder.splice(to, 0, a.id);
         if (quiet) {
-          history.get(a.id).length = 0;
+          restart.set(a.id, d);
           const joined = movements.findLast(m => m.kind === 'join' && m.id === a.id);
           if (joined) joined.text = `joined at #${to + 1}`;
         } else movements.push({ date: d, kind: 'move', id: a.id, text: `placed at #${to + 1} by the Ladder Director${a.reason ? ` (${a.reason})` : ''}` });
@@ -745,10 +748,10 @@ function build(tabs, today, opts = {}) {
       if (wr > lr) {
         ladder.splice(wr - 1, 1); ladder.splice(lr - 1, 0, m.w);
         if (m.placement) {
-          // Placed: his rank history starts here (so "started", "best" and places climbed go from #lr), and it's
+          // Placed: his "started" and "best" count from here (#lr; his rank history stays whole), and it's
           // not a climb (no ▲, Climbers, places gained or Giant-killers). The player he beat still slides one.
           m.placed = lr;
-          history.get(m.w).length = 0;
+          restart.set(m.w, d);
           movements.push({ date: d, kind: 'move', id: m.w, other: m.l, text: `placed at #${lr}, beating ${nm(m.l)} in his placement match` });
         } else {
           m.moved = wr - lr;
@@ -840,19 +843,19 @@ function build(tabs, today, opts = {}) {
     if (away.length) awayNow.set(id, away);
   }
 
-  const stats = playerStats(players, matches, history, ladder, today);
+  const stats = playerStats(players, matches, history, ladder, today, restart);
   const placementDue = new Set();
   for (const p of players.values()) {
     if (needsPlacement(p.id) && !placementUsed.has(p.id) && ladder.includes(p.id)) placementDue.add(p.id);
   }
 
   warnings.sort((a, b) => b.date.localeCompare(a.date));
-  return { settings, players, ladder, matches, challenges, freezes, frozenNow, awayNow, pending, awaiting, active, lastMet, history, record, movements, stats, placementDue, titleRun, offNow, warnings, today };
+  return { settings, players, ladder, matches, challenges, freezes, frozenNow, awayNow, pending, awaiting, active, lastMet, history, restart, record, movements, stats, placementDue, titleRun, offNow, warnings, today };
 }
 
 // ---------- stats ----------
 
-function playerStats(players, matches, history, ladder, today) {
+function playerStats(players, matches, history, ladder, today, restart = new Map()) {
   const out = new Map();
   for (const id of players.keys()) {
     out.set(id, { played: 0, wins: 0, losses: 0, fw: 0, fl: 0, setsW: 0, setsL: 0, gamesW: 0, gamesL: 0, tbW: 0, tbL: 0, mtbW: 0, mtbL: 0, form: [], streak: 0, bestStreak: 0, upsets: 0, spotsGained: 0, recent: 0, lastPlayed: '', mv30: 0 });
@@ -904,7 +907,8 @@ function playerStats(players, matches, history, ladder, today) {
     return r;
   };
   for (const [id, s] of out) {
-    const h = history.get(id) || [];
+    const all = history.get(id) || [], from = restart.get(id);
+    const after = from ? all.filter(([d]) => d >= from) : all, h = after.length ? after : all;
     s.rank = ladder.indexOf(id) + 1;
     s.bestRank = h.length ? Math.min(...h.map(x => x[1])) : 0;
     s.startRank = h.length ? h[0][1] : 0;
