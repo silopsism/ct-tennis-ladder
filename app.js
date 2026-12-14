@@ -1685,9 +1685,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const artHref = a => `#/news/a/${encodeURIComponent(a.id)}`;
   // One article in a list (the homepage's News box, the News page): its headline, its line and the start of the
   // text, all one link to the article's own page.
+  // With a photo, a small square of it on the left of the summary; the headline keeps the full width.
   function artCard(a, cls = '') {
+    const sum = `${a.line ? `<p class="hm-line">${esc(a.line)}</p>` : ''}${a.body && a.body[0] ? `<p class="hm-ex">${esc(a.body[0])}</p>` : ''}`;
     return `<a class="hm-art${cls}" href="${artHref(a)}"><span class="hm-k">${a.pinned ? '📌 ' : ''}${esc(a.kind || 'News')} · ${ruDay(a.date)}</span>
-      <h3>${esc(a.title)}</h3>${a.line ? `<p class="hm-line">${esc(a.line)}</p>` : ''}${a.body && a.body[0] ? `<p class="hm-ex">${esc(a.body[0])}</p>` : ''}${rxSum(a)}</a>`;
+      <h3>${esc(a.title)}</h3>${a.photo ? `<span class="art-ph"><img class="art-th${a.photoShape === 'tall' ? ' tall' : ''}" src="${esc(a.photo)}" alt="" loading="lazy"><span class="art-tx">${sum}</span></span>` : sum}${rxSum(a)}</a>`;
   }
   // Reactions on an article: a fixed set of emoji (the server's reactions.js has the same), anyone taps one on or
   // off, counted once per browser. This browser's random ID and the ones it tapped are kept in its localStorage.
@@ -1761,8 +1763,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // The whole article, on its own page (and the admin's preview).
   function articleHtml(a) {
     const line = a.match ? `<a href="#/results/m/${encodeURIComponent(a.match)}">${esc(a.line || '')}</a>` : esc(a.line || '');
-    return `<article class="story"><span class="hm-k">${esc(a.kind || 'News')} · ${ruDay(a.date)}</span><h1 class="story-h">${esc(a.title)}</h1>
-      ${a.line ? `<p class="story-line">${line}</p>` : ''}<div class="story-text">${(a.body || []).map(t => `<p>${esc(t)}</p>`).join('')}</div></article>`;
+    const ph = a.photo ? `<figure class="story-ph${a.photoShape === 'tall' ? ' tall' : ''}"><img src="${esc(a.photo)}" alt="${esc(a.photoCap || '')}">${a.photoCap ? `<figcaption>${esc(a.photoCap)}</figcaption>` : ''}</figure>` : '';
+    // The photo goes in with the text (on a computer the text runs beside it; on a phone it moves to the top).
+    return `<article class="story${ph ? ' story-wph' : ''}"><span class="hm-k">${esc(a.kind || 'News')} · ${ruDay(a.date)}</span><h1 class="story-h">${esc(a.title)}</h1>
+      ${a.line ? `<p class="story-line">${line}</p>` : ''}${ph}<div class="story-text">${(a.body || []).map(t => `<p>${esc(t)}</p>`).join('')}</div></article>`;
   }
   function homePage(r) {
     const tkn = (r && r.page === 'preview' && TICKER_PREVIEWS[r.arg]) || 0, tkv = !!tkn;
@@ -3095,11 +3099,26 @@ To: `)}">Mark me unavailable</a></p></div>`;
       return `<li class="jr nw-it nw-${a.status}"><div class="jr-top"><span class="nw-k">${a.pinned ? '📌 ' : ''}${esc(a.kind)} · ${ruDay(a.date)}</span><span class="chip nw-st">${LABEL[a.status]}</span></div>
         <p class="nw-t">${esc(a.title)}</p>${a.line ? `<p class="jr-phone">${esc(a.line)}${note}</p>` : note ? `<p class="jr-phone">${note}</p>` : ''}${rxSum(a)}<div class="btns">${acts}</div></li>`;
     };
-    const val = f => { const v = new FormData(f); return { id: editing && editing.id || '', kind: v.get('kind'), date: v.get('date'), match: v.get('match') || '', line: String(v.get('line') || '').trim(), title: String(v.get('title') || '').trim(), body: String(v.get('body') || '') }; };
+    const val = f => { const v = new FormData(f); return { id: editing && editing.id || '', kind: v.get('kind'), date: v.get('date'), match: v.get('match') || '', line: String(v.get('line') || '').trim(), title: String(v.get('title') || '').trim(), body: String(v.get('body') || ''), photoShape: v.get('photoShape') || 'wide', photoCap: String(v.get('photoCap') || '').trim() }; };
+    // The photo being written: a new one cropped here (crop), the one it had (kept unless off), and the cropped
+    // picture the preview shows (made when a move or zoom settles, not on every drag).
+    const FRAME = { wide: [300, 200, 1500], tall: [216, 270, 1080] };
+    let ph = { crop: null, off: false, shot: '' };
+    const cropping = () => !!(ph.crop && ph.crop.has());
+    const photoNow = () => cropping() ? ph.shot : !ph.off && editing && editing.photo || '';
+    const photoUi = f => {
+      const has = cropping() || !!photoNow();
+      f.querySelector('#nw-ph-now').hidden = !(editing.photo && !ph.off && !cropping());
+      f.querySelector('#nw-shape').hidden = !cropping();
+      f.querySelector('#nw-cap').hidden = !has;
+      f.querySelector('[data-nw=phoff]').hidden = !has;
+      f.querySelector('#nw-file-l').textContent = has ? 'Choose another photo' : 'Choose a photo';
+    };
     const paras = t => String(t).replace(/\r/g, '').split(/\n\s*\n/).map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
     const preview = f => {
       const a = val(f), el = box.querySelector('#nw-preview');
-      el.innerHTML = a.title || a.body.trim() ? articleHtml({ ...a, title: a.title || 'Your title', body: paras(a.body) }) : '<p class="empty">–</p>';
+      const photo = photoNow(), photoShape = cropping() ? a.photoShape : editing.photoShape;
+      el.innerHTML = a.title || a.body.trim() ? articleHtml({ ...a, title: a.title || 'Your title', body: paras(a.body), photo, photoShape }) : '<p class="empty">–</p>';
     };
     const form = a => `<form class="desk-form nw-form" id="nw-form">
         <h3>${a.id ? 'Edit the article' : 'New article'}</h3>
@@ -3111,6 +3130,15 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <label class="pf-field"><span>Line under the title</span><input name="line" maxlength="220" value="${esc(a.line || '')}"></label>
         <label class="pf-field"><span>Title</span><input name="title" maxlength="140" value="${esc(a.title || '')}" required></label>
         <label class="pf-field"><span>Article</span><textarea name="body" rows="14">${esc((a.body || []).join('\n\n'))}</textarea></label>
+        <div class="pf-field nw-photo"><span>Photo (optional)</span>
+          <div class="nw-ph-now" id="nw-ph-now" hidden>${a.photo ? `<img src="${esc(a.photo)}" alt="">` : ''}</div>
+          <div class="nw-shape" id="nw-shape" hidden>
+            ${['wide', 'tall'].map(x => `<label><input type="radio" name="photoShape" value="${x}"${x === (a.photoShape || 'wide') ? ' checked' : ''}> ${x === 'wide' ? 'Wide' : 'Tall'}</label>`).join('')}
+            <span class="muted">Drag the photo to move it; slide to zoom.</span></div>
+          <div id="nw-crop" hidden></div>
+          <p class="btns"><label class="btn ghost btn-small nw-file"><span id="nw-file-l">Choose a photo</span><input type="file" id="nw-file" accept="image/*" hidden></label>
+            <button type="button" class="linkish" data-nw="phoff" hidden>Take the photo off</button></p></div>
+        <label class="pf-field" id="nw-cap" hidden><span>Under the photo (optional)</span><input name="photoCap" maxlength="160" value="${esc(a.photoCap || '')}" placeholder="e.g. Noah serving at Claremont"></label>
         <p class="pf-error" id="nw-err" role="alert"></p>
         <p class="btns"><button type="submit" class="btn" data-status="showing">${a.status === 'showing' ? 'Save' : 'Publish'}</button>
           ${a.status === 'showing' ? '' : `<button type="submit" class="btn ghost" data-status="${a.status === 'hidden' ? 'hidden' : 'draft'}">${a.status === 'hidden' ? 'Save, still hidden' : 'Save as draft'}</button>`}
@@ -3124,11 +3152,24 @@ To: `)}">Mark me unavailable</a></p></div>`;
         ${flash ? `<p class="banner">${flash}</p>` : ''}
         ${list.length ? `<ul class="jr-list">${list.map(card).join('')}</ul>` : '<p class="empty">No articles yet.</p>'}`;
       const f = box.querySelector('#nw-form');
-      if (f) preview(f);
+      ph = { crop: null, off: false, shot: '' };
+      if (f) {
+        const [w, h, out] = FRAME[editing.photoShape || 'wide'];
+        ph.crop = cropper(f.querySelector('#nw-crop'), { w, h, out, max: 1150000, onChange: () => { ph.shot = cropping() ? ph.crop.result() : ''; preview(f); } });
+        photoUi(f); preview(f);
+      }
     };
     box.addEventListener('input', e => { const f = e.target.closest('#nw-form'); if (f) preview(f); });
     box.addEventListener('change', e => {
       const f = e.target.closest('#nw-form');
+      if (f && e.target.id === 'nw-file') {
+        const file = e.target.files[0];
+        e.target.value = '';
+        if (!file) return;
+        ph.crop.load(file).then(() => { ph.off = false; photoUi(f); }, err => { box.querySelector('#nw-err').textContent = err.message; });
+        return;
+      }
+      if (f && e.target.name === 'photoShape') { ph.crop.shape(...FRAME[e.target.value]); return; }
       if (!f || e.target.name !== 'match') return;
       const m = results.find(x => mkey(x) === e.target.value);
       if (m) { f.line.value = lineFor(m); if (!f.date.value || f.date.value === D.today) f.date.value = m.date; f.kind.value = 'Match report'; }
@@ -3141,7 +3182,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (!paras(a.body).length) { box.querySelector('#nw-err').textContent = 'Write the article first.'; return; }
       btn.disabled = true;
       try {
-        const r = await api('/api/admin/articles', { ...a, status: btn.dataset.status });
+        const photo = cropping() ? ph.crop.result() : ph.off ? '' : 'keep';
+        if (photo === 'keep' && editing.photoShape) a.photoShape = editing.photoShape;
+        const r = await api('/api/admin/articles', { ...a, photo, status: btn.dataset.status });
         list = r.articles; editing = null;
         flash = btn.dataset.status === 'showing' ? `Saved: “${esc(a.title)}” is on Home.` : `Saved: “${esc(a.title)}” as ${btn.dataset.status === 'draft' ? 'a draft' : 'hidden'}.`;
         draw(); toHome();
@@ -3153,6 +3196,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const what = b.dataset.nw, a = list.find(x => x.id === b.dataset.id);
       if (what === 'new') { editing = { kind: 'Match report', date: D.today, status: 'draft', body: [] }; flash = ''; draw(); box.querySelector('[name=match]').focus(); return; }
       if (what === 'cancel') { editing = null; draw(); return; }
+      if (what === 'phoff') { const f = b.closest('#nw-form'); ph.crop.clear(); ph.shot = ''; ph.off = true; photoUi(f); preview(f); return; }
       if (what === 'edit' && a) { editing = { ...a }; flash = ''; draw(); return; }
       if (!a) return;
       if (what === 'rxclear') {
@@ -3642,43 +3686,53 @@ To: `)}">Mark me unavailable</a></p></div>`;
     } finally { b.disabled = false; }
   });
 
-  // A photo picker that crops to a circle: drag to move, slide to zoom. Gives back a 600×600 JPEG, made in
-  // the browser, so the original (and its hidden location data) never leaves the phone.
-  function cropper(box) {
-    const S = 260;
-    box.innerHTML = `<div class="crop"><canvas width="${S * 2}" height="${S * 2}" style="width:${S}px;height:${S}px"></canvas>
+  // A photo picker: drag to move, slide to zoom. Made in the browser, so the original (and its hidden location
+  // data) never leaves the phone. Profiles: a circle, giving back a 600×600 JPEG. With { w, h, out }: a w×h frame
+  // (shape() changes it), giving back a JPEG out pixels wide; onChange runs when a move or zoom settles.
+  function cropper(box, opt = {}) {
+    const round = !opt.w, OUT = opt.out || 600, MAX = opt.max || 560000;
+    let W = opt.w || 260, H = opt.h || 260;
+    box.innerHTML = `<div class="crop${round ? '' : ' crop-rect'}"><canvas></canvas>
       <label class="crop-zoom">Zoom <input type="range" min="1" max="3" step="0.01" value="1"></label></div>`;
     const cv = box.querySelector('canvas'), ctx = cv.getContext('2d'), zoom = box.querySelector('input');
     let img = null, z = 1, x = 0, y = 0, base = 1, drag = null;
-    const clamp = () => { const w = img.width * base * z, h = img.height * base * z; x = Math.min(0, Math.max(S - w, x)); y = Math.min(0, Math.max(S - h, y)); };
+    const size = () => { cv.width = W * 2; cv.height = H * 2; cv.style.width = `${W}px`; cv.style.height = `${H}px`; };
+    const clamp = () => { const w = img.width * base * z, h = img.height * base * z; x = Math.min(0, Math.max(W - w, x)); y = Math.min(0, Math.max(H - h, y)); };
+    const fit = () => { base = Math.max(W / img.width, H / img.height); z = 1; zoom.value = 1; x = (W - img.width * base) / 2; y = (H - img.height * base) / 2; };
     const draw = () => {
-      ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, S, S);
+      ctx.setTransform(2, 0, 0, 2, 0, 0); ctx.clearRect(0, 0, W, H);
       ctx.drawImage(img, x, y, img.width * base * z, img.height * base * z);
-      ctx.fillStyle = 'rgba(16,37,26,.55)'; ctx.beginPath(); ctx.rect(0, 0, S, S); ctx.arc(S / 2, S / 2, S / 2 - 2, 0, Math.PI * 2, true); ctx.fill();
+      if (round) { ctx.fillStyle = 'rgba(16,37,26,.55)'; ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(W / 2, H / 2, W / 2 - 2, 0, Math.PI * 2, true); ctx.fill(); }
     };
+    const changed = () => { if (opt.onChange) opt.onChange(); };
+    size();
     zoom.addEventListener('input', () => {
+      if (!img) return;
       const old = z; z = +zoom.value;
-      x = S / 2 - (S / 2 - x) * (z / old); y = S / 2 - (S / 2 - y) * (z / old); clamp(); draw();
+      x = W / 2 - (W / 2 - x) * (z / old); y = H / 2 - (H / 2 - y) * (z / old); clamp(); draw();
     });
+    zoom.addEventListener('change', changed);
     cv.addEventListener('pointerdown', ev => { if (!img) return; drag = { px: ev.clientX, py: ev.clientY, x, y }; cv.setPointerCapture(ev.pointerId); });
     cv.addEventListener('pointermove', ev => { if (!drag) return; x = drag.x + ev.clientX - drag.px; y = drag.y + ev.clientY - drag.py; clamp(); draw(); });
-    cv.addEventListener('pointerup', () => { drag = null; });
+    cv.addEventListener('pointerup', () => { if (drag) { drag = null; changed(); } });
     return {
       load(file) {
         return new Promise((ok, fail) => {
           const u = URL.createObjectURL(file), im = new Image();
-          im.onload = () => { img = im; base = Math.max(S / im.width, S / im.height); z = 1; zoom.value = 1; x = (S - im.width * base) / 2; y = (S - im.height * base) / 2; draw(); box.hidden = false; ok(); };
+          im.onload = () => { img = im; fit(); draw(); box.hidden = false; ok(); changed(); };
           im.onerror = () => fail(new Error("That photo couldn't be opened: try a JPEG or PNG"));
           im.src = u;
         });
       },
+      shape(w, h) { W = w; H = h; size(); if (img) { fit(); draw(); changed(); } },
       has: () => !!img,
+      clear() { img = null; box.hidden = true; },
       result() {
-        const out = document.createElement('canvas'); out.width = out.height = 600;
-        const o = out.getContext('2d'), k = 600 / S;
-        o.fillStyle = '#fff'; o.fillRect(0, 0, 600, 600);
+        const out = document.createElement('canvas'), k = OUT / W; out.width = OUT; out.height = Math.round(H * k);
+        const o = out.getContext('2d');
+        o.fillStyle = '#fff'; o.fillRect(0, 0, out.width, out.height);
         o.drawImage(img, x * k, y * k, img.width * base * z * k, img.height * base * z * k);
-        for (const q of [0.86, 0.75, 0.62]) { const d = out.toDataURL('image/jpeg', q); if (d.length < 560000) return d; }
+        for (const q of [0.86, 0.75, 0.62]) { const d = out.toDataURL('image/jpeg', q); if (d.length < MAX) return d; }
         return out.toDataURL('image/jpeg', 0.5);
       },
     };

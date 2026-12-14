@@ -9,13 +9,28 @@
 //   body     the paragraphs, as plain text
 //   status   'showing' (on the homepage), 'draft' (only in the admin) or 'hidden' (taken off; can come back)
 //   pinned   kept first on the homepage, whatever its date
+//   photo    optional: '/news-photos/<random>.jpg', cropped in the Director's browser (Admin → News)
+//   photoShape  'wide' (3:2) or 'tall' (4:5), as it was cropped
+//   photoCap the line under the photo; optional
 // The first time (no file yet) it starts with the articles in articles.js, all showing.
 'use strict';
 const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
 
 const KINDS = ['Match report', 'News', 'Announcement'];
 const STATUSES = ['showing', 'draft', 'hidden'];
-const LIMITS = { title: 140, line: 220, para: 4000, paras: 60 };
+const LIMITS = { title: 140, line: 220, para: 4000, paras: 60, cap: 160 };
+const PHOTO_MAX_BYTES = 900 * 1024; // a 1500-wide JPEG from the cropper is about 200–400 KB
+const SHAPES = ['wide', 'tall'];
+// A photo's file name, from its address; null for anything else.
+const photoName = u => { const m = String(u || '').match(/^\/news-photos\/([a-f0-9]{24}\.jpg)$/); return m ? m[1] : null; };
+// A cropped photo as sent (a JPEG data: address): its bytes, or null.
+function photoBytes(s) {
+  const m = typeof s === 'string' && s.match(/^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/);
+  const b = m ? Buffer.from(m[1], 'base64') : null;
+  return b && b.length > 1000 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? b : null;
+}
 const SHOWN = 6; // the homepage's News box: the newest six showing (a pinned one first)
 
 const tidy = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
@@ -33,13 +48,14 @@ function clean(f) {
   const body = raw.replace(/\r/g, '').split(/\n\s*\n/).map(p => tidy(p, LIMITS.para)).filter(Boolean).slice(0, LIMITS.paras);
   if (!body.length) return { error: 'Write the article first.' };
   const match = /^\d{4}-\d\d-\d\d~[a-z0-9-]+~[a-z0-9-]+$/.test(String(f.match || '')) ? String(f.match) : '';
-  return { kind, date, title, line: tidy(f.line, LIMITS.line), match, body };
+  return { kind, date, title, line: tidy(f.line, LIMITS.line), match, body, photoShape: SHAPES.includes(f.photoShape) ? f.photoShape : 'wide', photoCap: tidy(f.photoCap, LIMITS.cap) };
 }
 
 // Pinned first, then newest first (by date, then the latest written).
 const order = (a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.date.localeCompare(a.date) || String(b.made || '').localeCompare(String(a.made || ''));
 
-function makeStore(file, seed = []) {
+// photoDir: where the articles' photos are kept (none: articles can't have photos).
+function makeStore(file, seed = [], photoDir = '') {
   let list = null;
   try { if (file) list = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
   if (!Array.isArray(list)) list = seed.map(a => ({ ...a, body: [...(a.body || [])], status: 'showing', pinned: false, made: '' }));
@@ -49,30 +65,54 @@ function makeStore(file, seed = []) {
     try { fs.writeFileSync(tmp, JSON.stringify(list, null, 1)); fs.renameSync(tmp, file); } catch (e) { console.error('Articles:', e.message); }
   };
   const find = id => list.find(a => a.id === id);
+  if (photoDir) fs.mkdirSync(photoDir, { recursive: true });
+  const dropPhoto = u => { const n = photoName(u); if (n && photoDir && !list.some(a => a.photo === u)) fs.rm(path.join(photoDir, n), { force: true }, () => {}); };
+  // Sets an article's photo from the form: a new one (a JPEG data: address), '' to take it off, anything else
+  // keeps it. The caption and shape only count with a photo.
+  const setPhoto = (a, f, c, bytes) => {
+    const old = a.photo;
+    if (bytes) {
+      const name = `${crypto.randomBytes(12).toString('hex')}.jpg`;
+      fs.writeFileSync(path.join(photoDir, name), bytes);
+      a.photo = `/news-photos/${name}`;
+    } else if (f.photo === '') delete a.photo;
+    if (a.photo) { a.photoShape = c.photoShape; a.photoCap = c.photoCap; } else { delete a.photoShape; delete a.photoCap; }
+    if (old && old !== a.photo) dropPhoto(old);
+  };
   return {
     // Every article, for the admin: pinned first, then newest first.
     all: () => list.slice().sort(order),
     // The News page's: every showing one, pinned first, then newest (the homepage shows the first six).
     showing: () => list.filter(a => a.status === 'showing').sort(order)
-      .map(({ id, date, kind, title, line, match, body, pinned }) => ({ id, date, kind, title, line, match, body, ...(pinned ? { pinned } : {}) })),
+      .map(({ id, date, kind, title, line, match, body, pinned, photo, photoShape, photoCap }) => ({ id, date, kind, title, line, match, body, ...(pinned ? { pinned } : {}), ...(photo ? { photo, photoShape, ...(photoCap ? { photoCap } : {}) } : {}) })),
     // The homepage's: the first six of those.
     shown() { return this.showing().slice(0, SHOWN); },
     // A new article ({ ..., status }), or a change to one (id): the saved article, or { error }.
     save(f) {
-      const c = clean(f);
+      const { photoShape, photoCap, ...c } = clean(f);
       if (c.error) return c;
+      let bytes = null;
+      if (typeof f.photo === 'string' && f.photo.startsWith('data:')) {
+        if (!photoDir) return { error: 'Photos can’t be kept on this site.' };
+        bytes = photoBytes(f.photo);
+        if (!bytes) return { error: 'The photo couldn’t be read: try another one.' };
+        if (bytes.length > PHOTO_MAX_BYTES) return { error: 'The photo is too big.' };
+      }
+      const ph = { photoShape, photoCap };
       const status = STATUSES.includes(f.status) ? f.status : 'draft';
       const now = new Date().toISOString();
       if (f.id) {
         const a = find(f.id);
         if (!a) return { error: 'That article isn’t there any more. Reload the page.' };
         Object.assign(a, c, { status, edited: now });
+        setPhoto(a, f, ph, bytes);
         save();
         return a;
       }
       let id = `${c.date}-${slug(c.title)}`;
       for (let n = 2; find(id); n++) id = `${c.date}-${slug(c.title)}-${n}`;
       const a = { id, ...c, status, pinned: false, made: now };
+      setPhoto(a, f, ph, bytes);
       list.push(a);
       save();
       return a;
@@ -96,11 +136,18 @@ function makeStore(file, seed = []) {
     remove(id) {
       const i = list.findIndex(a => a.id === id);
       if (i < 0) return false;
-      list.splice(i, 1);
+      const [a] = list.splice(i, 1);
       save();
+      if (a.photo) dropPhoto(a.photo);
       return true;
+    },
+    // A photo file, by its address's name (names are random, so they can't be guessed or walked).
+    photoFile(name) {
+      if (!photoDir || !/^[a-f0-9]{24}\.jpg$/.test(name || '')) return null;
+      const f = path.join(photoDir, name);
+      return fs.existsSync(f) ? f : null;
     },
   };
 }
 
-module.exports = { makeStore, clean, KINDS, STATUSES, LIMITS, SHOWN };
+module.exports = { makeStore, clean, KINDS, STATUSES, LIMITS, SHOWN, SHAPES, PHOTO_MAX_BYTES };

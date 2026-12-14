@@ -1126,7 +1126,8 @@ const seedArticles = () => {
   try { const box = { window: {} }; vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'articles.js'), 'utf8'), box); return box.window.Articles || []; }
   catch (e) { console.error('Articles seed:', e.message); return []; }
 };
-const stories = PROFILE_DIR ? Stories.makeStore(path.join(PROFILE_DIR, 'articles.json'), seedArticles()) : null;
+// Their photos are in news-photos/ beside it.
+const stories = PROFILE_DIR ? Stories.makeStore(path.join(PROFILE_DIR, 'articles.json'), seedArticles(), path.join(PROFILE_DIR, 'news-photos')) : null;
 // Reactions on the articles (reactions.js): anyone taps an emoji, counted once per browser.
 const reacts = PROFILE_DIR ? Reactions.makeStore(path.join(PROFILE_DIR, 'reactions.json')) : null;
 let VENUES = {};
@@ -2268,7 +2269,9 @@ const server = http.createServer(async (req, res) => {
       if (!stories) return send(res, 404, { error: 'Articles can’t be kept on this site.' });
       if (req.method === 'GET' && url.pathname === '/api/admin/articles') return send(res, 200, { articles: stories.all(), kinds: Stories.KINDS, shown: Stories.SHOWN });
       if (req.method === 'POST') {
-        const f = await readJSON(req, 128 * 1024).catch(() => ({}));
+        // Room for a photo (cropped and shrunk in the browser) with the article.
+        const f = await readJSON(req, 128 * 1024 + Math.ceil(Stories.PHOTO_MAX_BYTES * 4 / 3) + 1024).catch(e => ({ tooBig: e.status === 413 }));
+        if (f.tooBig) return send(res, 413, { error: 'The article and its photo are too big to save.' });
         const id = String(f.id || '');
         const r = url.pathname === '/api/admin/articles' ? stories.save(f)
           : url.pathname === '/api/admin/articles/set' ? stories.set(id, { status: f.status, pinned: f.pinned })
@@ -2431,6 +2434,12 @@ const server = http.createServer(async (req, res) => {
       const name = url.pathname.slice(8), file = profiles.photoFile(name);
       if (!file || !(profiles.isLivePhoto(name) || isAdmin(req))) return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
       return send(res, 200, fs.readFileSync(file), 'image/jpeg', { 'Cache-Control': profiles.isLivePhoto(name) ? 'public, max-age=31536000, immutable' : 'no-store' });
+    }
+    // An article's photo (Admin → News). Names are random; a draft's shows only to whoever has its address.
+    if (url.pathname.startsWith('/news-photos/') && stories) {
+      const file = stories.photoFile(url.pathname.slice(13));
+      if (!file) return send(res, 404, 'Not found', 'text/plain; charset=utf-8');
+      return send(res, 200, fs.readFileSync(file), 'image/jpeg', { 'Cache-Control': 'public, max-age=31536000, immutable' });
     }
     // The owner's switch: show badges on players' profiles, or hide them.
     if (url.pathname === '/api/badges/public' && req.method === 'POST') {

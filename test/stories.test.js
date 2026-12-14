@@ -55,3 +55,42 @@ test('pinning keeps one first, and Home shows six at most', () => {
   assert.ok(s.remove('b'));
   assert.ok(!s.remove('b'));
 });
+
+test('a photo: kept beside the articles, replaced, taken off, and gone when its article is deleted', async () => {
+  const file = tmp(), dir = path.join(path.dirname(file), 'news-photos');
+  const s = Stories.makeStore(file, seed, dir);
+  const jpeg = n => `data:image/jpeg;base64,${Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(2000, n)]).toString('base64')}`;
+  const form = { kind: 'Match report', date: '2026-12-10', title: 'With a photo', body: 'Text.', status: 'showing' };
+  const a = s.save({ ...form, photo: jpeg(1), photoShape: 'tall', photoCap: '  Noah   serving ' });
+  assert.match(a.photo, /^\/news-photos\/[a-f0-9]{24}\.jpg$/);
+  assert.equal(a.photoShape, 'tall');
+  assert.equal(a.photoCap, 'Noah serving');
+  const firstUrl = a.photo, first = firstUrl.slice(13);
+  assert.ok(s.photoFile(first));
+  const shown = s.showing().find(x => x.id === a.id);
+  assert.deepEqual([shown.photo, shown.photoShape, shown.photoCap], [a.photo, 'tall', 'Noah serving']);
+  // Saved again without a new one: it keeps it.
+  assert.equal(s.save({ ...form, id: a.id, photo: 'keep', photoShape: 'tall' }).photo, firstUrl);
+  // A new one replaces it; the old file goes.
+  const b = s.save({ ...form, id: a.id, photo: jpeg(2), photoShape: 'wide' });
+  assert.notEqual(b.photo, firstUrl);
+  assert.equal(b.photoShape, 'wide');
+  await new Promise(r => setTimeout(r, 50));
+  assert.ok(!fs.existsSync(path.join(dir, first)));
+  // Taken off: no photo, no caption, and nothing about it in the News list.
+  const c = s.save({ ...form, id: a.id, photo: '', photoCap: 'gone' });
+  assert.equal(c.photo, undefined);
+  assert.equal(c.photoCap, undefined);
+  assert.ok(!('photo' in s.showing().find(x => x.id === a.id)));
+  // Not a JPEG, or no photo folder: refused.
+  assert.match(s.save({ ...form, photo: 'data:image/jpeg;base64,AAAA' }).error, /couldn’t be read/);
+  assert.match(Stories.makeStore(tmp(), seed).save({ ...form, photo: jpeg(3) }).error, /can’t be kept/);
+  // Deleting the article deletes its photo.
+  const d = s.save({ ...form, title: 'Another', photo: jpeg(4) });
+  const dFile = path.join(dir, d.photo.slice(13));
+  assert.ok(fs.existsSync(dFile));
+  assert.ok(s.remove(d.id));
+  await new Promise(r => setTimeout(r, 50));
+  assert.ok(!fs.existsSync(dFile));
+  assert.equal(s.photoFile('../articles.json'), null);
+});

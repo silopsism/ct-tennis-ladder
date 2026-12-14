@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-14', title: 'Photos in match reports', link: ['#/admin/news', 'Open News in Admin'],
+    text: 'An article can now have a photo. In Admin → News, when writing or editing one, tap Choose a photo under the article, pick Wide or Tall, drag the photo to frame it and slide to zoom; a line to go under it is optional. The preview shows it straight away. On a computer the photo sits in the text, half the width (a little narrower if Tall), with the opening paragraphs beside it; on a phone it’s at the top. Lists show a small copy beside the summary. Take the photo off removes it. The photo is shrunk on your phone before it’s sent, and its hidden location data is left behind.' },
   { date: '2026-12-14', title: 'News: pick any week for its Round-up and its articles', link: ['#/news', 'Open News'],
     text: 'The News page now lists the last four weeks of articles. A Pick a week button beside the filters opens every week: its dates, its Round-up’s headline and how many articles it had. Picking one opens that week’s Round-up with the week’s articles under it, so older news is never lost once it drops off the list. On a computer the same weeks are listed down the right.' },
   { date: '2026-12-14', title: 'Homepage: Latest on the ladder, the last 7 days', link: ['#/', 'Open the homepage'],
