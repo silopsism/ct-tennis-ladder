@@ -7,8 +7,9 @@
 //   line     the line under the headline (the score, who moved); optional
 //   match    optional: 'date~winner~loser', so the line links to that result
 //   body     the paragraphs, as plain text
-//   status   'showing' (on the homepage), 'draft' (only in the admin) or 'hidden' (taken off; can come back)
+//   status   'showing' (on the site: News, and Home unless offHome), 'draft' (only in the admin) or 'hidden' (taken off; can come back)
 //   pinned   kept first on the homepage, whatever its date
+//   offHome  true: in News but kept off the homepage's News box (Admin → News, Off Home)
 //   photo    optional: '/news-photos/<random>.jpg', cropped in the Director's browser (Admin → News)
 //   photoShape  'wide' (3:2) or 'tall' (4:5), as it was cropped
 //   photoCap the line under the photo; optional
@@ -31,7 +32,7 @@ function photoBytes(s) {
   const b = m ? Buffer.from(m[1], 'base64') : null;
   return b && b.length > 1000 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? b : null;
 }
-const SHOWN = 6; // the homepage's News box: the newest six showing (a pinned one first)
+const SHOWN = 6; // the homepage's News box: the newest six showing and not off Home (a pinned one first)
 
 const tidy = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
 const slug = s => tidy(s, 200).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 50) || 'article';
@@ -84,9 +85,9 @@ function makeStore(file, seed = [], photoDir = '') {
     all: () => list.slice().sort(order),
     // The News page's: every showing one, pinned first, then newest (the homepage shows the first six).
     showing: () => list.filter(a => a.status === 'showing').sort(order)
-      .map(({ id, date, kind, title, line, match, body, pinned, photo, photoShape, photoCap }) => ({ id, date, kind, title, line, match, body, ...(pinned ? { pinned } : {}), ...(photo ? { photo, photoShape, ...(photoCap ? { photoCap } : {}) } : {}) })),
-    // The homepage's: the first six of those.
-    shown() { return this.showing().slice(0, SHOWN); },
+      .map(({ id, date, kind, title, line, match, body, pinned, offHome, photo, photoShape, photoCap }) => ({ id, date, kind, title, line, match, body, ...(pinned ? { pinned } : {}), ...(offHome ? { offHome } : {}), ...(photo ? { photo, photoShape, ...(photoCap ? { photoCap } : {}) } : {}) })),
+    // The homepage's: the first six of those that aren't off Home.
+    shown() { return this.showing().filter(a => !a.offHome).slice(0, SHOWN); },
     // A new article ({ ..., status }), or a change to one (id): the saved article, or { error }.
     save(f) {
       const { photoShape, photoCap, ...c } = clean(f);
@@ -117,8 +118,9 @@ function makeStore(file, seed = [], photoDir = '') {
       save();
       return a;
     },
-    // Show, hide or publish: { status }. Pin (only one at a time) or unpin: { pinned }.
-    set(id, { status, pinned }) {
+    // Show, hide or publish: { status }. Pin (only one at a time) or unpin: { pinned }. On or off Home, staying in
+    // News: { home }.
+    set(id, { status, pinned, home }) {
       const a = find(id);
       if (!a) return { error: 'That article isn’t there any more. Reload the page.' };
       if (status !== undefined) {
@@ -127,8 +129,11 @@ function makeStore(file, seed = [], photoDir = '') {
         if (status !== 'showing') a.pinned = false;
       }
       if (pinned !== undefined) {
-        if (pinned) { for (const x of list) x.pinned = false; a.status = 'showing'; }
+        if (pinned) { for (const x of list) x.pinned = false; a.status = 'showing'; delete a.offHome; }
         a.pinned = !!pinned;
+      }
+      if (home !== undefined) {
+        if (home) delete a.offHome; else { a.offHome = true; a.pinned = false; }
       }
       save();
       return a;

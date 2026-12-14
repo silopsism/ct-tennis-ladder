@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-15', title: 'News: keep an article off the homepage without hiding it', link: ['#/admin/news', 'Open News in Admin'],
+    text: 'Each showing article in Admin → News now has an Off Home button. It takes the article off the homepage’s News box but keeps it on the News page and its own page, marked News only in the list; Put back on Home undoes it. Hide still takes an article off the whole site, News page included, which is why the older ones you hid had disappeared from News: tap Show on them, then Off Home, and they’ll be back in News but not on the homepage.' },
   { date: '2026-12-14', title: 'Photos in match reports', link: ['#/admin/news', 'Open News in Admin'],
     text: 'An article can now have a photo. In Admin → News, when writing or editing one, tap Choose a photo under the article, pick Wide or Tall, drag the photo to frame it and slide to zoom; a line to go under it is optional. The preview shows it straight away. On a computer the photo sits in the text, half the width (a little narrower if Tall), with the opening paragraphs beside it; on a phone it’s at the top. Lists show a small copy beside the summary. Take the photo off removes it. The photo is shrunk on your phone before it’s sent, and its hidden location data is left behind.' },
   { date: '2026-12-14', title: 'News: pick any week for its Round-up and its articles', link: ['#/news', 'Open News'],

@@ -1749,6 +1749,8 @@ a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; t
 .nw-it .nw-st { margin-left: auto; }
 .nw-draft { border-left-color: #e6a046; }
 .nw-hidden { border-left-color: var(--line); opacity: .75; }
+.nw-offhome { border-left-color: #9bb5a4; }
+.nw-how { margin: 4px 0 10px; }
 .nw-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; } /* the long Match list can't push it wider than a phone */
 .nw-form select { min-width: 0; max-width: 100%; }
 .nw-form h3 { margin: 0; }

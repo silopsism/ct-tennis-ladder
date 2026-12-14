@@ -1679,9 +1679,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <div class="tk-win"><div class="tk-run" style="--tk-s:${Math.max(30, Math.round(D.ladder.length * 3.3))}s">${items}<span class="tk-copy" aria-hidden="true">${items}</span></div></div></a>`;
   }
   // Every article showing: written on the site (Admin → News; the server sends the ones showing, pinned first), or
-  // articles.js where the site can't keep them. The homepage has the first six.
+  // articles.js where the site can't keep them. The homepage has the first six that aren't off Home (Admin → News).
   const allArticles = () => D.articles || (window.Articles || []).slice().sort((a, b) => b.date.localeCompare(a.date));
-  const homeArticles = () => allArticles().slice(0, 6);
+  const homeArticles = () => allArticles().filter(a => !a.offHome).slice(0, 6);
   const artHref = a => `#/news/a/${encodeURIComponent(a.id)}`;
   // One article in a list (the homepage's News box, the News page): its headline, its line and the start of the
   // text, all one link to the article's own page.
@@ -3085,18 +3085,20 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const lineFor = m => m.type === 'forfeit' ? `${P(m.w).name.split(/\s+/)[0]} beat ${P(m.l).name.split(/\s+/)[0]} by walkover`
       : `${P(m.w).name.split(/\s+/)[0]} beat ${P(m.l).name.split(/\s+/)[0]} ${m.score || ''}`.trim() + (m.placed ? ` · ${P(m.w).name.split(/\s+/)[0]} placed at #${m.placed}` : m.moved ? ` · ${P(m.w).name.split(/\s+/)[0]} moves up to #${m.lRank}` : '');
     const LABEL = { showing: 'Showing', draft: 'Draft', hidden: 'Hidden' };
+    const chip = a => a.status === 'showing' && a.offHome ? 'News only' : LABEL[a.status];
     // Home in this tab follows straight away (the server's list is already in Home's order).
     const toHome = () => { D.articles = list.filter(a => a.status === 'showing').map(({ status, made, edited, ...a }) => a); };
-    const onHome = new Set(list.filter(a => a.status === 'showing').slice(0, shown).map(a => a.id));
+    const onHome = new Set();
     const card = a => {
       const acts = [`<button type="button" class="btn ghost btn-small" data-nw="edit" data-id="${esc(a.id)}">Edit</button>`,
         a.status === 'showing' ? `<button type="button" class="btn ghost btn-small" data-nw="hide" data-id="${esc(a.id)}">Hide</button>`
           : `<button type="button" class="btn btn-small" data-nw="show" data-id="${esc(a.id)}">${a.status === 'draft' ? 'Publish' : 'Show'}</button>`,
-        a.status === 'showing' ? `<button type="button" class="btn ghost btn-small" data-nw="pin" data-id="${esc(a.id)}">${a.pinned ? 'Unpin' : '📌 Pin to top'}</button>` : '',
+        a.status === 'showing' ? `<button type="button" class="btn ghost btn-small" data-nw="${a.offHome ? 'onhome' : 'offhome'}" data-id="${esc(a.id)}">${a.offHome ? 'Put back on Home' : 'Off Home'}</button>` : '',
+        a.status === 'showing' && !a.offHome ? `<button type="button" class="btn ghost btn-small" data-nw="pin" data-id="${esc(a.id)}">${a.pinned ? 'Unpin' : '📌 Pin to top'}</button>` : '',
         a.status !== 'showing' ? `<button type="button" class="linkish" data-nw="delete" data-id="${esc(a.id)}">Delete</button>` : '',
         rxSum(a) ? `<button type="button" class="linkish" data-nw="rxclear" data-id="${esc(a.id)}">Clear reactions</button>` : ''].join('');
-      const note = a.status === 'showing' && !onHome.has(a.id) ? ` <span class="muted">· not on Home (only the newest ${shown} show)</span>` : '';
-      return `<li class="jr nw-it nw-${a.status}"><div class="jr-top"><span class="nw-k">${a.pinned ? '📌 ' : ''}${esc(a.kind)} · ${ruDay(a.date)}</span><span class="chip nw-st">${LABEL[a.status]}</span></div>
+      const note = a.status === 'showing' && !a.offHome && !onHome.has(a.id) ? ` <span class="muted">· not on Home (only the newest ${shown} show)</span>` : '';
+      return `<li class="jr nw-it nw-${a.status}${a.status === 'showing' && a.offHome ? ' nw-offhome' : ''}"><div class="jr-top"><span class="nw-k">${a.pinned ? '📌 ' : ''}${esc(a.kind)} · ${ruDay(a.date)}</span><span class="chip nw-st">${chip(a)}</span></div>
         <p class="nw-t">${esc(a.title)}</p>${a.line ? `<p class="jr-phone">${esc(a.line)}${note}</p>` : note ? `<p class="jr-phone">${note}</p>` : ''}${rxSum(a)}<div class="btns">${acts}</div></li>`;
     };
     const val = f => { const v = new FormData(f); return { id: editing && editing.id || '', kind: v.get('kind'), date: v.get('date'), match: v.get('match') || '', line: String(v.get('line') || '').trim(), title: String(v.get('title') || '').trim(), body: String(v.get('body') || ''), photoShape: v.get('photoShape') || 'wide', photoCap: String(v.get('photoCap') || '').trim() }; };
@@ -3146,9 +3148,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <h4 class="nw-ph">Preview: how it looks on its page</h4><section class="panel hm-box nw-prev"><div class="hm-bd" id="nw-preview"></div></section>
       </form>`;
     const draw = () => {
-      onHome.clear(); list.filter(a => a.status === 'showing').slice(0, shown).forEach(a => onHome.add(a.id));
+      onHome.clear(); list.filter(a => a.status === 'showing' && !a.offHome).slice(0, shown).forEach(a => onHome.add(a.id));
       box.innerHTML = editing ? form(editing) : `<div class="nw-head">
           <button type="button" class="btn" data-nw="new">+ New article</button></div>
+        <p class="small muted nw-how">Home shows the newest ${shown} that are showing. <b>Off Home</b> keeps an article in News but off the homepage; <b>Hide</b> takes it off the whole site.</p>
         ${flash ? `<p class="banner">${flash}</p>` : ''}
         ${list.length ? `<ul class="jr-list">${list.map(card).join('')}</ul>` : '<p class="empty">No articles yet.</p>'}`;
       const f = box.querySelector('#nw-form');
@@ -3186,7 +3189,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         if (photo === 'keep' && editing.photoShape) a.photoShape = editing.photoShape;
         const r = await api('/api/admin/articles', { ...a, photo, status: btn.dataset.status });
         list = r.articles; editing = null;
-        flash = btn.dataset.status === 'showing' ? `Saved: “${esc(a.title)}” is on Home.` : `Saved: “${esc(a.title)}” as ${btn.dataset.status === 'draft' ? 'a draft' : 'hidden'}.`;
+        flash = btn.dataset.status === 'showing' ? `Saved: “${esc(a.title)}” is ${r.article && r.article.offHome ? 'in News (it’s off Home)' : 'on Home'}.` : `Saved: “${esc(a.title)}” as ${btn.dataset.status === 'draft' ? 'a draft' : 'hidden'}.`;
         draw(); toHome();
       } catch (err) { box.querySelector('#nw-err').textContent = `That didn't save: ${err.message}`; btn.disabled = false; }
     });
@@ -3213,9 +3216,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
       b.disabled = true;
       try {
         const r = what === 'delete' ? await api('/api/admin/articles/delete', { id: a.id })
-          : await api('/api/admin/articles/set', what === 'pin' ? { id: a.id, pinned: !a.pinned } : { id: a.id, status: what === 'hide' ? 'hidden' : 'showing' });
+          : await api('/api/admin/articles/set', what === 'pin' ? { id: a.id, pinned: !a.pinned } : what === 'offhome' || what === 'onhome' ? { id: a.id, home: what === 'onhome' } : { id: a.id, status: what === 'hide' ? 'hidden' : 'showing' });
         list = r.articles;
-        flash = what === 'delete' ? `Deleted “${esc(a.title)}”.` : what === 'hide' ? `“${esc(a.title)}” is off Home. Show it again any time.` : what === 'pin' ? (a.pinned ? `Unpinned “${esc(a.title)}”.` : `“${esc(a.title)}” is pinned first on Home.`) : `“${esc(a.title)}” is on Home.`;
+        flash = what === 'delete' ? `Deleted “${esc(a.title)}”.` : what === 'hide' ? `“${esc(a.title)}” is hidden: off Home and out of News. Show it again any time.` : what === 'offhome' ? `“${esc(a.title)}” is off Home. It stays in News.` : what === 'onhome' ? `“${esc(a.title)}” is back on Home.` : what === 'pin' ? (a.pinned ? `Unpinned “${esc(a.title)}”.` : `“${esc(a.title)}” is pinned first on Home.`) : a.offHome ? `“${esc(a.title)}” is showing in News (it’s off Home).` : `“${esc(a.title)}” is showing on Home and in News.`;
         draw(); toHome();
       } catch (err) { b.disabled = false; alert(`That didn't go through: ${err.message}`); }
     });

@@ -56,6 +56,24 @@ test('pinning keeps one first, and Home shows six at most', () => {
   assert.ok(!s.remove('b'));
 });
 
+test('off Home: still in News, not on Home; pinning or putting it back brings it home', () => {
+  const s = Stories.makeStore(tmp(), seed);
+  s.set('a', { pinned: true });
+  s.set('a', { home: false });
+  const a = s.all().find(x => x.id === 'a');
+  assert.deepEqual([a.status, a.offHome, a.pinned], ['showing', true, false], 'off Home unpins and stays showing');
+  assert.ok(s.showing().some(x => x.id === 'a' && x.offHome), 'News still has it, marked');
+  assert.ok(!s.shown().some(x => x.id === 'a'), 'Home doesn’t');
+  s.set('a', { home: true });
+  assert.ok(s.shown().some(x => x.id === 'a'), 'back on Home');
+  s.set('a', { home: false });
+  s.set('a', { pinned: true });
+  assert.equal(s.all().find(x => x.id === 'a').offHome, undefined, 'pinning puts it back on Home');
+  s.set('b', { home: false });
+  s.save({ id: 'b', title: 'B again', date: '2026-12-01', body: 'x', status: 'showing' });
+  assert.equal(s.all().find(x => x.id === 'b').offHome, true, 'editing keeps it off Home');
+});
+
 test('a photo: kept beside the articles, replaced, taken off, and gone when its article is deleted', async () => {
   const file = tmp(), dir = path.join(path.dirname(file), 'news-photos');
   const s = Stories.makeStore(file, seed, dir);

@@ -2274,7 +2274,7 @@ const server = http.createServer(async (req, res) => {
         if (f.tooBig) return send(res, 413, { error: 'The article and its photo are too big to save.' });
         const id = String(f.id || '');
         const r = url.pathname === '/api/admin/articles' ? stories.save(f)
-          : url.pathname === '/api/admin/articles/set' ? stories.set(id, { status: f.status, pinned: f.pinned })
+          : url.pathname === '/api/admin/articles/set' ? stories.set(id, { status: f.status, pinned: f.pinned, home: f.home })
           : url.pathname === '/api/admin/articles/delete' ? (stories.remove(id) ? (reacts && reacts.clear(id), { ok: true }) : { error: 'That article isn’t there any more.' })
           : { error: 'Not found' };
         return r.error ? send(res, 400, { error: r.error }) : send(res, 200, { ok: true, article: r.id ? r : undefined, articles: stories.all() });
