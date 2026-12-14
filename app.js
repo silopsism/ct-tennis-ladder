@@ -827,7 +827,8 @@
   // The Fixtures page: a banner for each match with a date, under a heading for its day, soonest first. The
   // names are the banner; when, where and the 3rd set go small underneath. A date still being agreed is a
   // dashed "pencilled in" banner on its day; challenges with no date yet (and rained-out ones) wait in a short
-  // list at the bottom. The feature match is a gold banner that turns into its poster when tapped; every other
+  // list at the bottom. The feature match is a gold banner that turns into its poster when tapped (on court, it
+  // opens the live score like the rest); every other
   // banner opens a small panel underneath (the players side by side, head to head, what's at stake).
   const weekday = iso => dt(iso).toLocaleDateString('en-ZA', { weekday: 'long', timeZone: 'UTC' });
   const ICON = {
@@ -857,10 +858,12 @@
         ${live ? liveChip(f) : ''}
         ${live ? `<span class="bn-wx">${wxTag('line', f.venue, f.matchDate, f.time, f.id)}</span>` : ''}
         ${info ? `<span class="bn-info">${info}</span>` : ''}
-        ${feature ? '<span class="bn-more">Tale of the tape</span>' : ''}
-      </span>${feature ? '' : '<span class="bn-chev" aria-hidden="true"></span>'}`;
-    if (!feature) return `<li class="bn-x" data-fx="${esc(f.id)}"><details>
-      <summary class="bn${pen ? ' pen' : ''}${past ? ' past' : ''}${live ? ' live' : ''}">${body}</summary>
+        ${feature && !live ? '<span class="bn-more">Tale of the tape</span>' : ''}
+      </span>${feature && !live ? '' : '<span class="bn-chev" aria-hidden="true"></span>'}`;
+    // On court, the feature match opens like any match being played (the live score first), not into its poster:
+    // it keeps its gold banner and tag.
+    if (!feature || live) return `<li class="bn-x" data-fx="${esc(f.id)}"><details>
+      <summary class="bn${feature ? ' ft' : ''}${pen ? ' pen' : ''}${past ? ' past' : ''}${live ? ' live' : ''}">${body}</summary>
       ${matchPanel(f)}
     </details></li>`;
     return `<li class="bn-feature${title ? ' tm' : ''}" data-fx="${esc(f.id)}"><details${title ? ' open' : ''}>

@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-14', title: 'The feature match on court opens its live score', link: ['#/fixtures', 'See the fixtures'],
+    text: 'While the feature match is being played, tapping its gold banner on Fixtures now opens the live score, like the other matches on court, instead of its poster, so the score can be kept from it. Before and after it’s played, it still opens the poster.' },
   { date: '2026-12-14', title: 'Stats: wins, win rate and streaks in one table', link: ['#/stats/wins', 'Open Stats'],
     text: 'Most wins, Win rate and Win streaks are now one Wins tab with a column each: tap a heading to sort by it. Win rate is ranked from 3 results; players with fewer follow, dimmed. Every Stats table shows a player’s ladder place after his name instead of his club tag (the Club filter is still there), so the tables are narrower on a phone.' },
   { date: '2026-12-14', title: 'Moving a player keeps his history and Joined date', link: ['#/admin', 'Open Admin'],
