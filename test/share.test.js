@@ -58,3 +58,14 @@ test('unknown links fall back to the site card, and the page escapes', () => {
   assert.match(drawn, /og:image" content="https:\/\/s\/s\/p\/a\/pic.jpg\?v=1"/);
   assert.match(drawn, /summary_large_image/);
 });
+
+test('an invite: who sends it, the ladder in numbers, and it opens the Join page', () => {
+  const v = { ...view, ladder: ['b', 'a', 'c', 'd'] };
+  const c = Share.card(['i', 'a'], v, []);
+  assert.equal(c.title, 'Ann A. invites you to the Cape Town Challengers Ladder');
+  assert.equal(c.to, '#/invite/a');
+  assert.equal(c.photo, '/photos/x.jpg');
+  assert.equal(c.pic.kind, 'invite');
+  assert.deepEqual(c.pic.tiles, [['Players', '4'], ['Matches', '1'], ['Clubs', '2']]);
+  assert.equal(Share.card(['i', 'nobody'], v, []), null);
+});

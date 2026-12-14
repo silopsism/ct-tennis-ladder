@@ -4,6 +4,7 @@ The server runs this with the card as JSON on stdin and the picture's path as th
   {"kind": "player", "name", "rank", "club", "chip", "unavailable", "photo", "tiles": [[label, value, lit], ...]}
   {"kind": "match",  "kicker", "starred", "sides": [{"name", "rank", "club", "photo"}, ...], "pill"}
   {"kind": "result", "kicker", "sides": [winner, loser], "vs", "dim", "score", "note"}
+  {"kind": "invite", "name", "rank", "club", "photo", "tiles": [[label, value], ...]}
   {"kind": "news",   "masthead", "kicker", "dates", "words": [first line, second line], "sub", "foot"}
 photo is a file path or empty. Fonts and the logo are found next to this file (../fonts, ../logo.webp).
 The look follows the mockups in drafts/share-cards: the court in green, gold for ranks and frames.
@@ -254,6 +255,39 @@ def result(c):
     return im
 
 
+def invite(c):
+    """A player's invite: his photo and place on the left, "invites you to the Challengers Ladder" and the
+    ladder's size on the right."""
+    im = court()
+    logo(im, 150, 30, 22)
+    portrait(im, (70, 120, 360, 410), c.get('photo'), c['name'], circle=True)
+    d = ImageDraw.Draw(im)
+    kicker(d, "YOU'RE INVITED", True)
+    if c.get('rank'):
+        d.text((215, 432), f"#{c['rank']}", font=serif(44), fill=GOLD, anchor='mt')
+    if c.get('club'):
+        d.text((215, 482), c['club'], font=fit(d, c['club'], lambda s: sans(s, 600), 22, 300, 16), fill=(200, 196, 186), anchor='mt')
+    left, most = 430, W - 430 - 50
+    d.text((left, 140), c['name'], font=fit(d, c['name'], serif, 60, most), fill=CHALK)
+    d.text((left, 214), 'invites you to the', font=sans(30, 600), fill=(226, 222, 212))
+    d.text((left - 2, 252), 'Challengers Ladder', font=fit(d, 'Challengers Ladder', serif, 70, most), fill=GOLD)
+    tiles = c.get('tiles') or []
+    if tiles:
+        gap = 12
+        tw = (most - gap * (len(tiles) - 1)) / len(tiles)
+        for i, (label, value) in enumerate(tiles):
+            x0 = left + i * (tw + gap)
+            box = Image.new('L', (W, H), 0)
+            ImageDraw.Draw(box).rounded_rectangle((x0, 362, x0 + tw, 450), 12, fill=190)
+            im.paste(Image.new('RGB', (W, H), DEEP), (0, 0), box)
+            d.rounded_rectangle((x0, 362, x0 + tw, 450), 12, outline=(70, 96, 80), width=1)
+            spaced(d, (x0 + 15, 376), str(label).upper(), sans(15, 600), (200, 196, 186), 1.2)
+            d.text((x0 + 15, 404), str(value), font=fit(d, str(value), lambda s: sans(s, 700), 36, tw - 28, 20), fill=CHALK)
+    d.text((left, 478), "Year-round men's singles · every club welcome", font=sans(24, 600), fill=ACCENT)
+    footer(im)
+    return im
+
+
 PAPER, INK, NEWSRED = (246, 239, 224), (23, 48, 31), (150, 30, 30)
 
 
@@ -345,7 +379,7 @@ def news(c):
 
 def main():
     c = json.loads(sys.stdin.buffer.read().decode('utf-8'))
-    im = {'player': player, 'match': match, 'result': result, 'news': news}[c['kind']](c)
+    im = {'player': player, 'match': match, 'result': result, 'news': news, 'invite': invite}[c['kind']](c)
     im.save(sys.argv[1], 'JPEG', quality=85, optimize=True, progressive=True)
 
 

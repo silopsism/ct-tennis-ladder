@@ -435,3 +435,18 @@ test('declining costs 14 days of your own challenges, 7 if you accept one after;
   // Booking a challenge he made before the decline isn't stopped (only new ones are).
   assert.ok(L.openWeeks(one, k(8), k(5), { skip: '3' }).length);
 });
+
+test('Invited By: the inviter by full name, his key in public; an unknown name is a warning', () => {
+  const t = tabs({ players: 4 });
+  t.Players[0].push('Invited By');
+  t.Players[3].push('First1 Last1');
+  t.Players[4].push('Nobody Here');
+  const m = L.build(t, '2026-12-15');
+  assert.equal(m.players.get('P3').invitedBy, 'P1');
+  assert.equal(m.players.get('P4').invitedBy, '');
+  assert.ok(m.warnings.some(w => /Nobody Here/.test(w.text) && /Invited By/.test(w.where)));
+  const v = L.publicView(m);
+  const key = id => m.players.get(id).key;
+  assert.equal(v.players[key('P3')].invitedBy, key('P1'));
+  assert.equal(v.players[key('P2')].invitedBy, undefined);
+});

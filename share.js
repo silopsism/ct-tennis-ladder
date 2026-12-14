@@ -1,7 +1,7 @@
 'use strict';
 const Ladder = require('./ladder.js');
 const Roundup = require('./roundup.js');
-// Share links: /s/p/<player>, /s/f/<fixture id>, /s/r/<date>/<winner>/<loser> and /s/n[/<week's last day>] (News). Each answers with a page
+// Share links: /s/p/<player>, /s/i/<player> (his invite), /s/f/<fixture id>, /s/r/<date>/<winner>/<loser> and /s/n[/<week's last day>] (News). Each answers with a page
 // whose only job is the preview WhatsApp (and the rest) draw from its tags: a title, a line under it and a
 // picture. A person who opens the link is sent straight on to the page on the site; the apps that draw the
 // preview don't run scripts, so they stay and read the tags.
@@ -63,6 +63,20 @@ function card(parts, view, moving) {
       to: `#/p/${a}`,
       pic: { kind: 'player', name: p.name, rank: p.rank || 0, club: p.club || '', photo: photoOf(p), unavailable: !!p.frozen,
         chip: !p.member ? 'Visitor' : p.club === home ? 'Member' : `${home} member`, tiles },
+    };
+  }
+  if (kind === 'i' && P(a)) {
+    // A player's invite: the link he sends a friend. It opens the Join page, which then says who sent it.
+    const p = P(a), all = (view.ladder || []).map(P).filter(Boolean);
+    const clubs = new Set(all.map(q => String(q.club || '').trim().toLowerCase()).filter(Boolean)).size;
+    const played = (view.matches || []).filter(m => m.counts && !m.drawn).length;
+    return {
+      title: `${p.name} invites you to the ${SITE}`,
+      line: DEFAULT_LINE,
+      photo: photoOf(p),
+      to: `#/invite/${a}`,
+      pic: { kind: 'invite', name: p.name, rank: p.rank || 0, club: p.club || '', photo: photoOf(p),
+        tiles: [['Players', String(all.length)], ['Matches', String(played)], ['Clubs', String(clubs)]] },
     };
   }
   if (kind === 'f') {

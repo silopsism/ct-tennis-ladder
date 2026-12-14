@@ -265,7 +265,15 @@ function planPlayer(d, f) {
     id, fullname: `${first} ${last}`, firstname: first, lastname: last, displayname: display, club,
     member: f.member === undefined ? (/claremont/i.test(club) ? 'Y' : 'N') : f.member ? 'Y' : 'N',
     joined, entryposition: at || '', visitorpassuntil: pass, passuntil: pass, phone, mobile: phone, cell: phone,
+    invitedby: '',
   };
+  // Invited by: the player whose invite link brought him, written as his full name.
+  if (clean(f.invitedBy)) {
+    const by = [...d.model.players.values()].find(q => [`${q.first} ${q.last}`, q.name, q.displayOverride].some(n => n && clean(n).toLowerCase() === clean(f.invitedBy).toLowerCase()));
+    if (!by) return { error: `Invited by: nobody called “${clean(f.invitedBy)}” is on the Players tab.` };
+    if (!head.includes('invitedby')) return { error: 'The Players tab has no Invited By column, so leave Invited by blank, or add the column to the sheet first.' };
+    cell.invitedby = `${clean(by.first)} ${clean(by.last)}`;
+  }
   const values = head.map(h => cell[h] ?? '');
   const after = Ladder.build({ ...d.tabs, Players: [...d.tabs.Players, values] }, d.day, d.opts);
   const newId = id || `${first} ${last}`;
@@ -279,8 +287,9 @@ function planPlayer(d, f) {
 // Editing a player from the Director's Players tab. Only his own row changes, and only the cells that differ. A new
 // name is also written into every cell of the other tabs that names him, so his fixtures, freezes and badges stay
 // his. A new place on the ladder is planPlace's: his Entry Position, or a row on the Adjustments tab.
-const REF_TABS = ['Fixtures', 'Matches', 'Challenges', 'Freezes', 'Adjustments', 'Badges'];
-const isRefColumn = h => /player|challenger|defender|winner/.test(h);
+const REF_TABS = ['Fixtures', 'Matches', 'Challenges', 'Freezes', 'Adjustments', 'Badges', 'Players'];
+// Players: only its Invited By column names another player.
+const isRefColumn = h => /player|challenger|defender|winner|invited/.test(h);
 const EDIT_FIELDS = [
   ['firstname', 'First name', []], ['lastname', 'Last name', []], ['displayname', 'Display name', []], ['club', 'Club', []],
   ['member', 'Member', []], ['phone', 'Phone', ['mobile', 'cell']], ['visitorpassuntil', 'Visitor pass until', ['passuntil']],
@@ -2021,9 +2030,9 @@ async function profileRoutes(req, res, url) {
 // makes (with its headings) the first time someone sends one. The tab isn't one the site reads for the ladder, so
 // names and phone numbers never reach the public site: only the Director's admin page reads them back.
 const JOIN_TAB = 'Join Requests';
-const JOIN_HEAD = ['Date', 'Name', 'Phone', 'Tennis', 'Club / Location', 'Status', 'Notes'];
+const JOIN_HEAD = ['Date', 'Name', 'Phone', 'Tennis', 'Club / Location', 'Status', 'Notes', 'Invited by'];
 // Which request field a heading is, so the Director can reorder or rename the columns a little.
-const joinField = h => { const k = headKey(h); return ['date', 'name', 'phone', 'tennis', 'club', 'status', 'notes'].find(f => k.includes(f)) || (k.includes('location') ? 'club' : ''); };
+const joinField = h => { const k = headKey(h); return ['invited', 'date', 'name', 'phone', 'tennis', 'club', 'status', 'notes'].find(f => k.includes(f)) || (k.includes('location') ? 'club' : ''); };
 // The tab's rows (headings first), or null when there's no such tab yet.
 async function readJoinTab() {
   if (source === 'local') {
@@ -2046,7 +2055,7 @@ async function makeJoinTab() {
 // What someone typed, tidied and checked: { error } or { name, phone, tennis, club }.
 function joinRequest(f) {
   const tidy = (v, max) => String(v ?? '').replace(/\r/g, '').replace(/[ \t]+/g, ' ').trim().slice(0, max);
-  const r = { name: tidy(f.name, 80).replace(/\n/g, ' '), phone: tidy(f.phone, 30).replace(/\n/g, ' '), tennis: tidy(f.tennis, 600), club: tidy(f.club, 120).replace(/\n/g, ' ') };
+  const r = { name: tidy(f.name, 80).replace(/\n/g, ' '), phone: tidy(f.phone, 30).replace(/\n/g, ' '), tennis: tidy(f.tennis, 600), club: tidy(f.club, 120).replace(/\n/g, ' '), invited: tidy(f.invited, 80).replace(/\n/g, ' ') };
   if (r.name.length < 2) return { error: 'Please add your name.' };
   const digits = r.phone.replace(/\D/g, '').length;
   if (digits < 9 || digits > 15 || /[^\d\s+()-]/.test(r.phone)) return { error: 'Please add a phone number the Ladder Director can WhatsApp, like 082 123 4567.' };
@@ -2055,7 +2064,12 @@ function joinRequest(f) {
 async function saveJoinRequest(r) {
   let rows = await readJoinTab();
   if (!rows) { await makeJoinTab(); rows = [JOIN_HEAD]; }
-  const head = rows[0] && rows[0].some(Boolean) ? rows[0] : JOIN_HEAD;
+  let head = rows[0] && rows[0].some(Boolean) ? rows[0] : JOIN_HEAD;
+  // A tab made before invites: its Invited by heading goes in after the last one, the first time it's needed.
+  if (r.invited && !head.some(h => joinField(h) === 'invited')) {
+    await writeCells([{ tab: JOIN_TAB, row: 1, col: head.length, value: 'Invited by' }]);
+    head = [...head, 'Invited by'];
+  }
   const cell = { ...r, date: today(), status: 'New', notes: '' };
   await appendRow(JOIN_TAB, head.map(h => cell[joinField(h)] ?? ''));
 }
@@ -2096,6 +2110,11 @@ const server = http.createServer(async (req, res) => {
       if (tooMany(`join:${clientIP(req)}`, 5)) return send(res, 429, { error: "That's a few requests from here this hour. Please WhatsApp Fin instead." });
       const r = joinRequest(f);
       if (r.error) return send(res, 400, { error: r.error });
+      // Invited by: the page sends the inviter's key; the sheet gets his full name (nothing, if it's no player's).
+      if (r.invited) {
+        try { const d = await data(); const p = [...d.model.players.values()].find(q => q.key === r.invited); r.invited = p ? `${tidy(p.first)} ${tidy(p.last)}` : ''; }
+        catch { r.invited = ''; }
+      }
       if (!canAddPlayers) return send(res, 503, { error: "Your details couldn't be saved just now. Please WhatsApp Fin instead." });
       try { await saveJoinRequest(r); } catch (e) {
         console.error('Join request:', e.message);

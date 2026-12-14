@@ -237,7 +237,7 @@
     showNavItem();
     // Feedback says which page it came from (a player's own page without its private code).
     if (r.page === 'feedback' && navigated && lastRoute && !lastRoute.startsWith('feedback')) feedbackFrom = /^(me|my|admin|badges)\//.test(lastRoute) ? `#/${lastRoute.split('/')[0]}` : `#/${lastRoute.replace(/\/$/, '')}`;
-    const pages = { home: homePage, preview: homePage, ladder, p: profile, fixtures, results, stats, news: newsRoute, roundup: r => location.replace(r.arg ? `#/news/${r.arg}` : '#/'), rules: staticPage, about: staticPage, rankings: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage };
+    const pages = { home: homePage, preview: homePage, ladder, p: profile, fixtures, results, stats, news: newsRoute, roundup: r => location.replace(r.arg ? `#/news/${r.arg}` : '#/'), rules: staticPage, about: staticPage, rankings: staticPage, join: staticPage, credits: staticPage, guide: guidePage, admin, checks: oldChecks, me: mePage, my: myLinkPage, badges: badgesPage, feedback: feedbackPage, traffic: trafficPage, invite: inviteLanding };
     // Before the first real fixture, Fixtures, Results and Stats (and the made-up players' profiles) show
     // example data from the server, clearly labelled. The ladder and the real players' profiles stay real.
     const ex = D.example && (['fixtures', 'results', 'stats'].includes(r.page) || (r.page === 'p' && !D.players[r.arg] && D.example.players[r.arg]));
@@ -380,9 +380,10 @@
     e.preventDefault();
     e.stopPropagation();
     const url = location.origin + b.dataset.share;
-    if (navigator.share) { try { await navigator.share({ title: b.dataset.shareTitle, url }); } catch { /* closed */ } return; }
+    const text = b.dataset.shareText; // an invite's message goes with its link
+    if (navigator.share) { try { await navigator.share(text ? { title: b.dataset.shareTitle, text, url } : { title: b.dataset.shareTitle, url }); } catch { /* closed */ } return; }
     const said = b.querySelector('span');
-    try { await navigator.clipboard.writeText(url); } catch { window.open(`https://wa.me/?text=${encodeURIComponent(url)}`, '_blank', 'noopener'); return; }
+    try { await navigator.clipboard.writeText(text ? `${text} ${url}` : url); } catch { window.open(`https://wa.me/?text=${encodeURIComponent(text ? `${text} ${url}` : url)}`, '_blank', 'noopener'); return; }
     if (said) { const was = said.textContent; said.textContent = 'Link copied'; setTimeout(() => { said.textContent = was; }, 2000); }
     else { b.classList.add('done'); b.title = 'Link copied'; setTimeout(() => b.classList.remove('done'), 2000); }
   });
@@ -1185,13 +1186,13 @@
         <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'll be unavailable for the ladder (${p.name}).
 Reason (holiday / injury / tournament): 
 From: 
-To: `)}">Mark me unavailable</a></p></div>`;
+To: `)}">Mark me unavailable</a></p>${inviteBlock(k)}</div>`;
     }
     if (me === k) {
       return `<div class="cbox mine"><p><b>This is you.</b> Send results, and say when you'll be unavailable, to the Ladder Director:</p>
         <p class="btns"><a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, ladder result:\n${p.name} v \nWinner: \nScore: \nDate: \nType (challenge / league / TSA / club champs): \nBalls (brand, new tin or used): `)}">Report a result</a>
         <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'll be unavailable for the ladder (${p.name}).\nReason (holiday / injury / tournament): \nFrom: \nTo: `)}">Mark me unavailable</a>
-        <a class="btn ghost" target="_blank" rel="noopener" href="${activateLink(p)}">Activate your profile</a></p></div>`;
+        <a class="btn ghost" target="_blank" rel="noopener" href="${activateLink(p)}">Activate your profile</a></p>${inviteBlock(k)}</div>`;
     }
     const c = canChallenge(me, k);
     const mine = P(me);
@@ -1211,6 +1212,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <li>The Ladder Director confirms that the challenge observes all the rules.</li>
         <li>Your fixture goes live on the site.</li>
       </ol></div>`;
+  }
+  // Under a player's club: whose invite brought him, and who his invites brought.
+  function inviteLine(k, p) {
+    const by = p.invitedBy && D.players[p.invitedBy] ? p.invitedBy : '';
+    const brought = Object.keys(D.players).filter(x => D.players[x].invitedBy === k && D.players[x].joined && D.players[x].joined <= D.today);
+    const parts = [by ? `invited by ${link(by)}` : '', brought.length ? `brought in: ${brought.map(link).join(', ')}` : ''].filter(Boolean);
+    return parts.length ? `<span class="muted who-inv">${parts.join(' · ')}</span>` : '';
   }
   function profile(r) {
     if (!D.players[r.arg]) { main.innerHTML = panel({ title: 'Player not found', body: '<p class="empty">No player by that name. <a href="#/ladder">Back to the ladder</a>.</p>' }); return; }
@@ -1278,7 +1286,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       big: 'Profile', bigKeep: true,
       tools: `<div class="big-rank${p.rank ? '' : ' off'}"><span>${p.rank ? `#${p.rank}` : 'Off'}</span><small>${p.rank ? (p.mv30 ? `${moveTag(p.mv30)} in 30 days` : '') : 'the ladder'}</small></div>`,
       body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${!p.member ? 'Visitor' : p.club === (D.settings.homeClub || 'Claremont') ? 'Member' : `${esc(D.settings.homeClub || 'Claremont')} member`}</span>${p.joined && p.joined > D.today ? `<span class="muted">joins ${shortDate(p.joined)}</span>` : D.startsOn ? `<span class="muted">starts ${shortDate(D.startsOn)}</span>` : !p.rank ? '<span class="muted">not on the ladder at the moment</span>' : p.joined ? `<span class="muted">on the ladder since ${shortDate(p.joined)}</span>` : ''}
-        ${shareBtn(`/s/p/${encodeURIComponent(k)}`, p.name, own ? 'Share your profile' : 'Share')}</div>
+        ${shareBtn(`/s/p/${encodeURIComponent(k)}`, p.name, own ? 'Share your profile' : 'Share')}${inviteLine(k, p)}</div>
         ${p.frozen ? `<div class="banner frozen">${UNAVAIL} <b>Unavailable</b>${p.frozen.label === 'Unavailable' ? '' : `: ${esc(p.frozen.label.toLowerCase().replace(/^tsa/, 'TSA').replace(/^singles league/, 'Singles League').replace(/^club champs/, 'Club Champs'))}`}${p.frozen.until ? ` until ${fmtDate(p.frozen.until)}` : ' (open-ended)'}.${['injury', 'illness'].includes(p.frozen.reason) ? ' Injury breaks over 2 weeks cost places.' : ''}</div>` : ''}
         ${!p.frozen && awaySoon(p).length ? `<div class="banner">Away ${esc(awaySoon(p).map(x => x.to ? (x.from === x.to ? shortDate(x.from) : `${shortDate(x.from)} to ${shortDate(x.to)}`) : `from ${shortDate(x.from)}`).join(', '))}: he can still challenge and be challenged, but matches can’t be booked on those days.</div>` : ''}
         ${p.placementDue ? '<div class="banner new">New to the ladder: placement match due (one challenge, capped at #2, approved by the Director).</div>' : ''}
@@ -1286,6 +1294,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         ${D.badges ? badgeShelf(k, p) : ''}
         ${pend ? `<ul class="fixtures inline">${fixtureCard(pend)}</ul>` : ''}
         ${p.rank && !own ? challengeBox(k) : ''}
+        ${own && !exampleNow ? `<div class="cbox mine">${inviteBlock(k).replace('class="cb-inv"', 'class="cb-inv first"')}</div>` : ''}
         ${mine.length || rpTile ? `<div class="tiles">${rpTile}${mine.length ? tiles : ''}</div>` : ''}
         <h3 class="sub">Ladder position</h3>
         ${rankChart(p)}
@@ -1457,14 +1466,43 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // The Join page: WhatsApp the Director now, or leave your details for him (saved to the sheet's Join Requests
   // tab, which only the admin page reads back). The Director's own Join text is one link away, at #/join/more.
   const WA_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.8 11.9 11.9 0 0 0 4.6 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.3z"/></svg>';
+  // Invite a friend: a player's invite link (/s/i/<him>) opens #/invite/<him>, which remembers on this phone who
+  // sent it (for 60 days) and goes on to Join. The Join page then says so, and his name goes with the request.
+  const INVITE_DAYS = 60;
+  const invite = {
+    get() {
+      let v = null;
+      try { v = JSON.parse(store.get('ladder-invite') || 'null'); } catch { /* old value */ }
+      return v && D.players[v.key] && v.key !== me && days(v.on, D.today) <= INVITE_DAYS ? v.key : '';
+    },
+    set: k => store.set('ladder-invite', k ? JSON.stringify({ key: k, on: D.today }) : ''),
+  };
+  function inviteLanding(r) {
+    if (D.players[r.arg]) invite.set(r.arg);
+    location.replace('#/join');
+  }
+  // The invite section in a player's own "This is you" box: his invite link, with a message, to share.
+  const inviteBlock = k => exampleNow ? '' : `<div class="cb-inv"><p><b>Know someone who'd enjoy the ladder?</b> Send them your invite. When they join, they'll show as invited by you.</p>
+      <p class="btns"><button type="button" class="btn share-btn" data-share="/s/i/${esc(encodeURIComponent(k))}" data-share-title="${esc(`Join me on the ${D.settings.ladderName || 'Cape Town Challengers Ladder'}`)}" data-share-text="${esc(`Join me on the ${D.settings.ladderName || 'Cape Town Challengers Ladder'}: year-round singles, every club welcome.`)}">${SHARE_IC}<span>Invite a friend</span></button></p></div>`;
   const joinWA = () => {
-    const s = D.settings, fin = window.Pages.first(s);
-    return `<a class="btn join-wa" href="${window.Pages.wa(s, "I'd like to join The Challenger's Ladder. What do I have to do?")}" target="_blank" rel="noopener">${WA_ICON}WhatsApp ${esc(fin)}</a>`;
+    const s = D.settings, fin = window.Pages.first(s), by = invite.get();
+    const msg = `I'd like to join The Challenger's Ladder.${by ? ` ${P(by).name} invited me.` : ''} What do I have to do?`;
+    return `<a class="btn join-wa" href="${window.Pages.wa(s, msg)}" target="_blank" rel="noopener">${WA_ICON}WhatsApp ${esc(fin)}</a>`;
+  };
+  // The top of the Join page, for someone who came by a player's invite.
+  const inviteBanner = k => {
+    const p = P(k), fin = esc(window.Pages.first(D.settings)), first = esc(p.name.split(/\s+/)[0]);
+    const photo = p.profile && p.profile.photo;
+    const ini = p.name.split(/\s+/).map(w => w[0] || '').join('').slice(0, 2).toUpperCase();
+    return `<div class="inv-box"><span class="inv-face">${photo ? `<img src="${esc(photo)}" alt="">` : esc(ini)}</span>
+      <span><b>${esc(p.name)} invited you</b><br><span class="small">${p.rank ? `#${p.rank} on the ladder` : 'On the ladder'}${p.club ? ` · ${esc(p.club)}` : ''}. Message ${fin} or leave your details below: either way, he’ll know ${first} sent you.</span></span></div>`;
   };
   function joinPage() {
     const fin = esc(window.Pages.first(D.settings));
     const field = (name, label, input) => `<label class="jf-field"><span>${label}</span>${input}</label>`;
+    const by = invite.get();
     return `<div class="join">
+      ${by ? inviteBanner(by) : ''}
       <div class="join-fast">
         <p class="join-k">Message the Ladder Director directly, right now</p>
         ${joinWA()}
@@ -1477,6 +1515,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         ${field('tennis', 'Tennis experience / strength', '<textarea name="tennis" rows="3" maxlength="600" placeholder="e.g. Division 2, 3rd seed. TSA Masters."></textarea>')}
         ${field('club', 'Location / club', '<input name="club" maxlength="120" placeholder="e.g. Claremont">')}
         <label class="jf-hp" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+        ${by ? `<input type="hidden" name="invited" value="${esc(by)}"><p class="jf-inv">Invited by <b>${esc(P(by).name)}</b></p>` : ''}
         <button class="btn join-send" type="submit">Send</button>
         <p class="join-problem" id="join-problem" role="alert"></p>
         <p class="join-note">The Ladder Director will get back to you on WhatsApp. Your details stay with him.</p>
@@ -1501,6 +1540,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         return;
       }
       const fin = esc(window.Pages.first(D.settings));
+      if (f.invited) invite.set(''); // sent: the invite has done its job
       $('.join').innerHTML = `<div class="join-done">
           <p class="join-tick" aria-hidden="true">✓</p>
           <p class="join-k">Thanks, ${esc(f.name.trim().split(/\s+/)[0])}</p>
@@ -1750,7 +1790,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <h3>${ru.headHtml || 'A quiet week <em>on court</em>'}</h3><p>${ru.subHtml || 'No ladder results that week.'}</p>`;
     const teaser = ru.heroHref ? `<a class="hm-ru" href="${ru.heroHref}">${inner}</a>` : `<div class="hm-ru">${inner}</div>`;
     const nums = ru.res.length || ru.fresh.length ? `<div class="rup-nums hm-tiles">${ru.nums}</div>` : '';
-    const foot = ru.fresh.length || link ? `<div class="rup-foot">${ru.fresh.length ? `<span class="rup-new">👋 Welcome ${ru.fresh.map(k => ru.L(k)).join('')}</span>` : ''}
+    const foot = ru.fresh.length || link ? `<div class="rup-foot">${ru.fresh.length ? `<span class="rup-new">👋 Welcome ${ru.fresh.map(k => { const by = P(k).invitedBy; return by && D.players[by] ? ru.L(k).replace(/<\/a>$/, ` <small>· invited by ${esc(P(by).name)}</small></a>`) : ru.L(k); }).join('')}</span>` : ''}
       ${link ? `<span class="rup-links">${link}</span>` : ''}</div>` : '';
     return `${teaser}${nums}<div class="rup hm-rest">${ru.momentsHtml}${ru.unlocked}${ru.movers ? `<div class="rup-row one">${ru.movers}</div>` : ''}${foot}</div>`;
   }
@@ -3131,6 +3171,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         : (canWrite ? `<button type="button" class="linkish" data-set="New" data-i="${i}">Back to new</button>` : '');
       return `<li class="jr${j.status === 'New' ? '' : ' handled'}">
           <div class="jr-top"><b>${esc(j.name)}</b>${j.club ? ` <span class="muted">· ${esc(j.club)}</span>` : ''}<span class="when">${ago(j.date)}</span>${j.status === 'New' ? '' : `<span class="chip">${esc(j.status)}</span>`}</div>
+          ${j.invited ? `<p class="jr-inv"><span class="chip">Invited by ${esc(j.invited)}</span></p>` : ''}
           ${j.tennis ? `<p class="jr-tennis">${esc(j.tennis)}</p>` : ''}
           <p class="jr-phone">${esc(j.phone)}${j.notes ? ` <span class="muted">· ${esc(j.notes)}</span>` : ''}</p>
           <div class="btns">${btns}</div>
@@ -3149,7 +3190,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const add = e.target.closest('[data-add]'), set = e.target.closest('[data-set]');
       if (add) {
         const j = list[+add.dataset.add], parts = j.name.split(/\s+/);
-        joinPrefill = { first: parts[0], last: parts.slice(1).join(' '), club: j.club, phone: j.phone };
+        joinPrefill = { first: parts[0], last: parts.slice(1).join(' '), club: j.club, phone: j.phone, invited: j.invited || '' };
         if (location.hash === '#/admin/players/add') render(); else location.hash = '#/admin/players/add';
       }
       if (set) {
@@ -3246,6 +3287,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
           <label class="pf-field" data-only="edit" hidden><span>Place on the ladder</span><input name="place" type="number" min="1" inputmode="numeric"></label>
           <label class="pf-field"><span>Phone (private)</span><input name="phone" type="tel" autocomplete="off"></label>
           <label class="pf-field"><span>Visitor pass until (non-members)</span><input name="passUntil" type="date"></label>
+          <label class="pf-field" data-only="add"><span>Invited by (optional)</span><input name="invitedBy" list="ap-inv-list" autocomplete="off" placeholder="The player whose invite brought him"></label>
+          <datalist id="ap-inv-list">${D.ladder.map(x => `<option value="${esc(D.players[x].name)}">`).join('')}</datalist>
         </div>
         <label class="pf-consent"><input type="checkbox" name="member"> Claremont member</label>
         <div class="btns"><button type="submit" class="btn">Check</button><button type="button" class="btn ghost" id="ap-clear">Clear</button></div>
@@ -3342,7 +3385,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const fields = () => {
       const f = Object.fromEntries(new FormData(form));
       const out = { first: f.first, last: f.last, display: f.display, club: f.club, phone: f.phone, passUntil: f.passUntil, member: form.member.checked };
-      return editing ? { ...out, edit: editing.id, place: f.place && +f.place !== editing.rank ? f.place : '' } : { ...out, position: f.position };
+      return editing ? { ...out, edit: editing.id, place: f.place && +f.place !== editing.rank ? f.place : '' } : { ...out, position: f.position, invitedBy: f.invitedBy };
     };
     form.member.addEventListener('change', () => { memberTouched = true; });
     form.addEventListener('input', e => {
@@ -3434,7 +3477,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // Arrived from a join request's "Add to the ladder": his details filled in, ready for a place and Check.
     if (joinPrefill) {
       const j = joinPrefill; joinPrefill = null;
-      form.first.value = j.first; form.last.value = j.last; form.club.value = j.club; form.phone.value = j.phone;
+      form.first.value = j.first; form.last.value = j.last; form.club.value = j.club; form.phone.value = j.phone; form.invitedBy.value = j.invited;
       form.position.focus();
     }
     try { players = (await api('/api/admin/players')).players; }

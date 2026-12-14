@@ -330,6 +330,7 @@ function build(tabs, today, opts = {}) {
       range: parseInt(r.challengerange, 10) || 0, // set by the Director for a few players (e.g. 1): blank is the usual range
       passUntil: parseDate(r.visitorpassuntil || r.passuntil),
       phone: r.phone || r.mobile || r.cell || '', // private: only for the Director's WhatsApp buttons, never sent to the site
+      invitedRaw: r.invitedby || '', // who sent him the site's invite link, as the Director wrote it (resolved below)
       row: r._row,
     };
     players.set(id, p);
@@ -350,6 +351,11 @@ function build(tabs, today, opts = {}) {
     if (!id) warn(date, `Unknown player “${s}”: that name isn’t on the Players tab.`, where, { who: s, fix: 'Check the spelling, or add them to the Players tab.' });
     return id || null;
   };
+  // Invited By: the player whose invite link brought him (Join page → Join Requests → Add to the ladder).
+  for (const p of players.values()) {
+    const id = p.invitedRaw ? resolve(p.invitedRaw, `Players row ${p.row} (Invited By)`) : null;
+    p.invitedBy = id && id !== p.id ? id : '';
+  }
 
   // Freezes (only approved ones change anything; the rest are listed as requests)
   const freezes = [];
@@ -1336,6 +1342,7 @@ function publicView(model, extra = {}) {
       stats: { played: s.played, wins: s.wins, losses: s.losses, fw: s.fw, fl: s.fl, setsW: s.setsW, setsL: s.setsL, gamesW: s.gamesW, gamesL: s.gamesL, tbW: s.tbW, tbL: s.tbL, mtbW: s.mtbW, mtbL: s.mtbL, form: s.form, streak: s.streak, bestStreak: s.bestStreak, upsets: s.upsets, spotsGained: s.spotsGained, recent: s.recent, lastPlayed: s.lastPlayed, winRate: s.winRate },
       history: model.history.get(p.id),
       since: (model.restart && model.restart.get(p.id)) || undefined, // a quiet correction or placement: his chart starts here
+      invitedBy: p.invitedBy && players.has(p.invitedBy) ? players.get(p.invitedBy).key : undefined, // whose invite brought him
       record: model.record.get(p.id),
     };
   }

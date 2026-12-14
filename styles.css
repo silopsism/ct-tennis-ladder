@@ -1974,3 +1974,20 @@ a.trk-tile:hover { border-color: var(--gold); }
   .rup-wk { justify-content: center; }
   .rup-week .wkdd-pop { left: 50%; transform: translateX(-50%); }
 }
+/* Invite a friend: the section in a player's own "This is you" box, the Join page's "X invited you", the lines
+   under a profile's club, and the tag on the Director's join requests. */
+.cb-inv { margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--line); }
+.cb-inv.first { margin-top: 0; padding-top: 0; border-top: 0; }
+.cb-inv p { margin: 0 0 8px; }
+.cb-inv .btns { margin-bottom: 0; }
+.inv-box { display: flex; gap: 12px; align-items: center; margin: 0 0 16px; padding: 12px 14px; border: 2px solid #e9c55e; border-radius: 12px; background: color-mix(in srgb, #e9c55e 9%, var(--raised)); line-height: 1.4; text-align: left; }
+.inv-box b { color: #f0cd68; }
+.inv-box .small { font-size: 14px; }
+.inv-face { flex: none; display: grid; place-items: center; width: 48px; height: 48px; overflow: hidden; border-radius: 50%; border: 2px solid #e9c55e; background: #1f4a33; font: 700 18px var(--serif, Georgia, serif); color: #fff8ee; }
+.inv-face img { width: 100%; height: 100%; object-fit: cover; }
+.jf-inv { margin: 0 0 10px; font-size: 14px; color: var(--muted); }
+.jf-inv b { color: var(--ink); }
+.who-line .who-inv { flex-basis: 100%; order: 9; }
+.jr-inv { margin: 4px 0; }
+.jr-inv .chip { border-color: #e9c55e; color: #f0cd68; }
+.rup-new small { color: var(--muted); font-size: 12px; }

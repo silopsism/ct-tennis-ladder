@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-14', title: 'Invite a friend', link: ['#/admin/players', 'Open Players'],
+    text: 'Players now have an Invite a friend button in the “This is you” box on their own profile (and on their own ladder page’s Profile tab). It sends a link whose WhatsApp preview says “You’re invited”, with his photo and place. The link opens the Join page with “Kyle J. invited you” at the top; the WhatsApp message to you says who invited them, and a request left on the form shows an “Invited by” tag in Admin → Players → Join requests (and in a new Invited by column on the Join Requests tab). Add to the ladder fills in the new Invited by box, which goes into a new Invited By column on the Players tab (his inviter’s full name; you can type or fix it there too). Then the new player’s profile says “invited by Kyle J.”, Kyle’s says “brought in: …”, and the Round-up’s welcome says who invited him. No ladder advantage: it’s only recognition.' },
   { date: '2026-12-14', title: 'The feature match on court opens its live score', link: ['#/fixtures', 'See the fixtures'],
     text: 'While the feature match is being played, tapping its gold banner on Fixtures now opens the live score, like the other matches on court, instead of its poster, so the score can be kept from it. Before and after it’s played, it still opens the poster.' },
   { date: '2026-12-14', title: 'Stats: wins, win rate and streaks in one table', link: ['#/stats/wins', 'Open Stats'],
