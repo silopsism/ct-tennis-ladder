@@ -1940,8 +1940,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
   function newsRoute(r) {
     if (r.arg === 'a') return articlePage(r);
     if (!/^\d{4}-\d\d-\d\d$/.test(r.arg || '')) return newsPage(r);
-    const wk = Roundup.week(D, r.arg);
-    if (wk.end !== r.arg) { location.replace(`#/news/${wk.end}`); return; }
+    // A week goes by its Sunday (any day in it goes there); a week not begun yet, to the latest Round-up.
+    const sun = Roundup.sundayOf(r.arg), to = sun > Roundup.sundayOf(D.today) ? Roundup.latestEnd(D.today) : sun;
+    if (to !== r.arg) { location.replace(`#/news/${to}`); return; }
     roundupPage(r);
   }
   // The weeks there's a Round-up of, newest first: [Sunday, its dates, its headline].
@@ -1953,6 +1954,17 @@ To: `)}">Mark me unavailable</a></p></div>`;
       out.push([end, ruRange(wk.from, end), wk.top ? wk.top.text : 'A quiet week on court']);
     }
     return out;
+  }
+  // The weeks of News, newest first, for the week picker: every week with a Round-up or an article, each
+  // { end: its Sunday, head: its Round-up's headline ('' for the week under way, whose Round-up isn't out), n: its
+  // articles }.
+  function newsWeeks() {
+    const map = new Map(roundupWeeks().map(([end, , head]) => [end, { end, head, n: 0 }]));
+    for (const a of allArticles()) {
+      const end = Roundup.sundayOf(a.date);
+      (map.get(end) || map.set(end, { end, head: '', n: 0 }).get(end)).n++;
+    }
+    return [...map.values()].sort((a, b) => b.end.localeCompare(a.end));
   }
   // A week in short, for the Round-ups list: "16–22 Nov", "30 Nov – 6 Dec".
   function shortRange(end) {
@@ -1967,7 +1979,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const all = allArticles().slice().sort((a, b) => b.date.localeCompare(a.date));
     const kinds = NEWS_KINDS.filter(([k]) => !k || all.some(a => (a.kind || 'News') === k));
     if (!kinds.some(([k]) => k === newsKind)) newsKind = '';
-    const list = all.filter(a => !newsKind || (a.kind || 'News') === newsKind);
+    // The last four weeks (this one and the three before); older ones are a pick of the week away.
+    const since = Ladder.addDays(Ladder.weekOf(D.today), -21);
+    const list = all.filter(a => (!newsKind || (a.kind || 'News') === newsKind) && a.date >= since);
     // Grouped by week, the newest article first and bigger.
     const groups = [];
     for (const a of list) {
@@ -1976,18 +1990,22 @@ To: `)}">Mark me unavailable</a></p></div>`;
     }
     const weeks = groups.map((g, i) => `<section class="nws-wk"><div class="nws-wk-hd"><h3>${newsWeek(g.mon)}</h3>${newsWeek(g.mon).includes('week') ? `<span>${ruRange(g.mon, Ladder.addDays(g.mon, 6))}</span>` : ''}</div>
       ${g.arts.map((a, j) => artCard(a, i === 0 && j === 0 ? ' nws-lead' : '')).join('')}</section>`).join('');
-    const ru = roundupWeeks();
-    const pick = ru.length ? `<div class="nws-ru"><div class="nws-ru-t"><span class="hm-k">Round-up</span>Any week's Round-up</div>${weekMenu(ru, '', 'Pick a week')}</div>` : '';
+    const wks = newsWeeks(), older = wks.some(w => w.end < Ladder.addDays(since, 6));
+    // The kinds, and a pick of any week: its Round-up and its articles.
+    const pick = wks.length ? weekMenu(wks, '', 'Pick a week') : '';
     const chips = kinds.length > 2 ? `<div class="nws-chips" role="group" aria-label="Show">${kinds.map(([k, label]) => `<button type="button" class="${k === newsKind ? 'on' : ''}" data-nws-kind="${esc(k)}" aria-pressed="${k === newsKind}">${label}</button>`).join('')}</div>` : '';
-    const body = `<div class="nws">${pick}${chips}${weeks || '<p class="empty">No news yet. Match reports will appear here.</p>'}</div>`;
+    const bar = chips || pick ? `<div class="nws-bar">${chips}${pick ? `<div class="nws-pick">${pick}</div>` : ''}</div>` : '';
+    const more = older ? `<p class="nws-older">Older news and Round-ups: <b>pick a week</b>.</p>` : '';
+    const body = `<div class="nws">${bar}${weeks || '<p class="empty">No news in the last four weeks.</p>'}${more}</div>`;
     // On a wide screen, every week's Round-up down the right, like the ladder beside the homepage's news (it keeps
     // its place as the page scrolls); on a phone, the pick above the articles instead.
-    const side = ru.length ? `<aside class="panel hm-lad nws-side"><div class="hm-hd"><h2>Round-ups</h2></div>
-      ${weekList(ru, '')}</aside>` : '';
+    const side = wks.length ? `<aside class="panel hm-lad nws-side"><div class="hm-hd"><h2>Weeks</h2></div>
+      ${weekList(wks, '')}</aside>` : '';
     main.innerHTML = `<div class="hm nws-split"><div class="hm-main">${panel({ title: 'News', big: 'News', quiet: true, body })}</div>${side}</div>`;
   }
   // Every week's Round-up as a list, each its dates and headline, the one showing marked.
-  const weekList = (weeks, on) => `<ol class="nws-rl">${weeks.filter(w => w[2]).map(([e, , head]) => `<li><a href="#/news/${e}"${e === on ? ' class="on" aria-current="page"' : ''}><span class="d">${shortRange(e)}</span><span class="h">${esc(head)}</span></a></li>`).join('')}</ol>`;
+  // Every week as a list, each its dates, its Round-up's headline and its articles, the one showing marked.
+  const weekList = (weeks, on) => `<ol class="nws-rl">${weeks.map(({ end, head, n }) => `<li><a href="#/news/${end}"${end === on ? ' class="on" aria-current="page"' : ''}><span class="d">${end === Roundup.sundayOf(D.today) ? 'This week · ' : ''}${shortRange(end)}</span><span class="h${head ? '' : ' soon'}">${esc(head || 'Round-up out on Sunday night')}</span>${n ? `<span class="c">${plural(n, 'article')}</span>` : ''}</a></li>`).join('')}</ol>`;
   // The same list as a menu that drops down from a button (styled like the list, not the phone's own picker).
   const weekMenu = (weeks, on, label) => `<details class="wkdd"><summary><span>${label}</span><span class="wkdd-c" aria-hidden="true"></span></summary><div class="wkdd-pop">${weekList(weeks, on)}</div></details>`;
   // A menu closes when you tap anywhere else, or press Escape.
@@ -2017,22 +2035,30 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // A week's Round-up in News: the same as the homepage's, with the week's dates to step through or pick, and a
   // WhatsApp share; every week's Round-up down the right on a wide screen, like the News page.
   function roundupPage(r) {
-    const ru = roundup(r.arg), { end, from, current, first, heroText } = ru;
-    const share = `🎾 ${heroText ? `${heroText}: ` : ''}the week on the ${D.settings.ladderName}\n${location.origin}/s/n${current ? '' : `/${end}`}`;
+    const end = r.arg, now = end > Roundup.latestEnd(D.today), from = Ladder.addDays(end, -6);
+    const ru = now ? null : roundup(end);
+    const share = ru && `🎾 ${ru.heroText ? `${ru.heroText}: ` : ''}the week on the ${D.settings.ladderName}\n${location.origin}/s/n${ru.current ? '' : `/${end}`}`;
     const prev = Ladder.addDays(end, -7), later = Ladder.addDays(end, 7);
     const arrows = (to, label, on, glyph) => on ? `<a class="arr" href="${to}" aria-label="${label}">${glyph}</a>` : `<span class="arr off" aria-hidden="true">${glyph}</span>`;
-    const weeks = (wks => wks.some(w => w[0] === end) ? wks : wks.concat([[end, ruRange(from, end), '']]))(roundupWeeks());
+    const weeks = (wks => wks.some(w => w.end === end) ? wks : wks.concat([{ end, head: '', n: 0 }]).sort((x, y) => y.end.localeCompare(x.end)))(newsWeeks());
+    const oldest = weeks[weeks.length - 1].end;
+    // The week under way: no Round-up yet.
+    const soon = `<div class="hm-ru rup-soon"><span class="hm-k">The Round-up</span><h3>Out on <em>Sunday night</em></h3><p>This week’s Round-up comes out after 10pm on Sunday. Until then, <a href="#/">Latest on the ladder</a> on the homepage has the last 7 days.</p></div>`;
+    // The week's articles, under its Round-up.
+    const arts = allArticles().filter(a => Roundup.sundayOf(a.date) === end).sort((a, b) => b.date.localeCompare(a.date));
+    const news = arts.length ? `<section class="nws-wk nws-wkarts"><div class="nws-wk-hd"><h3>${now ? 'This' : 'That'} week’s news</h3><span>${plural(arts.length, 'article')}</span></div>
+      ${arts.map(a => artCard(a)).join('')}</section>` : '';
     const body = `<a class="story-back" href="#/news">← News</a>
       <div class="rup-week">
-        ${arrows(`#/news/${prev}`, 'The week before', prev >= first, '‹')}
+        ${arrows(`#/news/${prev}`, 'The week before', prev >= oldest, '‹')}
         <div class="rup-wk"><span class="lbl">Week · </span>${weekMenu(weeks, end, ruRange(from, end))}</div>
-        ${arrows(`#/news/${later}`, 'The week after', !current, '›')}
-        <a class="btn ghost rup-share" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>
-      </div>${ruBody(ru)}<i class="read-end" aria-hidden="true"></i>`;
-    const side = `<aside class="panel hm-lad nws-side"><div class="hm-hd"><h2>Round-ups</h2></div>
+        ${arrows(`#/news/${later}`, 'The week after', later <= Roundup.sundayOf(D.today), '›')}
+        ${share ? `<a class="btn ghost rup-share" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>` : ''}
+      </div>${ru ? ruBody(ru) : soon}<i class="read-end" aria-hidden="true"></i>${news}`;
+    const side = `<aside class="panel hm-lad nws-side"><div class="hm-hd"><h2>Weeks</h2></div>
       ${weekList(weeks, end)}</aside>`;
-    main.innerHTML = `<div class="hm nws-split"><div class="hm-main">${panel({ title: 'Round-up', big: 'Round-up', quiet: true, body })}</div>${side}</div>`;
-    countArticle(`ru-${end}`, main.querySelector('.hm-main .read-end'));
+    main.innerHTML = `<div class="hm nws-split"><div class="hm-main">${panel({ title: now ? 'This week' : 'Round-up', big: now ? 'This week' : 'Round-up', quiet: true, body })}</div>${side}</div>`;
+    if (ru) countArticle(`ru-${end}`, main.querySelector('.hm-main .read-end'));
   }
   function guidePage(r) {
     if (r && r.arg === 'videos') return videosPage(r);

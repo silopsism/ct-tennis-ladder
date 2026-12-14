@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-14', title: 'News: pick any week for its Round-up and its articles', link: ['#/news', 'Open News'],
+    text: 'The News page now lists the last four weeks of articles. A Pick a week button beside the filters opens every week: its dates, its Round-up’s headline and how many articles it had. Picking one opens that week’s Round-up with the week’s articles under it, so older news is never lost once it drops off the list. On a computer the same weeks are listed down the right.' },
   { date: '2026-12-14', title: 'Homepage: Latest on the ladder, the last 7 days', link: ['#/', 'Open the homepage'],
     text: 'The Round-up box on the homepage is now “Latest on the ladder”: the last 7 days, rolling day by day, so a result shows there the day it goes in instead of waiting for the week to end. It’s told the same way (the headline, the numbers, the moments, the movers and the welcomes). The weekly Round-ups, Monday to Sunday, are still kept in News, and “Weekly Round-ups →” at the foot of the box opens the latest one.' },
   { date: '2026-12-14', title: 'Profiles: “joined” instead of “on the ladder since”',
