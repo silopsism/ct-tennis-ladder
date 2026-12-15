@@ -1132,8 +1132,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 
 /* Stats → Giant-killers: the biggest jump drawn on the ladder, totals, the table (a row opens that player's
    upsets), every upset with its climb to scale, and who's been beaten from below. */
-.gk-intro { margin: 0 0 4px; color: var(--muted); font-size: 14px; max-width: 64ch; }
-.gk-n { margin: -4px 0 8px; color: var(--muted); font-size: 13.5px; }
 .gk-hero { display: grid; grid-template-columns: 1fr 1.25fr; gap: 18px 26px; align-items: center; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; margin: 14px 0 6px; }
 .gk-hero .kicker { color: var(--gold); text-transform: uppercase; letter-spacing: .12em; font-size: 11.5px; font-weight: 700; }
 .gk-hero h3 { margin: 4px 0 6px; font: 700 24px/1.2 var(--serif); color: var(--ink); }

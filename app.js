@@ -1314,7 +1314,6 @@ To: `)}">Mark me unavailable</a></p></div>`;
     { key: 'wins', label: 'Wins', pair: true, note: 'Ladder wins, walkovers included. Streak: the longest run of wins, and “now” if he’s on one. Tap a heading to sort by it.', min: s => s.wins + s.losses + s.fw + s.fl > 0, value: s => s.wins + s.fw, then: s => s.winRate, show: s => s.wins + s.fw, sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
     { key: 'win-rate', label: 'Win rate', pair: true, note: 'Win rate is ranked from 3 results; players with fewer follow, unranked. Wins include walkovers. Tap a heading to sort by it.', min: s => s.wins + s.losses + s.fw + s.fl >= 3, any: s => s.wins + s.losses + s.fw + s.fl > 0, value: s => s.winRate, then: s => s.wins + s.fw, show: s => pct(s.winRate), sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
     { key: 'form', label: 'Form', note: 'Last five results, the most recent weighted most.', min: s => s.form.length > 0, value: s => s.form.reduce((t, r, i) => t + (r === 'W' ? i + 1 : 0), 0) + s.form.length / 100, show: s => formDots(s.form), sub: () => '' },
-    { key: 'climbers', label: 'Climbers', note: 'Places won in their own matches over the last 30 days.', min: (s, p) => p.mv30 > 0, value: (s, p) => p.mv30, show: (s, p) => moveTag(p.mv30), sub: () => "" },
     { key: 'giant-killers', label: 'Giant-killers', note: 'Places taken by beating higher-ranked players.', min: s => s.spotsGained > 0, value: s => s.spotsGained, show: s => `+${s.spotsGained}`, sub: s => plural(s.upsets, 'upset') },
     { key: 'active', label: 'Most active', note: 'Matches played in the last 30 days.', min: s => s.recent > 0, value: s => s.recent, show: s => s.recent, sub: s => s.lastPlayed ? `last ${shortDate(s.lastPlayed)}` : '' },
     { key: 'streaks', label: 'Win streaks', pair: true, note: 'Streak: the longest run of wins, and “now” if he’s on one. Tap a heading to sort by it.', min: s => s.wins + s.losses + s.fw + s.fl > 0, value: s => s.bestStreak + (s.streak > 0 ? 0.5 : 0), then: s => s.wins + s.fw, show: s => `W${s.bestStreak}`, sub: s => s.streak > 0 ? `on W${s.streak} now` : '' },
@@ -1390,8 +1389,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const tops = giants.slice(0, 6).map(s => `<div class="card"><div class="top">${link(s.k)}${badge(P(s.k).club)}<span class="n">${s.toppled.length}</span></div>
       <p>Beaten from below by ${s.toppled.map(m => `${esc(P(m.w).name)} (#${m.wRank})`).join(', ')}</p></div>`).join('');
 
-    return `<p class="gk-intro">Beat someone ranked above you and you take his place. This is who's climbed furthest that way, and who they brought down.</p>
-      <div class="gk-hero">
+    return `<div class="gk-hero">
         <div><p class="kicker">Biggest giant-killing</p>
           <h3>${esc(P(big.w).name)}${badge(P(big.w).club)}</h3>
           <p>Beat ${esc(P(big.l).name)} ${big.score ? esc(big.score) : 'by walkover'} on ${shortDate(big.date)}, and went from #${big.wRank} to #${big.lRank}.</p>
@@ -1405,14 +1403,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
         ${tile('Average jump', `+${(total / upsets.length).toFixed(1)}`, 'places per upset')}
       </div>
       <h3 class="sub">The table</h3>
-      <p class="gk-n">Most places taken first. Tap a player's row for each of his upsets.</p>
       ${killers.length ? `<table class="ladder stats gk-table"><thead><tr><th>#</th><th>Player</th><th class="num">Places</th><th class="num">Upsets</th><th class="hide-sm">v higher-ranked</th><th class="hide-sm">Biggest scalp</th><th class="hide-sm">Jumps</th></tr></thead><tbody>${rows}</tbody></table>`
         : '<p class="empty">Nobody with these filters has an upset yet.</p>'}
       ${log ? `<h3 class="sub">Every upset</h3>
-      <p class="gk-n">Newest first. The bar is the climb, on a ladder from #1 (left) to #${size}.</p>
       <ul class="gk-log">${log}</ul>` : ''}
       ${tops ? `<h3 class="sub">Giants toppled</h3>
-      <p class="gk-n">The other side: who's been beaten from below most often. Each time costs him a place.</p>
       <div class="gk-toppled">${tops}</div>` : ''}`;
   }
   function stats(r) {
@@ -1451,7 +1446,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <div class="filters">${sel('f-club', 'Club', clubs.map(c => [c, c]), filters.club)}${sel('f-member', 'Players', [['member', 'Claremont members'], ['visitor', 'Visitors']], filters.member)}</div>`,
       body: !D.matches.some(m => m.counts) ? '<p class="empty">The tables fill up once the first ladder results are in.</p>'
         : t.key === 'giant-killers' ? giantKillers(keep)
-        : rows.length || others.length ? `<table class="ladder stats${t.pair ? ' st-pair' : ''}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table><p class="foot-note">${t.note}</p>`
+        : rows.length || others.length ? `<table class="ladder stats${t.pair ? ' st-pair' : ''}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`
         : '<p class="empty">Nobody qualifies for this table yet with these filters.</p>',
     });
     tabsFade($('.tabs'));

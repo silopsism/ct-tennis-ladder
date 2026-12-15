@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-15', title: 'Stats: no Climbers tab, no explanations', link: ['#/stats', 'Open Stats'],
+    text: 'Stats no longer has a Climbers tab: Giant-killers already shows who has climbed and how far. The lines of explanation under the tables and on Giant-killers are gone too, so the tables come straight after the tabs.' },
   { date: '2026-12-15', title: 'News: take an article off the homepage without hiding it', link: ['#/admin/news', 'Open News in Admin'],
     text: 'Each article in Admin → News now says where it shows: Homepage + News, or News only. A Home: On button (lit up) puts an article on the homepage as well; tap it to make it Home: Off (greyed), which leaves it on the News page (and its own page) but takes it out of the homepage’s News box. Hide from site still takes an article off both, which is why the older ones you hid had disappeared from the News page: tap Show again on them, then Home: On to turn it Off.' },
   { date: '2026-12-14', title: 'Photos in match reports', link: ['#/admin/news', 'Open News in Admin'],
