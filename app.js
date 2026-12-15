@@ -1308,18 +1308,61 @@ To: `)}">Mark me unavailable</a></p></div>`;
 
   // ---------- alternate tables ----------
 
-  const TABLES = [
-    // Wins, Win rate and Win streaks are one table (Wins) with three columns, sorted by any of them:
-    // #/stats/wins, #/stats/win-rate or #/stats/streaks.
-    { key: 'wins', label: 'Wins', pair: true, note: 'Ladder wins, walkovers included. Streak: the longest run of wins, and “now” if he’s on one. Tap a heading to sort by it.', min: s => s.wins + s.losses + s.fw + s.fl > 0, value: s => s.wins + s.fw, then: s => s.winRate, show: s => s.wins + s.fw, sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
-    { key: 'win-rate', label: 'Win rate', pair: true, note: 'Win rate is ranked from 3 results; players with fewer follow, unranked. Wins include walkovers. Tap a heading to sort by it.', min: s => s.wins + s.losses + s.fw + s.fl >= 3, any: s => s.wins + s.losses + s.fw + s.fl > 0, value: s => s.winRate, then: s => s.wins + s.fw, show: s => pct(s.winRate), sub: s => `${s.wins + s.fw}–${s.losses + s.fl}` },
-    { key: 'form', label: 'Form', note: 'Last five results, the most recent weighted most.', min: s => s.form.length > 0, value: s => s.form.reduce((t, r, i) => t + (r === 'W' ? i + 1 : 0), 0) + s.form.length / 100, show: s => formDots(s.form), sub: () => '' },
-    { key: 'giant-killers', label: 'Giant-killers', note: 'Places taken by beating higher-ranked players.', min: s => s.spotsGained > 0, value: s => s.spotsGained, show: s => `+${s.spotsGained}`, sub: s => plural(s.upsets, 'upset') },
-    { key: 'active', label: 'Most active', note: 'Matches played in the last 30 days.', min: s => s.recent > 0, value: s => s.recent, show: s => s.recent, sub: s => s.lastPlayed ? `last ${shortDate(s.lastPlayed)}` : '' },
-    { key: 'streaks', label: 'Win streaks', pair: true, note: 'Streak: the longest run of wins, and “now” if he’s on one. Tap a heading to sort by it.', min: s => s.wins + s.losses + s.fw + s.fl > 0, value: s => s.bestStreak + (s.streak > 0 ? 0.5 : 0), then: s => s.wins + s.fw, show: s => `W${s.bestStreak}`, sub: s => s.streak > 0 ? `on W${s.streak} now` : '' },
-    { key: 'sets', label: 'Sets won', note: 'Share of sets won, ranked from 6 sets; players with fewer follow, unranked. A 10-point match tie-break isn’t a set.', min: s => s.setsW + s.setsL >= 6, any: s => s.setsW + s.setsL > 0, value: s => s.setsW / (s.setsW + s.setsL), show: s => pct(s.setsW / (s.setsW + s.setsL)), sub: s => `${s.setsW}–${s.setsL}` },
-    { key: 'tiebreaks', label: 'Tie-breaks', note: 'Tie-breaks won: in sets (7-6) and 10-point match tie-breaks. Most won first.', min: s => s.tbW + s.tbL + s.mtbW + s.mtbL > 0, value: s => (s.tbW + s.mtbW) * 1000 - (s.tbL + s.mtbL), show: s => `${s.tbW + s.mtbW}–${s.tbL + s.mtbL}`, sub: s => [s.tbW + s.tbL ? `sets ${s.tbW}–${s.tbL}` : '', s.mtbW + s.mtbL ? `match ${s.mtbW}–${s.mtbL}` : ''].filter(Boolean).join(' · ') },
+  // Streak: the best run of wins, and under it the run he's on now (– for none).
+  // Stats: Wins, Sets and Activity are tables of several columns, each one a sort (#/stats/<column>, tap its
+  // heading); Upsets is a page of its own; the last tab is a mystery until there are enough results for it.
+  const wonOf = s => s.wins + s.fw, decidedOf = s => s.wins + s.losses + s.fw + s.fl;
+  const rec = t => `<small class="st-rec">${t}</small>`;
+  // Challenges made and received (every one, whatever became of it), by player key.
+  const challengeCounts = () => {
+    const out = {}, get = k => out[k] || (out[k] = { made: 0, received: 0 });
+    for (const f of D.fixtures || []) if (!f.outside && f.challenger && f.defender) { get(f.challenger).made++; get(f.defender).received++; }
+    return out;
+  };
+  const GROUPS = [
+    { key: 'wins', label: 'Wins', any: s => decidedOf(s) > 0, cols: [
+      { key: 'wins', label: 'Wins', min: s => decidedOf(s) > 0, value: s => wonOf(s), then: s => s.winRate, cell: s => wonOf(s) },
+      { key: 'win-rate', label: 'Win rate', min: s => decidedOf(s) >= 3, value: s => s.winRate, then: s => wonOf(s), cell: s => pct(s.winRate) + rec(`${wonOf(s)}–${decidedOf(s) - wonOf(s)}`) },
+      { key: 'streaks', label: 'Streak', min: s => decidedOf(s) > 0, value: s => s.bestStreak + (s.streak > 0 ? 0.5 : 0), then: s => wonOf(s), cell: s => (s.bestStreak ? `W${s.bestStreak}` : '–') + rec(s.streak > 0 ? `W${s.streak}` : '–') },
+      { key: 'form', label: 'Form', min: s => s.form.length > 0, value: s => s.form.reduce((t, r, i) => t + (r === 'W' ? i + 1 : 0), 0) + s.form.length / 100, cell: s => formDots(s.form) },
+    ] },
+    { key: 'upsets', label: 'Upsets', page: true },
+    { key: 'sets', label: 'Sets', any: s => s.setsW + s.setsL > 0, cols: [
+      { key: 'sets', label: 'Sets', min: s => s.setsW + s.setsL >= 6, value: s => s.setsW / (s.setsW + s.setsL), then: s => s.setsW, cell: s => pct(s.setsW / (s.setsW + s.setsL)) + rec(`${s.setsW}–${s.setsL}`) },
+      { key: 'games', label: 'Games', min: s => s.gamesW + s.gamesL >= 30, value: s => s.gamesW / (s.gamesW + s.gamesL), then: s => s.gamesW, cell: s => pct(s.gamesW / (s.gamesW + s.gamesL)) + rec(`${s.gamesW}–${s.gamesL}`) },
+      { key: 'tiebreaks', label: 'Tie-breaks', min: s => s.tbW + s.tbL + s.mtbW + s.mtbL > 0, value: s => (s.tbW + s.mtbW) * 1000 - (s.tbL + s.mtbL), cell: s => s.tbW + s.tbL + s.mtbW + s.mtbL ? `${s.tbW + s.mtbW}–${s.tbL + s.mtbL}` : '–' },
+    ] },
+    { key: 'activity', label: 'Activity', any: (s, c) => decidedOf(s) > 0 || c.made > 0 || c.received > 0, cols: [
+      { key: 'active', label: '30 days', min: s => s.recent > 0, value: s => s.recent, then: s => decidedOf(s), cell: s => s.recent + (s.lastPlayed ? rec(`last ${shortDate(s.lastPlayed)}`) : '') },
+      { key: 'played', label: 'Season', min: s => decidedOf(s) > 0, value: s => decidedOf(s), then: s => s.recent, cell: s => decidedOf(s) },
+      { key: 'made', label: 'Made', min: (s, c) => c.made > 0, value: (s, c) => c.made, then: (s, c) => c.received, cell: (s, c) => c.made },
+      { key: 'received', label: 'Received', min: (s, c) => c.received > 0, value: (s, c) => c.received, then: (s, c) => c.made, cell: (s, c) => c.received },
+    ] },
+    { key: 'mystery', label: 'Mystery', page: true },
   ];
+  // Upset chance: for results between two ladder players, how often the lower-ranked one won, by how many
+  // places apart they were (ranks on the day).
+  function gapBars(ms) {
+    const B = [[1, '1 place'], [2, '2 places'], [3, '3 places'], [4, '4 places'], [5, '5+']];
+    const n = B.map(() => [0, 0]);
+    for (const m of ms) { const g = Math.min(5, Math.abs(m.wRank - m.lRank)); if (!g) continue; n[g - 1][0]++; if (m.wRank > m.lRank) n[g - 1][1]++; }
+    if (!n.some(v => v[0])) return '';
+    return `<h3 class="sub">Upset chance</h3>
+      <div class="gap-bars" role="img" aria-label="How often the lower-ranked player won, by places apart">${B.map(([g, l], i) => {
+        const [all, won] = n[i], p = all ? won / all : 0;
+        return `<div class="gb-row"><span class="gb-l">${l}</span><span class="gb-bar"><i style="width:${Math.round(p * 100)}%"></i></span><span class="gb-v">${all ? `<b>${pct(p)}</b> ${won} of ${all}` : '<span class="muted">–</span>'}</span></div>`;
+      }).join('')}</div>`;
+  }
+  // The mystery tab: it opens once the ladder has this many results.
+  const MYSTERY_AT = 50;
+  function mystery() {
+    const n = Math.min(MYSTERY_AT, D.matches.filter(m => m.counts).length);
+    return `<div class="mys"><div class="mys-q" aria-hidden="true">?</div>
+      <h3>Something different is on its way</h3>
+      <p>Stats you won't find on any other ladder. They need plenty of matches first.</p>
+      <div class="mys-bar" role="img" aria-label="${n} of ${MYSTERY_AT} results"><i style="width:${Math.min(100, Math.round(100 * n / MYSTERY_AT))}%"></i></div>
+      <p class="mys-n"><b>${n}</b> of ${MYSTERY_AT} results</p></div>`;
+  }
   // Giant-killers: places taken by beating someone ranked above you (a lower-ranked winner takes the loser's spot).
   // The biggest single jump, four totals, the table (tap a row for that player's upsets), every upset, and the
   // other side: who's been beaten from below. Ranks are the ones on the day of each match.
@@ -1337,8 +1380,6 @@ To: `)}">Mark me unavailable</a></p></div>`;
       ...s, places: s.ups.reduce((t, m) => t + m.moved, 0),
       scalp: s.ups.reduce((b, m) => !b || m.lRank < b.lRank ? m : b, null),
     })).sort((a, b) => b.places - a.places || b.ups.length - a.ups.length || byRank(a, b));
-    const giants = [...by.values()].filter(s => s.toppled.length && kept(s.k))
-      .sort((a, b) => b.toppled.length - a.toppled.length || byRank(a, b));
     const shown = upsets.filter(m => kept(m.w) || kept(m.l));
     const big = upsets.reduce((b, m) => !b || m.moved > b.moved ? m : b, null);
     const total = upsets.reduce((t, m) => t + m.moved, 0);
@@ -1386,11 +1427,19 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <span class="scale" title="Up ${m.moved} places"><span class="span" style="left:${l}%;width:${Math.max(r - l, 2)}%"></span><span class="lab" style="left:${(l + r) / 2}%">+${m.moved}</span></span></li>`;
     }).join('');
 
-    const tops = giants.slice(0, 6).map(s => `<div class="card"><div class="top">${link(s.k)}${badge(P(s.k).club)}<span class="n">${s.toppled.length}</span></div>
-      <p>Beaten from below by ${s.toppled.map(m => `${esc(P(m.w).name)} (#${m.wRank})`).join(', ')}</p></div>`).join('');
+    // The other side: the higher-ranked player who won, holding his place. Most held first, then the best record.
+    const hold = new Map();
+    for (const m of ms) {
+      const hi = m.wRank < m.lRank ? m.w : m.l, h = hold.get(hi) || hold.set(hi, { k: hi, faced: 0, held: [] }).get(hi);
+      h.faced++; if (hi === m.w) h.held.push(m);
+    }
+    const holders = [...hold.values()].filter(h => h.held.length && kept(h.k))
+      .sort((a, b) => b.held.length - a.held.length || b.held.length / b.faced - a.held.length / a.faced || byRank(a, b));
+    const tops = holders.slice(0, 6).map(h => `<div class="card"><div class="top">${link(h.k)}${badge(P(h.k).club)}<span class="n">${h.held.length}<small> of ${h.faced}</small></span></div>
+      <p>Held off ${h.held.map(m => `${esc(P(m.l).name)} (#${m.lRank})`).join(', ')}</p></div>`).join('');
 
     return `<div class="gk-hero">
-        <div><p class="kicker">Biggest giant-killing</p>
+        <div><p class="kicker">Biggest upset</p>
           <h3>${esc(P(big.w).name)}${badge(P(big.w).club)}</h3>
           <p>Beat ${esc(P(big.l).name)} ${big.score ? esc(big.score) : 'by walkover'} on ${shortDate(big.date)}, and went from #${big.wRank} to #${big.lRank}.</p>
           <div class="jump">+${big.moved}<small>places in one match</small></div></div>
@@ -1402,52 +1451,51 @@ To: `)}">Mark me unavailable</a></p></div>`;
         ${tile('Places taken', total, 'by beating someone higher')}
         ${tile('Average jump', `+${(total / upsets.length).toFixed(1)}`, 'places per upset')}
       </div>
+      ${gapBars(ms)}
       <h3 class="sub">The table</h3>
       ${killers.length ? `<table class="ladder stats gk-table"><thead><tr><th>#</th><th>Player</th><th class="num">Places</th><th class="num">Upsets</th><th class="hide-sm">v higher-ranked</th><th class="hide-sm">Biggest scalp</th><th class="hide-sm">Jumps</th></tr></thead><tbody>${rows}</tbody></table>`
         : '<p class="empty">Nobody with these filters has an upset yet.</p>'}
       ${log ? `<h3 class="sub">Every upset</h3>
       <ul class="gk-log">${log}</ul>` : ''}
-      ${tops ? `<h3 class="sub">Giants toppled</h3>
+      ${tops ? `<h3 class="sub">Best defences</h3>
       <div class="gk-toppled">${tops}</div>` : ''}`;
   }
   function stats(r) {
-    const t = TABLES.find(x => x.key === r.arg) || TABLES[0];
+    const arg = r.arg === 'giant-killers' ? 'upsets' : r.arg; // the old address still opens Upsets
+    const g = GROUPS.find(x => x.key === arg || (x.cols || []).some(c => c.key === arg)) || GROUPS[0];
+    const t = g.cols ? g.cols.find(c => c.key === arg) || g.cols[0] : null;
     const ranked = D.ladder.map(k => [k, P(k)]);
     const clubs = [...new Set(ranked.map(([, p]) => p.club).filter(Boolean))].sort();
     const keep = ([, p]) => (!filters.club || p.club === filters.club) &&
       (!filters.member || (filters.member === 'member') === p.member);
-    const order = (a, b) => t.value(b[1].stats, b[1]) - t.value(a[1].stats, a[1]) || (t.then ? t.then(b[1].stats) - t.then(a[1].stats) : 0) || a[1].rank - b[1].rank;
-    const rows = ranked.filter(keep).filter(([, p]) => !t.min || t.min(p.stats, p)).sort(order);
-    // A table with a minimum (win rate, sets) still lists everyone else who has played, straight after the ranked
-    // players and unranked (dimmed, no position), so it isn't empty early in the season.
-    const others = t.any ? ranked.filter(keep).filter(([, p]) => !t.min(p.stats, p) && t.any(p.stats, p)).sort(order) : [];
-    // The player's ladder place sits after his name (the club is in the filter above, so no club tag).
-    const who = (k, p) => `<td><div class="who"><div>${link(k)}<span class="st-rk">#${p.rank || '–'}</span></div></div></td>`;
-    const wins = s => s.wins + s.fw, decided = s => s.wins + s.losses + s.fw + s.fl;
-    const row = ([k, p], pos) => `<tr data-href="#/p/${k}"${pos ? '' : ' class="unranked"'}><td class="rank">${pos || '–'}</td>${who(k, p)}`
-      + (t.pair
-        ? `<td class="num st-v${t.key === 'wins' ? ' big' : ''}">${wins(p.stats)}</td><td class="num st-v${t.key === 'win-rate' ? ' big' : ''}">${pct(p.stats.winRate)}<small class="st-rec">${wins(p.stats)}–${decided(p.stats) - wins(p.stats)}</small></td><td class="num st-v${t.key === 'streaks' ? ' big' : ''}">${p.stats.bestStreak ? `W${p.stats.bestStreak}` : '–'}${p.stats.streak > 0 ? `<small class="st-rec">now W${p.stats.streak}</small>` : ''}</td></tr>`
-        : `<td class="num big">${t.show(p.stats, p)}</td><td class="num sub hide-sm">${t.sub(p.stats, p)}</td></tr>`);
-    let pos = 0, prev = null;
-    const body = rows.map((r, i) => {
-      const v = t.value(r[1].stats, r[1]);
-      if (v !== prev) { pos = i + 1; prev = v; }
-      return row(r, pos);
-    }).join('') + others.map(r => row(r, 0)).join('');
-    // Wins / Win rate: each column header sorts by it.
-    const sortTh = (key, label) => `<th class="num st-sort${t.key === key ? ' on' : ''}"${t.key === key ? ' aria-sort="descending"' : ''}><a href="#/stats/${key}">${label}${t.key === key ? ' <span aria-hidden="true">▼</span>' : ''}</a></th>`;
-    const head = t.pair ? `<th>#</th><th>Player</th>${sortTh('wins', 'Wins')}${sortTh('win-rate', 'Win rate')}${sortTh('streaks', 'Streak')}`
-      : `<th>#</th><th>Player</th><th class="num">${t.label}</th><th class="num hide-sm"></th>`;
+    const cc = g.cols ? challengeCounts() : {};
+    const S = ([k, p]) => [p.stats, cc[k] || { made: 0, received: 0 }];
+    let table = '';
+    if (t) {
+      const order = (a, b) => t.value(...S(b)) - t.value(...S(a)) || (t.then ? t.then(...S(b)) - t.then(...S(a)) : 0) || a[1].rank - b[1].rank;
+      const rows = ranked.filter(keep).filter(x => t.min(...S(x))).sort(order);
+      // Everyone else with something in this tab follows, unranked (dimmed, no position), so a column with a minimum
+      // (win rate, sets, games) isn't empty early in the season.
+      const others = ranked.filter(keep).filter(x => !t.min(...S(x)) && g.any(...S(x))).sort(order);
+      // The player's ladder place sits after his name (the club is in the filter above, so no club tag).
+      const row = (x, pos) => `<tr data-href="#/p/${x[0]}"${pos ? '' : ' class="unranked"'}><td class="rank">${pos || '–'}</td><td><div class="who"><div>${link(x[0])}<span class="st-rk">#${x[1].rank || '–'}</span></div></div></td>`
+        + g.cols.map(c => `<td class="num st-v${c === t ? ' big' : ''}${c.key === 'form' ? ' st-form' : ''}">${c.cell(...S(x))}</td>`).join('') + '</tr>';
+      let pos = 0, prev = null;
+      const body = rows.map((x, i) => { const v = t.value(...S(x)); if (v !== prev) { pos = i + 1; prev = v; } return row(x, pos); }).join('') + others.map(x => row(x, 0)).join('');
+      // Each column's heading sorts by it.
+      const th = c => `<th class="num st-sort${c === t ? ' on' : ''}"${c === t ? ' aria-sort="descending"' : ''}><a href="#/stats/${c.key}">${c.label}${c === t ? ' <span aria-hidden="true">▼</span>' : ''}</a></th>`;
+      table = rows.length || others.length ? `<table class="ladder stats st-pair st-n${g.cols.length}"><thead><tr><th>#</th><th>Player</th>${g.cols.map(th).join('')}</tr></thead><tbody>${body}</tbody></table>`
+        : '<p class="empty">Nobody qualifies for this table yet with these filters.</p>';
+    }
     const sel = (id, label, opts, val) => `<label class="flt"><span>${label}</span><select id="${id}"><option value="">All</option>${opts.map(([v, l]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select></label>`;
     main.innerHTML = panel({
       title: 'Stats',
       big: 'Stats',
-      tools: `<nav class="tabs">${TABLES.filter(x => !x.pair || x.key === 'wins').map(x => `<a href="#/stats/${x.key}" class="${x === t || (x.pair && t.pair) ? 'on' : ''}">${x.label}</a>`).join('')}</nav>
-        <div class="filters">${sel('f-club', 'Club', clubs.map(c => [c, c]), filters.club)}${sel('f-member', 'Players', [['member', 'Claremont members'], ['visitor', 'Visitors']], filters.member)}</div>`,
-      body: !D.matches.some(m => m.counts) ? '<p class="empty">The tables fill up once the first ladder results are in.</p>'
-        : t.key === 'giant-killers' ? giantKillers(keep)
-        : rows.length || others.length ? `<table class="ladder stats${t.pair ? ' st-pair' : ''}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`
-        : '<p class="empty">Nobody qualifies for this table yet with these filters.</p>',
+      tools: `<nav class="tabs">${GROUPS.map(x => `<a href="#/stats/${x.key}" class="${x === g ? 'on' : ''}${x.key === 'mystery' ? ' st-mys' : ''}">${x.label}</a>`).join('')}</nav>
+        ${g.key === 'mystery' ? '' : `<div class="filters">${sel('f-club', 'Club', clubs.map(c => [c, c]), filters.club)}${sel('f-member', 'Players', [['member', 'Claremont members'], ['visitor', 'Visitors']], filters.member)}</div>`}`,
+      body: g.key === 'mystery' ? mystery()
+        : !D.matches.some(m => m.counts) ? '<p class="empty">The tables fill up once the first ladder results are in.</p>'
+        : g.key === 'upsets' ? giantKillers(keep) : table,
     });
     tabsFade($('.tabs'));
     for (const [id, f] of [['f-club', 'club'], ['f-member', 'member']]) {

@@ -241,7 +241,24 @@ h3.sub { font: 700 17px/1.2 var(--serif); color: var(--gold); margin: 26px 0 8px
 .ladder.stats .st-sort.on a { color: var(--gold); }
 .ladder.stats .st-sort span { font-size: 9px; vertical-align: 1px; }
 .ladder.st-pair th.st-sort, .ladder.st-pair td.st-v { width: 96px; }
-@media (max-width: 560px) { .ladder.st-pair th.st-sort, .ladder.st-pair td.st-v { width: 60px; } .ladder.st-pair .rank { width: 32px; } }
+.ladder.stats td.st-form .form { justify-content: flex-end; }
+.gk-toppled .n small { font-size: 12px; font-weight: 500; color: var(--muted); }
+.tabs a.st-mys { font-style: italic; }
+.gap-bars { display: grid; gap: 8px; margin: 2px 0 6px; max-width: 560px; }
+.gb-row { display: grid; grid-template-columns: 68px 1fr 104px; align-items: center; gap: 10px; font-size: 13.5px; }
+.gb-l { color: var(--muted); }
+.gb-bar { height: 14px; background: var(--line); border-radius: 0 4px 4px 0; overflow: hidden; }
+.gb-bar i { display: block; height: 100%; background: var(--gold); border-radius: 0 4px 4px 0; }
+.gb-v { color: var(--muted); white-space: nowrap; } .gb-v b { color: var(--ink); margin-right: 3px; }
+.mys { text-align: center; padding: 28px 16px 36px; max-width: 440px; margin: 0 auto; }
+.mys-q { width: 84px; height: 84px; margin: 0 auto 14px; border-radius: 50%; display: grid; place-items: center; font: 700 52px/1 var(--serif); color: var(--gold); border: 2px dashed var(--gold); opacity: .9; }
+.mys h3 { font: 700 22px var(--serif); margin: 0 0 6px; }
+.mys p { color: var(--muted); margin: 0 0 16px; }
+.mys-bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.mys-bar i { display: block; height: 100%; background: var(--gold); border-radius: 4px; }
+.mys-n { margin-top: 8px !important; font-size: 13.5px; }
+.mys-n b { color: var(--ink); }
+@media (max-width: 560px) { .ladder.st-pair th.st-sort, .ladder.st-pair td.st-v { width: 60px; } .ladder.st-pair .rank { width: 32px; } .ladder.st-n4 th.st-sort, .ladder.st-n4 td.st-v { width: 44px; } .ladder.st-n4 td.st-form, .ladder.st-n4 th.st-sort:last-child { width: 46px; } .ladder.st-n4 .rank { width: 24px; } .ladder.st-pair td.st-v, .ladder.st-pair th.st-sort { padding-left: 4px; padding-right: 4px; } .ladder.stats .st-rec { white-space: nowrap; font-size: 10.5px; } .ladder.st-pair .who a { white-space: nowrap; } .ladder.st-pair .st-rk { display: block; margin: 2px 0 0; font-size: 12px; } .ladder.st-pair th.st-sort { font-size: 12px; } .ladder.st-n4 th.st-sort { font-size: 11px; } .ladder.stats td.st-form .form { gap: 1px; } .ladder.stats td.st-form .form i { width: 7px; height: 7px; font-size: 0; } .ladder.st-pair .who a { font-size: 14px; } }
 
 /* The compact full list: up to three columns on a wide screen, so 45 players fit without scrolling. */
 .ladder-list { list-style: none; margin: 2px 0 0; padding: 0; columns: 3 280px; column-gap: 28px; }
@@ -305,7 +322,6 @@ select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px;
 .moves .mv { min-width: 2.2em; text-align: center; line-height: 1.6; }
 .moves .mv.same { color: var(--muted); }
 .moves .pl { font-size: 14px; }
-.when { color: var(--muted); font-size: 12px; min-width: 46px; font-variant-numeric: tabular-nums; padding-top: 2px; }
 
 /* ---------- fixtures and results ---------- */
 /* Fixtures are ruled lines on the board, like the ladder itself; on a profile the one fixture is a card. */

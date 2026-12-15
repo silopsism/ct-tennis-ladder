@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-15', title: 'Stats: five tabs instead of seven', link: ['#/stats', 'Open Stats'],
+    text: 'Stats now has Wins, Upsets, Sets, Activity and Mystery. Wins has Form as a column, and Streak shows the best run with the run he’s on now in small underneath (– for none). Giant-killers is now Upsets, with an Upset chance chart (how often the lower-ranked player won, by how many places apart they were) and Best defences (who held his place most often) in place of Giants toppled. Sets puts sets won, games won and tie-breaks in one table. Activity shows matches in the last 30 days and the season, and challenges made and received. Tap any column heading to sort by it. Mystery opens once the ladder has 50 results.' },
   { date: '2026-12-15', title: 'Stats: no Climbers tab, no explanations', link: ['#/stats', 'Open Stats'],
     text: 'Stats no longer has a Climbers tab: Giant-killers already shows who has climbed and how far. The lines of explanation under the tables and on Giant-killers are gone too, so the tables come straight after the tabs.' },
   { date: '2026-12-15', title: 'News: take an article off the homepage without hiding it', link: ['#/admin/news', 'Open News in Admin'],
