@@ -158,9 +158,10 @@ function splitFixtures(rows) {
       matches.push({ _row: r._row, _sameRow: !!isChallenge, noResult, date, player1: p1, player2: p2, winner: noResult ? '' : r.winner, score: r.score || '',
         type: r.type || '', event: r.event || '', notes: r.notes || '', time: r.time || '', venue: r.venue || '',
         tempc: r.tempc || r.temp || r.temperature || '', windkmh: r.windkmh || r.wind || '' });
-    } else if ((MATCH_TYPES[matchType(r.type)] || {}).external && date && !noResult && !/played|done|complete|cancel|void|drop|declin|forfeit|walk|rain/.test(clean(r.status).toLowerCase())) {
+    } else if ((MATCH_TYPES[matchType(r.type)] || {}).external && date && !noResult && !/played|done|complete|cancel|void|drop|declin|forfeit|walk|rain|approv/.test(clean(r.status).toLowerCase())) {
       // An outside match (league, TSA, club champs, club ladder) with a day and no result yet: not a challenge, so it
-      // stays out of them (the weekly limits, what's pending…) and only shows on Fixtures.
+      // stays out of them (the weekly limits, what's pending…) and only shows on Fixtures. One a player added waits for
+      // the Director first (Awaiting approval), and isn't public until then.
       outside.push({ id: r.id || `R${r._row}`, row: r._row, type: matchType(r.type), p1, p2, date, time: r.time || '', venue: r.venue || '', event: r.event || '' });
     }
   }
@@ -1035,6 +1036,8 @@ function reachWeeks(state, me, them) {
   }));
   return both.filter(x => ok.has(x.week));
 }
+// The club in a venue as typed, without its court, for finding it on the map: "Meadowridge, court 2" is Meadowridge.
+const clubOf = venue => String(venue || '').replace(/[\s,(–-]+(?:courts?|cts?)\.?\s*\d+[a-z]?\)?\s*$/i, '').trim();
 const inWeeks = (weeks, date) => weeks.some(w => date >= w.from && date <= w.to);
 
 // Can `me` challenge `them` today? Used by the page, so it only reads the public state. lasting: it won't
@@ -1417,6 +1420,6 @@ function nextFreeRow(rows) {
   return last + 1;
 }
 
-const api = { shortDay: dm, sinceRestart, reachWeeks, declineBlocks, blockedOn, DECLINE_DAYS, UNAVAILABLE_DAYS, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+const api = { shortDay: dm, sinceRestart, reachWeeks, declineBlocks, blockedOn, DECLINE_DAYS, UNAVAILABLE_DAYS, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, clubOf, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);

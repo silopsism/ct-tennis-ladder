@@ -493,3 +493,15 @@ test('an outside match to come shows on Fixtures in a list of its own, and touch
   assert.deepStrictEqual(B.outsideRows(list, { get: () => null }, x => x, TODAY).map(r => [r.id, r.open, r.end]), [['6', true, undefined], ['4', true, undefined], ['2', true, undefined], ['1', true, undefined], ['3', false, 'cancelled'], ['7', false, undefined]]);
   for (const [k, label] of Object.entries(B.OUTSIDE_TYPE)) assert.strictEqual(L.matchType(label), k, `${label} reads back as ${k}`);
 });
+
+test('an outside match a player added waits for the Director: on both players’ pages, nowhere public, no result yet', () => {
+  const row = ['1', '', 'First3 Last3', 'First8 Last8', 'Awaiting approval', '2026-11-14', '14:30', 'Meadowridge', '', '', '', 'Club Champs', 'Meadowridge Club Champs'];
+  const t = tabs([row]), m = L.build(t, TODAY), v = L.publicView(m), list = B.fixtures(t, m);
+  assert.deepStrictEqual([v.outside, v.fixtures, m.warnings], [[], [], []]);
+  for (const p of ['P3', 'P8']) assert.deepStrictEqual(B.shown(list, B.mode('On'), p).map(x => [x.f.id, x.f.status, x.resultOnly]), [['1', 'approval', true]]);
+  assert.deepStrictEqual(B.shown(list, B.mode('On'), 'P5'), []);
+  assert.strictEqual(B.scheduled(list[0]), false, 'so a result is refused');
+  assert.deepStrictEqual(B.outsideRows(list, { get: () => null }, x => x, TODAY).map(r => [r.open, r.status]), [[true, 'approval']]);
+  row[4] = 'Confirmed';
+  assert.strictEqual(L.publicView(L.build(tabs([row]), TODAY)).outside.length, 1, 'approved: on Fixtures');
+});

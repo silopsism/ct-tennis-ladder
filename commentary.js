@@ -3,6 +3,7 @@
 // played. Where the poster was is checked against the venue's courts (venues.json) and never kept.
 'use strict';
 const fs = require('fs');
+const { clubOf } = require('./ladder.js');
 const crypto = require('crypto');
 
 const MAX_TEXT = 280;
@@ -72,7 +73,7 @@ function makeStore(file) {
 // How far (metres) a point is from the nearest court at a venue, or null if the venue has no pin.
 // venues: { name: { lat, lon, courts: [[x east, y north], …] } } with court positions in metres from (lat, lon).
 function distance(venues, venue, lat, lon) {
-  const name = Object.keys(venues || {}).find(k => k.toLowerCase() === String(venue || '').trim().toLowerCase());
+  const name = Object.keys(venues || {}).find(k => k.toLowerCase() === clubOf(venue).toLowerCase());
   if (!name || !Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   const v = venues[name];
   const x = (lon - v.lon) * 111320 * Math.cos(v.lat * Math.PI / 180), y = (lat - v.lat) * 110574;

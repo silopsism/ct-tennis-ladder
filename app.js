@@ -635,7 +635,7 @@
     add(id) { try { sessionStorage.setItem('live-scoring', JSON.stringify({ day: saNow().day, ids: [...new Set([...scoring.get(), id])] })); } catch {} },
   };
   const canScore = f => canPost() || scoring.get().includes(f.id);
-  const pinned = f => (D.pins || []).some(k => k.toLowerCase() === String(f.venue || '').trim().toLowerCase());
+  const pinned = f => (D.pins || []).some(k => k.toLowerCase() === Ladder.clubOf(f.venue).toLowerCase());
   // Where the phone is, for each update (a fix up to a minute old will do): { lat, lon, acc }, or {} if it can't say.
   // geoBlocked: the phone said no to the site having its location (it then stops asking: see blockedHelp).
   let geoBlocked = false;
@@ -3065,6 +3065,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const what = a.stage === 'move'
         ? `<p class="jr-tennis"><span class="rs-was">${fmtDate(a.matchDate)}${a.time ? ` at ${esc(niceTime(a.time))}` : ''}</span> → <b>${fmtDate(a.to.date)}</b> at ${esc(niceTime(a.to.time))}, ${esc(a.to.venue)}${a.format ? ` <span class="muted">· 3rd set: ${esc(a.format)}</span>` : ''}</p>
            <p class="jr-phone">Asked by ${esc(a.by)}${a.why ? ` (${esc(a.why)})` : ''}, ${(() => { const n = days(a.asked, a.matchDate); return n <= 0 ? '<b>on the day</b>' : n === 1 ? '<b>the day before</b>' : `${n} days before`; })()}.${/claremont/i.test(`${a.venue} ${a.to.venue}`) ? ' At Claremont: move the court booking, then approve.' : ''}</p>`
+        : a.stage === 'external'
+        ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}</p>
+           <p class="jr-phone">${a.by ? `Added by ${esc(a.by)}, ${enteredWhen(a.at)}. ` : ''}${a.matchDate < D.today ? 'Approve it and they can enter the score.' : 'Approve it and it goes on Fixtures.'}</p>`
         : a.stage === 'booking'
         ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}${a.format ? ` <span class="muted">· 3rd set: ${esc(a.format)}</span>` : ''}</p>
            ${a.held ? `<p class="jr-phone">Needs you: ${esc(a.held)}.</p>` : /claremont/i.test(a.venue || '') ? '<p class="jr-phone">At Claremont: book the court, then approve.</p>' : ''}`
@@ -3075,7 +3078,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
              : a.dispute ? 'Sort it out with them, then finalise it or send it back.'
              : `Waiting for ${esc((a.players.find(p => !p.confirmed) || {}).name || '')} to confirm. Once you've checked it with him, you can finalise it now.`}</p>`;
       return `<li class="jr">
-          <div class="jr-top"><b>${esc(a.challenger)} v ${esc(a.defender)}</b> <span class="chip">${a.stage === 'booking' ? 'Match time' : a.stage === 'move' ? 'Moved' : 'Result'}</span>${a.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${a.row}</span></div>
+          <div class="jr-top"><b>${esc(a.challenger)} v ${esc(a.defender)}</b> <span class="chip">${a.stage === 'external' ? esc(matchWhat(a)) : a.stage === 'booking' ? 'Match time' : a.stage === 'move' ? 'Moved' : 'Result'}</span>${a.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${a.row}</span></div>
           ${what}
           ${canWrite ? `<div class="btns"><button type="button" class="btn btn-small" data-ok="1" data-i="${i}">${a.stage === 'result' ? 'Finalise: send to the sheet' : 'Approve'}</button>
             <button type="button" class="btn ghost btn-small" data-ok="0" data-i="${i}">${a.stage === 'move' ? `Not approved: keep ${esc(fmtDate(a.matchDate).replace(',', ''))}` : 'Not approved'}</button></div>` : ''}
@@ -3109,11 +3112,12 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const draw = () => {
       const must = checks.filter(c => c.must), easy = checks.filter(c => !c.must);
       approvalCount(list.length + must.length);
-      const results = list.filter(a => a.stage === 'result'), times = list.filter(a => a.stage !== 'result');
+      const results = list.filter(a => a.stage === 'result'), external = list.filter(a => a.stage === 'external'), times = list.filter(a => !['result', 'external'].includes(a.stage));
       box.innerHTML = `
         ${done.map(x => `<div class="pl-flash" role="status"><p>${esc(x.said)}</p><p class="btns">${x.messages.map(m => `<a class="btn small-btn" target="_blank" rel="noopener" href="${esc(m.whatsapp)}">Tell ${esc(m.to)} on WhatsApp</a>`).join(' ')}</p></div>`).join('')}
         ${section('Results', results)}
         ${section('Match times', times)}
+        ${section('External event matches', external)}
         ${!list.length && !checks.length ? '<p class="empty">Nothing to approve or check.</p>' : ''}
         ${must.length ? `<section class="desk-section">
           <h3 class="desk-count">To confirm · ${must.length}</h3>
@@ -3965,7 +3969,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // gusts, rain %], …] } }, asked for again after half an hour. null when there's none.
   const wxCache = {};
   const wxFor = venue => {
-    const k = String(venue || '').trim().toLowerCase(), hit = wxCache[k];
+    const k = Ladder.clubOf(venue).toLowerCase(), hit = wxCache[k];
     if (hit && Date.now() - hit.at < 30 * 60000) return hit.p;
     const p = fetch(`/api/weather?venue=${encodeURIComponent(k)}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
     wxCache[k] = { at: Date.now(), p };
@@ -4415,6 +4419,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // It follows the steps in cardBody.
   function moveOf(c) {
     const rp = c.report;
+    if (c.kind && c.status === 'approval') return 'waiting'; // an external match he or the other player added: the Director checks it first
     if (c.move && !c.move.agreed && c.move.offer && !c.move.offer.byYou && !rp) return 'pick';
     if (c.move && !c.move.agreed && !rp) return 'waiting'; // being moved: not booked until the other player picks a time
     if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && rp)) {
@@ -4463,7 +4468,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       arrange: `Agree a time with ${first} on WhatsApp, then put it in${by}`,
       result: `Played ${fmtDate(c.matchDate)} · enter the score`,
       confirm: `${first} entered the result · check it`,
-      waiting: c.move ? `<span class="rs-tag">${ICON.pencil}Moving</span> for ${first} to pick a new time`
+      waiting: c.kind ? `${fmtDate(c.matchDate)}${c.time ? `, ${esc(niceTime(c.time))}` : ''} · for the Ladder Director to approve`
+        : c.move ? `<span class="rs-tag">${ICON.pencil}Moving</span> for ${first} to pick a new time`
         : !c.oppLinked && !c.kind ? `The Ladder Director is arranging it with ${on}`
         : c.offers ? `You offered ${plural(n, 'time')} · for ${first} to pick${by}` : `For ${first} to offer times${by}`,
     }[m] || [
@@ -4498,7 +4504,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const movable = !c.resultOnly && !c.kind && !c.report && ['confirmed', 'approval'].includes(c.status);
     const moving = movable && c.move ? moveBlock(c, play, btn, remind) : '';
     const moveLink = movable && !c.move ? `<details class="pl-more"><summary>Need to move it? Reschedule this match</summary>${moveForm(c, play)}</details>` : '';
-    if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && c.report)) {
+    if (c.kind && c.status === 'approval') {
+      body += `${whenLine(c, opp, play, false)}<p class="small muted pl-next">The Ladder Director checks it first. Once he approves it, ${c.resultOpen ? 'you can enter the score here' : 'it goes on Fixtures'}.</p>`;
+    } else if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && c.report)) {
       body += whenLine(c, opp, play) + moving;
       if (c.toConfirm && !c.report) body += `<p class="small muted">Agreed on WhatsApp. The Ladder Director confirms it with ${on}.</p>`;
       if (c.court && !c.report && !(c.move && !c.move.agreed)) body += `<p class="small pl-court">${esc(c.court)}</p>`;
@@ -4558,7 +4566,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (c.kind && !c.report) body += `<p class="small muted pl-rm">Wrong day or place? <button type="button" class="linkish" data-pl="remove-match" data-id="${esc(c.id)}">Remove this match</button> and add it again.</p>`;
     // On every card: for whatever doesn't fit the steps (no reply, rain, injury, a move, a no-show), with the match filled in.
     const where = c.matchDate ? `, ${fmtDate(c.matchDate)}${c.time ? ` at ${niceTime(c.time)}` : ''}${c.venue ? `, ${c.venue}` : ''}` : '';
-    const about = `Hi ${first()}, about my ladder match: ${P(c.challenger).name} (#${P(c.challenger).rank || '–'}) v ${P(c.defender).name} (#${P(c.defender).rank || '–'}). ${c.kind ? 'Scheduled' : STATUS[c.status] || ''}${where}.\n`;
+    const about = `Hi ${first()}, about my ladder match: ${P(c.challenger).name} (#${P(c.challenger).rank || '–'}) v ${P(c.defender).name} (#${P(c.defender).rank || '–'}). ${c.kind ? (c.status === 'approval' ? 'Waiting for approval' : 'Scheduled') : STATUS[c.status] || ''}${where}.\n`;
     body += `<p class="pl-ld"><a target="_blank" rel="noopener" href="${wa(about)}">${WA_ICON}Message the Ladder Director</a></p>`;
     return body;
   }
@@ -4620,8 +4628,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const f = amFields();
     return `<form class="am-form" novalidate ${admin ? 'data-ce-new' : 'data-pl-form="add-match"'}>${admin ? '<h3>Add a match</h3>' : ''}<div class="am-grid">
         ${f.type}${f.event}${admin ? amPick('p1', 'Player 1') + amPick('p2', 'Player 2') : amPick('p2', 'Opponent', mine) + f.where()}${f.date}${f.time}${admin ? f.where(true) : ''}</div>
-      <p class="am-note">${admin ? 'Both players' : 'Your opponent'} must be on the ladder, and the result counts on it. Already played? Pick the day, then enter the score${admin ? '' : ' on this page'}.</p>
-      <p class="btns"><button class="btn" type="submit">Add the match</button> <button type="button" class="btn ghost" data-${admin ? 'ce-add' : 'pl'}="am-shut">Cancel</button></p></form>`;
+      <p class="am-note">${admin ? 'Both players' : 'Your opponent'} must be on the ladder, and the result counts on it. ${admin ? 'Already played? Pick the day, then enter the score.' : 'The Ladder Director approves the match before it goes on Fixtures. Already played? Pick the day, and enter the score once it’s approved.'}</p>
+      <p class="btns"><button class="btn" type="submit">${admin ? 'Add the match' : 'Send for approval'}</button> <button type="button" class="btn ghost" data-${admin ? 'ce-add' : 'pl'}="am-shut">Cancel</button></p></form>`;
   }
   const amKey = v => { const q = String(v || '').replace(/\s+/g, ' ').trim().toLowerCase(); return q ? D.ladder.find(k => P(k).name.toLowerCase() === q) || '' : ''; };
   // What's in the form, or { error }: the first thing missing, top to bottom.
@@ -4810,7 +4818,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         const ask = b.closest('.pl-ask'), pick = n => (ask && ask.querySelector(`[name=${n}]`) || {}).value || '';
         if (confirm('Confirm this result? It goes into the sheet and the ladder updates.')) act('confirm', { id: b.dataset.id, ballBrand: pick('ballBrand'), ballState: pick('ballState') }, b);
       } else if (a === 'remove-match') {
-        if (confirm('Remove this match? It comes off Fixtures for both of you.')) act('remove-match', { id: b.dataset.id }, b);
+        if (confirm('Remove this match? It goes for both of you.')) act('remove-match', { id: b.dataset.id }, b);
       } else if (a === 'move-keep') {
         act('move-keep', { id: b.dataset.id }, b);
       } else if (a === 'dispute') {

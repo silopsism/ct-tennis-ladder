@@ -7,6 +7,7 @@
 // forecast models' own analysis of those hours, close to what was measured).
 const fs = require('fs');
 const path = require('path');
+const { clubOf } = require('./ladder.js');
 
 let COURTS = {};
 try { COURTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'venues.json'), 'utf8')); } catch { /* none: Claremont only */ }
@@ -14,7 +15,7 @@ const HOME = 'Claremont', HOME_AT = { lat: -33.985732, lon: 18.462612 };
 
 // The courts a venue name means: { name, lat, lon, known }.
 function place(venue) {
-  const v = String(venue || '').trim().toLowerCase();
+  const v = clubOf(venue).toLowerCase();
   const name = Object.keys(COURTS).find(k => k.toLowerCase() === v);
   if (name) return { name, lat: COURTS[name].lat, lon: COURTS[name].lon, known: true };
   const home = COURTS[HOME] || HOME_AT;

@@ -328,7 +328,7 @@ function shown(list, md, id) {
   for (const f of list) {
     if (f.challenger !== id && f.defender !== id) continue;
     if (on && !f.outside && ['requested', 'finalising', 'approval', 'confirmed', 'rain'].includes(f.status)) out.push({ f, resultOnly: false });
-    else if (scheduled(f)) out.push({ f, resultOnly: true });
+    else if (scheduled(f) || (f.outside && f.status === 'approval')) out.push({ f, resultOnly: true });
   }
   return out;
 }
@@ -495,13 +495,13 @@ function tracker(list, store, nm, today, when = iso => iso, o = {}) {
 // played or taken off in the last 45 days.
 function outsideRows(list, store, nm, today) {
   const from = Ladder.addDays(today, -TRACK_DAYS);
-  return list.filter(f => f.outside && (scheduled(f) || (['played', 'cancelled'].includes(f.status) && f.matchDate >= from))).map(f => {
-    const open = scheduled(f), rp = (store.get(f.id) || {}).report;
+  return list.filter(f => f.outside && (scheduled(f) || f.status === 'approval' || (['played', 'cancelled'].includes(f.status) && f.matchDate >= from))).map(f => {
+    const held = f.status === 'approval', open = held || scheduled(f), rp = (store.get(f.id) || {}).report;
     return {
       id: f.id, row: f.row, outside: true, type: f.kind, label: Ladder.MATCH_TYPES[f.kind].label, event: f.event || undefined, challenger: nm(f.challenger), defender: nm(f.defender),
-      open, status: open ? 'confirmed' : f.status, matchDate: f.matchDate || undefined, time: f.time || undefined, venue: f.venue || undefined,
+      open, status: held ? 'approval' : open ? 'confirmed' : f.status, matchDate: f.matchDate || undefined, time: f.time || undefined, venue: f.venue || undefined,
       winner: f.winner ? nm(f.winner) : undefined, score: f.score || undefined, balls: f.balls || undefined, end: f.status === 'cancelled' ? 'cancelled' : undefined,
-      now: f.status === 'cancelled' ? 'Removed' : !open ? (f.winner ? `${nm(f.winner)} won ${f.score}` : `No result${f.score ? `: ${f.score}` : ''}`) : rp ? `Result entered by ${nm(rp.by)}, for ${nm(rp.by === f.challenger ? f.defender : f.challenger)} to confirm` : 'Booked',
+      now: held ? 'With you to approve' : f.status === 'cancelled' ? 'Removed' : !open ? (f.winner ? `${nm(f.winner)} won ${f.score}` : `No result${f.score ? `: ${f.score}` : ''}`) : rp ? `Result entered by ${nm(rp.by)}, for ${nm(rp.by === f.challenger ? f.defender : f.challenger)} to confirm` : 'Booked',
     };
   }).sort((a, b) => (b.open - a.open) || (a.open ? 1 : -1) * (a.matchDate || '').localeCompare(b.matchDate || ''));
 }

@@ -29,3 +29,12 @@ test('hours() turns Open-Meteo into days of hours, and keeps them', async () => 
   await Weather.hours('bergvliet', fake);
   assert.strictEqual(asked, 1);
 });
+
+test('a venue with its court number is still that club', () => {
+  const { clubOf } = require('../ladder.js');
+  for (const v of ['Meadowridge, court 2', 'Meadowridge court 2', 'Meadowridge (Court 2)', 'Meadowridge - ct 12', ' Meadowridge ']) assert.strictEqual(clubOf(v), 'Meadowridge', v);
+  assert.strictEqual(clubOf('Kelvin Grove'), 'Kelvin Grove');
+  assert.strictEqual(clubOf('Courtrai 2'), 'Courtrai 2');
+  const at = require('../weather.js').place('meadowridge, court 2');
+  assert.deepStrictEqual([at.name, at.known], ['Meadowridge', true]);
+});
