@@ -2057,6 +2057,7 @@ a.trk-tile:hover { border-color: var(--gold); }
 .am-grid .pf-field :is(input, select) { background: var(--surface); color: var(--ink); color-scheme: dark; width: 100%; min-width: 0; min-height: 42px; }
 .am-grid .pick { max-width: none; margin: 0; font-weight: 400; }
 .am-grid .pick-box input { font-size: 15px; padding: 8px 40px 8px 10px; }
+.pl-balls .pf-field:only-child { max-width: 300px; } /* an external match's result: the brand only */
 .am-note { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .am-err { margin: 10px 0 0; color: var(--loss); font-weight: 600; font-size: 14px; }
 .am-form .btns { margin-bottom: 0; }
@@ -2066,6 +2067,8 @@ a.trk-tile:hover { border-color: var(--gold); }
 }
 /* An outside match's card on Fixtures and Results: its event in a blue strip across the top. */
 .bn.ot { flex-wrap: wrap; row-gap: 5px; padding-top: 0; overflow: hidden; border-color: #3d6a8c; }
+.bn.ft.ot { border-color: #e9c55e; }
+.feature-ev { margin: -6px 0 14px; text-align: center; font-weight: 600; color: #bfe3f1; }
 .ot-tag { flex: 0 0 calc(100% + 24px); align-self: stretch; margin: 0 -12px 2px; padding: 4px 12px; background: #1d4360; color: #bfe3f1; font: 700 12px/1.6 var(--font); letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bn.rb.ot { flex-wrap: nowrap; }
 .bn.rb.ot .ot-tag { flex: none; margin: 0 -44px 4px -12px; }

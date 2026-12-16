@@ -2,13 +2,18 @@ const test = require('node:test');
 const assert = require('node:assert');
 const Weather = require('../weather');
 
-test('a venue on the map gets its own courts; any other gets Claremont', () => {
+test('a venue on the map gets its own courts; no venue is Claremont; any other has no weather', () => {
   assert.strictEqual(Weather.place('constantia').name, 'Constantia');
   assert.strictEqual(Weather.place('Constantia').known, true);
   const other = Weather.place('My back garden');
-  assert.strictEqual(other.name, 'Claremont');
+  assert.strictEqual(other.name, 'My back garden');
   assert.strictEqual(other.known, false);
   assert.strictEqual(Weather.place('').name, 'Claremont');
+  for (const v of ['George', 'George TC', 'george tennis club', 'George T.C., court 3']) assert.strictEqual(Weather.place(v).name, 'George', v);
+});
+
+test('a venue that is not on the map asks for no weather', async () => {
+  assert.deepStrictEqual(await Weather.hours('My back garden', () => assert.fail('asked')), {});
 });
 
 test("a match's weather is the hour it starts and the one after", () => {

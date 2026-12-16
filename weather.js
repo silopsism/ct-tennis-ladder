@@ -1,6 +1,6 @@
 // The weather at a match: the forecast while it's being booked and before it's played, and what it was once it
-// has been. From Open-Meteo (free, no key): only a venue's coordinates are sent, from venues.json; a venue that
-// isn't there (blank, or typed by hand) gets Claremont's.
+// has been. From Open-Meteo (free, no key): only a venue's coordinates are sent, from venues.json; with no
+// venue it's Claremont's, and a venue that isn't there has no weather (it could be anywhere).
 //
 // One request per venue gives every hour from 92 days back to 16 days ahead, kept for an hour. The forecast for a
 // match is the hour it starts and the one after; so is what it was, from the same data once the day is past (the
@@ -13,13 +13,14 @@ let COURTS = {};
 try { COURTS = JSON.parse(fs.readFileSync(path.join(__dirname, 'venues.json'), 'utf8')); } catch { /* none: Claremont only */ }
 const HOME = 'Claremont', HOME_AT = { lat: -33.985732, lon: 18.462612 };
 
-// The courts a venue name means: { name, lat, lon, known }.
+// The courts a venue name means: { name, lat, lon, known }. One that isn't on the map: { name (as typed), known: false }.
 function place(venue) {
   const v = clubOf(venue).toLowerCase();
   const name = Object.keys(COURTS).find(k => k.toLowerCase() === v);
   if (name) return { name, lat: COURTS[name].lat, lon: COURTS[name].lon, known: true };
+  if (v) return { name: String(venue).trim(), known: false };
   const home = COURTS[HOME] || HOME_AT;
-  return { name: HOME, lat: home.lat, lon: home.lon, known: false };
+  return { name: HOME, lat: home.lat, lon: home.lon, known: true };
 }
 
 const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -29,9 +30,11 @@ const round = v => (typeof v === 'number' ? Math.round(v) : null);
 const KEEP_MS = 60 * 60 * 1000;
 const cache = new Map(); // "lat,lon" → { at, days } or a promise while it's being fetched
 // Every hour Open-Meteo has for a venue's courts: { '2026-12-12': [[temp °C, wind km/h, from (N…NW), gusts km/h,
-// rain %] × 24], … }, Cape Town time.
+// rain %] × 24], … }, Cape Town time. {} for a venue that isn't on the map.
 async function hours(venue, fetchFn = fetch) {
-  const at = place(venue), key = `${at.lat},${at.lon}`, hit = cache.get(key);
+  const at = place(venue);
+  if (!at.known) return {};
+  const key = `${at.lat},${at.lon}`, hit = cache.get(key);
   if (hit && hit.then) return hit;
   if (hit && Date.now() - hit.at < KEEP_MS) return hit.days;
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${at.lat}&longitude=${at.lon}`

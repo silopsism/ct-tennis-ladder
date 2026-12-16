@@ -33,13 +33,16 @@ const COLS = {
 
 // The balls a match was played with, as the player says it on his result (optional): the approved brands, or
 // another, and a new tin or used balls. "Dunlop Fort, new tin", "Other brand, used balls", or '' if not given.
-const BALLS = ['Slazenger Wimbledon', 'Dunlop Fort', 'Wilson US Open'];
+// (The Soderlings aren't the usual ones, but turn up.)
+const BALLS = ['Slazenger Wimbledon', 'Dunlop Fort', 'Wilson US Open', 'Soderling Black', 'Soderling Pro'];
 function checkBalls(brand, state) {
   const b = tidy(brand), s = tidy(state);
   const name = BALLS.find(x => x.toLowerCase() === b.toLowerCase()) || (/^other/i.test(b) ? 'Other brand' : '');
   const cond = s === 'new' ? 'new tin' : s === 'used' ? 'used balls' : '';
   return [name, cond].filter(Boolean).join(', ');
 }
+// An external event match is always played with new balls, so only the brand is asked: "Dunlop Fort, new tin", or ''.
+const eventBalls = brand => (tidy(brand) ? checkBalls(brand, 'new') : '');
 function columns(header) {
   const h = (header || []).map(headKey);
   return Object.fromEntries(Object.entries(COLS).map(([k, names]) => [k, names.map(n => h.indexOf(n)).find(i => i >= 0) ?? -1]));
@@ -79,7 +82,7 @@ function checkOutside(b, { today, launch = '', back = 0 }) {
   if (launch && date < launch) return { error: `The ladder started on ${Ladder.shortDay(launch)}: a match before then doesn’t count.` };
   if (back && date < Ladder.addDays(today, -back)) return { error: `That’s more than ${back} days ago. Ask the Ladder Director to add it.` };
   if (date > Ladder.addDays(today, OUTSIDE_AHEAD)) return { error: 'That’s more than six months away. Check the date.' };
-  return { type, event, venue, date, time };
+  return { type, event, venue, date, time, balls: eventBalls(b && b.ballBrand) };
 }
 // The same outside match already in the sheet: the two players, either way round, on that day (but not one that was
 // taken off).
@@ -506,4 +509,4 @@ function outsideRows(list, store, nm, today) {
   }).sort((a, b) => (b.open - a.open) || (a.open ? 1 : -1) * (a.matchDate || '').localeCompare(b.matchDate || ''));
 }
 
-module.exports = { OUTSIDE_TYPE, OUTSIDE_BACK, checkOutside, sameOutside, outsideRows, MOVE_WHY, END_WHY, stageOf, heldFor, board, BOARD, tracker, TRACK_STEPS, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };
+module.exports = { eventBalls, OUTSIDE_TYPE, OUTSIDE_BACK, checkOutside, sameOutside, outsideRows, MOVE_WHY, END_WHY, stageOf, heldFor, board, BOARD, tracker, TRACK_STEPS, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };

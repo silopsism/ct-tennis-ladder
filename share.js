@@ -89,8 +89,8 @@ function card(parts, view, moving) {
     }
     const cp = P(f.challenger), dp = P(f.defender);
     // The match Fixtures shows as its poster says so, as the poster does: the Title match when it's for #1.
-    const feature = Ladder.featureMatch(view.fixtures, k => P(k) && P(k).rank, view.today || new Date().toISOString().slice(0, 10), moving) === f;
-    const label = !feature ? '' : (dp.rank || f.dRank) === 1 ? 'Title match' : 'Feature match';
+    const feature = Ladder.featureMatch([...view.fixtures, ...(view.outside || [])], k => P(k) && P(k).rank, view.today || new Date().toISOString().slice(0, 10), moving) === f;
+    const label = !feature ? '' : !f.outside && (dp.rank || f.dRank) === 1 ? 'Title match' : 'Feature match';
     const when = moving.includes(f.id) ? 'Being moved: new time to be agreed'
       : f.status === 'rain' ? `Rained out${f.deadline ? `: replay by ${day(f.deadline)}` : ''}`
       : f.status === 'confirmed' && f.matchDate ? `${day(f.matchDate)}${f.time ? `, ${time(f.time)}` : ''}`

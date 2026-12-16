@@ -1036,8 +1036,9 @@ function reachWeeks(state, me, them) {
   }));
   return both.filter(x => ok.has(x.week));
 }
-// The club in a venue as typed, without its court, for finding it on the map: "Meadowridge, court 2" is Meadowridge.
-const clubOf = venue => String(venue || '').replace(/[\s,(–-]+(?:courts?|cts?)\.?\s*\d+[a-z]?\)?\s*$/i, '').trim();
+// The club in a venue as typed, for finding it on the map: without its court, or "TC" or "Tennis Club" at the end
+// ("Meadowridge, court 2" is Meadowridge, "George TC" is George).
+const clubOf = venue => String(venue || '').replace(/[\s,(–-]+(?:courts?|cts?)\.?\s*\d+[a-z]?\)?\s*$/i, '').replace(/\s+(?:tennis\s+club|t\.?c\.?)\s*$/i, '').trim();
 const inWeeks = (weeks, date) => weeks.some(w => date >= w.from && date <= w.to);
 
 // Can `me` challenge `them` today? Used by the page, so it only reads the public state. lasting: it won't
@@ -1263,7 +1264,7 @@ function replyRating(state, k) {
 // arranging another challenge goes down the list. Anyone you're already arranging a challenge with is left out.
 // The feature match (Fixtures' poster, and the "Feature match" on a shared link): of the confirmed matches not
 // yet past and not being moved, the one between the highest-ranked pair, by the sum of their two ranks, then the
-// higher of the two. rankOf(key) gives a player's rank today.
+// higher of the two. An external event match (view.outside) can be it too. rankOf(key) gives a player's rank today.
 function featureMatch(fixtures, rankOf, today, moving) {
   const ranks = f => [rankOf(f.challenger) || 999, rankOf(f.defender) || 999].sort((a, b) => a - b);
   const sum = r => r[0] + r[1];

@@ -460,7 +460,9 @@ test('Add a match: what is typed is checked, and the day decides whether the tim
   const ok = { type: 'clubchamps', event: ' Meadowridge  Club Champs ', venue: 'Meadowridge, court 2', date: '2026-11-14', time: '14:30' };
   const o = { today: TODAY, launch: '2026-10-01', back: B.OUTSIDE_BACK };
   const err = (x, opts = o) => B.checkOutside({ ...ok, ...x }, opts).error || '';
-  assert.deepStrictEqual(B.checkOutside(ok, o), { type: 'clubchamps', event: 'Meadowridge Club Champs', venue: 'Meadowridge, court 2', date: '2026-11-14', time: '14:30' });
+  assert.deepStrictEqual(B.checkOutside(ok, o), { type: 'clubchamps', event: 'Meadowridge Club Champs', venue: 'Meadowridge, court 2', date: '2026-11-14', time: '14:30', balls: '' });
+  const balls = (ballBrand, ballState) => B.checkOutside({ ...ok, ballBrand, ballState }, o).balls;
+  assert.deepStrictEqual([balls('Dunlop Fort'), balls('Dunlop Fort', 'used'), balls('other'), balls('')], ['Dunlop Fort, new tin', 'Dunlop Fort, new tin', 'Other brand, new tin', ''], 'always new balls');
   assert.match(err({ type: 'friendly' }), /type/);
   assert.match(err({ type: 'challenge' }), /type/);
   assert.match(err({ event: ' ' }), /event/);

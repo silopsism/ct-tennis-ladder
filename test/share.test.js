@@ -69,3 +69,10 @@ test('an invite: who sends it, the ladder in numbers, and it opens the Join page
   assert.deepEqual(c.pic.tiles, [['Players', '4'], ['Matches', '1'], ['Clubs', '2']]);
   assert.equal(Share.card(['i', 'nobody'], v, []), null);
 });
+
+test('an external match between the best-ranked pair is the feature, never the Title match', () => {
+  const v = { ...view, outside: [{ id: 'X1', challenger: 'a', defender: 'b', outside: true, label: 'TSA tournament', event: 'Eden Masters', status: 'confirmed', matchDate: view.fixtures.find(f => f.id === 'C1').matchDate, time: '09:00', venue: 'George TC' }], fixtures: view.fixtures.filter(f => f.id !== 'C1') };
+  const c = Share.card(['f', 'X1'], v, []);
+  assert.equal(c.title, '★ Feature match: #3 Ann A. v #1 Ben B.');
+  assert.match(c.line, /^Eden Masters · Sun 13 Dec/);
+});

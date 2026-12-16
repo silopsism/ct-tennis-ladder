@@ -876,7 +876,7 @@ function fillConfirmed(tabs, model, day) {
 
 // The weather each match was played in: the Fixtures tab's Temp °C and Wind km/h, filled in the day after it was
 // played (the hour it started and the one after, at its venue: weather.js). Up to 90 days back; a row with either
-// filled in by hand is left alone.
+// filled in by hand is left alone, and so is one at a venue that isn't on the map.
 let weatherBusy = false;
 function fillWeather(tabs, day) {
   if (source === 'sample' || !canAddPlayers || weatherBusy) return;
@@ -886,7 +886,7 @@ function fillWeather(tabs, day) {
   rows.slice(1).forEach((r, i) => {
     const v = k => (c[k] >= 0 ? String(r[c[k]] ?? '').trim() : '');
     const date = Ladder.parseDate(v('date')), t = Bookings.minutesOf(v('time'));
-    if (!date || date >= day || date < since || t == null || !(v('winner') || v('score')) || v('temp') || v('wind')) return;
+    if (!date || date >= day || date < since || t == null || !(v('winner') || v('score')) || v('temp') || v('wind') || !Weather.place(v('venue')).known) return;
     due.push({ row: i + 2, date, hour: Math.floor(t / 60), venue: v('venue') });
   });
   if (!due.length) return;
@@ -1244,7 +1244,7 @@ function playState(d, p) {
       held: f.status === 'approval' && !f.outside ? (heldWhy(d, f, f.venue, f.matchDate) || {}).text : undefined,
       toConfirm: !!(it.review && it.review.booking && it.review.booking.how === 'whatsapp') || undefined,
       court: f.status === 'confirmed' && !f.outside && f.matchDate >= d.day ? (courtLines(d, f, f.venue, p.id, String(d.model.settings.director || 'the Ladder Director').split(' ')[0]) || {}).mine : undefined,
-      kind: f.outside ? f.kind : undefined, event: f.outside ? f.event || undefined : undefined,
+      kind: f.outside ? f.kind : undefined, event: f.outside ? f.event || undefined : undefined, balls: f.outside ? f.balls || undefined : undefined,
       resultFrom: from, resultOpen: !from || now >= from,
       offers: it.offers ? { byYou: it.offers.by === p.id, slots: it.offers.slots, format: it.offers.format } : undefined,
       report: it.report ? { byYou: it.report.by === p.id, winner: it.report.winner ? k(it.report.winner) : '', score: it.report.score, date: it.report.date, balls: it.report.balls || undefined, agreed: !!it.report.agreed || undefined, solo: it.report.solo || undefined } : undefined,
@@ -1286,7 +1286,7 @@ async function addOutside(d, a, b, v, by, approved) {
   const put = (k, val) => { if (cols[k] >= 0) row[cols[k]] = val; };
   const id = Bookings.nextId(d.tabs);
   put('id', id); put('p1', Bookings.fullName(a)); put('p2', Bookings.fullName(b)); put('status', approved ? 'Confirmed' : 'Awaiting approval');
-  put('date', v.date); put('time', v.time); put('venue', v.venue); put('type', Bookings.OUTSIDE_TYPE[v.type]); put('event', v.event);
+  put('date', v.date); put('time', v.time); put('venue', v.venue); put('type', Bookings.OUTSIDE_TYPE[v.type]); put('event', v.event); put('balls', v.balls);
   put('notes', `Added on the site by ${by}`);
   await appendRow('Fixtures', row);
   if (bookings) bookings.settle(id); // anything left from a deleted row that had the same ID
@@ -1403,7 +1403,7 @@ async function playAction(req, res, code, action) {
     if (r.error) return fail(r.error);
     bookings.log(r.id, p.id, `added an outside match against ${them.id}: ${v.event}, ${v.date} ${v.time} ${v.venue}`);
     const over = nowLocal() >= Bookings.resultFrom({ matchDate: v.date, time: v.time });
-    return done(directorWA(s, `Hi ${director}, I've added an external match for you to approve: ${p.name} v ${them.name}, ${v.event}, ${outsideWhen(v)}.\n${siteURL(req)}/#/admin/approvals`),
+    return done(directorWA(s, `Hi ${director}, I've added an external match for you to approve: ${p.name} v ${them.name}, ${v.event}, ${outsideWhen(v)}.${v.balls ? ` Balls: ${v.balls}.` : ''}\n${siteURL(req)}/#/admin/approvals`),
       `Sent to the Ladder Director to approve. Once he has, ${over ? 'you can enter the score here' : 'it goes on Fixtures'}.`, director);
   }
 
@@ -1653,7 +1653,7 @@ async function playAction(req, res, code, action) {
     if (date > d.day) return fail("That day hasn't come yet: enter the result after the match.");
     const sc = none ? Bookings.checkNoResult(body.score, p.id !== f.challenger) : Bookings.checkScore(body.score);
     if (sc.error) return fail(sc.error);
-    const balls = Bookings.checkBalls(body.ballBrand, body.ballState); // optional
+    const balls = f.outside ? Bookings.eventBalls(body.ballBrand) : Bookings.checkBalls(body.ballBrand, body.ballState); // optional
     bookings.report(f.id, p.id, none ? '' : winner.id, sc.score, date, balls);
     bookings.unmove(f.id);
     bookings.log(f.id, p.id, `entered ${none ? 'no result at' : `${winner.id} won`} ${sc.score} on ${date}${balls ? ` (balls: ${balls})` : ''}`);
@@ -1674,7 +1674,7 @@ async function playAction(req, res, code, action) {
   if (action === 'confirm') {
     const rp = it.report;
     if (!rp || rp.by === p.id || rp.agreed) return fail('There is no result from the other player to confirm.');
-    const balls = rp.balls ? '' : Bookings.checkBalls(body.ballBrand, body.ballState); // if the first player left them out
+    const balls = rp.balls ? '' : f.outside ? Bookings.eventBalls(body.ballBrand) : Bookings.checkBalls(body.ballBrand, body.ballState); // if the first player left them out
     bookings.agree(f.id, false, balls);
     bookings.log(f.id, p.id, `confirmed the result: in the sheet straight away, for ${director} to check${balls ? ` (balls: ${balls})` : ''}`);
     // Both agree: it goes into the sheet now and the ladder moves. The Director checks it when he likes.
@@ -1748,7 +1748,7 @@ function approvals(d) {
     const when = st => ((it.log || []).filter(l => st.test(l.what)).pop() || {}).at || '';
     if (f.status === 'approval' && f.outside) {
       const l = (it.log || []).filter(x => /^added an outside match/.test(x.what)).pop();
-      out.push({ ...base, stage: 'external', at: l ? l.at : '', by: l ? nm(l.by) : '', label: Ladder.MATCH_TYPES[f.kind].label, event: f.event || undefined });
+      out.push({ ...base, stage: 'external', at: l ? l.at : '', by: l ? nm(l.by) : '', label: Ladder.MATCH_TYPES[f.kind].label, event: f.event || undefined, balls: f.balls || undefined });
     } else if (f.status === 'approval') out.push({ ...base, stage: 'booking', at: when(/^agreed/), held: (heldWhy(d, f, f.venue, f.matchDate) || {}).text });
     else if (f.status === 'confirmed' && it.move && it.move.agreed) {
       const mv = it.move;
@@ -1780,7 +1780,7 @@ async function putResult(d, f, rp, review) {
   const w = rp.winner ? d.model.players.get(rp.winner) : null;
   await writeCells(cells({ winner: w ? Bookings.fullName(w) : '', score: rp.score, status: w ? 'Played' : 'No result', date: rp.date, ...(rp.balls ? { balls: rp.balls } : {}) }));
   bookings.settle(f.id);
-  if (review) bookings.review(f.id, 'result', { ...review, winner: rp.winner || '', score: rp.score, date: rp.date, was: { status: String(raw), date: f.matchDate || '', balls: !!rp.balls } });
+  if (review) bookings.review(f.id, 'result', { ...review, winner: rp.winner || '', score: rp.score, date: rp.date, was: { status: String(raw), date: f.matchDate || '', balls: !!rp.balls && !f.balls } });
   return w;
 }
 
@@ -1874,7 +1874,7 @@ function planChallenge(d, b) {
     if (v.error) return v;
     const twin = Bookings.sameOutside(fixturesOf(d), f.challenger, f.defender, v.date, f.id);
     if (twin) return { error: `They already have a match on ${dayText(v.date)} (${twin.event || Ladder.MATCH_TYPES[twin.kind].label}).` };
-    Object.assign(want, { date: v.date, time: v.time, venue: v.venue, event: v.event }, v.type !== f.kind ? { type: Bookings.OUTSIDE_TYPE[v.type] } : {});
+    Object.assign(want, { date: v.date, time: v.time, venue: v.venue, event: v.event, ...('ballBrand' in b ? { balls: v.balls } : {}) }, v.type !== f.kind ? { type: Bookings.OUTSIDE_TYPE[v.type] } : {});
     if (f.status === 'approval') want.status = 'Confirmed'; // saving it approves it, as with a challenge's time
     said = `${ps[0].name} v ${ps[1].name}: ${v.event}, ${outsideWhen(v)}.`;
     text = o => `your match against ${o} is on the ladder site as ${v.event}, ${outsideWhen(v)}.`;
@@ -1911,7 +1911,7 @@ function planChallenge(d, b) {
   } else if (b.kind === 'result') {
     const date = String(b.date || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > d.day) return { error: 'Pick the day it was played (not after today).' };
-    const balls = Bookings.checkBalls(b.ballBrand, b.ballState); // optional
+    const balls = f.outside ? Bookings.eventBalls(b.ballBrand) : Bookings.checkBalls(b.ballBrand, b.ballState); // optional
     if (b.winner === 'none') {
       const r = Bookings.checkNoResult(b.score, false);
       if (r.error) return r;

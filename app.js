@@ -853,7 +853,7 @@
       f.format ? `3rd set: ${thirdSet(f)}` : '',
       f.placement ? 'Placement' : '',
     ].filter(Boolean).join(' · ');
-    const title = feature && (f.dRank || d.rank) === 1;
+    const title = feature && isTitle(f);
     const body = `<span class="bn-time">${f.time ? esc(niceTime(f.time)) : '–'}</span>
       <span class="bn-main">
         ${feature ? `<span class="bn-tag">★ ${title ? 'Title match' : 'Feature match'}</span>` : ''}
@@ -871,7 +871,7 @@
       ${matchPanel(f)}
     </details></li>`;
     return `<li class="bn-feature${title ? ' tm' : ''}" data-fx="${esc(f.id)}"><details${title ? ' open' : ''}>
-      <summary class="bn ft${live ? ' live' : ''}">${body}</summary>
+      <summary class="bn ft${live ? ' live' : ''}${f.outside ? ' ot' : ''}">${f.outside ? otTag(f) : ''}${body}</summary>
       ${lcBlock(f) ? `<div class="bn-det lc-ft">${lcBlock(f)}</div>` : ''}${poster(f)}
     </details></li>`;
   }
@@ -925,8 +925,9 @@
 
   // The feature match: the biggest challenge lined up, billed like a tournament headliner with a mini profile of
   // each player. Biggest = the best average ranking of the two players (so #20 v #21 beats #2 v #30); on a tie,
-  // the one with the best-ranked player.
-  function featureMatch() { return Ladder.featureMatch(D.fixtures, k => P(k).rank, D.today, D.moving); }
+  // the one with the best-ranked player. An external event match counts too; only a challenge is a Title match.
+  const isTitle = f => !f.outside && (f.dRank || P(f.defender).rank) === 1;
+  function featureMatch() { return Ladder.featureMatch(everyFx(), k => P(k).rank, D.today, D.moving); }
   // A poster's photo: the player's approved profile photo; if only the other player has one, a disc with
   // their initials keeps the two sides matched.
   const initials = name => { const w = String(name).trim().split(/\s+/); return (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); };
@@ -938,7 +939,7 @@
     const p = P(k);
     return `<a class="bill bill-${side}" href="#/p/${k}">
       ${billPhoto(k, pair)}
-      <span class="bill-role">${role}</span>
+      ${role ? `<span class="bill-role">${role}</span>` : ''}
       <span class="bill-rank">#${p.rank || '–'}</span>
       <span class="bill-name">${esc(p.name)}</span>
       <span class="bill-club">${badge(p.club)}<span>${esc(p.club || 'No club')}</span></span>
@@ -1025,10 +1026,10 @@
   // The poster opens in place of its banner on Fixtures; × (top) and Close (bottom) fold it back.
   const POSTER_X = '<button type="button" class="poster-close poster-x" aria-label="Close the poster">×</button>';
   function poster(f) {
-    if ((f.dRank || P(f.defender).rank) === 1) return titlePoster(f);
+    if (isTitle(f)) return titlePoster(f);
     return `<section class="feature" aria-label="Feature match">${POSTER_X}
-      <p class="feature-kicker"><span>★</span> Feature match <span>★</span></p>
-      ${posterCard(f, ['Challenger', 'Defender'], ['', ''])}
+      <p class="feature-kicker"><span>★</span> Feature match <span>★</span></p>${f.outside ? `<p class="feature-ev">${esc(matchWhat(f))}</p>` : ''}
+      ${posterCard(f, f.outside ? ['', ''] : ['Challenger', 'Defender'], ['', ''])}
       ${posterFoot(f)}
     </section>`;
   }
@@ -1972,12 +1973,12 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const N = k => esc(P(k).name);
     let next = '';
     {
-      const soon = D.fixtures.filter(f => f.status === 'confirmed' && !isMoving(f) && f.matchDate && f.matchDate >= D.today && f.matchDate <= Ladder.addDays(D.today, 7) && courtState(f) !== 'done')
+      const soon = everyFx().filter(f => f.status === 'confirmed' && !isMoving(f) && f.matchDate && f.matchDate >= D.today && f.matchDate <= Ladder.addDays(D.today, 7) && courtState(f) !== 'done')
         .sort((a, b) => a.matchDate.localeCompare(b.matchDate) || (niceTime(a.time) || '99').localeCompare(niceTime(b.time) || '99'));
       const ft = featureMatch() || soon[0];
       const arranging = D.fixtures.filter(f => ['requested', 'finalising'].includes(f.status) || (f.status === 'confirmed' && isMoving(f))).length;
       if (ft) {
-        const c = P(ft.challenger), d = P(ft.defender), title = (d.rank || ft.dRank) === 1;
+        const c = P(ft.challenger), d = P(ft.defender), title = isTitle(ft);
         const met = D.matches.some(m => (m.w === ft.challenger && m.l === ft.defender) || (m.w === ft.defender && m.l === ft.challenger));
         const days = ft.matchDate ? Ladder.daysBetween(D.today, ft.matchDate) : null;
         const cd = days === null ? 'Date to be confirmed' : courtState(ft) === 'live' ? 'On court now' : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `In ${days} days`;
@@ -1985,7 +1986,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         const also = [others.length ? `Also coming up: ${others.slice(0, 3).map(f => `${N(f.challenger)} v ${N(f.defender)}`).join(', ')}${others.length > 3 ? ` and ${others.length - 3} more` : ''}` : '', arranging ? `${plural(arranging, 'challenge')} being arranged` : ''].filter(Boolean).join(' · ');
         next = `<a class="rup-next" href="#/fixtures/${encodeURIComponent(ft.id)}"><span class="rup-kick">${title ? 'Title match' : featureMatch() === ft ? 'Feature match' : 'The next match'}</span>
           <div class="vs">${met ? 'The rematch: ' : ''}<span class="vs-p">${esc(c.name)} <small>#${c.rank || '–'}</small></span> <span class="vs-p">v ${esc(d.name)} <small>#${d.rank || '–'}</small></span></div>
-          <div class="when">${[ft.matchDate ? ruDay(ft.matchDate) : '', ft.time ? esc(niceTime(ft.time)) : '', ft.venue ? esc(ft.venue) : ''].filter(Boolean).join(' · ')}</div>
+          <div class="when">${[ft.outside ? esc(ft.event || ft.label) : '', ft.matchDate ? ruDay(ft.matchDate) : '', ft.time ? esc(niceTime(ft.time)) : '', ft.venue ? esc(ft.venue) : ''].filter(Boolean).join(' · ')}</div>
           <span class="cd">${cd}</span>${also ? `<p class="also">${also}</p>` : ''}</a>`;
       }
     }
@@ -2721,9 +2722,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const ft = featureMatch();
     if (ft) {
       const c = P(ft.challenger), d = P(ft.defender);
-      const what = (d.rank || ft.dRank) === 1 ? 'Title match' : 'Feature match';
+      const what = isTitle(ft) ? 'Title match' : 'Feature match';
       lines.push('', `⭐ *${what}: ${[ft.matchDate ? ruDay(ft.matchDate) : '', ft.time ? niceTime(ft.time) : '', ft.venue].filter(Boolean).join(', ')}*`,
-        `#${c.rank} ${c.name} v #${d.rank} ${d.name}`, `${site}/s/f/${encodeURIComponent(ft.id)}`);
+        `#${c.rank} ${c.name} v #${d.rank} ${d.name}${ft.outside ? ` – ${ft.event || ft.label}` : ''}`, `${site}/s/f/${encodeURIComponent(ft.id)}`);
     }
     // Results: the climbs first, then the rest, newest first.
     const res = D.matches.filter(m => m.counts && m.date >= from && m.date <= D.today)
@@ -2752,14 +2753,14 @@ To: `)}">Mark me unavailable</a></p></div>`;
       }
     }
     // Coming up: confirmed matches not yet on court, to the chosen day; the ones still being arranged, counted.
-    const next = D.fixtures.filter(f => f !== ft && f.status === 'confirmed' && !isMoving(f) && f.matchDate && f.matchDate >= D.today && f.matchDate <= until && !courtState(f))
+    const next = everyFx().filter(f => f !== ft && f.status === 'confirmed' && !isMoving(f) && f.matchDate && f.matchDate >= D.today && f.matchDate <= until && !courtState(f))
       .sort((a, b) => a.matchDate.localeCompare(b.matchDate) || (niceTime(a.time) || '99').localeCompare(niceTime(b.time) || '99'));
     const arranging = D.fixtures.filter(f => ['requested', 'finalising'].includes(f.status) || (f.status === 'confirmed' && isMoving(f))).length;
     if (next.length || arranging) {
       lines.push('', '*Coming up*');
       for (const f of next) {
         const c = P(f.challenger), d = P(f.defender);
-        lines.push(`${ruDay(f.matchDate)}${f.time ? `, ${niceTime(f.time)}` : ''} – #${c.rank} ${c.name} v #${d.rank} ${d.name}${f.venue ? ` (${f.venue})` : ''}`);
+        lines.push(`${ruDay(f.matchDate)}${f.time ? `, ${niceTime(f.time)}` : ''} – #${c.rank} ${c.name} v #${d.rank} ${d.name}${f.outside ? ` – ${f.event || f.label}` : ''}${f.venue ? ` (${f.venue})` : ''}`);
       }
       if (arranging) lines.push(`${next.length ? 'Plus ' : ''}${plural(arranging, `${next.length ? 'more ' : ''}challenge`)} being arranged.`);
     }
@@ -2832,13 +2833,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
       }
       const played = ['played', 'forfeit'].includes(r.status) && !r.end, now = actOf(r);
       // The balls already in ("Dunlop Fort, new tin", "Other brand, used balls"), picked in the menus.
-      const ballBrand = !r.balls ? '' : data.balls.find(b => r.balls.toLowerCase().startsWith(b.toLowerCase())) || (/^other/i.test(r.balls) ? 'other' : '');
+      const ballBrand = brandOf(r.balls, data.balls);
       const label = k => r.outside && k !== 'result' ? (k === 'when' ? 'Edit the match' : 'Remove it') : k === 'result' && played ? 'Change the result' : k === 'when' && !r.matchDate ? 'Set the time' : ACTS[k];
       const acts = `<div class="ce-acts" role="group" aria-label="What to do">${Object.keys(ACTS).map(k => `<button type="button" data-ce-act="${k}" aria-pressed="${k === now}"${k === now ? ' class="on"' : ''}>${label(k)}</button>`).join('')}</div>`;
       const will = `<div class="ce-will" aria-live="polite"><p class="muted small">${HINT[now]}</p></div>`;
-      const am = r.outside ? amFields(r) : null;
+      const am = r.outside ? amFields(r, data.balls) : null;
       const form = r.outside && now === 'when' ? `<form class="ce-form am-edit" data-ce="when">
-          <div class="am-grid">${am.type}${am.event}${am.date}${am.time}${am.where(true)}</div>${will}
+          <div class="am-grid">${am.type}${am.event}${am.date}${am.time}${am.where()}${am.balls}</div>${will}
           <p class="btns"><button class="btn">Save the match</button></p></form>`
         : r.outside && now === 'close' ? `<form class="ce-form" data-ce="close"><input type="hidden" name="how" value="cancelled">
           <label class="pf-field"><span>Why <span class="muted">(optional, the players see it)</span></span><input name="why" maxlength="200"></label>${will}
@@ -2859,7 +2860,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
           </div>
           <details class="ce-more"${r.balls ? ' open' : ''}><summary>Balls used ${r.balls ? `<span class="muted">· ${esc(r.balls)}</span>` : '<span class="muted">(optional)</span>'}</summary><div class="pf-grid">
             <label class="pf-field"><span>Balls</span><select name="ballBrand">${opt('', '–')}${data.balls.map(b => opt(b, b, ballBrand === b)).join('')}${opt('other', 'Other', ballBrand === 'other')}</select></label>
-            <label class="pf-field"><span>New or used</span><select name="ballState">${opt('', '–')}${opt('new', 'New tin', /new tin/i.test(r.balls || ''))}${opt('used', 'Used balls', /used balls/i.test(r.balls || ''))}</select></label>
+            ${r.outside ? '' : `<label class="pf-field"><span>New or used</span><select name="ballState">${opt('', '–')}${opt('new', 'New tin', /new tin/i.test(r.balls || ''))}${opt('used', 'Used balls', /used balls/i.test(r.balls || ''))}</select></label>`}
           </div></details>${will}
           <p class="btns"><button class="btn">${played ? 'Save the new result' : 'Save the result'}</button></p></form>`
         : `<form class="ce-form" data-ce="close">
@@ -2907,7 +2908,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const add = e.target.closest('[data-ce-add]');
       if (add) {
         const open = add.dataset.ceAdd === 'am-open';
-        $('#ce-new').innerHTML = open ? amForm({ admin: true }) : amBar(true);
+        $('#ce-new').innerHTML = open ? amForm({ admin: true, balls: data.balls }) : amBar(true);
         $('#ce-new').querySelector(open ? 'select' : 'button').focus();
         return;
       }
@@ -3066,7 +3067,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         ? `<p class="jr-tennis"><span class="rs-was">${fmtDate(a.matchDate)}${a.time ? ` at ${esc(niceTime(a.time))}` : ''}</span> → <b>${fmtDate(a.to.date)}</b> at ${esc(niceTime(a.to.time))}, ${esc(a.to.venue)}${a.format ? ` <span class="muted">· 3rd set: ${esc(a.format)}</span>` : ''}</p>
            <p class="jr-phone">Asked by ${esc(a.by)}${a.why ? ` (${esc(a.why)})` : ''}, ${(() => { const n = days(a.asked, a.matchDate); return n <= 0 ? '<b>on the day</b>' : n === 1 ? '<b>the day before</b>' : `${n} days before`; })()}.${/claremont/i.test(`${a.venue} ${a.to.venue}`) ? ' At Claremont: move the court booking, then approve.' : ''}</p>`
         : a.stage === 'external'
-        ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}</p>
+        ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}${a.balls ? ` <span class="muted">· balls: ${esc(a.balls)}</span>` : ''}</p>
            <p class="jr-phone">${a.by ? `Added by ${esc(a.by)}, ${enteredWhen(a.at)}. ` : ''}${a.matchDate < D.today ? 'Approve it and they can enter the score.' : 'Approve it and it goes on Fixtures.'}</p>`
         : a.stage === 'booking'
         ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}${a.format ? ` <span class="muted">· 3rd set: ${esc(a.format)}</span>` : ''}</p>
@@ -3999,13 +4000,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const windWord = s => (s.w >= 20 && s.d === 'SE' ? 'south-easter' : s.w >= 34 ? 'very windy' : s.w >= 20 ? 'breezy' : s.w >= 10 ? 'light' : 'calm');
   // One line: 27° · 36 km/h SE · 5%. played: what it was ("Played in"), from the Fixtures tab.
   const wxLine = (s, played) => `<span class="wx">${played ? `<span class="wx-tag">${played === true ? 'Played in' : esc(played)}</span>` : ''}<span title="Temperature">${WX_ICON.temp}<b>${s.t}°</b></span><span class="${windLvl(s.w)}" title="Wind">${WX_ICON.wind}<b>${s.w}</b> km/h${s.d ? ` ${s.d}` : ''}</span>${s.r == null ? '' : `<span class="${s.r >= 40 ? 'wet' : ''}" title="Chance of rain">${WX_ICON.rain}<b>${s.r}%</b></span>`}</span>`;
-  const wxBox = (s, title, p, foot = 'Forecast from Open-Meteo · it can still change') => {
+  const wxBox = (s, title, foot = 'Forecast from Open-Meteo · it can still change') => {
     const word = windWord(s);
     return `<div class="wx-box"><h5>${title}</h5><div class="wx-cells">
       <div><b>${s.t}°C</b><span>${tempWord(s.t)}</span></div>
       <div class="${windLvl(s.w)}"><b>${s.w} km/h</b><span>${word}${s.d && word !== 'south-easter' ? ` from the ${s.d}` : ''}</span></div>
       <div class="${s.r >= 40 ? 'wet' : ''}"><b>${s.r ?? '–'}%</b><span>chance of rain</span></div></div>
-      <p class="wx-foot">${p.known ? '' : `${esc(p.venue)}’s weather (that venue isn’t on the map) · `}${foot}</p></div>`;
+      <p class="wx-foot">${foot}</p></div>`;
   };
   // A place for a match's forecast, filled in once it's on the page (fillWx): a line, or a box with more. Only for
   // a match from today to 15 days ahead, with a time.
@@ -4039,6 +4040,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     wxFor(venue).then(p => {
       const body = ol.querySelector('.ol-body');
       if (!p) { body.innerHTML = '<p class="small muted">No forecast just now.</p>'; return; }
+      if (!p.known) { body.innerHTML = `<p class="small muted">No forecast for ${esc(venue)}: it isn’t on the site’s map.</p>`; return; }
       const list = [];
       for (let d = ol.dataset.from; d <= ol.dataset.to && p.days[d]; d = Ladder.addDays(d, 1)) list.push(d);
       const now = capeHour();
@@ -4056,7 +4058,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         // Today's row isn't greyed as a whole (it's there to compare with what it's like now): its cells are.
         return `<tr class="${off && !isToday ? 'off' : ''}"><td class="d${/^(Sat|Sun)/.test(wd) ? ' we' : ''}">${wd}<small>${esc(shortDate(d))}</small></td>${cells}</tr>`;
       }).join('');
-      body.innerHTML = `<p class="ol-head">°C · wind km/h · ${esc(p.venue)}${p.known ? '' : ' (that venue isn’t on the map)'}</p>
+      body.innerHTML = `<p class="ol-head">°C · wind km/h · ${esc(p.venue)}</p>
         <table><thead><tr><th class="d"></th>${OL_SLOTS.map(([, n, span]) => `<th>${n}<small>${span}</small></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
         <p class="ol-key"><span><i class="w1"></i>Under 20 km/h</span><span><i class="w2"></i>Breezy 20+</span><span><i class="w3"></i>Very windy 34+</span><span><i class="wet"></i>Rain likely</span></p>
         <p class="small muted ol-msg">Tap a time to put it in the next empty day below${weeks && list.some(d => !free(d)) ? '. Greyed days are in a week you can’t use (one challenge made and one received a week)' : ''}.</p>`;
@@ -4086,13 +4088,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
         if (cs === 'live') {
           const h = capeHour(), s = wxHour(p, el.dataset.d, h);
           if (!s) return;
-          el.innerHTML = el.dataset.wx === 'box' ? wxBox(s, `On court now · ${h}:00 · ${esc(p.venue)}`, p, 'Open-Meteo’s figures for this hour') : wxLine(s, 'Conditions now');
+          el.innerHTML = el.dataset.wx === 'box' ? wxBox(s, `On court now · ${h}:00 · ${esc(p.venue)}`, 'Open-Meteo’s figures for this hour') : wxLine(s, 'Conditions now');
           return;
         }
         const s = wxSlot(p, el.dataset.d, +el.dataset.t);
         if (!s) return;
-        if (cs === 'done') { el.innerHTML = el.dataset.wx === 'box' ? wxBox(s, `Played in · ${esc(at)} to ${esc(end)} · ${esc(p.venue)}`, p, 'Open-Meteo’s figures for those hours') : wxLine(s, true); return; }
-        el.innerHTML = el.dataset.wx === 'box' ? wxBox(s, `Forecast · ${esc(at)} to ${esc(end)} · ${esc(p.venue)}`, p) : wxLine(s);
+        if (cs === 'done') { el.innerHTML = el.dataset.wx === 'box' ? wxBox(s, `Played in · ${esc(at)} to ${esc(end)} · ${esc(p.venue)}`, 'Open-Meteo’s figures for those hours') : wxLine(s, true); return; }
+        el.innerHTML = el.dataset.wx === 'box' ? wxBox(s, `Forecast · ${esc(at)} to ${esc(end)} · ${esc(p.venue)}`) : wxLine(s);
       });
     });
     document.querySelectorAll('.ol[data-ol]:not([data-done])').forEach(drawOutlook);
@@ -4314,7 +4316,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <div class="pl-slot">
         <label class="pf-field"><span>Played on</span><input type="date" name="date" value="${day}" max="${play.today}"></label>
       </div>
-      ${ballsFields(play)}
+      ${ballsFields(play, c)}
       <p><button class="btn" type="submit">Send the result</button></p>
     </form>`;
   }
@@ -4398,7 +4400,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
 
   // The balls a match was played with (optional): the ladder's balls, or Other, and a new tin or used balls. On the
   // result form, and on confirming a result the other player entered without them.
-  const ballsFields = play => `<div class="pl-slot pl-balls">
+  // The brand in "Dunlop Fort, new tin", as the menus have it: the brand, 'other', or ''.
+  const brandOf = (balls, list) => !balls ? '' : (list || []).find(b => balls.toLowerCase().startsWith(b.toLowerCase())) || (/^other/i.test(balls) ? 'other' : '');
+  // An external event match is always played with new balls, so only the brand is asked.
+  const eventBallsField = (list, balls, none = 'Not sure yet') => `<label class="pf-field"><span>Balls <span class="muted">(new, optional)</span></span><select name="ballBrand"><option value="">${none}</option>${(list || []).map(b => `<option${brandOf(balls, list) === b ? ' selected' : ''}>${esc(b)}</option>`).join('')}<option value="other"${brandOf(balls, list) === 'other' ? ' selected' : ''}>Other</option></select></label>`;
+  const ballsFields = (play, c) => c && c.kind ? `<div class="pl-slot pl-balls">${eventBallsField(play.balls, c.balls, 'Not saying')}</div>` : `<div class="pl-slot pl-balls">
         <label class="pf-field"><span>Balls used <span class="muted">(optional)</span></span><select name="ballBrand"><option value="">Not saying</option>${(play.balls || []).map(b => `<option>${esc(b)}</option>`).join('')}<option value="other">Other</option></select></label>
         <label class="pf-field"><span>New or used <span class="muted">(optional)</span></span><select name="ballState"><option value="">Not saying</option><option value="new">New tin</option><option value="used">Used balls</option></select></label>
       </div>`;
@@ -4409,7 +4415,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const when = c.matchDate ? `<b${moving ? ' class="rs-was"' : ''}>${fmtDate(c.matchDate)}${c.time ? ` · ${esc(niceTime(c.time))}` : ''}</b>` : 'Date to be arranged';
     const ics = cal && !moving && c.matchDate && c.matchDate >= play.today ? icsLink(c, opp) : '';
     const wx = c.matchDate && !moving && !c.report && ['confirmed', 'approval'].includes(c.status) ? wxTag('box', c.venue, c.matchDate, c.time, c.id) : '';
-    return `<div class="pl-when"><p class="pl-booked">${when}${c.venue ? ` · ${esc(c.venue)}` : ''}${c.format ? `<span class="pl-fmt">3rd set: ${thirdSet(c)}</span>` : ''}</p>${ics}</div>${wx}`;
+    return `<div class="pl-when"><p class="pl-booked">${when}${c.venue ? ` · ${esc(c.venue)}` : ''}${c.format ? `<span class="pl-fmt">3rd set: ${thirdSet(c)}</span>` : ''}${c.kind && c.balls ? `<span class="pl-fmt">Balls: ${esc(c.balls)}</span>` : ''}</p>${ics}</div>${wx}`;
   }
 
   // One of the player's challenges, with what happens next.
@@ -4518,7 +4524,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       } else if (rp && !rp.byYou) {
         if (c.dispute && c.dispute.byYou) body += `<p class="small muted">You said ${esc(P(rp.winner).name)} winning ${esc(rp.score)} is wrong. The Ladder Director will sort it out. You can also enter the right result:</p>${resultForm(c, play)}`;
         else body += `<div class="pl-ask"><p><b>${on} entered the result:</b> ${rpText(rp, c)} (${shortDate(rp.date)})${rp.balls ? `, balls: ${esc(rp.balls)}` : ''}. Is that right?</p>
-          ${rp.balls ? '' : `<p class="small muted">${on} didn’t say which balls you used. You can add them:</p>${ballsFields(play)}`}
+          ${rp.balls ? '' : `<p class="small muted">${on} didn’t say which balls you used. You can add them:</p>${ballsFields(play, c)}`}
           <p class="btns">${btn('confirm', 'Yes, confirm it')} ${btn('dispute', "No, it's wrong", true)}</p></div>`;
       } else if (rp) {
         body += `<p>You entered: <b>${rpText(rp, c)}</b> (${shortDate(rp.date)})${rp.balls ? `, balls: ${esc(rp.balls)}` : ''}.${c.dispute ? '' : ` Waiting for ${on} to confirm it.`}</p>`;
@@ -4612,7 +4618,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const amBar = admin => `<div class="am-top">${admin ? '' : '<p>Playing another ladder player in a league, TSA, club champs or club ladder match? Not for challenges.</p>'}
       <button type="button" class="btn ghost small-btn" data-${admin ? 'ce-add' : 'pl'}="am-open">+ Add a match</button></div>`;
   // Its fields: what it is, where and when. m: what's in them already (editing one).
-  const amFields = (m = {}) => ({
+  const amFields = (m = {}, balls = []) => ({
+    balls: eventBallsField(balls, m.balls),
     type: `<label class="pf-field"><span>Type</span><select name="type"><option value="">Pick…</option>${OUTSIDE.map(t => `<option value="${t}"${m.type === t ? ' selected' : ''}>${KIND[t]}</option>`).join('')}</select></label>`,
     event: `<label class="pf-field"><span>Event</span><input name="event" maxlength="60" autocomplete="off" placeholder="e.g. Meadowridge Club Champs" value="${esc(m.event || '')}"></label>`,
     where: wide => `<label class="pf-field${wide ? ' wide' : ''}"><span>Location</span><input name="venue" maxlength="60" autocomplete="off" placeholder="e.g. Meadowridge, court 2" value="${esc(m.venue || '')}"></label>`,
@@ -4624,10 +4631,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <input id="am-${name}" data-am-pick="${name}" data-not="${esc(not)}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="am-${name}-list" aria-labelledby="am-${name}-l" autocomplete="off" spellcheck="false" placeholder="Type a name">
       <button type="button" class="pick-toggle" data-am-toggle tabindex="-1" aria-label="Show everyone"><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
       <ul class="pick-list" id="am-${name}-list" role="listbox" aria-labelledby="am-${name}-l" hidden></ul></div></div>`;
-  function amForm({ me: mine, admin }) {
-    const f = amFields();
+  function amForm({ me: mine, admin, balls }) {
+    const f = amFields({}, balls);
     return `<form class="am-form" novalidate ${admin ? 'data-ce-new' : 'data-pl-form="add-match"'}>${admin ? '<h3>Add a match</h3>' : ''}<div class="am-grid">
-        ${f.type}${f.event}${admin ? amPick('p1', 'Player 1') + amPick('p2', 'Player 2') : amPick('p2', 'Opponent', mine) + f.where()}${f.date}${f.time}${admin ? f.where(true) : ''}</div>
+        ${f.type}${f.event}${admin ? amPick('p1', 'Player 1') + amPick('p2', 'Player 2') : amPick('p2', 'Opponent', mine) + f.where()}${f.date}${f.time}${admin ? f.where() : ''}${f.balls}</div>
       <p class="am-note">${admin ? 'Both players' : 'Your opponent'} must be on the ladder, and the result counts on it. ${admin ? 'Already played? Pick the day, then enter the score.' : 'The Ladder Director approves the match before it goes on Fixtures. Already played? Pick the day, and enter the score once it’s approved.'}</p>
       <p class="btns"><button class="btn" type="submit">${admin ? 'Add the match' : 'Send for approval'}</button> <button type="button" class="btn ghost" data-${admin ? 'ce-add' : 'pl'}="am-shut">Cancel</button></p></form>`;
   }
@@ -4635,7 +4642,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // What's in the form, or { error }: the first thing missing, top to bottom.
   function amRead(form) {
     const v = Object.fromEntries(new FormData(form)), one = n => form.querySelector(`[data-am-pick="${n}"]`);
-    const m = { type: v.type, event: v.event.trim(), venue: v.venue.trim(), date: v.date, time: v.time, p1: one('p1') ? amKey(one('p1').value) : '', p2: amKey(one('p2').value) };
+    const m = { type: v.type, event: v.event.trim(), venue: v.venue.trim(), date: v.date, time: v.time, ballBrand: v.ballBrand || '', p1: one('p1') ? amKey(one('p1').value) : '', p2: amKey(one('p2').value) };
     const admin = !!one('p1');
     const error = !m.type ? 'Pick the type of match.' : !m.event ? 'Say which event it is.'
       : (admin && !m.p1) || !m.p2 ? 'Pick a player from the list: he must be on the ladder.'
@@ -4795,7 +4802,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (a === 'am-open' || a === 'am-shut') {
         const at = b.closest('[data-am]'), err = $('#pl-error');
         if (at.contains(err)) { err.hidden = true; at.after(err); }
-        at.innerHTML = a === 'am-open' ? amForm({ me: play.me }) : amBar();
+        at.innerHTML = a === 'am-open' ? amForm({ me: play.me, balls: play.balls }) : amBar();
         (at.querySelector('select') || at.querySelector('button')).focus({ preventScroll: true });
         if (a === 'am-open') at.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         return;
