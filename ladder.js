@@ -765,7 +765,9 @@ function build(tabs, today, opts = {}) {
         if (!inRange(rankOf(lower), rankOf(higher), d)) warn(d, `#${rankOf(lower)} v #${rankOf(higher)}: more than ${settings.challengeRange} spots apart.`, where, { who: `${full(lower)} v ${full(higher)}`, fix: `Clear this if you allowed it.` });
       }
       // A newcomer's first ladder match is his placement match: winning it is where he goes in (m.placed), not a climb.
+      // (An outside match leaves him still to be placed: m.newcomer.)
       if (['challenge', 'placement', 'forfeit'].includes(m.type)) { if (newcomer) m.placement = true; placementUsed.add(lower); }
+      else if (newcomer) m.newcomer = true;
       lastMet.set(pair(m.w, m.l), d);
       titleRun.set(m.w, (titleRun.get(m.w) || 0) + 1); titleRun.set(m.l, 0);
       // Leapfrog: a lower-ranked winner takes the loser's spot; everyone in between slides down one.

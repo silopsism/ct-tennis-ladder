@@ -52,15 +52,17 @@ test('everything waits for approval, and only approved profiles are public', () 
 
 test('a replaced or rejected photo is deleted from disk', async () => {
   const dir = tmp(); const s = makeStore(dir);
+  // Deleted in the background: give a busy disk up to 3 seconds.
+  const gone = async name => { for (let i = 0; i < 150 && files(dir).includes(name); i++) await new Promise(r => setTimeout(r, 20)); };
   s.submit('Kyler Hugo', { consent: true, photo: jpeg(5000) }); s.approve('Kyler Hugo');
   const first = s.live('Kyler Hugo').photo;
   s.submit('Kyler Hugo', { consent: true, photo: jpeg(6000) });
   const second = s.pending('Kyler Hugo').photo;
   s.submit('Kyler Hugo', { consent: true, photo: jpeg(7000) }); // replaces the waiting one
-  await new Promise(r => setTimeout(r, 50));
+  await gone(second);
   assert.ok(!files(dir).includes(second));
   s.approve('Kyler Hugo');
-  await new Promise(r => setTimeout(r, 50));
+  await gone(first);
   assert.ok(!files(dir).includes(first));
   assert.deepStrictEqual(files(dir), [s.live('Kyler Hugo').photo]);
 });
