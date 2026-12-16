@@ -1850,7 +1850,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const read = m => {
       const x = m.type === 'forfeit' ? null : readScore(m.score), sets = x ? x.sets : [];
       const tb = String(m.score || '').match(/\[(\d+)-(\d+)\]/);
-      return { sets, tb, decider: sets.length >= 3 || !!tb, games: sets.reduce((t, s) => t + setGames(s)[0] + setGames(s)[1], 0), lost: sets.reduce((t, s) => t + setGames(s)[1], 0), wo: m.type === 'forfeit' };
+      return { sets, tb, decider: sets.length >= 3 || !!tb, gap: sets.reduce((t, s) => t + (s.mtb ? 0 : Math.abs(s.w - s.l)), 0), games: sets.reduce((t, s) => t + setGames(s)[0] + setGames(s)[1], 0), lost: sets.reduce((t, s) => t + setGames(s)[1], 0), wo: m.type === 'forfeit' };
     };
     const sc = m => `<span class="rup-sc">${esc(m.type === 'forfeit' ? 'walkover' : m.score || '')}</span>`;
     const used = new Set();
@@ -1885,8 +1885,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
       used.add(upset);
       moments.push(['upset', '⚡', 'Upset', `${N(upset.w)} stuns #${upset.lRank}`, `From #${upset.wRank}, beat ${L(upset.l)} ${sc(upset)}`, `Was ${upset.wRank - upset.lRank} places below · ${ruDay(upset.date)}`, `#/p/${upset.w}`]);
     }
+    // The thriller: one that went to a decider first, then the closest sets (the games between them, added up over
+    // the sets; a match tie-break isn't counted), then the most games, then the newest.
     const thrill = free(res).map(m => ({ m, x: read(m) })).filter(o => o.x.decider || o.x.sets.some(s => (s.w === 7 && s.l === 6) || (s.w === 6 && s.l === 7)))
-      .sort((a, b) => (b.x.decider ? 1 : 0) - (a.x.decider ? 1 : 0) || (a.x.games - 2 * a.x.lost) - (b.x.games - 2 * b.x.lost))[0];
+      .sort((a, b) => (b.x.decider ? 1 : 0) - (a.x.decider ? 1 : 0) || a.x.gap - b.x.gap || b.x.games - a.x.games || b.m.date.localeCompare(a.m.date))[0];
     if (thrill) {
       const { m, x } = thrill;
       used.add(m);
