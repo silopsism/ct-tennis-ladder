@@ -1036,10 +1036,11 @@ function reachWeeks(state, me, them) {
   }));
   return both.filter(x => ok.has(x.week));
 }
-// The club in a venue as typed, for finding it on the map: without its court, or "TC" or "Tennis Club" at the end
+// The club in a venue as typed, for finding it on the map: without its court, or "TC", "Tennis Club" or "Sports Club" at the end
 // ("Meadowridge, court 2" is Meadowridge, "George TC" is George).
-const VENUE_SPELT = { hartenbosh: 'Hartenbos', hartenbosch: 'Hartenbos' }; // other spellings people use
-const clubOf = venue => (v => VENUE_SPELT[v.toLowerCase()] || v)(String(venue || '').replace(/[\s,(–-]+(?:courts?|cts?)\.?\s*\d+[a-z]?\)?\s*$/i, '').replace(/\s+(?:tennis\s+club|t\.?c\.?)\s*$/i, '').trim());
+// Other names and spellings people use for a club.
+const VENUE_SPELT = { hartenbosh: 'Hartenbos', hartenbosch: 'Hartenbos', glenhaven: 'Bellville', 'bellville united': 'Bellville', wesbank: 'Oudtshoorn', 'loerie park': 'Knysna' };
+const clubOf = venue => (v => VENUE_SPELT[v.toLowerCase()] || v)(String(venue || '').replace(/[\s,(–-]+(?:courts?|cts?)\.?\s*\d+[a-z]?\)?\s*$/i, '').replace(/\s+(?:tennis\s*[ck]lub|sports?\s+club|t\.?c\.?)\s*$/i, '').trim());
 const inWeeks = (weeks, date) => weeks.some(w => date >= w.from && date <= w.to);
 
 // Can `me` challenge `them` today? Used by the page, so it only reads the public state. lasting: it won't

@@ -11,6 +11,7 @@ test('a venue on the map gets its own courts; no venue is Claremont; any other h
   assert.strictEqual(Weather.place('').name, 'Claremont');
   for (const v of ['George', 'George TC', 'george tennis club', 'George T.C., court 3']) assert.strictEqual(Weather.place(v).name, 'George', v);
   for (const v of ['Hartenbos', 'Hartenbosh Tennis Club', 'Hartenbosch TC, court 2']) assert.strictEqual(Weather.place(v).name, 'Hartenbos', v);
+  for (const [v, at] of [['Glenhaven Tennis Club', 'Bellville'], ['Hermanus Sports Club', 'Hermanus'], ['De Rust TennisKlub', 'De Rust'], ['Van der Stel', 'Van der Stel'], ['Wesbank Tennis Club', 'Oudtshoorn']]) assert.strictEqual(Weather.place(v).name, at, v);
 });
 
 test('a venue that is not on the map asks for no weather', async () => {
