@@ -3,6 +3,10 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-16', title: 'How it works: booking and reporting on the site', link: ['#/rules/how-it-works', 'Open How it works'],
+    text: 'The pictures on How it works now start from a player’s own ladder page: open it, challenge and offer times, he picks one, play. Who books the court is the same as before, in clearer words. Under it is a new part, Reporting the result: either player enters the score, lets the other know, he confirms it, and the ladder moves. The Guide’s quick start says to offer times on the ladder page too. Your own page (“How it works in full”) and the Rules still say to send you the match details and the score.' },
+  { date: '2026-12-16', title: 'The Thriller is the closest match', link: ['#/', 'Open the homepage'],
+    text: 'The Thriller in Latest on the ladder and the weekly Round-up now goes to the match with the closest sets, among those that went to a third set or a match tie-break. If two are level, it’s the one with more games, then the newer one. Before, a set lost 1-6 could help a match win it.' },
   { date: '2026-12-15', title: 'Stats: five tabs instead of seven', link: ['#/stats', 'Open Stats'],
     text: 'Stats now has Wins, Upsets, Sets, Activity and Mystery. Wins has Form as a column, and Streak shows the best run with the run he’s on now in small underneath (– for none). Giant-killers is now Upsets, with an Upset chance chart (how often the lower-ranked player won, by how many places apart they were) and Best defences (who held his place most often) in place of Giants toppled. Sets puts sets won, games won and tie-breaks in one table. Activity shows matches in the last 30 days and the season, and challenges made and received. Tap any column heading to sort by it. Mystery opens once the ladder has 50 results.' },
   { date: '2026-12-15', title: 'Stats: no Climbers tab, no explanations', link: ['#/stats', 'Open Stats'],

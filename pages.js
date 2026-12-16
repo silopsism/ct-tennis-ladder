@@ -489,7 +489,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
         <li><span><b>Challenge anyone up to ${range(s)} places above you.</b></span></li>
         <li><span><b>Win and you take his place.</b> Everyone in between drops one.</span></li>
         <li><span><b>Best of three sets,</b> at ${esc(s.homeClub || 'Claremont')} or an agreed alternate location.</span></li>
-        <li><span><b>Agree a time with him</b> on your ladder page (or on WhatsApp, then put it in there). It goes on Fixtures.</span></li>
+        <li><span><b>Offer him times on your ladder page.</b> He picks one, and it goes on Fixtures.</span></li>
         <li><span><b>Enter the score on your ladder page.</b> Once he confirms it, the ladder moves.</span></li>
       </ol>
     </details>
@@ -498,7 +498,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
       <a class="g-card" href="#/rules/how-it-works">
         <span class="g-icon" aria-hidden="true">${ICONS.climb}</span>
         <span class="g-title">How it works</span>
-        <span class="g-desc">Challenge up, take his place, defend yours. Setting up a match and booking a court, in pictures.</span>
+        <span class="g-desc">Challenge up, take his place, defend yours. Setting up a match, booking a court and reporting the result, in pictures.</span>
         <span class="g-go">The ladder basics</span>
       </a>
       <a class="g-card" href="#/rules">
@@ -544,10 +544,12 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
     msg: '<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
     pin: '<svg viewBox="0 0 24 24"><path d="M12 21s-6-6.2-6-11a6 6 0 0 1 12 0c0 4.8-6 11-6 11z" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="10" r="2.2" fill="currentColor"/></svg>',
     cal: '<svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    phone: '<svg viewBox="0 0 24 24"><rect x="6.5" y="3" width="11" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    check: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 12.3l2.8 2.8L16 9.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
     score: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 5v14M7 10v4M16 10h1.5v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   };
 
-  // How it works, drawn: the climb (animated in app.js), the match, setting one up, and who books the court.
+  // How it works, drawn: the climb (animated in app.js), the match, setting one up, who books the court, and reporting the result.
   const person = (cls, label) => `<span class="bk-p ${cls}" aria-hidden="true"></span>`;
   const howPictures = s => {
     const r = Math.min(range(s), 4), fin = esc(first(s)), home = esc(s.homeClub || 'Claremont');
@@ -592,21 +594,34 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
     <section class="hw">
       <h3 class="g-h">Setting up a match</h3>
       <ol class="tl">
-        <li><span class="tl-i">${ICONS.msg}</span><b>Message him</b><span>The challenger gets in touch. Visitors: ask the Ladder Director for the number.</span></li>
-        <li><span class="tl-i">${ICONS.pin}</span><b>Pick a venue</b><span>${home} is home. Anywhere else, you settle that club's fees.</span></li>
-        <li><span class="tl-i">${ICONS.cal}</span><b>Book it</b><span>Date, time, venue and the 3rd-set format, on your ladder page: it goes on Fixtures. No link yet? Tell the Ladder Director.</span></li>
-        <li><span class="tl-i">${ICONS.score}</span><b>Play, then report</b><span>One of you enters the score on his ladder page, the other confirms it, and the ladder moves.</span></li>
+        <li><span class="tl-i">${ICONS.phone}</span><b>Open your ladder page</b><span>It's where you challenge, book and report. No link yet? <a href="#/guide/activate">Ask the Ladder Director</a>.</span></li>
+        <li><span class="tl-i">${ICONS.cal}</span><b>Challenge and offer times</b><span>Pick a player, then offer up to three times, with a venue and the 3rd-set format. Tap the WhatsApp button to let him know.</span></li>
+        <li><span class="tl-i">${ICONS.check}</span><b>He picks one</b><span>The match is booked and goes on Fixtures. If none suit, he offers others. Need to move it later? Tap Reschedule.</span></li>
+        <li><span class="tl-i">${ICONS.racket}</span><b>Play your match</b><span>Best of three sets. Then report the result, as below.</span></li>
       </ol>
+      <p class="hw-note">You can also ask the Ladder Director directly to help with your challenge booking.</p>
     </section>
 
     <section class="hw">
       <h3 class="g-h">Who books the court at ${home}</h3>
       <div class="bk">
-        <div class="bk-c"><span class="bk-ps">${person('v')}${person('v')}</span><b>Two visitors</b><span>The Ladder Director books it for you.</span></div>
-        <div class="bk-c"><span class="bk-ps">${person('m')}${person('v')}</span><b>A member and a visitor</b><span>The member books it and sends the Ladder Director the booking.</span></div>
-        <div class="bk-c"><span class="bk-ps">${person('m')}${person('m')}</span><b>Two members</b><span>You book it and share the booking with the Ladder Director.</span></div>
+        <div class="bk-c"><span class="bk-ps">${person('v')}${person('v')}</span><b>Two visitors</b><span>The Ladder Director books the court, and your match is confirmed once he has.</span></div>
+        <div class="bk-c"><span class="bk-ps">${person('m')}${person('v')}</span><b>A member and a visitor</b><span>The member books the court and shares the booking with the Ladder Director.</span></div>
+        <div class="bk-c"><span class="bk-ps">${person('m')}${person('m')}</span><b>Two members</b><span>One of you books the court and shares the booking with the Ladder Director.</span></div>
       </div>
       <p class="bk-key"><span class="bk-p m"></span> member <span class="bk-p v"></span> visitor</p>
+      <p class="hw-note">Playing away from ${home}? You settle that club's fees.</p>
+    </section>
+
+    <section class="hw">
+      <h3 class="g-h">Reporting the result</h3>
+      <ol class="tl">
+        <li><span class="tl-i">${ICONS.score}</span><b>Enter the score</b><span>Either player can do it. Open the match on your ladder page, fill in the games set by set and tap <strong>Send the result</strong>.</span></li>
+        <li><span class="tl-i">${ICONS.msg}</span><b>Let him know</b><span>Still at the venue? Ask him to confirm it there. Already left? Tap the WhatsApp button to send him the result to confirm.</span></li>
+        <li><span class="tl-i">${ICONS.check}</span><b>He confirms it</b><span>The result is on his ladder page. He taps <strong>Yes</strong> to confirm, or <strong>No</strong> if there is an error.</span></li>
+        <li><span class="tl-i">${ICONS.climb}</span><b>The ladder moves</b><span>The result goes on Results. If the challenger won, he takes the place. If not, nothing changes.</span></li>
+      </ol>
+      <p class="hw-note"><a href="#/guide/videos/result">▶ Watch how to enter a result (1 min)</a></p>
     </section>
 
     <p class="g-more"><a class="btn ghost" href="#/rules/how-it-works/full">How it works in full</a> <a class="btn ghost" href="#/rules">Rules in full</a></p>`;
