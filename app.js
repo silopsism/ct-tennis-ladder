@@ -165,11 +165,16 @@
 
   // ---------- loading ----------
 
+  let dataWas = ''; // the ladder as last fetched, without when it was fetched
   async function load(fresh) {
     try {
       const res = await fetch(`/api/ladder${fresh ? '?fresh' : ''}`, { cache: 'no-store' });
       const body = await res.json();
       if (!res.ok) throw new Error(body.error || res.status);
+      // Nothing new since last time: leave the page alone, so nobody loses their place in it.
+      const now = JSON.stringify({ ...body, updated: 0, stale: 0 });
+      if (!fresh && D && now === dataWas) { D.updated = body.updated; D.stale = body.stale; status(); return; }
+      dataWas = now;
       D = body;
       if (me && !D.players[me]) { me = ''; store.set('ladder-me', ''); }
       // A device that has opened a player's own link is his: he's the one viewing.
@@ -178,7 +183,7 @@
       $('#ladder-name').alt = D.settings.ladderName; // the logo is the heading
       document.title = D.settings.ladderName;
       status();
-      render(false);
+      render(false, !fresh);
     } catch (e) {
       $('#status').innerHTML = `<span class="dot err"></span> Couldn't load the ladder (${esc(e.message)}). <button type="button" class="linkish" id="refresh">Try again</button>`;
       if (!D) main.innerHTML = panel({ title: 'Ladder unavailable', body: '<p class="empty">The ladder sheet couldn\'t be read just now. Try again in a minute.</p>' });
@@ -200,7 +205,7 @@
   setInterval(() => {
     if (document.hidden || !D) return;
     const sig = everyFx().map(f => f.id + courtState(f)).join();
-    if (liveSig !== null && sig !== liveSig && ['fixtures', 'ladder', 'home', 'p', 'news', 'results', 'stats'].includes(route().page)) render(false);
+    if (liveSig !== null && sig !== liveSig && ['fixtures', 'ladder', 'home', 'p', 'news', 'results', 'stats'].includes(route().page)) render(false, true);
     liveSig = sig;
   }, 60 * 1000);
 
@@ -224,10 +229,40 @@
     el.classList.add('flash');
     return true;
   }
-  function render(navigated = true) {
+  // A redraw nobody asked for (new data, or a match starting) keeps the reader where he was: what was open stays
+  // open, and the first things in view stay at the same height on the screen even if something above them grew.
+  let heldFor = 0;
+  function keepPlace() {
+    const y = window.scrollY, named = sel => {
+      const seen = {};
+      return [...main.querySelectorAll(sel)].map(el => {
+        const t = `${el.tagName} ${(el.tagName === 'DETAILS' ? el.querySelector('summary') || el : el).textContent.trim()}`;
+        return { el, id: `${t} ${seen[t] = (seen[t] || 0) + 1}` };
+      });
+    };
+    const opened = new Map(named('details').map(d => [d.id, d.el.open]));
+    const READ = 'h1,h2,h3,h4,p,li,tr,summary';
+    const marks = y ? named(READ).map(x => ({ id: x.id, top: x.el.getBoundingClientRect().top, h: x.el.offsetHeight })).filter(x => x.h && x.top > 50 && x.top < innerHeight).slice(0, 12) : [];
+    main.style.minHeight = `${main.offsetHeight}px`; // parts that load a moment later mustn't shorten the page meanwhile
+    return () => {
+      for (const d of named('details')) if (opened.has(d.id) && d.el.open !== opened.get(d.id)) d.el.open = opened.get(d.id);
+      window.scrollTo({ top: y, behavior: 'instant' });
+      const after = marks.length ? new Map(named(READ).map(x => [x.id, x.el])) : null;
+      const at = marks.find(x => after.get(x.id)?.offsetHeight);
+      if (at) window.scrollBy({ top: after.get(at.id).getBoundingClientRect().top - at.top, behavior: 'instant' });
+      clearTimeout(heldFor);
+      heldFor = setTimeout(() => { main.style.minHeight = ''; }, 3000);
+    };
+  }
+  // quiet: a redraw nobody asked for.
+  function render(navigated = true, quiet = false) {
     if (!D) return;
     headerBtn();
     const r = route();
+    const place = quiet && lastRoute === `${r.page}/${r.arg}` ? keepPlace : null;
+    // Not while he's typing on the page or watching a video on it.
+    if (place && (main.querySelector('input:focus, textarea:focus, select:focus') || [...main.querySelectorAll('video')].some(v => !v.paused))) return;
+    if (navigated) { clearTimeout(heldFor); main.style.minHeight = ''; }
     // The 5-minute refresh mustn't wipe a profile form someone is filling in, nor the Approvals tab's WhatsApp buttons,
     // nor To do's WhatsApp buttons, nor an article being written (Admin → News).
     if (!navigated && (r.page === 'me' || r.page === 'feedback' || (r.page === 'join' && !r.arg) || (r.page === 'admin' && ['', 'todo', 'news', 'tracker'].includes(r.arg))) && lastRoute === `${r.page}/${r.arg}`) return; // nor the Join form
@@ -246,6 +281,7 @@
     // A page's own tab row (Stats, Admin) is rebuilt on every pick; keep it where it was scrolled to, not back at the start.
     const tabsWas = lastRoute?.split('/')[0] === r.page ? main.querySelector('.tabs')?.scrollLeft : 0;
     exampleNow = !!ex;
+    const putBack = place && place();
     try { (pages[r.page] || homePage)(r); } finally { D = real; exampleNow = false; }
     fitBig();
     const tabs = main.querySelector('.tabs');
@@ -259,9 +295,16 @@
       // A new page starts at its own top, just under the header (the menu bar is sticky, so its offsetTop moves as you scroll: measure the header).
       else if (lastRoute) window.scrollTo({ top: Math.min(window.scrollY, document.querySelector('.hero').offsetHeight) });
     } else if (!lastRoute) focusShared(r); // the site opened from a shared link
+    if (putBack) putBack();
     lastRoute = key;
   }
-  window.addEventListener('hashchange', () => render(true));
+  // The site has been updated since this page was opened: the next page he goes to loads the new version.
+  let updateReady = false;
+  window.addEventListener('hashchange', () => {
+    if (!updateReady) return render(true);
+    window.scrollTo({ top: Math.min(window.scrollY, document.querySelector('.hero').offsetHeight), behavior: 'instant' });
+    location.reload();
+  });
   // Each page opened is counted for the owner's Traffic page: which page (a player's private code never), whether
   // it's a phone, and whether this device has a player's link (pl; which player, the server knows only from the
   // link itself, when the header asks for his count). No cookies. The Director's and owner's phones aren't counted (set when they unlock).
@@ -797,7 +840,7 @@
       if (pad) pad.outerHTML = scorePad(f);
       else if (canScore(f) && showsCommentary(f) && courtState(f) === 'live') missing = true;
     }
-    if (missing && !main.querySelector('details[open]')) render(false);
+    if (missing && !main.querySelector('details[open]')) render(false, true);
   }
   setInterval(() => {
     if (!D || document.hidden || route().page !== 'fixtures') return;
@@ -4978,8 +5021,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
 
 
   // A tab left open keeps the code it was opened with. When it comes back into view (and every half hour
-  // while it's open), ask which version is live; if it's newer, reload. If something has been typed on the
-  // page, or the live score pad is open, offer a Reload button instead so nothing is lost.
+  // while it's open), ask which version is live; if it's newer, reload, but only from the top of the page: someone
+  // reading further down keeps his place, and gets the new version with the next page he opens. If something has
+  // been typed on the page, or the live score pad is open, offer a Reload button instead so nothing is lost.
   (() => {
     const mine = (document.querySelector('meta[name=build]') || {}).content;
     if (!mine || mine.includes('{{')) return;
@@ -4992,7 +5036,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       try {
         const { build } = await (await fetch('/api/version', { cache: 'no-store' })).json();
         if (!build || build === mine) return;
-        if (!typed && !document.querySelector('.lc-form')) return location.reload();
+        updateReady = true;
+        if (!typed && !document.querySelector('.lc-form')) { if (window.scrollY < 40) location.reload(); return; }
         offered = true;
         const bar = document.createElement('div');
         bar.className = 'new-version';
