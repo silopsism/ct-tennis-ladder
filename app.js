@@ -242,10 +242,13 @@
     };
     const opened = new Map(named('details').map(d => [d.id, d.el.open]));
     const READ = 'h1,h2,h3,h4,p,li,tr,summary';
+    const side = main.querySelector('.hl')?.scrollTop || 0; // the homepage's own ladder scrolls by itself
     const marks = y ? named(READ).map(x => ({ id: x.id, top: x.el.getBoundingClientRect().top, h: x.el.offsetHeight })).filter(x => x.h && x.top > 50 && x.top < innerHeight).slice(0, 12) : [];
     main.style.minHeight = `${main.offsetHeight}px`; // parts that load a moment later mustn't shorten the page meanwhile
     return () => {
       for (const d of named('details')) if (opened.has(d.id) && d.el.open !== opened.get(d.id)) d.el.open = opened.get(d.id);
+      const hl = main.querySelector('.hl');
+      if (hl) hl.scrollTop = side;
       window.scrollTo({ top: y, behavior: 'instant' });
       const after = marks.length ? new Map(named(READ).map(x => [x.id, x.el])) : null;
       const at = marks.find(x => after.get(x.id)?.offsetHeight);
@@ -254,12 +257,38 @@
       heldFor = setTimeout(() => { main.style.minHeight = ''; }, 3000);
     };
   }
+  // Pages you read are never redrawn while they're open: whatever changed elsewhere is there when the next page opens.
+  const reading = r => (r.page === 'news' && !!r.arg) || ['rules', 'about', 'rankings', 'join', 'credits', 'guide'].includes(r.page);
+  // The others are redrawn only when what they show has changed: each writes its whole page in one go, so the same
+  // words as last time mean there's nothing to do (and what's on the screen isn't touched).
+  const SAME_PAGE = {}, DRAWN_WHOLE = ['home', 'ladder', 'p', 'fixtures', 'results', 'stats', 'news'];
+  let drawnHtml = '', skipSame = false;
+  const inner = Object.getOwnPropertyDescriptor(Element.prototype, 'innerHTML');
+  Object.defineProperty(main, 'innerHTML', {
+    get() { return inner.get.call(main); },
+    set(html) {
+      if (skipSame && html === drawnHtml) throw SAME_PAGE;
+      drawnHtml = html;
+      inner.set.call(main, html);
+    },
+  });
+  // On a page being read, a player who has come off court loses his ball, and his strip says so, without anything moving.
+  function offCourt() {
+    for (const el of main.querySelectorAll('[data-oc]')) {
+      if (onCourt(el.dataset.oc)) continue;
+      el.classList.add('oc-off');
+      const b = el.matches('.oc-bar') && el.querySelector('b');
+      if (b) b.textContent = `${P(el.dataset.oc).name} was on court`;
+      el.removeAttribute('data-oc');
+    }
+  }
   // quiet: a redraw nobody asked for.
   function render(navigated = true, quiet = false) {
     if (!D) return;
     headerBtn();
     const r = route();
     const place = quiet && lastRoute === `${r.page}/${r.arg}` ? keepPlace : null;
+    if (place && reading(r)) { offCourt(); return; }
     // Not while he's typing on the page or watching a video on it.
     if (place && (main.querySelector('input:focus, textarea:focus, select:focus') || [...main.querySelectorAll('video')].some(v => !v.paused))) return;
     if (navigated) { clearTimeout(heldFor); main.style.minHeight = ''; }
@@ -282,7 +311,12 @@
     const tabsWas = lastRoute?.split('/')[0] === r.page ? main.querySelector('.tabs')?.scrollLeft : 0;
     exampleNow = !!ex;
     const putBack = place && place();
-    try { (pages[r.page] || homePage)(r); } finally { D = real; exampleNow = false; }
+    skipSame = !!place && DRAWN_WHOLE.includes(r.page);
+    try { (pages[r.page] || homePage)(r); } catch (e) {
+      if (e !== SAME_PAGE) throw e;
+      main.style.minHeight = '';
+      return;
+    } finally { D = real; exampleNow = false; skipSame = false; }
     fitBig();
     const tabs = main.querySelector('.tabs');
     if (tabs) { tabs.scrollLeft = tabsWas || 0; inView(tabs); }
@@ -680,14 +714,14 @@
     if (!f) return '';
     const o = P(f.challenger === k ? f.defender : f.challenger);
     const t = `On court now${o ? ` v ${o.name}` : ''}`;
-    return `<span class="oc" role="img" title="${esc(t)}" aria-label="${esc(t)}">${OC_BALL}</span>`;
+    return `<span class="oc" data-oc="${esc(k)}" role="img" title="${esc(t)}" aria-label="${esc(t)}">${OC_BALL}</span>`;
   };
   // A line that says so and opens the match: on his profile and on a news article about him.
   const courtBar = k => {
     const f = onCourt(k);
     if (!f) return '';
     const o = f.challenger === k ? f.defender : f.challenger, sc = liveScore(f);
-    return `<a class="oc-bar" href="#/fixtures/${encodeURIComponent(f.id)}"><span class="oc" aria-hidden="true">${OC_BALL}</span><span><b>${esc(P(k).name)} is on court now</b> v ${esc(P(o).name)}${f.venue ? ` at ${esc(f.venue)}` : ''}${sc ? ` · <b>${esc(sc)}</b>` : ''}</span><span class="oc-go">${sc ? 'Live score' : 'See the match'} →</span></a>`;
+    return `<a class="oc-bar" data-oc="${esc(k)}" href="#/fixtures/${encodeURIComponent(f.id)}"><span class="oc" aria-hidden="true">${OC_BALL}</span><span><b>${esc(P(k).name)} is on court now</b> v ${esc(P(o).name)}${f.venue ? ` at ${esc(f.venue)}` : ''}${sc ? ` · <b>${esc(sc)}</b>` : ''}</span><span class="oc-go">${sc ? 'Live score' : 'See the match'} →</span></a>`;
   };
   // In an article's words, the mark goes after the first mention of a player in its match who's on court. Takes and
   // gives escaped text. done: the players already marked.

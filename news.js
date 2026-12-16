@@ -4,7 +4,7 @@
 // link: [where it goes, what the link says] (optional).
 window.News = [
   { date: '2026-12-16', title: 'Pages no longer jump to the top while you read', link: ['#/news', 'Open News'],
-    text: 'An open page used to redraw itself every five minutes, and reload after each update to the site, which could take you back to the top. Now it only redraws when something on the ladder has changed, and you stay where you were. A new version of the site loads when you open the next page instead.' },
+    text: 'An open page used to redraw itself every five minutes, and reload after each update to the site, which could take you back to the top. Now articles, Round-ups, the rules and the Guide are never redrawn while you read them. Other pages are only redrawn when something on that page has changed, and you stay where you were. A new version of the site loads when you open the next page instead.' },
   { date: '2026-12-16', title: 'See who’s on court now', link: ['#/ladder', 'Open the ladder'],
     text: 'While a match is being played, both players have a small tennis ball next to their names across the site, and their rows light up on the ladder. Their profiles, and match reports about them, also say who they’re playing and link to the match, with the live score if someone is keeping it. It starts at the booked time and stops when the result is in, or after 2½ hours.' },
   { date: '2026-12-16', title: 'External matches can be the feature match', link: ['#/fixtures', 'See the fixtures'],
