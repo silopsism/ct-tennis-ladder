@@ -455,3 +455,41 @@ test('rescheduling: Finalising in the sheet, but a booked match with a move on i
   // the ladder reads the sheet: being rescheduled, it's not the player's match lined up
   assert.strictEqual(Object.values(v.pending).includes('1'), false);
 });
+
+test('Add a match: what is typed is checked, and the day decides whether the time is needed', () => {
+  const ok = { type: 'clubchamps', event: ' Meadowridge  Club Champs ', venue: 'Meadowridge, court 2', date: '2026-11-14', time: '14:30' };
+  const o = { today: TODAY, launch: '2026-10-01', back: B.OUTSIDE_BACK };
+  const err = (x, opts = o) => B.checkOutside({ ...ok, ...x }, opts).error || '';
+  assert.deepStrictEqual(B.checkOutside(ok, o), { type: 'clubchamps', event: 'Meadowridge Club Champs', venue: 'Meadowridge, court 2', date: '2026-11-14', time: '14:30' });
+  assert.match(err({ type: 'friendly' }), /type/);
+  assert.match(err({ type: 'challenge' }), /type/);
+  assert.match(err({ event: ' ' }), /event/);
+  assert.match(err({ venue: '' }), /where/);
+  assert.match(err({ date: '' }), /date/);
+  assert.match(err({ time: '' }), /time/);
+  assert.match(err({ date: TODAY, time: '' }), /time/);
+  assert.match(err({ time: '25:00' }), /time/);
+  assert.match(err({ event: 'x'.repeat(61) }), /60/);
+  assert.strictEqual(err({ date: '2026-11-09', time: '' }), '', 'already played: the time can be left out');
+  assert.match(err({ date: '2026-10-20', time: '' }), /14 days/);
+  assert.strictEqual(err({ date: '2026-10-20', time: '' }, { today: TODAY, launch: '2026-10-01' }), '', 'the Director can go further back');
+  assert.match(err({ date: '2026-09-20', time: '' }, { today: TODAY, launch: '2026-10-01' }), /started/);
+  assert.match(err({ date: '2027-11-14' }), /six months/);
+});
+
+test('an outside match to come shows on Fixtures in a list of its own, and touches nothing about challenges', () => {
+  const row = (id, status, date, type = 'Club Champs', winner = '', score = '', p2 = 'First8 Last8') => [id, '', 'First3 Last3', p2, status, date, '14:30', 'Meadowridge', '', winner, score, type, 'Meadowridge Club Champs'];
+  const rows = [row('1', 'Confirmed', '2026-11-14'), row('2', '', '2026-11-12', 'League'), row('3', 'Cancelled', '2026-11-13'), row('4', 'Confirmed', '2026-10-20'),
+    row('5', 'Confirmed', '2026-11-15', 'TSA', '', '', 'Someone Else'), row('6', 'Confirmed', ''), row('7', 'Played', '2026-11-05', 'Club Ladder', 'First8 Last8', '6-4 6-4')];
+  const t = tabs(rows), m = L.build(t, TODAY), v = L.publicView(m), bare = L.publicView(L.build(tabs([rows[6]]), TODAY));
+  assert.deepStrictEqual(v.outside.map(x => [x.id, x.type, x.label, x.status, x.matchDate]), [['2', 'league', 'CT Singles League', 'confirmed', '2026-11-12'], ['1', 'clubchamps', 'Club Champs', 'confirmed', '2026-11-14']]);
+  assert.strictEqual(m.warnings.length, 0);
+  for (const k of ['ladder', 'fixtures', 'pending', 'awaiting', 'active', 'lastMet', 'matches']) assert.deepStrictEqual(v[k], bare[k], k);
+  assert.strictEqual(v.ladder.indexOf(v.matches[0].w), 2, 'and its result still counts: #8 beat #3');
+  const list = B.fixtures(t, m);
+  assert.strictEqual(B.sameOutside(list, 'P8', 'P3', '2026-11-14').id, '1', 'either way round');
+  assert.ok(!B.sameOutside(list, 'P3', 'P8', '2026-11-13'), 'one taken off can be added again');
+  assert.ok(!B.sameOutside(list, 'P3', 'P8', '2026-11-14', '1'));
+  assert.deepStrictEqual(B.outsideRows(list, { get: () => null }, x => x, TODAY).map(r => [r.id, r.open, r.end]), [['6', true, undefined], ['4', true, undefined], ['2', true, undefined], ['1', true, undefined], ['3', false, 'cancelled'], ['7', false, undefined]]);
+  for (const [k, label] of Object.entries(B.OUTSIDE_TYPE)) assert.strictEqual(L.matchType(label), k, `${label} reads back as ${k}`);
+});

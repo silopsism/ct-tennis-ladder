@@ -2044,3 +2044,29 @@ a.trk-tile:hover { border-color: var(--gold); }
   .nws-split .nws-pick { display: block; flex: 1 1 100%; margin: 0; }
   .nws-pick .wkdd-pop { left: 0; right: auto; width: 100%; }
 }
+/* Add a match: one outside the ladder (league, TSA, club champs, club ladder), on a player's ladder page and in
+   Admin's Challenges tab. Two columns, one on a phone. */
+.am-sec { margin-top: 30px; }
+.am-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 4px 0 12px; }
+.am-top p { margin: 0; font-size: 14px; color: var(--muted); }
+.am-form { max-width: 620px; margin: 10px 0 18px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
+.am-form h3 { margin: 0 0 10px; font: 700 17px/1.2 var(--serif); }
+.am-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
+.am-edit .am-grid { max-width: 620px; }
+.am-grid .wide { grid-column: 1 / -1; }
+.am-grid .pf-field :is(input, select) { background: var(--surface); color: var(--ink); color-scheme: dark; width: 100%; min-width: 0; min-height: 42px; }
+.am-grid .pick { max-width: none; margin: 0; font-weight: 400; }
+.am-grid .pick-box input { font-size: 15px; padding: 8px 40px 8px 10px; }
+.am-note { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
+.am-err { margin: 10px 0 0; color: var(--loss); font-weight: 600; font-size: 14px; }
+.am-form .btns { margin-bottom: 0; }
+@media (max-width: 480px) {
+  .am-grid { grid-template-columns: minmax(0, 1fr); }
+  .am-top .btn { width: 100%; }
+}
+/* An outside match's card on Fixtures and Results: its event in a blue strip across the top. */
+.bn.ot { flex-wrap: wrap; row-gap: 5px; padding-top: 0; overflow: hidden; border-color: #3d6a8c; }
+.ot-tag { flex: 0 0 calc(100% + 24px); align-self: stretch; margin: 0 -12px 2px; padding: 4px 12px; background: #1d4360; color: #bfe3f1; font: 700 12px/1.6 var(--font); letter-spacing: .03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bn.rb.ot { flex-wrap: nowrap; }
+.bn.rb.ot .ot-tag { flex: none; margin: 0 -44px 4px -12px; }
+.bn.rb.ot .rb-share { top: calc(50% + 13px); }

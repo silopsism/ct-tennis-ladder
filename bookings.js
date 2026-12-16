@@ -60,6 +60,31 @@ function statusOf(s, winner) {
 
 // The match types played outside the ladder (league, TSA, club champs, club ladder) whose results still count.
 const OUTSIDE = ['league', 'tsa', 'clubchamps', 'clubladder'];
+// How the Fixtures tab's Type column says each one (its dropdown).
+const OUTSIDE_TYPE = { league: 'League', tsa: 'TSA', clubchamps: 'Club Champs', clubladder: 'Club Ladder' };
+const OUTSIDE_AHEAD = 180, OUTSIDE_BACK = 14;
+
+// An outside match as typed on the site (Add a match): { type, event, venue, date, time }, checked, or { error }.
+// Its time can be left out once its day has gone. back: how many days ago it can have been (a player's: two weeks,
+// so a forgotten score can go in but nobody rewrites last month's ladder; none for the Director).
+function checkOutside(b, { today, launch = '', back = 0 }) {
+  const type = tidy(b && b.type), event = tidy(b && b.event), venue = tidy(b && b.venue), date = tidy(b && b.date), time = tidy(b && b.time);
+  if (!OUTSIDE.includes(type)) return { error: 'Pick the type of match.' };
+  if (!event) return { error: 'Say which event it is.' };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Ladder.parseDate(date)) return { error: 'Pick the date.' };
+  if (time ? minutesOf(time) === null || !/^\d{1,2}:\d{2}$/.test(time) : date >= today) return { error: 'Pick the time.' };
+  if (!venue) return { error: 'Say where it is.' };
+  if (event.length > 60) return { error: 'Keep the event to 60 characters.' };
+  if (venue.length > 60) return { error: 'Keep the location to 60 characters.' };
+  if (launch && date < launch) return { error: `The ladder started on ${Ladder.shortDay(launch)}: a match before then doesn’t count.` };
+  if (back && date < Ladder.addDays(today, -back)) return { error: `That’s more than ${back} days ago. Ask the Ladder Director to add it.` };
+  if (date > Ladder.addDays(today, OUTSIDE_AHEAD)) return { error: 'That’s more than six months away. Check the date.' };
+  return { type, event, venue, date, time };
+}
+// The same outside match already in the sheet: the two players, either way round, on that day (but not one that was
+// taken off).
+const sameOutside = (list, a, b, date, skip) => list.find(f => f.outside && f.id !== skip && f.matchDate === date && !['cancelled', 'declined'].includes(f.status)
+  && [f.challenger, f.defender].sort().join('|') === [a, b].sort().join('|'));
 
 // Every challenge row on the Fixtures tab, test ones included, and every outside match between two ladder
 // players (outside: true, with its kind and event), with the players found:
@@ -466,4 +491,19 @@ function tracker(list, store, nm, today, when = iso => iso, o = {}) {
   return rows.sort((a, b) => (b.open - a.open) || (b.opened || '').localeCompare(a.opened || '') || (+b.id || 0) - (+a.id || 0));
 }
 
-module.exports = { MOVE_WHY, END_WHY, stageOf, heldFor, board, BOARD, tracker, TRACK_STEPS, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };
+// The outside matches for the Challenges tab, as the tracker gives the challenges: those still to be played, and those
+// played or taken off in the last 45 days.
+function outsideRows(list, store, nm, today) {
+  const from = Ladder.addDays(today, -TRACK_DAYS);
+  return list.filter(f => f.outside && (scheduled(f) || (['played', 'cancelled'].includes(f.status) && f.matchDate >= from))).map(f => {
+    const open = scheduled(f), rp = (store.get(f.id) || {}).report;
+    return {
+      id: f.id, row: f.row, outside: true, type: f.kind, label: Ladder.MATCH_TYPES[f.kind].label, event: f.event || undefined, challenger: nm(f.challenger), defender: nm(f.defender),
+      open, status: open ? 'confirmed' : f.status, matchDate: f.matchDate || undefined, time: f.time || undefined, venue: f.venue || undefined,
+      winner: f.winner ? nm(f.winner) : undefined, score: f.score || undefined, balls: f.balls || undefined, end: f.status === 'cancelled' ? 'cancelled' : undefined,
+      now: f.status === 'cancelled' ? 'Removed' : !open ? (f.winner ? `${nm(f.winner)} won ${f.score}` : `No result${f.score ? `: ${f.score}` : ''}`) : rp ? `Result entered by ${nm(rp.by)}, for ${nm(rp.by === f.challenger ? f.defender : f.challenger)} to confirm` : 'Booked',
+    };
+  }).sort((a, b) => (b.open - a.open) || (a.open ? 1 : -1) * (a.matchDate || '').localeCompare(b.matchDate || ''));
+}
+
+module.exports = { OUTSIDE_TYPE, OUTSIDE_BACK, checkOutside, sameOutside, outsideRows, MOVE_WHY, END_WHY, stageOf, heldFor, board, BOARD, tracker, TRACK_STEPS, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };

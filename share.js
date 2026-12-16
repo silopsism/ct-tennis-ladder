@@ -80,7 +80,7 @@ function card(parts, view, moving) {
     };
   }
   if (kind === 'f') {
-    const f = view.fixtures.find(x => x.id === a);
+    const f = [...view.fixtures, ...(view.outside || [])].find(x => x.id === a);
     if (!f || !P(f.challenger) || !P(f.defender)) return null;
     if (['played', 'forfeit'].includes(f.status)) {
       const m = view.matches.filter(x => [x.w, x.l].sort().join() === [f.challenger, f.defender].sort().join() && x.date >= (f.issued || ''))
@@ -99,11 +99,11 @@ function card(parts, view, moving) {
     const moved = moving.includes(f.id);
     return {
       title: `${label ? `★ ${label}: ` : ''}${rankName(cp, cp.rank)} v ${rankName(dp, dp.rank)}`,
-      line: [when, f.venue, SITE].filter(Boolean).join(' · '),
+      line: [f.outside ? f.event || f.label : '', when, f.venue, SITE].filter(Boolean).join(' · '),
       to: `#/fixtures/${encodeURIComponent(f.id)}`,
       pic: {
         kind: 'match',
-        kicker: label ? label.toUpperCase() : moved ? 'BEING MOVED' : f.status === 'rain' ? 'RAINED OUT' : 'LADDER CHALLENGE',
+        kicker: label ? label.toUpperCase() : moved ? 'BEING MOVED' : f.status === 'rain' ? 'RAINED OUT' : f.outside ? f.label.toUpperCase() : 'LADDER CHALLENGE',
         starred: !!label,
         sides: [side(cp), side(dp)],
         pill: moved ? 'New time to be agreed'

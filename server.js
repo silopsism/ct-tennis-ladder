@@ -1272,6 +1272,27 @@ function playState(d, p) {
   };
 }
 
+// Add a match: an outside match (league, TSA, club champs, club ladder) between two ladder players, as a new Fixtures
+// row. Nobody approves it: the ladder only moves once its result is in. a, b: the two players; v: from
+// Bookings.checkOutside; by: who added it, for its Notes. Returns its ID, or { error }.
+async function addOutside(d, a, b, v, by) {
+  for (const x of [a, b]) if (!x || !d.model.ladder.includes(x.id)) return { error: x ? `${x.name} isn’t on the ladder.` : 'Pick a player from the list: he must be on the ladder.' };
+  if (a.id === b.id) return { error: 'Pick two different players.' };
+  const twin = Bookings.sameOutside(fixturesOf(d), a.id, b.id, v.date);
+  if (twin) return { twin, error: `${a.name} v ${b.name} on ${dayText(v.date)} is already there (${twin.event || Ladder.MATCH_TYPES[twin.kind].label}), so it isn’t added twice.` };
+  const cols = Bookings.columns((d.tabs.Fixtures || [])[0]);
+  const row = ((d.tabs.Fixtures || [])[0] || []).map(() => '');
+  const put = (k, val) => { if (cols[k] >= 0) row[cols[k]] = val; };
+  const id = Bookings.nextId(d.tabs);
+  put('id', id); put('p1', Bookings.fullName(a)); put('p2', Bookings.fullName(b)); put('status', 'Confirmed');
+  put('date', v.date); put('time', v.time); put('venue', v.venue); put('type', Bookings.OUTSIDE_TYPE[v.type]); put('event', v.event);
+  put('notes', `Added on the site by ${by}`);
+  await appendRow('Fixtures', row);
+  if (bookings) bookings.settle(id); // anything left from a deleted row that had the same ID
+  return { id };
+}
+const outsideWhen = v => `${dayText(v.date || v.matchDate)}${v.time ? ` at ${v.time}` : ''}${v.venue ? `, ${v.venue}` : ''}`;
+
 // One step from a player's page: challenge, offer, accept, withdraw, report, confirm or dispute. Each is checked
 // against the sheet as it is this second, then written to it (or, for what's still being agreed, kept here).
 async function playAction(req, res, code, action) {
@@ -1286,7 +1307,7 @@ async function playAction(req, res, code, action) {
   profiles.opened(p.id, d.day);
   const md = onlineMode(d);
   // Results are for everyone; challenging and booking only where online challenges are on for this player.
-  if (!Bookings.allowed(md, p.id) && !['report', 'confirm', 'dispute'].includes(action)) return send(res, 403, { error: "Online challenges aren't switched on for you yet." });
+  if (!Bookings.allowed(md, p.id) && !['report', 'confirm', 'dispute', 'add-match', 'remove-match'].includes(action)) return send(res, 403, { error: "Online challenges aren't switched on for you yet." });
   const s = d.model.settings, nm = x => d.model.players.get(x).name, firstOf = x => tidy(d.model.players.get(x).first);
   const director = String(s.director || 'the Ladder Director').split(' ')[0];
   const cols = Bookings.columns((d.tabs.Fixtures || [])[0]);
@@ -1370,13 +1391,30 @@ async function playAction(req, res, code, action) {
     return done(null, `Your challenge to ${them.name} is on the ladder sheet (ID ${fid}). Send the WhatsApp so ${director} can set it up.`);
   }
 
+  // A match outside the ladder, against another player on it.
+  if (action === 'add-match') {
+    const v = Bookings.checkOutside(body, { today: d.day, launch: s.launchDate, back: Bookings.OUTSIDE_BACK });
+    if (v.error) return fail(v.error);
+    const them = byKey(d.model, String(body.opponent || ''));
+    if (them && them.id === p.id) return fail('Pick who you’re playing.');
+    const r = await addOutside(d, p, them, v, Bookings.fullName(p));
+    if (r.twin) return fail(`Your match against ${them.name} on ${dayText(v.date)} is already there${r.twin.event ? ` (${r.twin.event})` : ''}: see your matches above.`);
+    if (r.error) return fail(r.error);
+    bookings.log(r.id, p.id, `added an outside match against ${them.id}: ${v.event}, ${v.date} ${v.time} ${v.venue}`);
+    const from = Bookings.resultFrom({ matchDate: v.date, time: v.time }), over = nowLocal() >= from;
+    return done(waTo(them, over
+      ? `Hi ${tidy(them.first)}, I've added our ${v.event} match (${outsideWhen(v)}) to the ladder site, because it counts on the ladder. Once the score is in, please confirm it on your ladder page:\n${myPageURL}`
+      : `Hi ${tidy(them.first)}, I've added our ${v.event} match to the ladder site: ${outsideWhen(v)}. It counts on the ladder, so one of us enters the score afterwards and the other confirms it:\n${myPageURL}`),
+      over ? 'Added. Now enter the score.' : 'Added. It’s on Fixtures.', them.name);
+  }
+
   const sh = Bookings.shown(list, md, p.id).find(x => x.f.id === String(body.id || ''));
   if (!sh) return fail('That challenge isn’t yours, or it has gone. Refresh the page.');
   const f = sh.f;
   // A result in words: "Jean Claude won 6-4 6-3", or "no result at 6-4 4-6 (Jean Claude's games first)".
   const resText = rp => rp.winner ? `${nm(rp.winner)} won ${rp.score}` : `no result at ${rp.score} (${nm(f.challenger)}'s games first)`;
   // A match shown for its result only (online challenges off, or an outside match) can only get a result here.
-  if (sh.resultOnly && !['report', 'confirm', 'dispute'].includes(action)) return fail(`Ask the Ladder Director to change this match.`);
+  if (sh.resultOnly && !['report', 'confirm', 'dispute', ...(f.outside ? ['remove-match'] : [])].includes(action)) return fail(`Ask the Ladder Director to change this match.`);
   const other = f.challenger === p.id ? f.defender : f.challenger;
   const otherP = d.model.players.get(other);
   const it = bookings.get(f.id) || {};
@@ -1590,6 +1628,17 @@ async function playAction(req, res, code, action) {
       : done(waTo(otherP, `Hi ${firstOf(other)}, I've withdrawn my ladder challenge${said}. Sorry!`), 'Challenge withdrawn.', nm(other), toDirector);
   }
 
+  // Either player takes an outside match off, until a result is entered. Its row stays, as Cancelled.
+  if (action === 'remove-match') {
+    if (!f.outside) return fail('That’s a challenge: withdraw it instead.');
+    if (it.report) return fail('A result has been entered, so ask the Ladder Director to take it off.');
+    const note = `Removed on the site by ${Bookings.fullName(p)}`;
+    await writeCells(cellsFor(f, { status: 'Cancelled', notes: f.notes ? `${f.notes.replace(/\.\s*$/, '')}. ${note}` : note }));
+    bookings.settle(f.id);
+    bookings.log(f.id, p.id, 'removed the outside match');
+    return done(waTo(otherP, `Hi ${firstOf(other)}, I've taken our ${f.event || Ladder.MATCH_TYPES[f.kind].label} match (${outsideWhen(f)}) off the ladder site.`), 'Match removed.', nm(other));
+  }
+
   if (action === 'report') {
     if (!Bookings.scheduled(f) && f.status !== 'rain') return fail(f.status === 'approval' ? `A result can be entered once the Ladder Director has approved the booking.` : 'A result can be entered once the match is booked.');
     if (it.report && it.report.agreed) return fail(`You've both agreed the result: it's with the Ladder Director to approve.`);
@@ -1743,7 +1792,8 @@ function toCheck(d) {
   for (const f of fixturesOf(d)) {
     const it = bookings.get(f.id) || {}, rv = it.review;
     if (!rv) continue;
-    const base = { id: f.id, row: f.row, challenger: nm(f.challenger), defender: nm(f.defender), matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format, placement: f.placement || undefined };
+    const base = { id: f.id, row: f.row, challenger: nm(f.challenger), defender: nm(f.defender), matchDate: f.matchDate, time: f.time, venue: f.venue, format: f.format, placement: f.placement || undefined,
+      label: f.outside ? Ladder.MATCH_TYPES[f.kind].label : undefined, event: f.outside ? f.event || undefined : undefined };
     // must: only one player vouched for it (the other isn't on the site), so the Director confirms it with him.
     const other = id => nm(id === f.challenger ? f.defender : f.challenger);
     if (rv.booking) out.push({ ...base, stage: 'booking', at: rv.booking.at, by: nm(rv.booking.by), how: rv.booking.how, must: rv.booking.how === 'whatsapp', other: other(rv.booking.by),
@@ -1805,7 +1855,7 @@ async function signOff(d, c, ok, why) {
 // what changes (was → now), or { error }. It's planned again on the sheet as it is when he saves.
 const CLOSE_HOW = { withdrew: 'Withdrawn by the challenger', declined: 'Declined by the player challenged', cancelled: 'Cancelled', 'forfeit-c': 'Forfeit: the challenger didn’t play', 'forfeit-d': 'Forfeit: the player challenged didn’t play' };
 function planChallenge(d, b) {
-  const f = fixturesOf(d).find(x => x.id === String(b.id || '').trim() && !x.outside);
+  const f = fixturesOf(d).find(x => x.id === String(b.id || '').trim());
   if (!f) return { error: 'That challenge isn’t in the Fixtures tab any more. Reload the page.' };
   const cols = Bookings.columns((d.tabs.Fixtures || [])[0]);
   const raw = c => (cols[c] >= 0 ? String(((d.tabs.Fixtures || [])[f.row - 1] || [])[cols[c]] || '').trim() : '');
@@ -1815,7 +1865,27 @@ function planChallenge(d, b) {
   const want = {};
   const addNote = t => { const n = raw('notes').replace(/\.\s*$/, ''); want.notes = n ? `${n}. ${t}` : t; };
   let note = '', said = '', text = null, log = '', settle = true;
-  if (b.kind === 'when') {
+  if (f.outside && b.kind === 'when') {
+    // An outside match: everything about it but the players (for those, remove it and add it again).
+    if (f.status === 'played') return { error: 'It has been played: change the result instead.' };
+    const v = Bookings.checkOutside(b, { today: d.day, launch: d.model.settings.launchDate });
+    if (v.error) return v;
+    const twin = Bookings.sameOutside(fixturesOf(d), f.challenger, f.defender, v.date, f.id);
+    if (twin) return { error: `They already have a match on ${dayText(v.date)} (${twin.event || Ladder.MATCH_TYPES[twin.kind].label}).` };
+    Object.assign(want, { date: v.date, time: v.time, venue: v.venue, event: v.event }, v.type !== f.kind ? { type: Bookings.OUTSIDE_TYPE[v.type] } : {});
+    said = `${ps[0].name} v ${ps[1].name}: ${v.event}, ${outsideWhen(v)}.`;
+    text = o => `your match against ${o} is on the ladder site as ${v.event}, ${outsideWhen(v)}.`;
+    log = `changed the outside match: ${v.event}, ${v.date} ${v.time} ${v.venue}`;
+    settle = false;
+  } else if (f.outside && b.kind === 'close') {
+    if (f.status === 'played') return { error: 'It has been played: change the result instead.' };
+    const why = tidy(b.why).slice(0, 200), because = why ? `: ${why}` : '';
+    want.status = 'Cancelled';
+    addNote(`Removed by the Ladder Director${because}`);
+    said = `${ps[0].name} v ${ps[1].name} is off Fixtures.`;
+    text = o => `your ${f.event || Ladder.MATCH_TYPES[f.kind].label} match against ${o} (${outsideWhen(f)}) is off the ladder site${because}.`;
+    log = `removed the outside match${because}`;
+  } else if (b.kind === 'when') {
     const date = String(b.date || ''), time = String(b.time || ''), venue = tidy(b.venue), format = String(b.format || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: 'Pick a date.' };
     if (!/^\d{2}:\d{2}$/.test(time)) return { error: 'Pick a time.' };
@@ -1853,7 +1923,7 @@ function planChallenge(d, b) {
       if (r.error) return r;
       Object.assign(want, { status: 'Played', winner: Bookings.fullName(w), score: r.score, date });
       const l = w === ps[0] ? ps[1] : ps[0];
-      note = w === ps[0] && rank(ps[0]) > rank(ps[1]) && !f.placement
+      note = (w === ps[0] || f.outside) && rank(w) > rank(l) && !f.placement
         ? `${w.name} goes from #${rank(w)} to #${rank(l)}; ${l.name} and those between go down one.`
         : f.placement ? 'A placement match: the ladder moves as the placement rules say.' : 'Nobody moves on the ladder.';
       said = `${w.name} won ${r.score}.`;
@@ -1881,7 +1951,7 @@ function planChallenge(d, b) {
     }
     log = `closed it: ${CLOSE_HOW[how]}${because}`;
   } else return { error: 'Unknown change.' };
-  const LABEL = { status: 'Status', date: 'Match Date', time: 'Time', venue: 'Venue', format: 'Format', winner: 'Winner', score: 'Score', balls: 'Balls', confirmed: 'Confirmed On', notes: 'Notes', type: 'Type' };
+  const LABEL = { status: 'Status', date: 'Match Date', time: 'Time', venue: 'Venue', format: 'Format', winner: 'Winner', score: 'Score', balls: 'Balls', confirmed: 'Confirmed On', notes: 'Notes', type: 'Type', event: 'Event' };
   const diff = Object.entries(want).filter(([c, v]) => cols[c] >= 0 && String(v) !== raw(c));
   if (!diff.length) return { error: 'Nothing would change.' };
   return {
@@ -2171,7 +2241,7 @@ const server = http.createServer(async (req, res) => {
       const b = await readJSON(req, 4096).catch(() => null);
       if (!b) return send(res, 400, { error: 'Couldn’t read that.' });
       const d = await data();
-      const f = (d.view.fixtures || []).find(x => x.id === lm[1]);
+      const f = [...(d.view.fixtures || []), ...(d.view.outside || [])].find(x => x.id === lm[1]);
       if (!f) return send(res, 404, { error: 'No such match' });
       if (!liveWindow(f, d.day)) return send(res, 409, { error: 'The live score can be updated from half an hour before the match until five hours after it starts.' });
       const metres = Commentary.distance(VENUES, f.venue, Number(b.lat), Number(b.lon));
@@ -2315,7 +2385,7 @@ const server = http.createServer(async (req, res) => {
       const tabs = SHEET_ID ? await sheetTabs().catch(() => ({})) : {};
       const gid = Object.entries(tabs || {}).find(([t]) => t.toLowerCase() === 'fixtures');
       const venues = [...new Set([st.homeClub, ...fixturesOf(d).map(f => f.venue)].map(v => String(v || '').trim()).filter(Boolean))].slice(0, 12);
-      return send(res, 200, { rows, steps: Bookings.TRACK_STEPS, formats: Bookings.FORMATS, balls: Bookings.BALLS, venues, sheet: SHEET_ID ? `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit${gid ? `#gid=${gid[1]}` : ''}` : '' });
+      return send(res, 200, { rows, outside: Bookings.outsideRows(fixturesOf(d), bookings, nm, d.day), steps: Bookings.TRACK_STEPS, formats: Bookings.FORMATS, balls: Bookings.BALLS, venues, sheet: SHEET_ID ? `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit${gid ? `#gid=${gid[1]}` : ''}` : '' });
     }
     if (url.pathname === '/api/admin/approvals' && req.method === 'GET') {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
@@ -2348,6 +2418,23 @@ const server = http.createServer(async (req, res) => {
       if (bookings) { if (plan.settle) bookings.settle(plan.f.id); else { bookings.unmove(plan.f.id); bookings.clearOffers(plan.f.id); } bookings.log(plan.f.id, 'director', plan.log); }
       await data('now');
       return send(res, 200, { ...out(plan), saved: true, said: plan.said, messages: plan.messages });
+    }
+    // Add a match from the Challenges tab: { p1, p2 (player keys), type, event, venue, date, time }.
+    if (url.pathname === '/api/admin/add-match' && req.method === 'POST') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      const b = await readJSON(req, 8192);
+      if (!canAddPlayers) return send(res, 400, { error: "The site can't write to the sheet, so add a row to the Fixtures tab by hand." });
+      const d = await data('now');
+      const v = Bookings.checkOutside(b, { today: d.day, launch: d.model.settings.launchDate });
+      if (v.error) return send(res, 400, { error: v.error });
+      const ps = [b.p1, b.p2].map(x => byKey(d.model, String(x || '')));
+      const r = await addOutside(d, ps[0], ps[1], v, 'the Ladder Director');
+      if (r.error) return send(res, 400, { error: r.error });
+      if (bookings) bookings.log(r.id, 'director', `added an outside match: ${v.event}, ${v.date} ${v.time} ${v.venue}`);
+      await data('now');
+      const over = nowLocal() >= Bookings.resultFrom({ matchDate: v.date, time: v.time });
+      return send(res, 200, { ok: true, id: r.id, over, said: over ? 'Added. Now enter the score.' : 'Added. It’s on Fixtures.',
+        messages: ps.map((p, i) => ({ to: p.name, whatsapp: waTo(p, `Hi ${tidy(p.first)}, your ${v.event} match against ${ps[1 - i].name} is on the ladder site: ${outsideWhen(v)}. It counts on the ladder.`) })) });
     }
     // Checking what went through without him: { id, stage, ok, why }, or { all: true } for OK on everything listed.
     if (url.pathname === '/api/admin/signoff' && req.method === 'POST') {

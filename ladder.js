@@ -130,10 +130,11 @@ function table(rows, required) {
 //   A result: any row with a Winner. On a challenge row it's that challenge's result.
 // Player 1 / Player 2 are the challenger and defender; outside matches (league, TSA, friendlies…) use them too.
 const LADDER_TYPES = ['challenge', 'placement', 'forfeit'];
+const OUTSIDE_SHOWN_DAYS = 14;
 function splitFixtures(rows) {
   const fx = table(rows, 'winner');
   if (!fx.length) return null;
-  const challenges = [], matches = [], stale = [];
+  const challenges = [], matches = [], stale = [], outside = [];
   for (const r of fx) {
     // Type "Test": made by the players testing online challenges. Not part of the ladder at all.
     if (matchType(r.type) === 'test') continue;
@@ -157,9 +158,13 @@ function splitFixtures(rows) {
       matches.push({ _row: r._row, _sameRow: !!isChallenge, noResult, date, player1: p1, player2: p2, winner: noResult ? '' : r.winner, score: r.score || '',
         type: r.type || '', event: r.event || '', notes: r.notes || '', time: r.time || '', venue: r.venue || '',
         tempc: r.tempc || r.temp || r.temperature || '', windkmh: r.windkmh || r.wind || '' });
+    } else if ((MATCH_TYPES[matchType(r.type)] || {}).external && date && !noResult && !/played|done|complete|cancel|void|drop|declin|forfeit|walk|rain/.test(clean(r.status).toLowerCase())) {
+      // An outside match (league, TSA, club champs, club ladder) with a day and no result yet: not a challenge, so it
+      // stays out of them (the weekly limits, what's pending…) and only shows on Fixtures.
+      outside.push({ id: r.id || `R${r._row}`, row: r._row, type: matchType(r.type), p1, p2, date, time: r.time || '', venue: r.venue || '', event: r.event || '' });
     }
   }
-  return { challenges, matches, stale };
+  return { challenges, matches, stale, outside };
 }
 
 // A Status saying the match ended with no result: "No result", "Drawn", "Incomplete", "Abandoned", "Unfinished".
@@ -453,6 +458,12 @@ function build(tabs, today, opts = {}) {
   }
   const challengeById = new Map(challenges.map(c => [c.id.toLowerCase(), c]));
   const challengeByRow = new Map(challenges.map(c => [c.row, c]));
+
+  // Outside matches still to be played, between two players on the ladder. One with a name that isn't is nobody's
+  // mistake (a league match against someone else), so it isn't flagged.
+  const known = v => lookup.get(clean(v).toLowerCase().replace(/\s+/g, ' ')) || null;
+  const outside = (fx ? fx.outside : []).map(r => ({ id: r.id, row: r.row, type: r.type, a: known(r.p1), b: known(r.p2), matchDate: parseDate(r.date), time: r.time, venue: r.venue, event: r.event }))
+    .filter(r => r.a && r.b && r.a !== r.b && r.matchDate);
 
   // Matches
   const matches = [];
@@ -856,7 +867,7 @@ function build(tabs, today, opts = {}) {
   }
 
   warnings.sort((a, b) => b.date.localeCompare(a.date));
-  return { settings, players, ladder, matches, challenges, freezes, frozenNow, awayNow, pending, awaiting, active, lastMet, history, restart, record, movements, stats, placementDue, titleRun, offNow, warnings, today };
+  return { settings, players, ladder, matches, challenges, outside, freezes, frozenNow, awayNow, pending, awaiting, active, lastMet, history, restart, record, movements, stats, placementDue, titleRun, offNow, warnings, today };
 }
 
 // ---------- stats ----------
@@ -1360,6 +1371,12 @@ function publicView(model, extra = {}) {
       status: c.status, matchDate: c.matchDate, time: c.time, venue: c.venue, deadline: c.deadline, placement: c.placement || undefined,
       format: c.format, agreed: c.agreed || undefined, confirmedOn: c.confirmedOn || undefined, forfeitBy: c.forfeitBy ? k(c.forfeitBy) : undefined,
     }));
+  // Outside matches to come, in a list of their own: a booked match to show on Fixtures, but never a challenge. One
+  // nobody has entered a result for drops off two weeks after its day.
+  out.outside = (model.outside || []).filter(o => o.matchDate >= addDays(model.today, -OUTSIDE_SHOWN_DAYS))
+    .sort((a, b) => a.matchDate.localeCompare(b.matchDate))
+    .map(o => ({ id: o.id, challenger: k(o.a), defender: k(o.b), outside: true, type: o.type, label: MATCH_TYPES[o.type].label, event: o.event || undefined,
+      status: 'confirmed', matchDate: o.matchDate, time: o.time, venue: o.venue }));
   for (const [id, c] of Object.entries(model.pending)) out.pending[k(id)] = c;
   for (const [id, list] of Object.entries(model.awaiting || {})) out.awaiting[k(id)] = list;
   for (const [id, list] of Object.entries(model.active || {})) out.active[k(id)] = list;
