@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-16', title: 'See who’s on court now', link: ['#/ladder', 'Open the ladder'],
+    text: 'While a match is being played, both players have a small tennis ball next to their names across the site, and their rows light up on the ladder. Their profiles, and match reports about them, also say who they’re playing and link to the match, with the live score if someone is keeping it. It starts at the booked time and stops when the result is in, or after 2½ hours.' },
   { date: '2026-12-16', title: 'External matches can be the feature match', link: ['#/fixtures', 'See the fixtures'],
     text: 'An approved league, TSA, club champs or club ladder match now counts when the site picks the feature match (the two best-ranked players), and shows in Next up on the homepage and in the Round-up message. The site’s map now has 17 more clubs, from Table View, Durbanville and Strand to Stellenbosch (Van der Stel and Paradyskloof), Hermanus, George, Hartenbos and Knysna: matches there get their own weather, and players at the courts can keep the live score. A venue the site doesn’t know now shows no weather, instead of Claremont’s, and none goes into the sheet.' },
   { date: '2026-12-16', title: 'External event matches need your approval', link: ['#/admin/approvals', 'Open To do'],

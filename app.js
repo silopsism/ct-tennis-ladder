@@ -52,7 +52,7 @@
   }
   const badge = club => club ? `<span class="badge" style="--c:${clubColor(club)}" title="${esc(club)}">${esc(clubShort(club))}</span>` : '';
   const P = k => D.players[k] || { name: '?', club: '' };
-  const link = (k, cls = '') => `<a class="pl ${cls}" href="#/p/${k}">${esc(P(k).name)}</a>`;
+  const link = (k, cls = '') => `<a class="pl ${cls}" href="#/p/${k}">${esc(P(k).name)}${courtMark(k)}</a>`;
   const formDots = form => `<span class="form" aria-label="Last ${form.length}: ${form.join(' ')}">${form.map(r => `<i class="${r === 'W' ? 'w' : 'l'}">${r}</i>`).join('')}</span>`;
   // ▲▼: places won or lost through a player's own results over the last 30 days (Ladder.stats: mv30). Moves
   // caused by others, such as a new player joining above, don't count.
@@ -200,7 +200,7 @@
   setInterval(() => {
     if (document.hidden || !D) return;
     const sig = everyFx().map(f => f.id + courtState(f)).join();
-    if (liveSig !== null && sig !== liveSig && ['fixtures', 'ladder', 'home'].includes(route().page)) render(false);
+    if (liveSig !== null && sig !== liveSig && ['fixtures', 'ladder', 'home', 'p', 'news', 'results', 'stats'].includes(route().page)) render(false);
     liveSig = sig;
   }, 60 * 1000);
 
@@ -437,8 +437,8 @@
         p.placementDue ? '<span class="ic new" title="New: placement match due">New</span>' : '',
         can?.ok ? challengeBall(k, can.why) : '',
       ].join('');
-      return `<li class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}"><a href="#/p/${k}">
-        <span class="rank r${p.rank}">${p.rank}</span>${moveTag(p.mv30)}<span class="nm">${esc(p.name)}</span>${badge(p.club)}${marks}</a></li>`;
+      return `<li class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}${onCourt(k) ? ' oncourt' : ''}"><a href="#/p/${k}">
+        <span class="rank r${p.rank}">${p.rank}</span>${moveTag(p.mv30)}<span class="nm">${esc(p.name)}</span>${courtMark(k)}${badge(p.club)}${marks}</a></li>`;
     }).join('');
     // Form and W–L only once there's a ladder result to show: until then every row would read 0–0.
     const played = D.matches.some(m => m.counts);
@@ -450,10 +450,11 @@
       const tags = [
         p.frozen ? `<span class="chip frozen">${UNAVAIL} ${esc(uaText(p.frozen))}</span>` : '',
         // The date only once the Director has confirmed it.
-        pend ? `<span class="chip match${arranging(pend) || isMoving(pend) ? ' pending' : ''}" title="${isMoving(pend) ? 'Being moved' : arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : 'Match lined up'}">⚔ v ${esc(P(opp).name)}${isMoving(pend) ? ' · being moved' : arranging(pend) ? ' · being arranged' : pend.matchDate ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
+        onCourt(k) ? `<span class="chip oc-chip">On court now v ${esc(P(onCourt(k).challenger === k ? onCourt(k).defender : onCourt(k).challenger).name)}</span>`
+          : pend ? `<span class="chip match${arranging(pend) || isMoving(pend) ? ' pending' : ''}" title="${isMoving(pend) ? 'Being moved' : arranging(pend) ? `Challenge ${STATUS[pend.status].toLowerCase()}` : 'Match lined up'}">⚔ v ${esc(P(opp).name)}${isMoving(pend) ? ' · being moved' : arranging(pend) ? ' · being arranged' : pend.matchDate ? `, ${shortDate(pend.matchDate)}` : ''}</span>` : '',
         p.placementDue ? '<span class="chip new">New: placement match due</span>' : '',
       ].join('');
-      return `<tr class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}" data-href="#/p/${k}">
+      return `<tr class="${k === me ? 'me' : ''}${p.frozen ? ' is-frozen' : ''}${can?.ok ? ' can' : ''}${onCourt(k) ? ' oncourt' : ''}" data-href="#/p/${k}">
         <td class="rank r${p.rank}">${p.rank}</td>
         <td class="mvc">${moveTag(p.mv30)}</td>
         <td><div class="who"><div>${link(k)}${badge(p.club)}${k === me ? ' <span class="you">you</span>' : ''}<div class="tags">${tags}</div>${played && s.form.length ? `<div class="form-sm">${formDots(s.form)}</div>` : ''}</div></div></td>
@@ -617,6 +618,44 @@
     if (f.matchDate !== now.day || !/^\d\d:\d\d$/.test(t)) return '';
     const start = +t.slice(0, 2) * 60 + +t.slice(3);
     return now.mins < start ? '' : now.mins < start + LIVE_MINS ? 'live' : 'done';
+  };
+  // Who's on court now, by player key: { key: fixture }. Worked out once a minute (names are drawn all over a page).
+  let ocAt = '', ocMap = {};
+  const onCourt = k => {
+    const n = saNow(), at = `${n.day} ${n.mins} ${D.updated}`;
+    if (at !== ocAt || ocMap.d !== D) {
+      ocAt = at; ocMap = { d: D, by: {} };
+      for (const f of everyFx()) if (courtState(f) === 'live') for (const x of [f.challenger, f.defender]) if (x) ocMap.by[x] = f;
+    }
+    return ocMap.by[k] || null;
+  };
+  // Drawn for small sizes: flat felt and thick seams, so it still looks like a tennis ball at 14px.
+  const OC_BALL = '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="31" fill="#d6e63c"/><g fill="none" stroke-linecap="round"><path d="M12 9c15 11 15 35 0 46M52 9c-15 11-15 35 0 46" stroke="#6f7d12" stroke-width="11"/><path d="M12 9c15 11 15 35 0 46M52 9c-15 11-15 35 0 46" stroke="#fff" stroke-width="6"/></g></svg>';
+  // The mark after his name wherever it's drawn while he's playing: a small tennis ball.
+  const courtMark = k => {
+    const f = onCourt(k);
+    if (!f) return '';
+    const o = P(f.challenger === k ? f.defender : f.challenger);
+    const t = `On court now${o ? ` v ${o.name}` : ''}`;
+    return `<span class="oc" role="img" title="${esc(t)}" aria-label="${esc(t)}">${OC_BALL}</span>`;
+  };
+  // A line that says so and opens the match: on his profile and on a news article about him.
+  const courtBar = k => {
+    const f = onCourt(k);
+    if (!f) return '';
+    const o = f.challenger === k ? f.defender : f.challenger, sc = liveScore(f);
+    return `<a class="oc-bar" href="#/fixtures/${encodeURIComponent(f.id)}"><span class="oc" aria-hidden="true">${OC_BALL}</span><span><b>${esc(P(k).name)} is on court now</b> v ${esc(P(o).name)}${f.venue ? ` at ${esc(f.venue)}` : ''}${sc ? ` · <b>${esc(sc)}</b>` : ''}</span><span class="oc-go">${sc ? 'Live score' : 'See the match'} →</span></a>`;
+  };
+  // In an article's words, the mark goes after the first mention of a player in its match who's on court. Takes and
+  // gives escaped text. done: the players already marked.
+  const artPlayers = a => String(a.match || '').split('~').slice(1).filter(k => D.players[k]);
+  const markNames = (html, a, done = new Set()) => {
+    for (const k of artPlayers(a)) {
+      if (done.has(k) || !onCourt(k)) continue;
+      const w = P(k).name.split(/\s+/), first = esc(w.length > 2 ? w.slice(0, -1).join(' ') : w[0]).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[ -]');
+      html = html.replace(new RegExp(`(^|[^\\w-])(${first})(?![\\w-])`), (m, b, n) => { done.add(k); return `${b}<span class="oc-nw">${n}${courtMark(k)}</span>`; });
+    }
+    return html;
   };
   const liveChip = f => `<span class="bn-live" data-live-chip="${esc(f.id)}"><span class="live-dot"></span>Playing now · started ${esc(niceTime(f.time))}${liveScore(f) ? ` · Live score <b>${esc(liveScore(f))}</b>` : ''}</span>`;
 
@@ -1290,12 +1329,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const kinds = { forfeit: 'Forfeit', penalty: 'Penalty', decay: 'Injury drop', note: 'Note', leave: 'Left' };
     return {
       kicker: `<a href="#/ladder">← Ladder</a>`,
-      title: esc(p.name),
+      title: esc(p.name) + courtMark(k),
       cls: 'profile',
       big: 'Profile', bigKeep: true,
       tools: `<div class="big-rank${p.rank ? '' : ' off'}"><span>${p.rank ? `#${p.rank}` : 'Off'}</span><small>${p.rank ? (p.mv30 ? `${moveTag(p.mv30)} in 30 days` : '') : 'the ladder'}</small></div>`,
       body: `<div class="who-line">${badge(p.club)} <span>${esc(p.club || 'No club')}</span><span class="chip">${!p.member ? 'Visitor' : p.club === (D.settings.homeClub || 'Claremont') ? 'Member' : `${esc(D.settings.homeClub || 'Claremont')} member`}</span>${p.joined && p.joined > D.today ? `<span class="muted">joins ${shortDate(p.joined)}</span>` : D.startsOn ? `<span class="muted">starts ${shortDate(D.startsOn)}</span>` : !p.rank ? '<span class="muted">not on the ladder at the moment</span>' : p.joined ? `<span class="muted">joined ${shortDate(p.joined)}</span>` : ''}
         <span class="who-btns">${shareBtn(`/s/p/${encodeURIComponent(k)}`, p.name, own ? 'Share your profile' : 'Share')}${own || me === k ? inviteBtn(k) : ''}</span>${inviteLine(k, p)}</div>
+        ${courtBar(k)}
         ${p.frozen ? `<div class="banner frozen">${UNAVAIL} <b>Unavailable</b>${p.frozen.label === 'Unavailable' ? '' : `: ${esc(p.frozen.label.toLowerCase().replace(/^tsa/, 'TSA').replace(/^singles league/, 'Singles League').replace(/^club champs/, 'Club Champs'))}`}${p.frozen.until ? ` until ${fmtDate(p.frozen.until)}` : ' (open-ended)'}.${['injury', 'illness'].includes(p.frozen.reason) ? ' Injury breaks over 2 weeks cost places.' : ''}</div>` : ''}
         ${!p.frozen && awaySoon(p).length ? `<div class="banner">Away ${esc(awaySoon(p).map(x => x.to ? (x.from === x.to ? shortDate(x.from) : `${shortDate(x.from)} to ${shortDate(x.to)}`) : `from ${shortDate(x.from)}`).join(', '))}: he can still challenge and be challenged, but matches can’t be booked on those days.</div>` : ''}
         ${p.placementDue ? '<div class="banner new">New to the ladder: placement match due (one challenge, capped at #2, approved by the Director).</div>' : ''}
@@ -1723,7 +1763,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (!D.ladder.length) return '';
     const items = D.ladder.map(k => {
       const p = P(k);
-      return `<span class="tk-i"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span>${badge(p.club)}${moveTag(p.mv30)}</span>`;
+      return `<span class="tk-i"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span>${courtMark(k)}${badge(p.club)}${moveTag(p.mv30)}</span>`;
     }).join('');
     // The whole ticker is one link to the Ladder page. The list runs twice, so it loops without a gap; the copy is for
     // the eye only.
@@ -1739,7 +1779,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // text, all one link to the article's own page.
   // With a photo, a small square of it on the left of the summary; the headline keeps the full width.
   function artCard(a, cls = '') {
-    const sum = `${a.line ? `<p class="hm-line">${esc(a.line)}</p>` : ''}${a.body && a.body[0] ? `<p class="hm-ex">${esc(a.body[0])}</p>` : ''}`;
+    const done = new Set(); // players marked as on court already
+    const sum = `${a.line ? `<p class="hm-line">${markNames(esc(a.line), a, done)}</p>` : ''}${a.body && a.body[0] ? `<p class="hm-ex">${markNames(esc(a.body[0]), a, done)}</p>` : ''}`;
     return `<a class="hm-art${cls}" href="${artHref(a)}"><span class="hm-k">${a.pinned ? '📌 ' : ''}${esc(a.kind || 'News')} · ${ruDay(a.date)}</span>
       <h3>${esc(a.title)}</h3>${a.photo ? `<span class="art-ph"><img class="art-th${a.photoShape === 'tall' ? ' tall' : ''}" src="${esc(a.photo)}" alt="" loading="lazy"><span class="art-tx">${sum}</span></span>` : sum}${rxSum(a)}</a>`;
   }
@@ -1814,11 +1855,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
   });
   // The whole article, on its own page (and the admin's preview).
   function articleHtml(a) {
-    const line = a.match ? `<a href="#/results/m/${encodeURIComponent(a.match)}">${esc(a.line || '')}</a>` : esc(a.line || '');
+    const done = new Set(), words = t => markNames(esc(t), a, done);
+    const line = a.match ? `<a href="#/results/m/${encodeURIComponent(a.match)}">${markNames(esc(a.line || ''), a)}</a>` : esc(a.line || '');
+    const live = artPlayers(a).filter(onCourt).map(courtBar).join('');
     const ph = a.photo ? `<figure class="story-ph${a.photoShape === 'tall' ? ' tall' : ''}"><img src="${esc(a.photo)}" alt="${esc(a.photoCap || '')}">${a.photoCap ? `<figcaption>${esc(a.photoCap)}</figcaption>` : ''}</figure>` : '';
     // The photo goes in with the text (on a computer the text runs beside it; on a phone it moves to the top).
     return `<article class="story${ph ? ' story-wph' : ''}"><span class="hm-k">${esc(a.kind || 'News')} · ${ruDay(a.date)}</span><h1 class="story-h">${esc(a.title)}</h1>
-      ${a.line ? `<p class="story-line">${line}</p>` : ''}${ph}<div class="story-text">${(a.body || []).map(t => `<p>${esc(t)}</p>`).join('')}</div></article>`;
+      ${a.line ? `<p class="story-line">${line}</p>` : ''}${live}${ph}<div class="story-text">${(a.body || []).map(t => `<p>${words(t)}</p>`).join('')}</div></article>`;
   }
   function homePage(r) {
     const tkn = (r && r.page === 'preview' && TICKER_PREVIEWS[r.arg]) || 0, tkv = !!tkn;
@@ -1836,7 +1879,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       ${key === 'news' ? '<a class="hm-full" href="#/news">All news →</a>' : ''}</div><div class="hm-bd">${body}</div></section>`;
     // A narrow ladder beside them on a wide screen (it keeps its place as the page scrolls); on a phone, the ticker.
     const lad = D.ladder.length && !tkv ? `<aside class="panel hm-lad"><div class="hm-hd"><h2>The Ladder</h2><a class="hm-full" href="#/ladder">Full →</a></div>
-      <ol class="hl">${D.ladder.map(k => { const p = P(k); return `<li${p.frozen ? ' class="is-frozen"' : ''}><a href="#/p/${k}"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span>${moveTag(p.mv30)}</a></li>`; }).join('')}</ol></aside>` : '';
+      <ol class="hl">${D.ladder.map(k => { const p = P(k); return `<li class="${p.frozen ? 'is-frozen' : ''}${onCourt(k) ? ' oncourt' : ''}"><a href="#/p/${k}"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span>${courtMark(k)}${moveTag(p.mv30)}</a></li>`; }).join('')}</ol></aside>` : '';
     main.innerHTML = ticker(tkv) + `<div class="hm${tkn === 2 ? ' tkv' : tkn === 1 ? ' tkv1' : ''}"><div class="hm-main">${box('news', 'News', newsMeta, newsBody)}${next ? box('next', 'Playing soon', '', next) : ''}${box('ru', 'Latest on the ladder', 'Last 7 days', ruBody(ru, lastWeek >= ru.first ? `<a href="#/news/${lastWeek}">Weekly Round-ups →</a>` : ''))}</div>${lad}</div>`;
   }
   // A week's Round-up in News (any week), and the homepage's Latest on the ladder (the last 7 days, rolling), told

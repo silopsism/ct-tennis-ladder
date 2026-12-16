@@ -491,6 +491,22 @@ details[open] .bn-more::after { transform: translateY(0) rotate(-135deg); }
 .live-dot { display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 50%; background: var(--ball); vertical-align: 1px; }
 @media (prefers-reduced-motion: no-preference) { .live-dot { animation: live-pulse 1.6s ease-in-out infinite; } }
 @keyframes live-pulse { 50% { opacity: .3; } }
+/* On court now: a small tennis ball after a player's name, wherever it's drawn, and his row lit on the ladder. */
+.oc { display: inline-block; flex: none; width: .82em; height: .82em; min-width: 14px; min-height: 14px; margin-left: .35em; vertical-align: -.06em; }
+.oc svg { display: block; width: 100%; height: 100%; }
+.oc-nw { white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) { .oc svg { animation: oc-bounce 1.1s cubic-bezier(.3, 0, .7, 1) infinite alternate; } }
+@keyframes oc-bounce { from { transform: translateY(12%); } to { transform: translateY(-22%); } }
+.ladder tr.oncourt, .ladder-list li.oncourt a, .hl li.oncourt a { background: color-mix(in srgb, var(--ball) 13%, transparent); box-shadow: inset 3px 0 0 var(--ball); }
+.chip.oc-chip { color: #17301f; background: var(--ball); border-color: var(--ball); font-weight: 700; }
+.hl .oc, .tk-i .oc, .ladder-list .oc { margin-left: 0; width: 14px; height: 14px; }
+.hl li.oncourt a { gap: 5px; }
+.hl li.oncourt .mv.same { display: none; } /* room for the ball */
+.oc-bar { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 4px 11px; margin: 10px 0; padding: 9px 12px; border-radius: 6px; background: color-mix(in srgb, var(--ball) 13%, transparent); box-shadow: inset 3px 0 0 var(--ball); color: var(--ink); font-size: 14.5px; text-decoration: none; }
+.oc-bar:hover { background: color-mix(in srgb, var(--ball) 20%, transparent); }
+.oc-bar .oc { width: 17px; height: 17px; margin: 0; }
+@media (max-width: 560px) { .oc-bar { grid-template-columns: auto 1fr; } .oc-bar .oc-go { grid-column: 2; } }
+.oc-bar .oc-go { color: var(--gold); font-weight: 700; white-space: nowrap; }
 h3.day-head.live { color: var(--ball); }
 .bn.live:not(.ft) { border: 1px solid var(--ball); border-left-width: 4px; background: color-mix(in srgb, var(--ball) 7%, var(--raised)); }
 .bn-live { align-self: flex-start; margin: 5px 0 2px; padding: 2px 9px; border-radius: 10px; background: var(--ball); color: #17301f; font-size: 12px; font-weight: 700; }
