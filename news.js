@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-16', title: 'Responsiveness: a day with no time isn’t agreed yet', link: ['#/admin/tracker', 'Open Challenges'],
+    text: 'A challenge with only a day pencilled in used to count as agreed in players’ responsiveness. It now needs a day and a time, though one that was agreed and fell through still counts. And if you cancel a challenge within a week because no date worked, it no longer counts against either player. Confirmed On in the sheet is now filled in when there’s a time as well, not just a day.' },
   { date: '2026-12-16', title: 'Players can cancel a match, and you clear it', link: ['#/admin/approvals', 'Open To do'],
     text: 'Once both players have agreed a time, either can now cancel on his ladder page. It warns him to expect a forfeit, shows what that does to both their places, and asks why. The match then comes to To do, under Cancelled by a player, and nothing changes until you rule on it: Forfeit, Cancel with no forfeit, or Keep it on. A forfeit moves the ladder as soon as you clear it, even before the match day. If both players agree they can’t play (rain, a closed court, something that affects everyone), they ask you for a ruling on WhatsApp instead, and the match stays as it is until you change it in Challenges. Withdrawing and refusing now stop once a time is agreed.' },
   { date: '2026-12-16', title: 'Forfeits no longer count in win/loss stats', link: ['#/stats', 'Open Stats'],

@@ -1198,8 +1198,8 @@ const pickTier = pick => { const [, dots, word] = PICK_TIERS.find(([from]) => pi
 // Each challenge he was in is scored on three things, by weight:
 //   confirm (most): the days from the challenge to its Confirmed On date (a day and time agreed). One never
 //     confirmed (cancelled before a date, or a week with none) scores nothing, against the player challenged only:
-//     the challenger was keen enough to make it. One withdrawn on the site, or cut by it when another was booked,
-//     before the week was up doesn't count: it wasn't his doing.
+//     the challenger was keen enough to make it. One called off before the week was up (endedOn: the day it was)
+//     doesn't count: it wasn't his doing, or no time suited them both. A day with no time isn't agreed yet.
 //   played (next): played scores full; confirmed but then cancelled, half for both (it may have been rain, an injury,
 //     or the other player); a forfeit, nothing for the player who forfeited (full for the other). One still to come
 //     isn't scored on this yet.
@@ -1225,8 +1225,10 @@ function replyRating(state, k) {
     if (f.status === 'declined') continue;
     const role = f.challenger === k ? 'challenger' : 'defender';
     const e = { id: f.id, other: role === 'challenger' ? f.defender : f.challenger, role, issued: f.issued, status: f.status, matchDate: f.matchDate || '', confirmedOn: f.confirmedOn || '' };
-    const dated = !!(f.matchDate || f.confirmedOn || ['confirmed', 'played', 'forfeit', 'rain'].includes(f.status));
-    if (!dated) {
+    // Agreed means a day and a time: a day pencilled in with no time isn't. A Confirmed On says it was agreed once,
+    // even if it has fallen through since and the day is gone.
+    const agreed = !!((f.matchDate && f.time) || f.confirmedOn || ['confirmed', 'played', 'forfeit', 'rain'].includes(f.status));
+    if (!agreed) {
       const waited = daysBetween(f.issued, f.endedOn || today);
       if ((f.status !== 'cancelled' || f.endedOn) && waited < REPLY.stall) continue; // still being arranged, or called off, in good time
       list.push({ ...e, never: true, waited, counts: role === 'defender', parts: role === 'defender' ? { confirm: 0 } : {} });

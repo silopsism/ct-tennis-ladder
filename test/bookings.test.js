@@ -217,7 +217,7 @@ test('the pick score: out of 10, and its parts add up to it', () => {
 
 test('responsiveness: mostly the days to confirm, then whether it was played, a little the days to the match', () => {
   const T = '2026-12-08';
-  const fx = (id, issued, challenger, defender, status, matchDate = '', confirmedOn = '', forfeitBy = '') => ({ id, issued, challenger, defender, status, matchDate, confirmedOn, forfeitBy });
+  const fx = (id, issued, challenger, defender, status, matchDate = '', confirmedOn = '', forfeitBy = '') => ({ id, issued, challenger, defender, status, matchDate, time: matchDate && '17:00', confirmedOn, forfeitBy });
   const state = { today: T, fixtures: [
     fx('1', '2026-11-29', 'con', 'dave', 'played', '2026-12-02', '2026-11-30'), // confirmed in a day, played
     fx('2', '2026-11-30', 'con', 'jesse', 'played', '2026-12-05', '2026-11-30'),
@@ -258,7 +258,7 @@ test('responsiveness: mostly the days to confirm, then whether it was played, a 
 
 test('the Checks tab asks for Confirmed On where a ladder challenge has a date but no confirm day', () => {
   const nm = x => x.toUpperCase();
-  const f = (row, opened, matchDate, confirmedOn = '', outside = false) => ({ row, id: String(row), opened, matchDate, confirmedOn, outside, challenger: 'a', defender: 'b' });
+  const f = (row, opened, matchDate, confirmedOn = '', outside = false) => ({ row, id: String(row), opened, matchDate, time: matchDate && '17:00', confirmedOn, outside, challenger: 'a', defender: 'b' });
   const list = [f(3, '2026-12-01', '2026-12-05'), f(4, '2026-12-01', '2026-12-05', '2026-12-02'), f(5, '2026-12-02', ''), f(6, '2026-12-01', '2026-12-04', '', true), f(2, '2025-10-01', '2025-10-05')];
   const c = B.confirmChecks(list, nm, '2026-12-08', true);
   assert.strictEqual(c.length, 1);
@@ -530,4 +530,15 @@ test('reliability: a challenge called off within the week is not held against th
   assert.strictEqual(rate([fx('1', '2026-12-01', 'cancelled', '2026-12-04')]), 0);
   assert.strictEqual(rate([fx('1', '2026-12-01', 'cancelled', '2026-12-09')]), 1); // he left it over a week first
   assert.strictEqual(rate([fx('1', '2026-12-01', 'cancelled')]), 1); // cancelled in the sheet: no day to go by
+});
+
+test('reliability: a day pencilled in with no time is not agreed', () => {
+  const f = { id: '25', issued: '2026-12-13', challenger: 'a', defender: 'b', status: 'cancelled', matchDate: '', confirmedOn: '' };
+  const r = (x, today = '2026-12-16', more = {}) => L.replyRating({ today, fixtures: [{ ...f, ...x }], ...more }, 'b');
+  assert.strictEqual(r({ endedOn: '2026-12-16' }).list.length, 0); // called off in 3 days: counts for neither
+  assert.strictEqual(r({ status: 'finalising', matchDate: '2026-12-20' }).list.length, 0); // in good time still
+  assert.strictEqual(r({ status: 'finalising', matchDate: '2026-12-30' }, '2026-12-23').never, 1); // ten days, no time
+  assert.strictEqual(r({ status: 'finalising', matchDate: '2026-12-20', time: '17:00' }, '2026-12-23').never, 0); // awaiting approval
+  assert.strictEqual(r({ status: 'finalising', confirmedOn: '2026-12-14' }, '2026-12-30').confirmed, 1); // agreed once, then fell through
+  assert.deepStrictEqual(B.confirmChecks([{ ...f, row: 3, opened: f.issued, status: 'finalising', matchDate: '2026-12-20', confirmedOn: '' }], x => x, '2026-12-16', true), []);
 });

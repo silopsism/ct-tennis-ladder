@@ -318,7 +318,7 @@ function checks(store, list, nm, today) {
 // day a day and time were agreed), which players' reliability is mostly worked out from. One check for them all.
 function confirmChecks(list, nm, today, hasColumn) {
   const from = Ladder.addDays(today, -365);
-  const miss = list.filter(f => !f.outside && f.matchDate && !f.confirmedOn && f.opened && f.opened >= from).sort((a, b) => a.row - b.row);
+  const miss = list.filter(f => !f.outside && f.matchDate && (f.time || ['confirmed', 'played', 'forfeit', 'rain'].includes(f.status)) && !f.confirmedOn && f.opened && f.opened >= from).sort((a, b) => a.row - b.row);
   if (!miss.length) return [];
   const one = f => `row ${f.row}: ${nm(f.challenger)} v ${nm(f.defender)}, challenged ${Ladder.shortDay(f.opened)}, match ${Ladder.shortDay(f.matchDate)}`;
   return [{

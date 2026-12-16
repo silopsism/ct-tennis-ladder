@@ -738,7 +738,11 @@ function placedStore(file) {
 // agreed some other way (WhatsApp, then typed into the sheet), the day the site first sees it with a match date
 // coming up is the day it was agreed, near enough. confirm-watch.json next to the profiles keeps which challenges
 // it has seen and whether they had a date. The first look only records what's there: for older rows the day
-// isn't known, so the Checks tab asks the Director to fill them in.
+// isn't known, so the Checks tab asks the Director to fill them in. A day with no time isn't agreed yet.
+// It also keeps the day it first saw each challenge cancelled (ended), for one cancelled in the sheet or by the
+// Director: called off within the week, it isn't held against the player challenged (Ladder.replyRating).
+// ENDED_BEFORE: two it can't know, cancelled before it kept these (Dec 2026), from older copies of the sheet.
+const ENDED_BEFORE = { 7: '2026-12-06', 19: '2026-12-09' };
 function confirmWatch(file) {
   let st = null;
   try { if (file) st = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
@@ -748,14 +752,17 @@ function confirmWatch(file) {
     try { fs.writeFileSync(tmp, JSON.stringify(st)); fs.renameSync(tmp, file); } catch (e) { console.error('Confirm watch:', e.message); }
   };
   return {
-    // The challenges to fill in today's date for: just given a match date (today or later), Confirmed On empty.
+    endedOn: id => (st && st.ended && st.ended[id]) || '',
+    // The challenges to fill in today's date for: just given a day and time (today or later), Confirmed On empty.
     due(list, day) {
       const first = !st, out = [];
       st = st || { since: day, seen: {} };
+      st.ended = st.ended || { ...ENDED_BEFORE };
       let dirty = first;
       for (const f of list) {
         if (f.outside) continue;
-        const dated = !!f.matchDate || ['approval', 'confirmed'].includes(f.status);
+        if (f.status === 'cancelled' ? !st.ended[f.id] : st.ended[f.id]) { if (f.status === 'cancelled') st.ended[f.id] = day; else delete st.ended[f.id]; dirty = true; }
+        const dated = ['approval', 'confirmed'].includes(f.status) || !!(f.matchDate && (f.time || ['rain', 'played', 'forfeit'].includes(f.status)));
         const now = dated ? 'dated' : 'open';
         if (!first && dated && st.seen[f.id] !== 'dated' && !f.confirmedOn && (!f.matchDate || f.matchDate >= day)) out.push(f);
         if (st.seen[f.id] !== now) { st.seen[f.id] = now; dirty = true; }
@@ -1720,8 +1727,8 @@ async function playAction(req, res, code, action) {
 // The view with them, for the weekly limits: a match being moved holds no week until its new time is picked.
 const withMoves = d => ({ ...d.view, fixtures: withEnded(d.view.fixtures), moving: movingIds() || [], owes: owesOf(d) });
 // The public challenges, with the day each one called off was called off on the site (endedOn): declined, for the days
-// that costs (Ladder.declineBlocks); withdrawn, or cut by the site when another was booked, so the reply rating can
-// tell it wasn't the other player's doing. And, for a forfeit cleared before its match day, the day it was booked
+// that costs (Ladder.declineBlocks); withdrawn, cut by the site when another was booked, or cancelled by the Director
+// (the day the site first saw it), so the reply rating can tell it was called off in good time. And, for a forfeit cleared before its match day, the day it was booked
 // for (weekDate), for the weekly limits.
 const localDay = iso => new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
 function withEnded(list) {
@@ -1732,7 +1739,8 @@ function withEnded(list) {
     if (f.status === 'forfeit') return it.week && it.week > (f.matchDate || '') ? { ...f, weekDate: it.week } : f;
     if (e && e.at && e.how === (f.status === 'declined' ? 'declined' : 'withdrew')) return { ...f, endedOn: localDay(e.at) };
     const cut = f.status === 'cancelled' && (it.log || []).find(l => l.by === 'site' && /^cancelled: /.test(l.what));
-    return cut ? { ...f, endedOn: localDay(cut.at) } : f;
+    const on = cut ? localDay(cut.at) : f.status === 'cancelled' ? confirmWatcher.endedOn(f.id) : '';
+    return on ? { ...f, endedOn: on } : f;
   });
 }
 // Replies owed (rules, Dec 2026: no new challenge while one is owed), by player key: [{ id, other (key), move }].
