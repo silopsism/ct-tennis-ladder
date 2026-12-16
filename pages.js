@@ -169,7 +169,7 @@ window.Pages = (() => {
       <h3 id="forfeits">6. Confirmed fixtures and forfeits</h3>
       <ul>
         <li>Once you've both agreed a date and time, you can <b>reschedule</b> or <b>cancel</b> on your ladder page. If you reschedule, the other player picks a new time, or keeps the old one.</li>
-        <li><b>Cancelling, or not turning up, is a forfeit.</b> The other player wins and takes your place if you were above them. That includes injury, illness and personal emergencies. The Ladder Director clears it first.</li>
+        <li><b>If you cancel, or don't turn up, expect to forfeit.</b> The Ladder Director rules on every forfeit, but that's the normal outcome, including for injury, illness and personal emergencies. The other player wins and takes your place if you were above them.</li>
         <li>A forfeit counts on the ladder as if the match had been played, but not in either player's win/loss stats.</li>
         <li><b>If you both agree the match can't be played</b> (rain, a closed court, something that affects everyone), either of you can ask the Ladder Director for a ruling on WhatsApp. The match stays as it is until he rules.</li>
         <li><b>Three forfeits in a row:</b> the normal drops plus a further <b>5 places</b>. Completing any match resets the count.</li>

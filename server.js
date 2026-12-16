@@ -1420,7 +1420,7 @@ async function playAction(req, res, code, action) {
   const it = bookings.get(f.id) || {};
   const whenWas = `${dayText(f.matchDate)}${f.time ? ` at ${f.time}` : ''}`;
 
-  // Cancelling once a time is agreed (rules, Dec 2026): whoever cancels forfeits. It goes to the Director to clear
+  // Cancelling once a time is agreed (rules, Dec 2026): whoever cancels can expect to forfeit. The Director rules on it
   // (approve), and nothing in the sheet changes until he has; until then, the one who cancelled can take it back.
   if (action === 'cancel-match') {
     if (f.outside || !['confirmed', 'approval'].includes(f.status)) return fail('Only a match with an agreed time can be cancelled here.');
@@ -1429,10 +1429,10 @@ async function playAction(req, res, code, action) {
     if (!Bookings.CANCEL_WHY[body.why]) return fail('Pick why you’re cancelling.');
     bookings.cancel(f.id, p.id, String(body.why), tidy(body.note).slice(0, 80));
     const said = Bookings.cancelWhy(bookings.get(f.id).cancel), because = said ? ` (${said})` : '';
-    bookings.log(f.id, p.id, `cancelled ${f.matchDate} ${f.time}${because}: a forfeit, for ${director} to clear`);
-    return done(waTo(otherP, `Hi ${firstOf(other)}, sorry, I have to cancel our ladder match on ${whenWas}${because}. ${director} will clear it, and it goes down as a forfeit by me.`),
-      `Cancelled, and sent to the Ladder Director to clear as a forfeit. Let ${nm(other)} know, so he doesn't go to the court.`, nm(other),
-      { whatsapp: directorWA(s, `Hi ${director}, I've cancelled my ladder match: ${nm(f.challenger)} v ${nm(f.defender)}, ${whenWas}${f.venue ? `, ${f.venue}` : ''}${because}. Please clear it on the admin page:\n${siteURL(req)}/#/admin/approvals`), to: director });
+    bookings.log(f.id, p.id, `cancelled ${f.matchDate} ${f.time}${because}, for ${director} to rule on`);
+    return done(waTo(otherP, `Hi ${firstOf(other)}, sorry, I have to cancel our ladder match on ${whenWas}${because}. ${director} will rule on it: normally that's a forfeit by me.`),
+      `Cancelled, and sent to the Ladder Director to rule on. Expect it to be a forfeit. Let ${nm(other)} know, so he doesn't go to the court.`, nm(other),
+      { whatsapp: directorWA(s, `Hi ${director}, I've cancelled my ladder match: ${nm(f.challenger)} v ${nm(f.defender)}, ${whenWas}${f.venue ? `, ${f.venue}` : ''}${because}. Please rule on it on the admin page:\n${siteURL(req)}/#/admin/approvals`), to: director });
   }
   if (action === 'cancel-undo') {
     if (!it.cancel) return fail('This match isn’t cancelled any more. Refresh the page.');

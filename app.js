@@ -4388,7 +4388,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <p class="btns"><button class="btn ghost" type="submit">${dec ? 'Refuse the challenge' : 'Withdraw the challenge'}</button></p>
       </form></details>`;
   };
-  // Cancelling a match once its time is agreed: whoever cancels forfeits, and it goes to the Ladder Director to clear.
+  // Cancelling a match once its time is agreed: the Ladder Director rules on it, normally as a forfeit by whoever cancelled.
   // What that does to both their places, in words.
   const CANCEL_WHY = [['', 'Pick…'], ['injury', 'Injured or ill'], ['clash', 'Work, family or travel'], ['emergency', 'A personal emergency'], ['other', 'Something else']];
   const forfeitCost = c => {
@@ -4399,12 +4399,12 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const on = esc(P(c.you === 'defender' ? c.challenger : c.defender).name);
     return `<details class="pl-more pl-end"><summary>Can’t play at all? Cancel this match</summary>
       <form class="pl-form" data-pl-form="cancel-match" data-id="${esc(c.id)}" data-cost="${esc(forfeitCost(c))}">
-        <div class="cx-rule"><p><b>If you cancel, you forfeit.</b> ${esc(forfeitCost(c))}</p>
-          <p class="small">It counts on the ladder as if it had been played, but not in your win/loss stats. Injury, illness and personal emergencies are a forfeit too. Three forfeits in a row cost you 5 more places.</p></div>
+        <div class="cx-rule"><p><b>If you cancel, expect to forfeit.</b> The Ladder Director rules on it. As a forfeit, ${esc(forfeitCost(c))}</p>
+          <p class="small">A forfeit counts on the ladder as if it had been played, but not in your win/loss stats. Injury, illness and personal emergencies normally count as one too. Three forfeits in a row cost you 5 more places.</p></div>
         <label class="pf-field"><span>Why</span><select name="why">${CANCEL_WHY.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
         <label class="pf-field"><span>Anything to add <span class="muted">(optional, ${on} sees it)</span></span><input name="note" maxlength="80"></label>
-        <p class="btns"><button class="btn" type="submit">Cancel and forfeit</button></p>
-        <p class="small muted">The Ladder Director clears it first. Until then you can change your mind.</p>
+        <p class="btns"><button class="btn" type="submit">Cancel this match</button></p>
+        <p class="small muted">Until he rules, the match stays as it is and you can change your mind.</p>
       </form></details>`;
   };
   // Both agree not to play it as booked (rain, the court, something that affects everyone): one of them asks the Ladder
@@ -4696,8 +4696,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (c.cancel) {
       const why = c.cancel.why ? ` (${esc(c.cancel.why)})` : '';
       body += `${whenLine(c, opp, play, false)}<div class="cx-state">${c.cancel.byYou
-        ? `<p><b>You cancelled this match</b>${why}.</p><p class="small">It goes down as your forfeit once the Ladder Director clears it. Until then you can change your mind.</p><p class="btns">${btn('cancel-undo', 'I can play after all', true)}</p>`
-        : `<p><b>${on} cancelled this match</b>${why}.</p><p class="small">You win by forfeit once the Ladder Director clears it. Don’t go to the court unless he says it’s back on.</p>`}</div>`;
+        ? `<p><b>You cancelled this match</b>${why}.</p><p class="small">The Ladder Director will rule on it: expect it to be a forfeit. Until then you can change your mind.</p><p class="btns">${btn('cancel-undo', 'I can play after all', true)}</p>`
+        : `<p><b>${on} cancelled this match</b>${why}.</p><p class="small">The Ladder Director will rule on it: normally you win by forfeit. Don’t go to the court unless he says it’s back on.</p>`}</div>`;
     } else if (c.kind && c.status === 'approval') {
       body += `${whenLine(c, opp, play, false)}<p class="small muted pl-next">The Ladder Director checks it first. Once he approves it, ${c.resultOpen ? 'you can enter the score here' : 'it goes on Fixtures'}.</p>`;
     } else if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && c.report)) {
@@ -5054,7 +5054,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         if (confirm(dec ? `Refuse this challenge?${after}` : 'Withdraw this challenge? There’s no penalty.')) act(f.dataset.how, { id, why: v.get('why') || '', note: v.get('note') || '' }, btn);
       } else if (kind === 'cancel-match') {
         if (!v.get('why')) { showErr('Pick why you’re cancelling.', btn.closest('p')); return; }
-        if (confirm(`Cancel this match and forfeit it? ${f.dataset.cost}`)) act('cancel-match', { id, why: v.get('why'), note: v.get('note') || '' }, btn);
+        if (confirm(`Cancel this match? The Ladder Director rules on it, and it’s normally a forfeit: ${f.dataset.cost}`)) act('cancel-match', { id, why: v.get('why'), note: v.get('note') || '' }, btn);
       } else if (kind === 'move-pick') {
         if (v.get('slot') === null) { showErr('Pick one of the times.', btn.closest('p')); return; }
         act('move-pick', { id, slot: +v.get('slot') }, btn);
