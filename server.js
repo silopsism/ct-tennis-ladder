@@ -631,7 +631,7 @@ let preparing = false;
 function prepareBadges(model, day) {
   if (!secret || typeof secret.rules.prepare !== 'function' || preparing) return;
   preparing = true;
-  Promise.resolve(secret.rules.prepare(model, { today: day, store: badgeNotes }))
+  Promise.resolve(secret.rules.prepare(model, { today: day, store: badgeNotes, moving: movingIds() || [] }))
     .then(changed => { if (changed && cache) cache.at = 0; })
     .catch(e => console.error('Badges (prepare):', e.message))
     .finally(() => { preparing = false; });

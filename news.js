@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-16', title: 'Walkovers in outside events are left out', link: ['#/admin/sheet', 'Open the sheet checks'],
+    text: 'A walkover in a league, TSA, club champs or club ladder match no longer moves anyone, even if it’s in the sheet with a Winner: as the rules say, the match has to start on court to count. The sheet checks point it out so you can delete the row. A match that was started and then stopped still counts, as long as its score is there.' },
   { date: '2026-12-16', title: 'Responsiveness: a day with no time isn’t agreed yet', link: ['#/admin/tracker', 'Open Challenges'],
     text: 'A challenge with only a day pencilled in used to count as agreed in players’ responsiveness. It now needs a day and a time, though one that was agreed and fell through still counts. And if you cancel a challenge within a week because no date worked, it no longer counts against either player. Confirmed On in the sheet is now filled in when there’s a time as well, not just a day.' },
   { date: '2026-12-16', title: 'Players can cancel a match, and you clear it', link: ['#/admin/approvals', 'Open To do'],

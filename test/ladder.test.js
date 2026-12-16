@@ -151,6 +151,22 @@ test('external results count whatever the gap', () => {
   assert.deepStrictEqual(m.warnings, []);
 });
 
+test('a walkover in an outside event changes nothing, and the checks say so', () => {
+  const H = ['ID', 'OpenedDate', 'Player 1 (Challenger)', 'Player 2 (Defender)', 'Status', 'Match Date', 'Winner', 'Score', 'Type', 'Event'];
+  const built = (status, score) => {
+    const t = tabs(); delete t.Matches; delete t.Challenges;
+    return L.build({ ...t, Fixtures: [H, ['1', '', P(10), P(1), status, '2026-10-05', P(10), score, 'TSA', 'Spring Open']] }, '2026-10-10');
+  };
+  for (const [status, score] of [['Played', 'w/o'], ['Played', 'Walkover'], ['Forfeit', ''], ['Walkover', '']]) {
+    const m = built(status, score);
+    assert.deepStrictEqual(order(m), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], `${status} ${score}`);
+    assert.strictEqual(m.matches.length, 0);
+    assert.strictEqual(m.warnings.filter(w => /walkover in an outside event \(Spring Open\)/.test(w.text)).length, 1);
+  }
+  // Started and stopped is a match.
+  assert.strictEqual(built('Played', '6-3 2-1 ret').ladder[0], P(10));
+});
+
 test('friendlies and incomplete matches never move anyone', () => {
   const m = L.build(tabs({ matches: [['2026-10-05', P(10), P(1), P(10), '6-0 6-0', 'Friendly'], ['2026-10-06', P(9), P(8), P(9), '6-4 3-2', 'Incomplete']] }), '2026-10-10');
   assert.deepStrictEqual(order(m), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);

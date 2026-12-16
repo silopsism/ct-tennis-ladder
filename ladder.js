@@ -155,7 +155,7 @@ function splitFixtures(rows) {
     // counts it as played; the Checks tab asks for the Status to be set to Played so the sheet says so too.
     if (r.winner && /request|final|confirm|accept|booked|agreed|approv|rain/.test(clean(r.status).toLowerCase())) stale.push({ row: r._row, p1, p2, status: clean(r.status), date });
     if (noResult ? r.score : r.winner) {
-      matches.push({ _row: r._row, _sameRow: !!isChallenge, noResult, date, player1: p1, player2: p2, winner: noResult ? '' : r.winner, score: r.score || '',
+      matches.push({ _row: r._row, id: r.id || `R${r._row}`, status: r.status || '', _sameRow: !!isChallenge, noResult, date, player1: p1, player2: p2, winner: noResult ? '' : r.winner, score: r.score || '',
         type: r.type || '', event: r.event || '', notes: r.notes || '', time: r.time || '', venue: r.venue || '',
         tempc: r.tempc || r.temp || r.temperature || '', windkmh: r.windkmh || r.wind || '' });
     } else if ((MATCH_TYPES[matchType(r.type)] || {}).external && date && !noResult && !/played|done|complete|cancel|void|drop|declin|forfeit|walk|rain|approv/.test(clean(r.status).toLowerCase())) {
@@ -478,8 +478,14 @@ function build(tabs, today, opts = {}) {
     if (w !== a && w !== b) { warn(date, `The Winner, ${full(w)}, isn’t one of the two players.`, where, { who: `${full(a)} v ${full(b)}`, fix: 'Fix the Winner.' }); continue; }
     const type = r.noResult ? 'incomplete' : matchType(r.type);
     if (type === 'test') continue;
+    // An outside match only counts once it has started on court (rules, section 7): a walkover or withdrawal before it
+    // changes nothing here. One that was started and stopped has a score.
+    if (MATCH_TYPES[type].external && !parseScore(r.score) && /forfeit|walk|withdr|w\/?o\b|default/i.test(`${clean(r.status)} ${clean(r.score)}`)) {
+      warn(date, `A walkover in an outside event (${r.event || MATCH_TYPES[type].label}) doesn’t count for the ladder, so it’s left out.`, where, { who: `${full(a)} v ${full(b)}`, fix: 'Delete the row. If they did start playing, type the score.' });
+      continue;
+    }
     const m = {
-      row: r._row, date, w, l: w === a ? b : a, type, counts: MATCH_TYPES[type].counts,
+      id: r.id || '', row: r._row, date, w, l: w === a ? b : a, type, counts: MATCH_TYPES[type].counts,
       score: parseScore(r.score), scoreRaw: r.score || '', event: r.event || '', time: r.time || '', venue: r.venue || '',
       temp: numOrNull(r.tempc), wind: numOrNull(r.windkmh), // the weather it was played in, once the site has filled it in
       challenge: r._sameRow ? challengeByRow.get(r._row) || null : r.challenge ? challengeById.get(r.challenge.toLowerCase()) || null : null,
