@@ -416,7 +416,7 @@ test('declining costs 14 days of your own challenges, 7 if you accept one after;
   const one = { ...base, fixtures: [dec('1', 9, '2026-12-15')] };
   assert.deepStrictEqual(spans(one), ['2026-12-15..2026-12-28']);
   const c = L.canChallenge(one, k(8), k(6));
-  assert.ok(!c.ok && /You declined .*'s challenge, so no challenge of your own can be played before 29 Dec/.test(c.why), c.why);
+  assert.ok(!c.ok && /You refused .*'s challenge, so no challenge of your own can be played before 29 Dec/.test(c.why), c.why);
   assert.strictEqual(L.opensOn(one, k(8), k(6)).date, '2026-12-19'); // the window reaches 29 Dec on Sat 19 Dec
   // The same on a Sunday: still 14 days.
   assert.deepStrictEqual(spans({ ...base, today: '2026-12-20', fixtures: [dec('1', 9, '2026-12-20')] }), ['2026-12-20..2027-01-02']);
@@ -449,4 +449,21 @@ test('Invited By: the inviter by full name, his key in public; an unknown name i
   const key = id => m.players.get(id).key;
   assert.equal(v.players[key('P3')].invitedBy, key('P1'));
   assert.equal(v.players[key('P2')].invitedBy, undefined);
+});
+
+test('a forfeit moves the ladder, but is no win or loss in the stats', () => {
+  const matches = [['2026-10-05', P(6), P(5), P(6), '6-4 6-4', 'Challenge'], ['2026-10-12', P(6), P(3), P(6), '', 'Forfeit']];
+  const m = L.build(tabs({ matches }), '2026-10-20'), id = n => `P${n}`;
+  assert.strictEqual(m.ladder.indexOf(id(6)) + 1, 3); // up to #5, then #3
+  const s = m.stats.get(id(6)), l = m.stats.get(id(3));
+  assert.deepStrictEqual([s.wins, s.losses, s.fw, s.winRate, s.streak, s.bestStreak, s.form.join(''), s.upsets, s.recent], [1, 0, 1, 1, 1, 1, 'W', 1, 1]);
+  assert.deepStrictEqual([l.losses, l.fl, l.winRate, l.streak, l.form.length, l.played], [0, 1, 0, 0, 0, 0]);
+});
+
+test('a forfeit cleared early takes up the week it was booked for, not the one it went in', () => {
+  const v = L.publicView(L.build(tabs(), '2026-10-05')), k = n => `first${n}-l`; // a Monday
+  const f = { id: '1', challenger: k(8), defender: k(6), status: 'forfeit', matchDate: '2026-10-05' };
+  const weeks = x => L.openWeeks({ ...v, fixtures: [x] }, k(8), null).map(w => w.week);
+  assert.ok(!weeks(f).includes('2026-10-05') && weeks(f).includes('2026-10-12'));
+  assert.ok(weeks({ ...f, weekDate: '2026-10-13' }).includes('2026-10-05') && !weeks({ ...f, weekDate: '2026-10-13' }).includes('2026-10-12'));
 });

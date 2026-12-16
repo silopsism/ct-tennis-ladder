@@ -128,8 +128,9 @@ window.Pages = (() => {
       <h3 id="challenges">2. Challenges and movement</h3>
       <ul>
         <li><b>Range:</b> challenge up to <b>${s.challengeRange} places above you</b> (#8 may challenge #7, #6, #5 or #4), whether or not they're available. Only when <b>none of those ${s.challengeRange}</b> is available in a week (unavailable, or already holding a challenge they received that week) can you go further, and then only as far as the nearest player above them who is, for a match that week.</li>
-        <li><b>Reply first:</b> while a challenge someone sent you (or a request to move your match) is waiting for your answer, you can't make a challenge of your own. Pick one of their times, offer others, or decline it.</li>
-        <li><b>Declining:</b> you can decline a challenge, with no penalty in the ladder, but it costs you <b>14 days of your own challenges</b>, counted from the day you decline: no challenge you make can be played on them. Days in a week when you're already playing a challenge you made don't count, so it moves on past them. Accept a challenge after declining and it's 7 days. Each decline counts. The Ladder Director can waive it (a genuine clash, say).</li>
+        <li><b>Reply first:</b> while a challenge someone sent you (or a request to move your match) is waiting for your answer, you can't make a challenge of your own. Pick one of their times, offer others, or refuse it.</li>
+        <li><b>Withdrawing:</b> until you've both agreed a time, the challenger can withdraw the challenge, with no penalty.</li>
+        <li><b>Refusing (declining):</b> until you've both agreed a time, you can refuse a challenge. Nobody moves on the ladder, but it costs you <b>14 days of your own challenges</b>, counted from the day you decline: no challenge you make can be played on them. Days in a week when you're already playing a challenge you made don't count, so it moves on past them. Accept a challenge after declining and it's 7 days. Each decline counts. The Ladder Director can waive it (a genuine clash, say).</li>
         <li><b>Leapfrog:</b> if the challenger wins, they take the loser's place and the loser and everyone in between move down one. If the defender wins, nothing changes.</li>
         <li><b>One a week each way:</b> each week (Monday to Sunday, by the day it's played) you can play <b>one challenge you made</b> and <b>one you received</b>. You can also book one in for the following week, made or received. A challenge counts once its time is agreed.</li>
         <li><b>Challenging on the site:</b> you can have up to <b>${s.openRequestsMax || 4} challenges</b> out at once while they're being arranged. As soon as one is booked, the site cancels the others. That doesn't count as you cancelling them.</li>
@@ -167,8 +168,10 @@ window.Pages = (() => {
 
       <h3 id="forfeits">6. Confirmed fixtures and forfeits</h3>
       <ul>
-        <li>A forfeit only applies once both players have <b>confirmed a specific date and time</b>. After that, cancelling, trying to move it, cancelling within 24 hours or not turning up (rain and genuine emergencies aside) is a forfeit. The other player wins and takes your place if you were above them.</li>
-        <li>Withdrawing injured or ill after confirming you're fit also counts as a forfeit.</li>
+        <li>Once you've both agreed a date and time, you can <b>reschedule</b> or <b>cancel</b> on your ladder page. If you reschedule, the other player picks a new time, or keeps the old one.</li>
+        <li><b>Cancelling, or not turning up, is a forfeit.</b> The other player wins and takes your place if you were above them. That includes injury, illness and personal emergencies. The Ladder Director clears it first.</li>
+        <li>A forfeit counts on the ladder as if the match had been played, but not in either player's win/loss stats.</li>
+        <li><b>If you both agree the match can't be played</b> (rain, a closed court, something that affects everyone), either of you can ask the Ladder Director for a ruling on WhatsApp. The match stays as it is until he rules.</li>
         <li><b>Three forfeits in a row:</b> the normal drops plus a further <b>5 places</b>. Completing any match resets the count.</li>
       </ul>
 

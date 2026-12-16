@@ -3,6 +3,10 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-16', title: 'Players can cancel a match, and you clear it', link: ['#/admin/approvals', 'Open To do'],
+    text: 'Once both players have agreed a time, either can now cancel on his ladder page. It warns him that he forfeits, shows what happens to both their places, and asks why. The match then comes to To do, under Cancelled by a player, and nothing changes until you choose: Forfeit, Cancel with no forfeit, or Keep it on. A forfeit moves the ladder as soon as you clear it, even before the match day. If both players agree they can’t play (rain, a closed court, something that affects everyone), they ask you for a ruling on WhatsApp instead, and the match stays as it is until you change it in Challenges. Withdrawing and refusing now stop once a time is agreed.' },
+  { date: '2026-12-16', title: 'Forfeits no longer count in win/loss stats', link: ['#/stats', 'Open Stats'],
+    text: 'A forfeit still moves the ladder and takes up the week’s match, but it’s no longer a win or a loss in players’ records, win rates, streaks, form or upsets. A challenge that’s withdrawn within a week no longer lowers the other player’s responsiveness either.' },
   { date: '2026-12-16', title: 'Pages no longer jump to the top while you read', link: ['#/news', 'Open News'],
     text: 'An open page used to redraw itself every five minutes, and reload after each update to the site, which could take you back to the top. Now articles, Round-ups, the rules and the Guide are never redrawn while you read them. Other pages are only redrawn when something on that page has changed, and you stay where you were. A new version of the site loads when you open the next page instead.' },
   { date: '2026-12-16', title: 'See who’s on court now', link: ['#/ladder', 'Open the ladder'],

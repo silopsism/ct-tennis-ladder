@@ -507,3 +507,27 @@ test('an outside match a player added waits for the Director: on both players’
   row[4] = 'Confirmed';
   assert.strictEqual(L.publicView(L.build(tabs([row]), TODAY)).outside.length, 1, 'approved: on Fixtures');
 });
+
+test('a cancelled match: for the Director to clear, gone once the match is settled', () => {
+  const s = B.makeStore(null), nm = id => id.toUpperCase();
+  const f = { id: '9', challenger: 'a', defender: 'b', status: 'confirmed', matchDate: '2026-12-18', time: '17:00', venue: 'Claremont', opened: '2026-12-14' };
+  s.cancel('9', 'a', 'injury', 'calf');
+  assert.strictEqual(B.cancelWhy(s.get('9').cancel), 'injured or ill: “calf”');
+  assert.strictEqual(B.cancelWhy({ why: 'other', note: '' }), 'something else');
+  const [r] = B.tracker([f], s, nm, '2026-12-16');
+  assert.match(r.now, /^Cancelled by A, for you to clear$/);
+  assert.strictEqual(r.board.group, 'you');
+  assert.strictEqual(r.board.act.kind, 'approvals');
+  s.rename('a', 'aa');
+  assert.strictEqual(s.get('9').cancel.by, 'aa');
+  s.settle('9');
+  assert.strictEqual(s.get('9').cancel, undefined);
+});
+
+test('reliability: a challenge called off within the week is not held against the player challenged', () => {
+  const fx = (id, issued, status, endedOn) => ({ id, issued, challenger: 'a', defender: 'b', status, endedOn });
+  const rate = list => L.replyRating({ today: '2026-12-16', fixtures: list }, 'b').list.length;
+  assert.strictEqual(rate([fx('1', '2026-12-01', 'cancelled', '2026-12-04')]), 0);
+  assert.strictEqual(rate([fx('1', '2026-12-01', 'cancelled', '2026-12-09')]), 1); // he left it over a week first
+  assert.strictEqual(rate([fx('1', '2026-12-01', 'cancelled')]), 1); // cancelled in the sheet: no day to go by
+});

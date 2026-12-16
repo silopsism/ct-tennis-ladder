@@ -113,6 +113,7 @@ function fixtures(tabs, model, moving) {
     let status = statusOf(cell(r, 'status'), cell(r, 'winner'));
     const unconfirmed = status === 'finalising' && !!moving && moving.includes(id);
     if (unconfirmed) status = 'confirmed';
+    if (type === 'forfeit' && status === 'played') status = 'forfeit';
     out.push({
       row: i + 2, id, opened: Ladder.parseDate(cell(r, 'opened')), challenger, defender, unconfirmed: unconfirmed || undefined,
       status, matchDate: Ladder.parseDate(cell(r, 'date')),
@@ -232,7 +233,14 @@ function makeStore(file) {
     // Kept (settle leaves it) so the other player's page can say so for a few days. how: 'declined' or 'withdrew';
     // why: a key of END_WHY ('' for rather not say); note: his own words; stage: a key of stageOf.
     end(id, by, how, why, note, stage) { item(id).ended = { by, how, why, note, stage, at: now() }; save(); },
-    settle(id) { if (db.items[id]) { delete db.items[id].report; delete db.items[id].dispute; delete db.items[id].offers; delete db.items[id].move; save(); } },
+    settle(id) { if (db.items[id]) { delete db.items[id].report; delete db.items[id].dispute; delete db.items[id].offers; delete db.items[id].move; delete db.items[id].cancel; save(); } },
+    // Cancelled by a player once its time was agreed: he forfeits, but the match stands as it is until the Director
+    // clears it (a forfeit, cancelled with no forfeit, or kept on). why: a key of CANCEL_WHY; note: his own words.
+    cancel(id, by, why, note) { item(id).cancel = { by, why, note, at: now() }; save(); },
+    uncancel(id) { if (db.items[id] && db.items[id].cancel) { delete db.items[id].cancel; save(); } },
+    // A forfeit cleared before its match day goes in on the day it's cleared, so the ladder moves then. It still
+    // takes up the week it was booked for: that day, kept here.
+    holdWeek(id, date) { item(id).week = date; save(); },
     // What went through on the site without the Director (a time booked, a move, a result in the sheet), for him to
     // check when he likes: review[stage] = { by, at, … }, kept (settle leaves it) until he signs it off.
     // stage: 'booking', 'move' or 'result'.
@@ -254,7 +262,7 @@ function makeStore(file) {
     unmove(id) { if (db.items[id] && db.items[id].move) { delete db.items[id].move; save(); } },
     rename(from, to) {
       for (const it of Object.values(db.items)) {
-        for (const k of ['offers', 'report', 'dispute', 'move', 'ended']) if (it[k] && it[k].by === from) it[k].by = to;
+        for (const k of ['offers', 'report', 'dispute', 'move', 'ended', 'cancel']) if (it[k] && it[k].by === from) it[k].by = to;
         if (it.move) for (const k of ['offer', 'agreed']) if (it.move[k] && it.move[k].by === from) it.move[k].by = to;
         for (const r of Object.values(it.review || {})) for (const k of ['by', 'confirmedBy', 'askedBy']) if (r[k] === from) r[k] = to;
         if (it.report && it.report.winner === from) it.report.winner = to;
@@ -271,6 +279,9 @@ const MOVE_WHY = { clash: 'a clash', injury: 'injured or ill', weather: 'the wea
 // Why a player calls off a challenge before it's booked (declines it, or withdraws it), as he picked it. Not
 // saying is fine too.
 const END_WHY = { injury: 'injured or ill', away: 'away or travelling', busy: 'no time in the match window', break: 'taking a break from the ladder', other: 'something else' };
+// Why a player cancels a match once its time is agreed, as he picked it. All of them are a forfeit (rules, Dec 2026).
+const CANCEL_WHY = { injury: 'injured or ill', clash: 'work, family or travel', emergency: 'a personal emergency', other: 'something else' };
+const cancelWhy = cx => [cx.why === 'other' && cx.note ? '' : CANCEL_WHY[cx.why] || '', cx.note ? `“${cx.note}”` : ''].filter(Boolean).join(': ');
 // Whether a time agreed on the site still needs the Director before it's booked, or can be Confirmed straight away.
 // It needs him when a visitor's pass doesn't cover the day (the pass is paid before you play; the same rule as the
 // sheet check), or when both players are visitors at the home club (he books the court for them). players: the
@@ -377,6 +388,7 @@ function board(f, it, nm, o) {
   }
   if (!['requested', 'finalising', 'approval', 'confirmed', 'rain'].includes(f.status)) return null;
 
+  if (it.cancel && ['confirmed', 'approval'].includes(f.status)) return row('you', `${nm(it.cancel.by)} cancelled it.`, `${when}${cancelWhy(it.cancel) ? ` (${cancelWhy(it.cancel)})` : ''}: for you to clear.`, { kind: 'approvals', label: 'Clear it' }, { urgent: 0 });
   if (it.dispute && it.report) return row('you', 'Result disputed.', `${nm(it.dispute.by)} says ${won(it.report)} is wrong${it.dispute.why ? `: “${it.dispute.why}”` : ''}.`, { kind: 'approvals', label: 'Sort it out' }, { urgent: 0 });
   if (it.report && !it.report.agreed) {
     const w = other(it.report.by), n = ago(it.report.at);
@@ -476,8 +488,9 @@ function tracker(list, store, nm, today, when = iso => iso, o = {}) {
     if (e) now = `${e.how === 'declined' ? 'Declined' : 'Withdrawn'} by ${nm(e.by)}${END_WHY[e.why] && e.why !== 'other' ? `: ${END_WHY[e.why]}` : ''}${e.note ? ` (“${e.note}”)` : ''}`;
     else if (end === 'declined') now = 'Declined (in the sheet)';
     else if (end === 'cancelled') now = siteCut ? 'Cancelled by the site: another challenge was booked' : 'Cancelled';
-    else if (f.status === 'forfeit') now = 'Forfeit';
+    else if (f.status === 'forfeit') now = f.winner ? `Forfeit: ${nm(f.winner)} won` : 'Forfeit';
     else if (played) now = `${f.winner ? `${nm(f.winner)} won ${f.score}` : `No result${f.score ? `: ${f.score}` : ''}`}${it.review && it.review.result ? (it.review.result.solo ? ' · for you to confirm' : ' · for you to check') : ''}`;
+    else if (it.cancel && ['confirmed', 'approval'].includes(f.status)) now = `Cancelled by ${nm(it.cancel.by)}, for you to clear`;
     else if (it.report) now = it.report.agreed ? 'Result with you to approve' : `Result entered by ${nm(it.report.by)}, for ${waitOn(it.report.by === f.challenger ? f.defender : f.challenger)} to confirm`;
     else if (it.move) now = it.move.agreed ? `Move with you to approve: ${when2(it.move.agreed.date, it.move.agreed.time)}` : 'Being moved';
     else if (f.status === 'rain') now = 'Rained out: to be replayed';
@@ -509,4 +522,4 @@ function outsideRows(list, store, nm, today) {
   }).sort((a, b) => (b.open - a.open) || (a.open ? 1 : -1) * (a.matchDate || '').localeCompare(b.matchDate || ''));
 }
 
-module.exports = { eventBalls, OUTSIDE_TYPE, OUTSIDE_BACK, checkOutside, sameOutside, outsideRows, MOVE_WHY, END_WHY, stageOf, heldFor, board, BOARD, tracker, TRACK_STEPS, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };
+module.exports = { eventBalls, OUTSIDE_TYPE, OUTSIDE_BACK, checkOutside, sameOutside, outsideRows, MOVE_WHY, END_WHY, CANCEL_WHY, cancelWhy, stageOf, heldFor, board, BOARD, tracker, TRACK_STEPS, mode, allowed, columns, fixtures, nextId, checkSlots, checkScore, checkNoResult, checkBalls, minutesOf, resultFrom, scheduled, shown, makeStore, checks, confirmChecks, FORMATS, BALLS, fullName };

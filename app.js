@@ -536,7 +536,7 @@
         <td class="mvc">${moveTag(p.mv30)}</td>
         <td><div class="who"><div>${link(k)}${badge(p.club)}${k === me ? ' <span class="you">you</span>' : ''}<div class="tags">${tags}</div>${played && s.form.length ? `<div class="form-sm">${formDots(s.form)}</div>` : ''}</div></div></td>
         ${played ? `<td class="hide-sm">${formDots(s.form)}</td>
-        <td class="num wl">${s.wins + s.fw + s.losses + s.fl ? `${s.wins + s.fw}–${s.losses + s.fl}` : '<span class="muted" aria-label="No matches yet">–</span>'}</td>` : ''}
+        <td class="num wl">${s.wins + s.losses ? `${s.wins}–${s.losses}` : '<span class="muted" aria-label="No matches yet">–</span>'}</td>` : ''}
         <td class="cc">${can?.ok ? challengeBall(k, can.why, 'a') : ''}</td>
       </tr>`;
     }).join('');
@@ -1065,9 +1065,9 @@
   // The tale of the tape: both players' numbers on one row each, what they are down the middle, and the better
   // figure lit (where there is a better one).
   function tape(a, b, only) {
-    const played = s => s.wins + s.losses + s.fw + s.fl;
+    const played = s => s.wins + s.losses;
     const rows = [
-      ['Record', (s) => `${s.wins + s.fw}–${s.losses + s.fl}`, (s) => played(s) ? s.wins + s.fw - s.losses - s.fl : null],
+      ['Record', (s) => `${s.wins}–${s.losses}`, (s) => played(s) ? s.wins - s.losses : null],
       ['Win rate', (s) => played(s) ? pct(s.winRate) : '–', (s) => played(s) ? s.winRate : null],
       ['Best', (s, p) => p.bestRank ? `#${p.bestRank}` : '–', (s, p) => p.bestRank ? -p.bestRank : null],
       ['Streak', (s) => s.streak > 0 ? `W${s.streak}` : s.streak < 0 ? `L${-s.streak}` : '–', (s) => s.streak || null],
@@ -1101,7 +1101,7 @@
       <path d="M29 39h6v8h-6z" fill="url(#gold)"/><rect x="21" y="47" width="22" height="5" rx="1.5" fill="url(#gold)"/><rect x="17" y="52" width="30" height="7" rx="2" fill="#8a6418"/>
     </svg>`;
   function headToHead(f) {
-    const met = D.matches.filter(m => m.counts && [m.w, m.l].includes(f.challenger) && [m.w, m.l].includes(f.defender));
+    const met = D.matches.filter(m => m.counts && m.type !== 'forfeit' && [m.w, m.l].includes(f.challenger) && [m.w, m.l].includes(f.defender));
     const cw = met.filter(m => m.w === f.challenger).length;
     return met.length
       ? `Head to head: ${esc(P(f.challenger).name)} ${cw}–${met.length - cw} ${esc(P(f.defender).name)}`
@@ -1112,7 +1112,7 @@
     const h = P(k).history || [];
     let from = '';
     h.forEach(([date, rank], i) => { if (rank === 1 && (i === 0 || h[i - 1][1] !== 1)) from = date; });
-    const defences = from ? D.matches.filter(m => m.counts && m.w === k && m.wRank === 1 && m.date >= from).length : 0;
+    const defences = from ? D.matches.filter(m => m.counts && m.type !== 'forfeit' && m.w === k && m.wRank === 1 && m.date >= from).length : 0;
     return { from, days: from ? days(from, D.today) : 0, defences };
   }
   // A challenge for #1 (only #2 can make it, after 3 ladder wins in a row) gets the full Title Match billing.
@@ -1358,13 +1358,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const per = 10, pages = Math.max(1, Math.ceil(mine.length / per)), page = Math.min(Math.max(+pageArg || 1, 1), pages);
     const pend = shownFixture(k);
     const h2h = new Map();
-    for (const m of mine.filter(m => m.counts)) {
+    for (const m of mine.filter(m => m.counts && m.type !== 'forfeit')) { // a forfeit isn't a win or a loss
       const o = m.w === k ? m.l : m.w;
       const e = h2h.get(o) || { w: 0, l: 0, last: m.date };
       m.w === k ? e.w++ : e.l++;
       h2h.set(o, e);
     }
-    const decided = s.wins + s.losses + s.fw + s.fl;
+    const decided = s.wins + s.losses;
     const rr = Ladder.replyRating(D, k);
     const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
     // How responsive he is (getting challenges agreed, then played): a chip under his name (taps through to the
@@ -1389,9 +1389,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const rpTile = p.rank || rr.list.length ? `<details class="tile wide rp-tile" id="rp-${esc(k)}"><summary><span class="tl">Responsiveness</span><span class="tv"><i class="rp-dot t-${rr.tone}"></i>${rr.word}</span>
         <span class="ts">${rr.tone === 'n' ? 'Shows once one of his challenges has a confirm date or a result' : esc(cap(rr.line))}${rr.list.length ? '<u> · See each one</u>' : ''}</span></summary>
         ${rr.list.length ? `<ul class="rp-list">${rr.list.map(rpRow).join('')}</ul>` : ''}
-        <p class="rp-how">From his challenges over the last 12 months. Mostly how quickly a day and time were agreed (a day or less is best; a week or more counts for little), then whether the match was played (cancelled after it was agreed counts half against both players; forfeited by him counts fully against him), and a little how soon the match day was. Everyone starts with one typical challenge’s worth, so one bad or good challenge doesn’t define him. A challenge to him that goes a week without being confirmed, or is cancelled first, scores nothing; his own challenges that stall don’t count against him. Quick to reply is the best, then Responsive. Below that, Slow to reply or Often falls through, whichever is pulling him down. Try phoning: no challenge to him has been confirmed.</p></details>` : '';
+        <p class="rp-how">From his challenges over the last 12 months. Mostly how quickly a day and time were agreed (a day or less is best; a week or more counts for little), then whether the match was played (cancelled after it was agreed counts half against both players; forfeited by him counts fully against him), and a little how soon the match day was. Everyone starts with one typical challenge’s worth, so one bad or good challenge doesn’t define him. A challenge to him that goes a week without being confirmed, or is cancelled first, scores nothing (unless it was withdrawn, or the site cancelled it, within the week); his own challenges that stall don’t count against him. Quick to reply is the best, then Responsive. Below that, Slow to reply or Often falls through, whichever is pulling him down. Try phoning: no challenge to him has been confirmed.</p></details>` : '';
     const tiles = [
-      ['Record', `${s.wins + s.fw}–${s.losses + s.fl}`, s.fw + s.fl ? `incl. ${plural(s.fw + s.fl, 'walkover')}` : ''],
+      ['Record', `${s.wins}–${s.losses}`, s.fw + s.fl ? `${plural(s.fw + s.fl, 'walkover')} not counted` : ''],
       ['Win rate', decided ? pct(s.winRate) : '–', plural(decided, 'match')],
       ['Sets', `${s.setsW}–${s.setsL}`, s.setsW + s.setsL ? pct(s.setsW / (s.setsW + s.setsL)) : ''],
       ['Games', `${s.gamesW}–${s.gamesL}`, s.gamesW + s.gamesL ? pct(s.gamesW / (s.gamesW + s.gamesL)) : ''],
@@ -1437,7 +1437,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // Streak: the best run of wins, and under it the run he's on now (– for none).
   // Stats: Wins, Sets and Activity are tables of several columns, each one a sort (#/stats/<column>, tap its
   // heading); Upsets is a page of its own; the last tab is a mystery until there are enough results for it.
-  const wonOf = s => s.wins + s.fw, decidedOf = s => s.wins + s.losses + s.fw + s.fl;
+  // Forfeits count on the ladder, not here: they're no win or loss.
+  const wonOf = s => s.wins, decidedOf = s => s.wins + s.losses;
   const rec = t => `<small class="st-rec">${t}</small>`;
   // Challenges made and received (every one, whatever became of it), by player key.
   const challengeCounts = () => {
@@ -1482,7 +1483,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // The mystery tab: it opens once the ladder has this many results.
   const MYSTERY_AT = 50;
   function mystery() {
-    const n = Math.min(MYSTERY_AT, D.matches.filter(m => m.counts).length);
+    const n = Math.min(MYSTERY_AT, D.matches.filter(m => m.counts && m.type !== 'forfeit').length);
     return `<div class="mys"><div class="mys-q" aria-hidden="true">?</div>
       <h3>Something different is on its way</h3>
       <p>Stats you won't find on any other ladder. They need plenty of matches first.</p>
@@ -1493,7 +1494,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // The biggest single jump, four totals, the table (tap a row for that player's upsets), every upset, and the
   // other side: who's been beaten from below. Ranks are the ones on the day of each match.
   function giantKillers(keep) {
-    const ms = D.matches.filter(m => m.counts && m.wRank && m.lRank);
+    const ms = D.matches.filter(m => m.counts && m.type !== 'forfeit' && m.wRank && m.lRank);
     const upsets = ms.filter(m => m.moved > 0).sort((a, b) => b.date.localeCompare(a.date));
     if (!upsets.length) return '<p class="empty">No upsets yet: nobody has beaten a higher-ranked player.</p>';
     const by = new Map();
@@ -2031,7 +2032,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     }
     // Runs of wins: each player's results in order, up to the week's end.
     const runs = {};
-    for (const m of all.filter(x => x.date <= end)) {
+    for (const m of all.filter(x => x.date <= end && x.type !== 'forfeit')) {
       const w = runs[m.w] || (runs[m.w] = { n: 0, since: '' }), l = runs[m.l] || (runs[m.l] = { n: 0, since: '' });
       if (m.date >= from && l.n >= 3) l.ended = { n: l.n, m };
       w.since = w.n ? w.since : m.date; w.n++; w.last = m;
@@ -2928,9 +2929,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
     let rows = all(data), filter = 'open', find = '', openId = '', step = null, act = {}; // step: { plan } once saved; act: the action picked, by challenge
     const booked = r => ['confirmed', 'approval', 'rain'].includes(r.status) && !r.end;
     const moving = r => /^(Being moved|Move with)/.test(r.now || '');
-    const isBooked = r => r.open && r.status === 'confirmed' && !moving(r); // a time agreed, nothing to sort out: the rest are Open
+    const toClear = r => r.open && /^Cancelled by .* for you to clear$/.test(r.now || '');
+    const isBooked = r => r.open && r.status === 'confirmed' && !moving(r) && !toClear(r); // a time agreed, nothing to sort out: the rest are Open
     const pill = r => r.end ? [h.ends(r), 'done'] : !r.open ? [r.status === 'forfeit' ? 'Forfeit' : /^No result/.test(r.now) ? 'No result' : 'Played', 'done']
-      : moving(r) ? ['Being moved', 'move'] : r.status === 'approval' ? ['To approve', 'wait'] : r.status === 'rain' ? ['Rained out', 'wait']
+      : toClear(r) ? ['Cancelled: to clear', 'wait'] : moving(r) ? ['Being moved', 'move'] : r.status === 'approval' ? ['To approve', 'wait'] : r.status === 'rain' ? ['Rained out', 'wait']
       : r.status === 'confirmed' ? ['Booked', 'book'] : ['No time yet', 'wait'];
     const line = r => `${r.outside ? `${esc(matchWhat(r))} · ` : ''}${lineOf(r)}`;
     const lineOf = r => !r.open ? esc(r.now) : booked(r) && r.matchDate
@@ -3183,7 +3185,12 @@ To: `)}">Mark me unavailable</a></p></div>`;
     try { ({ approvals: list, checks = [], canWrite } = await api('/api/admin/approvals')); }
     catch (e) { box.innerHTML = `<p class="pf-error">The approvals couldn't be loaded (${esc(e.message)}). Try again in a minute.</p>`; return; }
     const card = (a, i) => {
-      const what = a.stage === 'move'
+      const f1 = n => esc(String(n || '').split(/\s+/)[0]);
+      const what = a.stage === 'cancel'
+        ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}</p>
+           <p class="jr-phone"><b>${esc(a.by)} cancelled</b>${a.why ? ` (${esc(a.why)})` : ''}, ${(() => { const n = days(a.on, a.matchDate); return n < 0 ? '<b>after the match day</b>' : n === 0 ? '<b>on the day</b>' : n === 1 ? '<b>the day before</b>' : `${n} days before`; })()}.</p>
+           <p class="jr-phone">As a forfeit, ${f1(a.other)} wins and ${esc(a.moves)}.${/claremont/i.test(a.venue || '') ? ' At Claremont: the court booking needs cancelling too.' : ''}</p>`
+        : a.stage === 'move'
         ? `<p class="jr-tennis"><span class="rs-was">${fmtDate(a.matchDate)}${a.time ? ` at ${esc(niceTime(a.time))}` : ''}</span> → <b>${fmtDate(a.to.date)}</b> at ${esc(niceTime(a.to.time))}, ${esc(a.to.venue)}${a.format ? ` <span class="muted">· 3rd set: ${esc(a.format)}</span>` : ''}</p>
            <p class="jr-phone">Asked by ${esc(a.by)}${a.why ? ` (${esc(a.why)})` : ''}, ${(() => { const n = days(a.asked, a.matchDate); return n <= 0 ? '<b>on the day</b>' : n === 1 ? '<b>the day before</b>' : `${n} days before`; })()}.${/claremont/i.test(`${a.venue} ${a.to.venue}`) ? ' At Claremont: move the court booking, then approve.' : ''}</p>`
         : a.stage === 'external'
@@ -3199,9 +3206,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
              : a.dispute ? 'Sort it out with them, then finalise it or send it back.'
              : `Waiting for ${esc((a.players.find(p => !p.confirmed) || {}).name || '')} to confirm. Once you've checked it with him, you can finalise it now.`}</p>`;
       return `<li class="jr">
-          <div class="jr-top"><b>${esc(a.challenger)} v ${esc(a.defender)}</b> <span class="chip">${a.stage === 'external' ? esc(matchWhat(a)) : a.stage === 'booking' ? 'Match time' : a.stage === 'move' ? 'Moved' : 'Result'}</span>${a.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${a.row}</span></div>
+          <div class="jr-top"><b>${esc(a.challenger)} v ${esc(a.defender)}</b> <span class="chip">${a.stage === 'external' ? esc(matchWhat(a)) : a.stage === 'booking' ? 'Match time' : a.stage === 'move' ? 'Moved' : a.stage === 'cancel' ? 'Cancelled' : 'Result'}</span>${a.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${a.row}</span></div>
           ${what}
-          ${canWrite ? `<div class="btns"><button type="button" class="btn btn-small" data-ok="1" data-i="${i}">${a.stage === 'result' ? 'Finalise: send to the sheet' : 'Approve'}</button>
+          ${canWrite && a.stage === 'cancel' ? `<div class="btns"><button type="button" class="btn btn-small" data-cx="forfeit" data-i="${i}">Forfeit: ${f1(a.other)} wins</button> <button type="button" class="btn ghost btn-small" data-cx="cancel" data-i="${i}">Cancel, no forfeit</button> <button type="button" class="btn ghost btn-small" data-cx="keep" data-i="${i}">Keep it on</button></div>`
+          : canWrite ? `<div class="btns"><button type="button" class="btn btn-small" data-ok="1" data-i="${i}">${a.stage === 'result' ? 'Finalise: send to the sheet' : 'Approve'}</button>
             <button type="button" class="btn ghost btn-small" data-ok="0" data-i="${i}">${a.stage === 'move' ? `Not approved: keep ${esc(fmtDate(a.matchDate).replace(',', ''))}` : 'Not approved'}</button></div>` : ''}
         </li>`;
     };
@@ -3233,9 +3241,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const draw = () => {
       const must = checks.filter(c => c.must), easy = checks.filter(c => !c.must);
       approvalCount(list.length + must.length);
-      const results = list.filter(a => a.stage === 'result'), external = list.filter(a => a.stage === 'external'), times = list.filter(a => !['result', 'external'].includes(a.stage));
+      const results = list.filter(a => a.stage === 'result'), external = list.filter(a => a.stage === 'external'), times = list.filter(a => !['result', 'external', 'cancel'].includes(a.stage));
       box.innerHTML = `
         ${done.map(x => `<div class="pl-flash" role="status"><p>${esc(x.said)}</p><p class="btns">${x.messages.map(m => `<a class="btn small-btn" target="_blank" rel="noopener" href="${esc(m.whatsapp)}">Tell ${esc(m.to)} on WhatsApp</a>`).join(' ')}</p></div>`).join('')}
+        ${section('Cancelled by a player', list.filter(a => a.stage === 'cancel'))}
         ${section('Results', results)}
         ${section('Match times', times)}
         ${section('External event matches', external)}
@@ -3264,6 +3273,20 @@ To: `)}">Mark me unavailable</a></p></div>`;
           checks = all ? checks.filter(x => x.must) : checks.filter(x => x !== c);
           draw();
         } catch (err) { so.disabled = false; so.insertAdjacentHTML('afterend', ` <span class="pf-error-inline">${esc(err.message)}</span>`); }
+        return;
+      }
+      const cx = e.target.closest('[data-cx]');
+      if (cx) {
+        const a = list[+cx.dataset.i], how = cx.dataset.cx;
+        let why = '';
+        if (how === 'forfeit') { if (!confirm(`${a.by} forfeits to ${a.other}? On the ladder, ${a.moves}.`)) return; }
+        else { why = prompt(`Why? This goes in the message to ${a.challenger} and ${a.defender} (you can leave it blank).`); if (why === null) return; }
+        cx.disabled = true;
+        try {
+          done.unshift(await api('/api/admin/approve', { id: a.id, stage: 'cancel', how, why }));
+          list = list.filter(x => x !== a);
+          draw();
+        } catch (err) { cx.disabled = false; cx.insertAdjacentHTML('afterend', ` <span class="pf-error-inline">${esc(err.message)}</span>`); }
         return;
       }
       const b = e.target.closest('[data-ok]');
@@ -4304,7 +4327,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (!to) return '';
     const weeks = opts.weeks || Ladder.openWeeks(D, challenger, defender, opts);
     const dw = opts.skip ? [] : Ladder.declineBlocks(D, challenger).filter(x => x.from <= to && x.to >= from);
-    const decl = dw.length ? `<p class="small">You declined ${esc([...new Set(dw.map(x => P(x.by).name))].join(' and '))}’s challenge, so no challenge you make can be played ${esc(dw.map(x => x.from <= from ? `before ${fmtDate(Ladder.addDays(x.to, 1))}` : `from ${fmtDate(x.from)} to ${fmtDate(x.to)}`).join(', or '))}.</p>` : '';
+    const decl = dw.length ? `<p class="small">You refused ${esc([...new Set(dw.map(x => P(x.by).name))].join(' and '))}’s challenge, so no challenge you make can be played ${esc(dw.map(x => x.from <= from ? `before ${fmtDate(Ladder.addDays(x.to, 1))}` : `from ${fmtDate(x.from)} to ${fmtDate(x.to)}`).join(', or '))}.</p>` : '';
     if (opts.weeks) return decl + `<p class="small"><b>Pick times from ${esc(weeks.map(w => w.from === w.to ? fmtDate(w.from) : `${fmtDate(w.from)} to ${fmtDate(w.to)}`).join(', or '))}</b>: ${esc(P(defender).name)} is more than ${D.settings.challengeRange || 4} places up, so he’s only in range when none of the ${D.settings.challengeRange || 4} above you is available.</p>`;
     const days = weeks.reduce((n, w) => n + Ladder.daysBetween(w.from, w.to) + 1, 0);
     if (days >= Ladder.daysBetween(from, to) + 1) return decl;
@@ -4335,7 +4358,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     who: P(c.you === 'challenger' ? c.defender : c.challenger).name, button: 'Send these times',
   });
   // Calling off a challenge before it's booked, at any step up to the Director's approval: the player challenged
-  // declines it (no penalty), the challenger withdraws it. A reason if he likes; the other player sees it.
+  // refuses it (it costs him days of his own challenges), the challenger withdraws it (free). A reason if he likes; the other player sees it.
   const END_WHY = [['', 'Rather not say'], ['injury', 'Injured or ill'], ['away', 'Away or travelling'], ['busy', 'No time in the match window'], ['break', 'Taking a break from the ladder'], ['other', 'Something else']];
   // What declining this challenge would cost (Ladder.declineBlocks): the days no challenge of his own can be played.
   const declineCost = c => {
@@ -4350,21 +4373,60 @@ To: `)}">Mark me unavailable</a></p></div>`;
     for (const d of add) { const l = spans[spans.length - 1]; if (l && Ladder.addDays(l[1], 1) === d) l[1] = d; else spans.push([d, d]); }
     const say = ([a, b]) => (a === today ? `before ${shortDate(Ladder.addDays(b, 1))}` : `from ${shortDate(a)} to ${shortDate(b)}`);
     const half = add[Ladder.DECLINE_DAYS / 2 - 1];
-    return `Declining costs you ${Ladder.DECLINE_DAYS} days of your own challenges: no challenge you make can be played ${spans.map(say).join(', or ')}. Accept a challenge after this and it’s ${Ladder.DECLINE_DAYS / 2} days${half ? `: free again from ${shortDate(Ladder.addDays(half, 1))}` : ''}.`;
+    return `Refusing costs you ${Ladder.DECLINE_DAYS} days of your own challenges: no challenge you make can be played ${spans.map(say).join(', or ')}. Accept a challenge after this and it’s ${Ladder.DECLINE_DAYS / 2} days${half ? `: free again from ${shortDate(Ladder.addDays(half, 1))}` : ''}.`;
   };
   const endForm = c => {
     if (c.kind) return '';
     const dec = c.you === 'defender', on = esc(P(dec ? c.challenger : c.defender).name);
-    return `<details class="pl-more pl-end"><summary>${dec ? 'Can’t play this one? Decline it' : 'Withdraw this challenge'}</summary>
+    return `<details class="pl-more pl-end"><summary>${dec ? 'Can’t play? Refuse this challenge' : 'Withdraw this challenge (no penalty)'}</summary>
       <form class="pl-form" data-pl-form="end" data-id="${esc(c.id)}" data-how="${dec ? 'decline' : 'withdraw'}"${dec ? ` data-until="${esc(declineCost(c))}"` : ''}>
         ${dec ? `<p class="small"><b>${esc(declineCost(c))}</b></p>` : ''}
-        <p class="small muted">${dec ? `Declining moves nobody on the ladder. ${on} sees your reason, and can challenge again.` : `${on} sees your reason.`}${c.status === 'approval' ? ' The Ladder Director hears too, in case the court is booked.' : ''}</p>
+        <p class="small muted">${dec ? `Refusing moves nobody on the ladder. ${on} sees your reason, and can challenge again.` : `${on} sees your reason.`}</p>
         <label class="pf-field"><span>Why</span><select name="why">${END_WHY.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
         <label class="pf-field"><span>Anything to add <span class="muted">(optional, ${on} sees it)</span></span><input name="note" maxlength="80"></label>
         ${dec ? '<p class="small muted">Injured, or taking a break? Tell the Ladder Director you’re unavailable too, so new challenges stop meanwhile.</p>' : ''}
-        <p class="btns"><button class="btn ghost" type="submit">${dec ? 'Decline the challenge' : 'Withdraw the challenge'}</button></p>
+        <p class="btns"><button class="btn ghost" type="submit">${dec ? 'Refuse the challenge' : 'Withdraw the challenge'}</button></p>
       </form></details>`;
   };
+  // Cancelling a match once its time is agreed: whoever cancels forfeits, and it goes to the Ladder Director to clear.
+  // What that does to both their places, in words.
+  const CANCEL_WHY = [['', 'Pick…'], ['injury', 'Injured or ill'], ['clash', 'Work, family or travel'], ['emergency', 'A personal emergency'], ['other', 'Something else']];
+  const forfeitCost = c => {
+    const dec = c.you === 'defender', o = P(dec ? c.challenger : c.defender), mine = P(dec ? c.defender : c.challenger).rank;
+    return mine && o.rank && mine < o.rank ? `${o.name} wins and takes your place: he goes to #${mine} and you go to #${mine + 1}.` : `${o.name} wins. You keep your place, as he’s already above you.`;
+  };
+  const cancelForm = c => {
+    const on = esc(P(c.you === 'defender' ? c.challenger : c.defender).name);
+    return `<details class="pl-more pl-end"><summary>Can’t play at all? Cancel this match</summary>
+      <form class="pl-form" data-pl-form="cancel-match" data-id="${esc(c.id)}" data-cost="${esc(forfeitCost(c))}">
+        <div class="cx-rule"><p><b>If you cancel, you forfeit.</b> ${esc(forfeitCost(c))}</p>
+          <p class="small">It counts on the ladder as if it had been played, but not in your win/loss stats. Injury, illness and personal emergencies are a forfeit too. Three forfeits in a row cost you 5 more places.</p></div>
+        <label class="pf-field"><span>Why</span><select name="why">${CANCEL_WHY.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
+        <label class="pf-field"><span>Anything to add <span class="muted">(optional, ${on} sees it)</span></span><input name="note" maxlength="80"></label>
+        <p class="btns"><button class="btn" type="submit">Cancel and forfeit</button></p>
+        <p class="small muted">The Ladder Director clears it first. Until then you can change your mind.</p>
+      </form></details>`;
+  };
+  // Both agree not to play it as booked (rain, the court, something that affects everyone): one of them asks the Ladder
+  // Director on WhatsApp, and nothing changes here until he rules on it.
+  const BOTH_WHY = [['rain', 'Rained out', 'It was rained out, so we’d like a new date (within 7 days).'],
+    ['court', 'Court closed or not available', 'The court is closed or not available.'],
+    ['all', 'Something affecting everyone (roads, power, unrest)', 'It’s something that affects everyone (roads, power or unrest).'],
+    ['other', 'Something else we both agree is fair', 'We both agree it’s fair to call it off.']];
+  const bothText = (c, why) => {
+    const me2 = P(c.you === 'challenger' ? c.challenger : c.defender), o = P(c.you === 'challenger' ? c.defender : c.challenger);
+    return `Hi ${first()}, ${o.name} and I both agree we can't play our ladder match: ${P(c.challenger).name} v ${P(c.defender).name}, ${fmtDate(c.matchDate)}${c.time ? ` at ${niceTime(c.time)}` : ''}${c.venue ? `, ${c.venue}` : ''}. ${(BOTH_WHY.find(x => x[0] === why) || BOTH_WHY[0])[2]} Please could you make a ruling?\n${me2.name}`;
+  };
+  const bothForm = c => `<details class="pl-more pl-end"><summary>Both agree you can’t play? Ask for a ruling</summary>
+      <div class="pl-form" data-both='${esc(JSON.stringify(Object.fromEntries(BOTH_WHY.map(([k]) => [k, wa(bothText(c, k))]))))}'>
+        <p class="small">Only if you’ve both agreed. Either of you can ask. The match stays as it is, with no forfeit, until the Ladder Director rules on it.</p>
+        <label class="pf-field"><span>Why</span><select>${BOTH_WHY.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
+        <p class="btns"><a class="btn ghost small-btn" target="_blank" rel="noopener" href="${esc(wa(bothText(c, 'rain')))}">${WA_ICON}Ask the Ladder Director</a></p>
+      </div></details>`;
+  document.addEventListener('change', e => {
+    const box = e.target.closest && e.target.closest('[data-both]');
+    if (box) box.querySelector('a').href = JSON.parse(box.dataset.both)[e.target.value];
+  });
   // Moving a booked match: new times up to the end of the match window; the time it has stands until one's agreed.
   const oldTime = c => `${fmtDate(c.matchDate)}${c.time ? ` at ${esc(niceTime(c.time))}` : ''}`;
   const moveForm = (c, play) => {
@@ -4399,7 +4461,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <p><button class="btn" type="submit">Move it to this time</button></p></form>
       <details class="pl-more"><summary>None of these work? Offer other times</summary>${moveForm(c, play)}</details>
       <p class="btns">${btn('move-keep', keepLabel, true)}</p>
-      <p class="small muted">${mv.byYou ? `Keep it if none of these suit you after all.` : `Keep it if you can’t move it. If no time works for you both, the Ladder Director can cancel it with no penalty.`}</p></div>`;
+      <p class="small muted">${mv.byYou ? `Keep it if none of these suit you after all.` : `Keep it if you can’t move it.`}</p></div>`;
   }
   // viaWA: the opponent isn't on the site, so the challenge and its times go to the Ladder Director on WhatsApp.
   const challengeForm = (k, play, viaWA) => timesForm(play, {
@@ -4545,6 +4607,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // It follows the steps in cardBody.
   function moveOf(c) {
     const rp = c.report;
+    if (c.cancel) return 'booked'; // cancelled by one of them: it stands until the Director clears it
     if (c.kind && c.status === 'approval') return 'waiting'; // an external match he or the other player added: the Director checks it first
     if (c.move && !c.move.agreed && c.move.offer && !c.move.offer.byYou && !rp) return 'pick';
     if (c.move && !c.move.agreed && !rp) return 'waiting'; // being moved: not booked until the other player picks a time
@@ -4598,14 +4661,14 @@ To: `)}">Mark me unavailable</a></p></div>`;
         : c.move ? `<span class="rs-tag">${ICON.pencil}Moving</span> for ${first} to pick a new time`
         : !c.oppLinked && !c.kind ? `The Ladder Director is arranging it with ${on}`
         : c.offers ? `You offered ${plural(n, 'time')} · for ${first} to pick${by}` : `For ${first} to offer times${by}`,
-    }[m] || [
+    }[m] || (c.cancel ? [`<span class="cx-tag">${c.cancel.byYou ? 'You cancelled' : `${first} cancelled`}</span>`, 'with the Ladder Director'] : [
       c.matchDate ? fmtDate(c.matchDate) : '',
       c.move ? `<span class="rs-tag">${ICON.pencil}Moving</span> ${c.move.agreed ? 'with the Ladder Director' : `for ${first} to pick a new time`}`
       : c.status === 'approval' ? `<span class="bn-ic">${ICON.pencil}</span> With the Ladder Director to approve`
         : rp && rp.agreed ? 'Result with the Ladder Director' : rp && rp.byYou ? `For ${first} to confirm the result` : '',
       c.venue ? esc(c.venue) : '',
       c.format && !rp ? `3rd set: ${thirdSet(c)}` : '',
-    ].filter(Boolean).join(' · ');
+    ]).filter(Boolean).join(' · ');
     const cls = [m === 'waiting' || c.status === 'approval' ? 'pen' : '', m === 'result' || m === 'confirm' ? 'past' : ''].filter(Boolean).join(' ');
     return `<li class="bn-x"><details${MOVE_GROUP[m] === 'you' ? ' open' : ''}>
       <summary class="bn${cls ? ` ${cls}` : ''}">${left}<span class="bn-main">
@@ -4626,11 +4689,16 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // Remind: the same WhatsApp the site offered after the step, again, for when the other player goes quiet.
     const remind = text => solo ? '' : ` <a class="btn ghost small-btn" target="_blank" rel="noopener" href="https://wa.me/${esc(c.waOpp || '')}?text=${encodeURIComponent(`Hi ${o.name.split(' ')[0]}, ${text}\n${location.origin}/#/my`)}">Remind ${on}</a>`;
     let body = '';
-    // A booked ladder match can be moved until a result is entered.
-    const movable = !c.resultOnly && !c.kind && !c.report && ['confirmed', 'approval'].includes(c.status);
+    // A booked ladder match can be moved or cancelled until a result is entered.
+    const movable = !c.cancel && !c.resultOnly && !c.kind && !c.report && ['confirmed', 'approval'].includes(c.status);
     const moving = movable && c.move ? moveBlock(c, play, btn, remind) : '';
     const moveLink = movable && !c.move ? `<details class="pl-more"><summary>Need to move it? Reschedule this match</summary>${moveForm(c, play)}</details>` : '';
-    if (c.kind && c.status === 'approval') {
+    if (c.cancel) {
+      const why = c.cancel.why ? ` (${esc(c.cancel.why)})` : '';
+      body += `${whenLine(c, opp, play, false)}<div class="cx-state">${c.cancel.byYou
+        ? `<p><b>You cancelled this match</b>${why}.</p><p class="small">It goes down as your forfeit once the Ladder Director clears it. Until then you can change your mind.</p><p class="btns">${btn('cancel-undo', 'I can play after all', true)}</p>`
+        : `<p><b>${on} cancelled this match</b>${why}.</p><p class="small">You win by forfeit once the Ladder Director clears it. Don’t go to the court unless he says it’s back on.</p>`}</div>`;
+    } else if (c.kind && c.status === 'approval') {
       body += `${whenLine(c, opp, play, false)}<p class="small muted pl-next">The Ladder Director checks it first. Once he approves it, ${c.resultOpen ? 'you can enter the score here' : 'it goes on Fixtures'}.</p>`;
     } else if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && c.report)) {
       body += whenLine(c, opp, play) + moving;
@@ -4663,8 +4731,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       }
     } else if (c.status === 'approval') {
       body += `${whenLine(c, opp, play, false)}${moving}
-        <p class="small muted pl-next">You've agreed this time. ${c.held ? `It needs the Ladder Director first: ${esc(c.held)}. He approves it, then it's confirmed.` : `The Ladder Director approves it next, then it's confirmed.`}</p>`;
-      body += endForm(c);
+        <p class="small muted pl-next">You've both agreed this time. ${c.held ? `It needs the Ladder Director first: ${esc(c.held)}. He approves it, then it's confirmed.` : `The Ladder Director approves it next, then it's confirmed.`}</p>`;
     } else {
       const of = c.offers;
       if (overdue(c)) body += `<p class="pl-over">The window to play this ended on ${fmtDate(c.deadline)}. Message the Ladder Director: he can extend it or cancel it.</p>`;
@@ -4688,6 +4755,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (['requested', 'finalising'].includes(c.status)) body += endForm(c);
     }
     body += moveLink;
+    if (movable) body += cancelForm(c) + bothForm(c);
     // An outside match: either player can take it off until a result is in (to change it, remove it and add it again).
     if (c.kind && !c.report) body += `<p class="small muted pl-rm">Wrong day or place? <button type="button" class="linkish" data-pl="remove-match" data-id="${esc(c.id)}">Remove this match</button> and add it again.</p>`;
     // On every card: for whatever doesn't fit the steps (no reply, rain, injury, a move, a no-show), with the match filled in.
@@ -4708,13 +4776,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const span = w => { const end = Ladder.addDays(w, 6); return w.slice(5, 7) === end.slice(5, 7) ? `${+w.slice(8)}–${shortDate(end)}` : `${shortDate(w)} – ${shortDate(end)}`; };
     const blocked = Ladder.declineBlocks(D, k);
     const slot = (w, side, label) => {
-      const f = D.fixtures.find(x => x[side] === k && !isMoving(x) && Ladder.holdsWeek(x) && Ladder.weekOf(x.matchDate) === w);
+      const f = D.fixtures.find(x => x[side] === k && !isMoving(x) && Ladder.holdsWeek(x) && Ladder.weekOf(Ladder.weekDay(x)) === w);
       const opp = f && (side === 'challenger' ? f.defender : f.challenger);
       // Days a decline has cost him this week: none of his own challenges then.
       const end = Ladder.addDays(w, 6), bl = !f && side === 'challenger' && blocked.find(x => x.from <= end && x.to >= w && x.to >= D.today);
       if (bl) {
         const all = bl.from <= (w > D.today ? w : D.today) && bl.to >= end;
-        return `<p class="blocked"><i>✕</i>${all ? 'No challenge of yours this week' : `No challenge of yours ${bl.from > w && bl.from > D.today ? `from ${shortDate(bl.from)} ` : ''}${bl.from > w && bl.from > D.today ? 'to' : 'before'} ${shortDate(bl.from > w && bl.from > D.today ? bl.to : Ladder.addDays(bl.to, 1))}`}: you declined ${esc(P(bl.by).name)}’s</p>`;
+        return `<p class="blocked"><i>✕</i>${all ? 'No challenge of yours this week' : `No challenge of yours ${bl.from > w && bl.from > D.today ? `from ${shortDate(bl.from)} ` : ''}${bl.from > w && bl.from > D.today ? 'to' : 'before'} ${shortDate(bl.from > w && bl.from > D.today ? bl.to : Ladder.addDays(bl.to, 1))}`}: you refused ${esc(P(bl.by).name)}’s</p>`;
       }
       return f ? `<p><i class="${f.agreed ? 'pen' : 'on'}"></i>${side === 'challenger' ? 'You play' : 'Challenged by'} ${esc(P(opp).name)}</p>`
         : `<p class="free"><i>✓</i>${side === 'challenger' ? 'You can still challenge someone' : 'You can still be challenged'}</p>`;
@@ -4729,9 +4797,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const endedNote = e => {
     const o = esc(P(e.opp).name), why = e.why && e.why !== 'something else' ? e.why : '';
     const said = [why ? esc(why) : '', e.note ? `“${esc(e.note)}”` : ''].filter(Boolean).join(', ');
-    const what = e.how === 'declined' ? `${o} declined your challenge` : `${o} withdrew his challenge`;
+    const what = e.how === 'declined' ? `${o} refused your challenge` : `${o} withdrew his challenge`;
     return `<div class="banner pl-ended"><p><b>${what}</b> on ${fmtDate(e.at)}, ${ENDED_STAGE[e.stage] || ''}.${said ? ` Why: ${said}.` : ''}</p>
-      <p class="small muted">${e.how === 'declined' ? 'No penalty for either of you. You can challenge someone else now, or him again later.' : 'Nothing counts against you.'}</p></div>`;
+      <p class="small muted">${e.how === 'declined' ? 'It doesn’t count against you. You can challenge someone else now, or him again later.' : 'Nothing counts against you.'}</p></div>`;
   };
   // ---------- Add a match: one outside the ladder (league, TSA, club champs, club ladder) ----------
   // On a player's own ladder page (me: him; he picks his opponent) and on the Director's Challenges tab (both players).
@@ -4946,6 +5014,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
         if (confirm('Confirm this result? It goes into the sheet and the ladder updates.')) act('confirm', { id: b.dataset.id, ballBrand: pick('ballBrand'), ballState: pick('ballState') }, b);
       } else if (a === 'remove-match') {
         if (confirm('Remove this match? It goes for both of you.')) act('remove-match', { id: b.dataset.id }, b);
+      } else if (a === 'cancel-undo') {
+        act('cancel-undo', { id: b.dataset.id }, b);
       } else if (a === 'move-keep') {
         act('move-keep', { id: b.dataset.id }, b);
       } else if (a === 'dispute') {
@@ -4981,7 +5051,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
       } else if (kind === 'end') {
         const dec = f.dataset.how === 'decline';
         const after = dec && f.dataset.until ? ` ${f.dataset.until}` : '';
-        if (confirm(dec ? `Decline this challenge? It will be marked Declined, with no penalty.${after}` : 'Withdraw this challenge? It will be marked Cancelled.')) act(f.dataset.how, { id, why: v.get('why') || '', note: v.get('note') || '' }, btn);
+        if (confirm(dec ? `Refuse this challenge?${after}` : 'Withdraw this challenge? There’s no penalty.')) act(f.dataset.how, { id, why: v.get('why') || '', note: v.get('note') || '' }, btn);
+      } else if (kind === 'cancel-match') {
+        if (!v.get('why')) { showErr('Pick why you’re cancelling.', btn.closest('p')); return; }
+        if (confirm(`Cancel this match and forfeit it? ${f.dataset.cost}`)) act('cancel-match', { id, why: v.get('why'), note: v.get('note') || '' }, btn);
       } else if (kind === 'move-pick') {
         if (v.get('slot') === null) { showErr('Pick one of the times.', btn.closest('p')); return; }
         act('move-pick', { id, slot: +v.get('slot') }, btn);

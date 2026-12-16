@@ -790,7 +790,9 @@ function build(tabs, today, opts = {}) {
       } else {
         forfeitRun.set(m.w, 0); forfeitRun.set(m.l, 0);
       }
-      if (m.challenge && !['played', 'forfeit'].includes(m.challenge.status)) m.challenge.status = m.type === 'forfeit' ? 'forfeit' : 'played';
+      // (A forfeit's Status in the sheet is Played too: its Type says which it was.)
+      if (m.challenge && m.type === 'forfeit') m.challenge.status = 'forfeit';
+      else if (m.challenge && !['played', 'forfeit'].includes(m.challenge.status)) m.challenge.status = 'played';
       if (m.challenge && m.type === 'forfeit') m.challenge.forfeitBy = m.l;
     }
     if (second && second !== ladder[1] && rankOf(second) > 2) titleRun.set(second, 0);
@@ -894,13 +896,16 @@ function playerStats(players, matches, history, ladder, today, restart = new Map
   const sorted = matches.filter(m => m.counts).sort((a, b) => a.date.localeCompare(b.date) || a.row - b.row);
   for (const m of sorted) {
     const w = out.get(m.w), l = out.get(m.l);
+    // A forfeit moves the ladder as if it had been played, but it's no win or loss: only fw and fl (and the places
+    // won or lost, below) count it (rules, Dec 2026).
     const forfeit = m.type === 'forfeit';
     if (forfeit) { w.fw++; l.fl++; } else { w.wins++; l.losses++; w.played++; l.played++; }
-    for (const [s, won] of [[w, true], [l, false]]) {
+    if (!forfeit) for (const [s, won] of [[w, true], [l, false]]) {
       s.form.push(won ? 'W' : 'L');
       s.streak = won ? Math.max(s.streak, 0) + 1 : Math.min(s.streak, 0) - 1;
       if (s.streak > s.bestStreak) s.bestStreak = s.streak;
-      if (!forfeit) { if (m.date >= month) s.recent++; s.lastPlayed = m.date; }
+      if (m.date >= month) s.recent++;
+      s.lastPlayed = m.date;
     }
     if (m.score && !forfeit) {
       w.setsW += m.score.setsW; w.setsL += m.score.setsL; l.setsW += m.score.setsL; l.setsL += m.score.setsW;
@@ -908,7 +913,7 @@ function playerStats(players, matches, history, ladder, today, restart = new Map
       w.tbW += m.score.tbW; w.tbL += m.score.tbL; l.tbW += m.score.tbL; l.tbL += m.score.tbW;
       w.mtbW += m.score.mtbW; w.mtbL += m.score.mtbL; l.mtbW += m.score.mtbL; l.mtbL += m.score.mtbW;
     }
-    if (m.moved) { w.upsets++; w.spotsGained += m.moved; }
+    if (m.moved && !forfeit) { w.upsets++; w.spotsGained += m.moved; }
     // The ladder's ▲▼: places won or lost through a player's own results in the last 30 days. A winner from below
     // takes the loser's spot (the loser slides one); a forfeit penalty counts too. Places moved because of
     // others (someone joining above, other players' matches, the Director's moves) don't. A placement win isn't a
@@ -942,8 +947,8 @@ function playerStats(players, matches, history, ladder, today, restart = new Map
     s.startRank = h.length ? h[0][1] : 0;
     s.rank7 = rankAt(id, addDays(today, -7)) || s.startRank;
     s.rank30 = rankAt(id, addDays(today, -30)) || s.startRank;
-    const decided = s.wins + s.losses + s.fw + s.fl;
-    s.winRate = decided ? (s.wins + s.fw) / decided : 0;
+    const decided = s.wins + s.losses;
+    s.winRate = decided ? s.wins / decided : 0;
     s.form = s.form.slice(-5);
   }
   return out;
@@ -959,6 +964,8 @@ function weekOf(iso) {
   const t = new Date(`${iso}T12:00:00Z`);
   return addDays(iso, -((t.getUTCDay() + 6) % 7));
 }
+// The day that says which week: its match day, or for a forfeit cleared before then, the day it was booked for.
+const weekDay = c => c.weekDate || c.matchDate;
 const holdsWeek = c => !!c.matchDate && (['confirmed', 'rain', 'played', 'forfeit'].includes(c.status) || !!c.agreed);
 
 // The weeks a challenge from `me` to `them` could be played in: the days from today to `end` (default: the
@@ -972,7 +979,7 @@ const holdsWeek = c => !!c.matchDate && (['confirmed', 'rain', 'played', 'forfei
 function openWeeks(state, me, them, opts = {}) {
   const end = opts.end || addDays(state.today, state.settings.matchWindowDays);
   const moving = new Set(state.moving || []);
-  const used = (id, side) => new Set(id ? (state.fixtures || []).filter(f => f.id !== opts.skip && !moving.has(f.id) && f[side] === id && holdsWeek(f)).map(f => weekOf(f.matchDate)) : []);
+  const used = (id, side) => new Set(id ? (state.fixtures || []).filter(f => f.id !== opts.skip && !moving.has(f.id) && f[side] === id && holdsWeek(f)).map(f => weekOf(weekDay(f))) : []);
   const mine = used(me, 'challenger'), theirs = used(them, 'defender');
   // A new challenge (not one being booked, opts.skip): the days his declines have cost him are out too.
   const blocks = me && !opts.skip && !opts.noDeclines ? declineBlocks(state, me) : [];
@@ -1002,7 +1009,7 @@ function declineBlocks(state, me) {
   const on = f => f.endedOn || f.issued || '';
   const declines = fx.filter(f => f.defender === me && f.status === 'declined' && on(f) >= NEW_RULES_FROM).sort((a, b) => on(a).localeCompare(on(b)));
   if (!declines.length) return [];
-  const made = new Set(fx.filter(f => f.challenger === me && holdsWeek(f)).map(f => weekOf(f.matchDate)));
+  const made = new Set(fx.filter(f => f.challenger === me && holdsWeek(f)).map(f => weekOf(weekDay(f))));
   const accepted = fx.filter(f => f.defender === me && holdsWeek(f)).map(f => ({ on: f.confirmedOn || f.issued || '', used: false })).sort((a, b) => a.on.localeCompare(b.on));
   const taken = new Set(), out = [];
   for (const f of declines) {
@@ -1062,7 +1069,7 @@ function canChallenge(state, me, them) {
   const owe = ((state.owes || {})[me] || [])[0];
   if (owe) {
     const o = r[owe.other];
-    return no(`Reply to ${o ? o.name : 'the other player'}'s ${owe.move ? 'request to move your match' : 'challenge'} first${owe.move ? ': pick a new time, or keep the one you have' : ': pick one of his times, offer others, or decline it'}`, true);
+    return no(`Reply to ${o ? o.name : 'the other player'}'s ${owe.move ? 'request to move your match' : 'challenge'} first${owe.move ? ': pick a new time, or keep the one you have' : ': pick one of his times, offer others, or refuse it'}`, true);
   }
 
   const s = state.settings, many = s.openRequestsMax || 4;
@@ -1072,7 +1079,7 @@ function canChallenge(state, me, them) {
   if (!openWeeks(state, me, them).length && openWeeks(state, me, them, { noDeclines: true }).length) {
     const dw = declineBlocks(state, me).filter(x => x.to >= state.today);
     const by = [...new Set(dw.map(x => (r[x.by] || {}).name).filter(Boolean))];
-    return no(`You declined ${by.length ? `${by.join(' and ')}'s challenge${by.length > 1 ? 's' : ''}` : 'a challenge'}, so no challenge of your own can be played ${dw.map(x => x.from <= state.today ? `before ${dm(addDays(x.to, 1))}` : `from ${dm(x.from)} to ${dm(x.to)}`).join(', or ')}`);
+    return no(`You refused ${by.length ? `${by.join(' and ')}'s challenge${by.length > 1 ? 's' : ''}` : 'a challenge'}, so no challenge of your own can be played ${dw.map(x => x.from <= state.today ? `before ${dm(addDays(x.to, 1))}` : `from ${dm(x.from)} to ${dm(x.to)}`).join(', or ')}`);
   }
   if (!openWeeks(state, me, them).length && openWeeks(state, me, them, { withAway: true }).length) {
     const x = [a, b].find(p => (p.away || []).some(f => f.from <= addDays(state.today, s.matchWindowDays)));
@@ -1191,7 +1198,8 @@ const pickTier = pick => { const [, dots, word] = PICK_TIERS.find(([from]) => pi
 // Each challenge he was in is scored on three things, by weight:
 //   confirm (most): the days from the challenge to its Confirmed On date (a day and time agreed). One never
 //     confirmed (cancelled before a date, or a week with none) scores nothing, against the player challenged only:
-//     the challenger was keen enough to make it.
+//     the challenger was keen enough to make it. One withdrawn on the site, or cut by it when another was booked,
+//     before the week was up doesn't count: it wasn't his doing.
 //   played (next): played scores full; confirmed but then cancelled, half for both (it may have been rain, an injury,
 //     or the other player); a forfeit, nothing for the player who forfeited (full for the other). One still to come
 //     isn't scored on this yet.
@@ -1219,8 +1227,8 @@ function replyRating(state, k) {
     const e = { id: f.id, other: role === 'challenger' ? f.defender : f.challenger, role, issued: f.issued, status: f.status, matchDate: f.matchDate || '', confirmedOn: f.confirmedOn || '' };
     const dated = !!(f.matchDate || f.confirmedOn || ['confirmed', 'played', 'forfeit', 'rain'].includes(f.status));
     if (!dated) {
-      const waited = daysBetween(f.issued, today);
-      if (f.status !== 'cancelled' && waited < REPLY.stall) continue; // still being arranged, in good time
+      const waited = daysBetween(f.issued, f.endedOn || today);
+      if ((f.status !== 'cancelled' || f.endedOn) && waited < REPLY.stall) continue; // still being arranged, or called off, in good time
       list.push({ ...e, never: true, waited, counts: role === 'defender', parts: role === 'defender' ? { confirm: 0 } : {} });
       continue;
     }
@@ -1302,7 +1310,7 @@ function suggest(state, me, opts = {}) {
     if (form.length >= 3 && lost >= 3) add(PICK.form, `Lost ${lost} of their last ${form.length}`);
     const free = bothFree(a.profile && a.profile.times, b.profile && b.profile.times);
     if (free) add(PICK.free, free);
-    const met = (state.matches || []).filter(m => m.counts && [m.w, m.l].includes(me) && [m.w, m.l].includes(k));
+    const met = (state.matches || []).filter(m => m.counts && m.type !== 'forfeit' && [m.w, m.l].includes(me) && [m.w, m.l].includes(k));
     if (!met.length) add(PICK.fresh, "You haven't played each other");
     else if (met[0].w === k) add(PICK.fresh, `A rematch: they beat you on ${met[0].date}`);
     const rr = replyRating(state, k); // shown beside the pick, not part of it
@@ -1423,6 +1431,6 @@ function nextFreeRow(rows) {
   return last + 1;
 }
 
-const api = { shortDay: dm, sinceRestart, reachWeeks, declineBlocks, blockedOn, DECLINE_DAYS, UNAVAILABLE_DAYS, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, clubOf, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+const api = { weekDay, shortDay: dm, sinceRestart, reachWeeks, declineBlocks, blockedOn, DECLINE_DAYS, UNAVAILABLE_DAYS, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, clubOf, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);
