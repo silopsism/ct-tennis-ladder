@@ -1038,7 +1038,8 @@ function reachWeeks(state, me, them) {
 }
 // The club in a venue as typed, for finding it on the map: without its court, or "TC" or "Tennis Club" at the end
 // ("Meadowridge, court 2" is Meadowridge, "George TC" is George).
-const clubOf = venue => String(venue || '').replace(/[\s,(–-]+(?:courts?|cts?)\.?\s*\d+[a-z]?\)?\s*$/i, '').replace(/\s+(?:tennis\s+club|t\.?c\.?)\s*$/i, '').trim();
+const VENUE_SPELT = { hartenbosh: 'Hartenbos', hartenbosch: 'Hartenbos' }; // other spellings people use
+const clubOf = venue => (v => VENUE_SPELT[v.toLowerCase()] || v)(String(venue || '').replace(/[\s,(–-]+(?:courts?|cts?)\.?\s*\d+[a-z]?\)?\s*$/i, '').replace(/\s+(?:tennis\s+club|t\.?c\.?)\s*$/i, '').trim());
 const inWeeks = (weeks, date) => weeks.some(w => date >= w.from && date <= w.to);
 
 // Can `me` challenge `them` today? Used by the page, so it only reads the public state. lasting: it won't
