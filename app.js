@@ -4685,13 +4685,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const set = !!c.matchDate && !moving && (['confirmed', 'approval'].includes(c.status) || c.resultOnly || (c.status === 'rain' && !!rp));
     const when = set ? { cls: 'done', t: `${shortDate(c.matchDate)}${c.time ? ` ${niceTime(c.time)}` : ''}` }
       : { cls: ['pick', 'offer', 'arrange'].includes(m) ? 'mine' : 'theirs', t: 'When' };
-    // Before the result can go in (from an hour before the start): from when, on the Score step.
-    let from = '';
-    if (!rp && set && !c.resultOpen && c.resultFrom) {
-      const [day, at] = c.resultFrom.split('T');
-      from = day === c.matchDate ? (at === '00:00' ? '' : ` · ${at}`) : ` · ${shortDate(day)}`;
-    }
-    const score = rp ? { cls: 'done', t: rp.score || '✓' } : { cls: m === 'result' ? 'mine' : '', t: `Score${from}` };
+    const score = rp ? { cls: 'done', t: rp.score || '✓' } : { cls: m === 'result' ? 'mine' : '', t: 'Score' };
     const confirm = !rp ? { cls: '', t: 'Confirm' } : rp.agreed && !rp.solo ? { cls: 'done', t: 'Confirmed' }
       : m === 'confirm' ? { cls: 'mine', t: 'Confirm' } : { cls: 'theirs', t: 'Confirm' };
     // A ladder match's court, once its time is set: booked (its number), or whose move it is to book it.
