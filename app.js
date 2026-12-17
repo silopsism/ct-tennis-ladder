@@ -4963,7 +4963,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const gain = s.title ? 'Title' : s.placement ? 'Placement' : `▲${climb}`;
       const act = s.opens ? `<span class="from" title="${esc(isoText(s.lock))}">From ${shortDate(s.opens)}</span>`
         : openWith.has(k) ? '<span class="from">Open</span>'
-        : `<button type="button" class="btn ball small-btn" data-pl="challenge" data-opp="${esc(k)}"${wa ? ' data-wa="1" title="Not on the site yet: it goes via the Ladder Director"' : ''}>${wa ? WA_ICON : ''}Challenge</button>`;
+        : `<button type="button" class="btn ball small-btn pick-go" data-pl="challenge" data-opp="${esc(k)}" aria-label="Challenge ${esc(o.name)}${wa ? ' (via the Ladder Director)' : ''}" title="${wa ? 'Challenge: not on the site yet, so it goes via the Ladder Director' : 'Challenge'}"${wa ? ' data-wa="1"' : ''}>${sideIcon('challenger', false)}${wa ? WA_ICON : ''}</button>`;
       return `<li class="rec pickrow${s.opens ? ' lock' : ''}" data-pl-row><span class="n"><em>#${o.rank}</em>${link(k)}${badge(o.club)}</span>
         <span class="gain">${gain}</span>
         <span class="fit">${dots(s.dots, s.word)}<a class="rp sm t-${s.reply.tone}" href="#/p/${esc(k)}" title="Responsiveness">${s.reply.word}</a></span>
@@ -4971,7 +4971,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <span class="pick-res" hidden>${recent(k)}</span></li>`;
     };
     const free = sugg.filter(x => !x.opens).length;
-    const recs = off ? '' : `<h3 class="day-head">${free ? `Who you can challenge (${free})` : 'Who you can challenge'}${sugg.length ? ' <small>best pick first</small>' : ''}</h3>
+    const recs = off ? '' : `<h3 class="day-head">Make a challenge</h3>
       ${sugg.length ? `${free ? '' : '<p class="small muted">Nobody you can challenge today. These are the first you can, and when.</p>'}<ul class="recs picks">${sugg.map(recRow).join('')}</ul>`
         : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}`;
     box.innerHTML = `${flash ? `<div class="pl-flash" role="status"><p>${esc(String(flash.said || '').replace(/\.\./g, '.'))}</p>${flash.whatsapp ? `<p class="btns"><a class="btn small-btn" target="_blank" rel="noopener" href="${esc(flash.whatsapp)}">Tell ${esc(flash.to || 'them')} on WhatsApp</a>${flash.also && flash.also.whatsapp ? ` <a class="btn ghost small-btn" target="_blank" rel="noopener" href="${esc(flash.also.whatsapp)}">Tell ${esc(flash.also.to || 'them')} on WhatsApp</a>` : ''}</p>` : ''}</div>` : ''}
@@ -5019,7 +5019,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     box.onclick = e => {
       const b = e.target.closest('[data-pl]');
       if (!b) {
-        // A tap on a player in Who you can challenge (not his name or a button): his recent results open under him.
+        // A tap on a player in Make a challenge (not his name or a button): his recent results open under him.
         const row = e.target.closest('[data-pl-row]');
         if (row && !e.target.closest('a, button, form, .pick-res')) {
           const res = row.querySelector('.pick-res');

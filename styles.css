@@ -1185,6 +1185,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .rec .fit { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .rec .fit .rp.sm { margin: 0; }
 .rec.pickrow > .btn, .rec.pickrow > .from { justify-self: end; }
+.rec .pick-go { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 52px; padding: 7px 12px; }
+.rec .pick-go .side-ic { width: 22px; height: 22px; }
+.rec .pick-go svg:not(.side-ic) { width: 15px; height: 15px; margin: 0; }
 .rec.pickrow.open { background: color-mix(in srgb, var(--raised) 70%, transparent); border-radius: 10px; padding-left: 10px; padding-right: 10px; }
 .fit-dots { display: inline-flex; align-items: center; gap: 4px; }
 .fit-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ball); }
