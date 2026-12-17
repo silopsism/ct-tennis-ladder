@@ -1092,6 +1092,15 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 /* The player's own page (#/me): one board, three tabs. Challenges are Fixtures banners whose left column says
    whose move it is; Recommended is rows like Results; Edit profile is a cream sheet on the board. */
 .me-tabs { align-self: flex-end; }
+/* The player's own page: his photo (or initials) on the left, the tabs beside it, in one row; the tabs in the soft look. */
+.me-page > .panel-head { flex-wrap: nowrap; align-items: center; padding: 12px 16px; }
+.me-page > .panel-head .me-tabs { flex-basis: auto; margin-left: auto; align-self: center; }
+.me-page .me-tabs a { padding: 8px 14px; font-size: 14px; font-weight: 700; }
+.me-page .me-tabs a.on { background: rgb(212 180 105 / .12); color: var(--gold); border-color: rgb(212 180 105 / .4); }
+.me-page .me-tabs a.on .n { background: var(--ball); color: #17301f; }
+.me-ph { display: block; width: 44px; height: 44px; border-radius: 50%; overflow: hidden; border: 2px solid rgb(212 180 105 / .55); text-decoration: none; }
+.me-ph img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.me-ph span { display: grid; place-items: center; width: 100%; height: 100%; background: rgb(212 180 105 / .12); color: var(--gold); font: 700 16px var(--serif); }
 .me-tabs .n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-left: 6px; padding: 0 5px; border-radius: 9px; background: var(--ball); color: #17301f; font-size: 11px; font-weight: 700; line-height: 1; vertical-align: 1px; }
 .me-tabs .n[hidden] { display: none; }
 .me-tabs a.on .n { background: #17301f; color: var(--ball); }
@@ -1104,12 +1113,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .side-ic { flex: none; width: 20px; height: 20px; }
 /* His week: a racquet and a shield a week. Grey outline: still open; solid gold: booked (dashed edge: with the
    Ladder Director to approve); red: ruled out by a refusal. */
-.wk { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 0; max-width: 520px; }
-.wk > div { padding: 7px 8px 8px; border-radius: 8px; background: color-mix(in srgb, var(--raised) 60%, transparent); }
-.wk h4 { margin: 0 0 5px; font: 600 12px var(--font); color: var(--faint); }
+/* This week and next on one slim strip: each week's name, then its racquet and shield. */
+.wk { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 0; max-width: 520px; padding: 6px 10px; border-radius: 10px; background: color-mix(in srgb, var(--raised) 60%, transparent); }
+.wk > div { display: flex; align-items: center; gap: 8px; }
+.wk h4 { margin: 0; font: 600 12px var(--font); color: var(--faint); white-space: nowrap; }
 .wk-sl { display: flex; gap: 6px; }
-.wk-t { flex: 1; display: grid; place-items: center; height: 38px; border-radius: 7px; border: 1px solid var(--line); color: color-mix(in srgb, var(--muted) 55%, var(--bg)); }
-.wk-t .side-ic { width: 24px; height: 24px; }
+.wk-t { flex: 0 0 34px; display: grid; place-items: center; height: 30px; border-radius: 7px; border: 1px solid var(--line); color: color-mix(in srgb, var(--muted) 55%, var(--bg)); }
+.wk-t .side-ic { width: 19px; height: 19px; }
 .wk-t.bk { color: var(--gold); border: 1.5px solid var(--gold); background: color-mix(in srgb, var(--gold) 10%, transparent); }
 .wk-t.bk.pen { border-style: dashed; }
 .wk-t.no { color: var(--loss); border-color: color-mix(in srgb, var(--loss) 60%, transparent); position: relative; }

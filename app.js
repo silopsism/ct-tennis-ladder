@@ -4015,7 +4015,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const onTab = tab === 'edit' ? 'profile' : tab;
     main.innerHTML = panel({
       cls: 'me-page play',
-      title: `${esc(p ? p.name : d.name)}${p && p.rank ? ` <span class="fx-rank">#${p.rank}</span>` : ''}`,
+      // Not his own name and rank (he knows them): his photo, or his initials, which open his profile.
+      title: `<a class="me-ph" href="${base}/profile" aria-label="Your profile">${p && p.profile && p.profile.photo ? `<img src="${esc(p.profile.photo)}" alt="">` : `<span>${esc((p ? p.name : d.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase())}</span>`}</a><span class="sr-only">${esc(p ? p.name : d.name)}${p && p.rank ? ` #${p.rank}` : ''}</span>`,
       tools: `<nav class="tabs me-tabs">${tabs.map(([t, label]) => `<a href="${base}${t === 'challenges' ? '' : `/${t}`}"${t === onTab ? ' class="on"' : ''}>${label}${t === 'challenges' ? '<span class="n" hidden></span>' : ''}</a>`).join('')}</nav>`,
       body: '<div id="me-tab"></div>',
     });

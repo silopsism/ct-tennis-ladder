@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'A slimmer top to your ladder page',
+    text: 'Your ladder page no longer opens with your name and rank. It starts with your photo (or your initials, until you add one), with the Challenges and Profile tabs beside it; tap the photo for your profile. This week and next now sit on one slim strip under it, so your matches start higher up the screen.' },
   { date: '2026-12-17', title: 'A tidier result form, and quieter buttons',
     text: 'Entering a score is shorter: the score boxes, then one row for who won (Me, the other player or No result, picked for you from the score), one for the day it was played, the balls as one menu with a New tin tick box, and Send the result. The long help text is gone. On a player’s own page every button now has the same soft gold look: the button that does the thing is a soft gold bar, the other choices are plain, and confirming a cancellation is soft red.' },
   { date: '2026-12-17', title: 'A quieter Challenge button',
