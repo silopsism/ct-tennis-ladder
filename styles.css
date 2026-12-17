@@ -1087,29 +1087,60 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .me-tabs a.on .n { background: #17301f; color: var(--ball); }
 .me-page .day-head { margin-top: 20px; }
 .me-page .banners.mx { margin-bottom: 4px; }
-.mx .bn-x:has(details[open]) { grid-column: 1 / -1; }
-.bn-lead { font-size: 12px; line-height: 1.3; color: var(--muted); }
-.bn-p .badge { margin-left: 6px; vertical-align: 1px; }
-.bn-time.mv { flex-direction: column; gap: 3px; font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.bn-time.mv svg { width: 18px; height: 18px; }
-.bn-time.mv-you { color: var(--ball); }
-.bn-time.mv-them { color: var(--muted); }
-.bn-time.on-day { flex-direction: column; gap: 1px; }
-.bn-time.on-day small { font: 700 10.5px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .mx-det { margin-top: -1px; padding: 4px 14px 12px; border: 1px solid var(--line); border-top-style: dashed; border-radius: 0 0 10px 10px; background: var(--raised); font-size: 14px; }
 .mx-det .pl-when { margin-top: 6px; }
+.mv-card .mx-det { margin: 0; border: 0; border-top: 1px dashed var(--line); border-radius: 0 0 10px 10px; background: none; }
+/* The racquet (a challenge he made) and shield (one he received). */
+.side-ic { flex: none; width: 20px; height: 20px; }
+/* His week: a racquet and a shield a week. Grey outline: still open; solid gold: booked (dashed edge: with the
+   Ladder Director to approve); red: ruled out by a refusal. */
 .wk { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 14px 0 0; max-width: 520px; }
-.wk > div { padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: color-mix(in srgb, var(--raised) 60%, transparent); }
-.wk h4 { margin: 0 0 4px; font: 700 11px var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
-.wk h4 small { font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--muted); }
-.wk p { display: flex; align-items: center; gap: 6px; margin: 2px 0 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wk i { flex: none; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--muted); }
-.wk i.on { background: var(--ball); border-color: var(--ball); }
-.wk i.pen { border-style: dashed; border-color: var(--ball); }
-/* A week a decline has cost him (no challenge of his own). */
-.wk p.blocked { color: var(--muted); white-space: normal; align-items: flex-start; line-height: 1.3; }
-.wk p.blocked i { border: 0; width: auto; height: auto; font-style: normal; font-size: 11px; border-radius: 0; font-weight: 700; color: var(--loss); }
-.wk span { color: var(--muted); }
+.wk > div { padding: 7px 8px 8px; border-radius: 8px; background: color-mix(in srgb, var(--raised) 60%, transparent); }
+.wk h4 { margin: 0 0 5px; font: 600 12px var(--font); color: var(--faint); }
+.wk-sl { display: flex; gap: 6px; }
+.wk-t { flex: 1; display: grid; place-items: center; height: 38px; border-radius: 7px; border: 1px solid var(--line); color: color-mix(in srgb, var(--muted) 55%, var(--bg)); }
+.wk-t .side-ic { width: 24px; height: 24px; }
+.wk-t.bk { color: var(--gold); border: 1.5px solid var(--gold); background: color-mix(in srgb, var(--gold) 10%, transparent); }
+.wk-t.bk.pen { border-style: dashed; }
+.wk-t.no { color: var(--loss); border-color: color-mix(in srgb, var(--loss) 60%, transparent); position: relative; }
+.wk-t.no::after { content: ''; position: absolute; inset: 50% 22% auto; height: 2px; background: currentColor; transform: rotate(-35deg); }
+/* A match: who, with the racquet or shield and any chips, then its steps. */
+.mv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mv-card > details { border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--raised) 60%, transparent); }
+.mv-card > details[open] { background: var(--raised); }
+.mv-card.mine > details { border-left: 5px solid var(--ball); background: var(--raised); }
+.mv-sum { display: block; padding: 10px 12px; cursor: pointer; list-style: none; }
+.mv-sum::-webkit-details-marker { display: none; }
+.mv-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mv-top > .side-ic { color: var(--ink); }
+.mv-p { min-width: 0; font: 700 17px/1.2 var(--serif); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mv-p em { font: 600 14px var(--serif); font-style: normal; color: var(--muted); margin-right: 5px; }
+.mv-p .pl { color: var(--ink); }
+.mv-p .badge { margin-left: 6px; vertical-align: 2px; }
+.mv-chips { margin-left: auto; display: flex; gap: 4px; flex: none; }
+.mv-chip { display: inline-flex; align-items: center; gap: 3px; font: 700 11.5px var(--font); padding: 1px 8px; border-radius: 10px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.mv-chip svg { width: 11px; height: 11px; }
+.mv-chip.late { color: #17301f; background: var(--loss); border-color: var(--loss); }
+.mv-chev { flex: none; width: 8px; height: 8px; border-right: 2px solid var(--faint); border-bottom: 2px solid var(--faint); transform: rotate(45deg); margin: 0 3px 3px 2px; transition: transform .15s; }
+.mv-card > details[open] .mv-chev { transform: rotate(-135deg); margin: 5px 3px 0 2px; }
+/* The steps: When, Score, Confirm. Lime: his move; an hourglass: theirs; green with a tick: done; grey: not yet. */
+.mv-pipe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin-top: 9px; }
+.mv-pipe span { font: 600 11.5px var(--font); text-align: center; padding: 5px 4px 5px 9px; color: var(--faint); background: var(--surface); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%, 7px 50%); }
+.mv-pipe span:first-child { padding-left: 4px; border-radius: 5px 0 0 5px; clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%); }
+.mv-pipe .done { background: color-mix(in srgb, var(--win) 22%, var(--surface)); color: var(--win); }
+.mv-pipe .done::after { content: ' ✓'; }
+.mv-pipe .done:last-child::after { content: ''; }
+.mv-pipe .mine { background: var(--ball); color: #17301f; font-weight: 800; }
+.mv-pipe .theirs { background: color-mix(in srgb, var(--ink) 14%, var(--surface)); color: var(--ink); font-weight: 800; }
+.mv-pipe .theirs::before { content: '⏳ '; font-size: 10px; }
+/* His move: its button (and a WhatsApp to the other player) under the card, until it's open. */
+.mv-btns { display: flex; gap: 8px; margin: 8px 0 2px; }
+.mv-btns .btn { padding: 9px 14px; font-size: 14px; }
+.mv-go { flex: 1; background: var(--ball); border-color: var(--ball); color: #17301f; }
+.mv-card > details[open] + .mv-btns .mv-go { display: none; }
+.mv-wa { display: inline-flex; align-items: center; gap: 6px; }
+.mv-wa svg, .rec .btn svg, .pl-form .btn svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 5px; }
 .pl-over { color: var(--loss); font-weight: 600; border-left: 3px solid var(--loss); padding: 2px 0 2px 10px; }
 .wk p.free { color: var(--muted); white-space: normal; align-items: flex-start; line-height: 1.3; }
 .wk p.free i { border: 0; width: auto; height: auto; border-radius: 0; font-style: normal; font-weight: 700; color: var(--win); }
@@ -1145,24 +1176,51 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .rp-list li.bad > span:last-child { color: var(--loss); }
 .rp-how { display: none; margin: 6px 0 0; color: var(--muted); font-size: 12px; }
 .rp-tile[open] .rp-how { display: block; }
-/* The challenge list: name, then how good a pick (dots and a word) and how responsive he is; Challenge on the right. */
-.rec.pickrow { grid-template-columns: 1fr auto; gap: 3px 12px; padding: 12px 2px; }
-.rec.pickrow .n { font-size: 17px; }
-.rec.pickrow .s { grid-column: 2; grid-row: 1 / span 2; }
-.rec.pickrow .w { grid-column: 1 / -1; }
-.rec .fit { grid-column: 1; display: flex; align-items: center; gap: 7px; font: 700 12.5px var(--font); color: var(--gold); }
-.fit-dots { display: inline-flex; align-items: center; gap: 3px; }
-.fit-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ball); }
-.fit-dots i.off { width: 6px; height: 6px; background: none; border: 1.5px solid var(--line); }
-.rec .resp { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); margin-top: 3px; }
-.rec .resp .rp.sm { margin: 0 0 0 6px; }
-.rec.lock .fit, .rec.lock .resp { opacity: .65; }
+/* The challenge list: rank, name and places a win is worth; under them how good a pick (dots) and how quickly he
+   replies, with Challenge on the right. Tapping the row opens his recent results. */
+.rec.pickrow { grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 2px; cursor: pointer; }
+.rec.pickrow .n { font-size: 17px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rec.pickrow .n em { font-style: normal; color: var(--gold); margin-right: 6px; }
-.pick-how { font: inherit; padding: 0; border: 0; background: none; color: var(--gold); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.pick-why { grid-column: 1 / -1; list-style: none; margin: 8px 0 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; }
-.pick-why li { padding: 2px 0; }
-.pick-why li::before { content: '✓'; color: var(--win); font-weight: 800; margin-right: 8px; }
-.pick-why li.neg::before { content: '✗'; color: var(--loss); }
+.rec.pickrow .gain { font-size: 15px; font-weight: 800; text-align: right; }
+.rec .fit { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.rec .fit .rp.sm { margin: 0; }
+.rec.pickrow > .btn, .rec.pickrow > .from { justify-self: end; }
+.rec.pickrow.open { background: color-mix(in srgb, var(--raised) 70%, transparent); border-radius: 10px; padding-left: 10px; padding-right: 10px; }
+.fit-dots { display: inline-flex; align-items: center; gap: 4px; }
+.fit-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ball); }
+.fit-dots i.off { width: 9px; height: 9px; background: none; border: 1.5px solid var(--line); box-sizing: border-box; }
+.rec.lock .fit { opacity: .65; }
+.pick-res { grid-column: 1 / -1; margin-top: 6px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 13.5px; cursor: default; }
+.pick-res[hidden] { display: none; }
+.pr-row { display: grid; grid-template-columns: 52px 22px 1fr auto; gap: 6px; align-items: center; padding: 3px 0; }
+.pr-d { color: var(--faint); font-size: 12.5px; }
+.pr-wl { font-weight: 800; font-size: 12px; text-align: center; border-radius: 4px; padding: 1px 0; color: #17301f; }
+.pr-wl.pr-win { background: var(--win); } .pr-wl.pr-loss { background: var(--loss); }
+.pr-sc { color: var(--muted); font-variant-numeric: tabular-nums; }
+.pr-none { display: block; color: var(--muted); }
+.pr-full { display: inline-block; margin-top: 6px; color: var(--gold); font-weight: 600; font-size: 13px; }
+/* The times form: one time to start, then Add another time and the Weather button; the 3rd set as buttons. */
+.pl-ch { display: flex; align-items: center; gap: 8px; margin: 2px 0 12px; font: 700 18px var(--serif); }
+.pl-adds { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 0 12px; }
+.pl-adds .linkish { color: var(--gold); font-weight: 700; text-decoration: none; }
+.pl-adds .linkish[hidden] { display: none; }
+.pl-adds .pl-wx { margin-left: auto; color: var(--gold); }
+.pl-slot[hidden] { display: none; }
+.ol > summary[hidden] { display: none; }
+.ol:has(> summary[hidden]):not([open]) { display: none; }
+.pf-field .seg { align-self: stretch; }
+.pl-format:has(.seg) { max-width: 340px; }
+.seg { display: flex; margin-top: 4px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg label { flex: 1; position: relative; }
+.seg label + label { border-left: 1px solid var(--line); }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.pf-field .seg span { display: block; text-align: center; padding: 9px 4px; font-size: 13px; color: var(--muted); }
+.pf-field .seg input:checked + span { background: var(--gold); color: #17301f; font-weight: 700; }
+.seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: -2px; }
+.am-ext { display: block; width: 100%; text-align: center; color: var(--gold); border-color: var(--gold); }
+.me-page .am-sec { margin-top: 22px; max-width: 560px; }
+.me-page .mv-list, .me-page .recs.picks { max-width: 560px; }
+.me-edit { margin: 0 0 12px; text-align: right; }
 .btn.ball { background: var(--ball); border-color: var(--ball); color: #17301f; }
 .me-page .pl-more { margin-top: 12px; }
 .paper-sheet { margin: 14px 0 4px; padding: 16px 16px 6px; border-radius: 8px; background: var(--bg); color: var(--ink); }
