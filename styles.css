@@ -2294,6 +2294,11 @@ a.trk-tile:hover { border-color: var(--gold); }
 .am-edit.am-bare .am-grid { max-width: 520px; }
 .ce-form.tf-bare { max-width: 520px; }
 .ce-form.tf-bare .btns { margin-top: 10px; }
+/* A ladder challenge's Change the time / Edit the match: the type first (another one makes it an outside match, with
+   its event); the 3rd set only while it's a ladder match. */
+.ce-when .am-grid { margin: 0 0 8px; }
+.ce-when.tf-bare.am-bare .pl-format > span:first-child { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+.ce-when:not(:has(input[name="type"][value="ladder"]:checked)) .ce-fmt { display: none; }
 .ce-stack { display: grid; gap: 8px; margin: 0 0 6px; }
 .ce-stack :is(input, select) { width: 100%; min-height: 42px; }
 .ce-form .am-bl { margin: 0 0 10px; }

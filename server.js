@@ -2012,13 +2012,36 @@ function planChallenge(d, b) {
     said = `${ps[0].name} v ${ps[1].name} is off Fixtures.`;
     text = o => `your ${f.event || Ladder.MATCH_TYPES[f.kind].label} match against ${o} (${outsideWhen(f)}) is off the ladder site${because}.`;
     log = `removed the outside match${because}`;
+  } else if (b.kind === 'when' && b.type && b.type !== 'ladder') {
+    // A ladder challenge put in by mistake for a match in another event: it becomes that outside match. A result stays.
+    if (f.kind === 'forfeit') return { error: 'A forfeit is a ladder result: it can’t be an outside match.' };
+    const v = Bookings.checkOutside(b, { today: d.day, launch: d.model.settings.launchDate });
+    if (v.error) return v;
+    const played = f.status === 'played';
+    if (played && v.date > d.day) return { error: 'It has been played: pick the day it was (not after today).' };
+    Object.assign(want, { type: Bookings.OUTSIDE_TYPE[v.type], event: v.event, date: v.date, time: v.time, venue: v.venue }, played || f.status === 'confirmed' ? {} : { status: 'Confirmed' });
+    note = `It stops being a ladder challenge and counts as a ${v.event} match${played ? '. The result stays as it is.' : '.'}`;
+    said = `${ps[0].name} v ${ps[1].name} is a ${v.event} match now.`;
+    text = o => `your match against ${o} is on the ladder site as ${v.event}, ${outsideWhen(v)}.`;
+    log = `made it an outside match: ${v.event}, ${v.date} ${v.time} ${v.venue}`;
   } else if (b.kind === 'when') {
     const date = String(b.date || ''), time = String(b.time || ''), venue = tidy(b.venue), format = String(b.format || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: 'Pick a date.' };
-    if (!/^\d{2}:\d{2}$/.test(time)) return { error: 'Pick a time.' };
+    const done = ['played', 'forfeit'].includes(f.status);
+    if (!/^\d{2}:\d{2}$/.test(time) && !(done && !time)) return { error: 'Pick a time.' };
     if (!venue) return { error: 'Say where.' };
     if (format && !Bookings.FORMATS.includes(format)) return { error: 'Pick the 3rd-set format.' };
-    if (['played', 'forfeit'].includes(f.status)) return { error: 'It has been played: change the result instead.' };
+    if (done) {
+      // Played: when and where it was can still be put right. The result stays.
+      if (date > d.day) return { error: 'It has been played: pick the day it was (not after today).' };
+      Object.assign(want, { date, time, venue }, format ? { format } : {});
+      const at = `${dayText(date)}${time ? ` at ${time}` : ''}, ${venue}`;
+      note = 'The result stays as it is.';
+      said = `${ps[0].name} v ${ps[1].name}: played ${at}.`;
+      text = o => `your ladder match against ${o} is down as played ${at}.`;
+      log = `corrected when and where it was played: ${date} ${time} ${venue}`;
+      settle = false;
+    } else {
     Object.assign(want, { date, time, venue }, format ? { format } : {});
     if (f.status !== 'confirmed') want.status = 'Confirmed';
     if (date !== f.matchDate || time !== f.time || !f.confirmedOn) want.confirmed = d.day;
@@ -2032,6 +2055,7 @@ function planChallenge(d, b) {
     text = o => `your ladder match against ${o} is now ${when}${format && format !== f.format ? ` (3rd set: ${format})` : ''}. Good luck!`;
     log = `set it to ${date} ${time} ${venue}`;
     settle = false;
+    }
   } else if (b.kind === 'result') {
     const date = String(b.date || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > d.day) return { error: 'Pick the day it was played (not after today).' };

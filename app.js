@@ -2960,7 +2960,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const played = ['played', 'forfeit'].includes(r.status) && !r.end, now = actOf(r);
       // The balls already in ("Dunlop Fort, new tin", "Other brand, used balls"), picked in the menus.
       const ballBrand = brandOf(r.balls, data.balls);
-      const label = k => r.outside && k !== 'result' ? (k === 'when' ? 'Edit the match' : 'Remove it') : k === 'result' && played ? 'Change the result' : k === 'when' && !r.matchDate ? 'Set the time' : ACTS[k];
+      const label = k => r.outside && k !== 'result' ? (k === 'when' ? 'Edit the match' : 'Remove it') : k === 'result' && played ? 'Change the result' : k === 'when' && played ? 'Edit the match' : k === 'when' && !r.matchDate ? 'Set the time' : ACTS[k];
       const acts = `<div class="ce-acts" role="group" aria-label="What to do">${Object.keys(ACTS).map(k => `<button type="button" data-ce-act="${k}" aria-pressed="${k === now}"${k === now ? ' class="on"' : ''}>${label(k)}</button>`).join('')}</div>`;
       const will = `<div class="ce-will" aria-live="polite"><p class="muted small">${HINT[now]}</p></div>`;
       const am = r.outside ? amFields(r, data.balls, true) : null;
@@ -2971,13 +2971,14 @@ To: `)}">Mark me unavailable</a></p></div>`;
         : r.outside && now === 'close' ? `<form class="ce-form tf-bare" data-ce="close"><input type="hidden" name="how" value="cancelled">
           <div class="ce-stack"><label class="pf-field"><span>Why</span><input name="why" maxlength="200" placeholder="Why? (optional, the players see it)"></label></div>${will}
           <p class="btns"><button class="btn ce-warn">Remove the match</button></p></form>`
-        : now === 'when' ? `<form class="ce-form tf-bare" data-ce="when">
+        : now === 'when' ? `<form class="ce-form tf-bare am-bare am-edit ce-when" data-ce="when">
+          <div class="am-grid">${typeSeg('ladder', true)}${amFields({}, data.balls).event.replace('placeholder="e.g.', 'placeholder="Event, e.g.')}</div>
           <div class="pl-slot">
             <label class="pf-field"><span>Date</span><input type="date" name="date" value="${esc(r.matchDate || '')}"></label>
             ${timeField('time')}
             <div class="pf-field"><span>Venue</span>${venuePick('venue', r.venue || D.settings.homeClub || '', 'Venue')}</div>
-          </div>${formatField(data.formats, r.format)}${will}
-          <p class="btns"><button class="btn">${r.matchDate ? 'Save the new time' : 'Save the time'}</button></p></form>`
+          </div><div class="ce-fmt">${formatField(data.formats, r.format)}</div>${will}
+          <p class="btns"><button class="btn">${played ? 'Save the match' : r.matchDate ? 'Save the new time' : 'Save the time'}</button></p></form>`
         : now === 'result' ? `<form class="ce-form tf-bare rp-form" data-ce="result">
           ${scoreBoxes([{ label: esc(r.challenger), short: fn(r.challenger), win: 'challenger' }, { label: esc(r.defender), short: fn(r.defender), win: 'defender' }], bookedThird(r), false, true)}
           <div class="pf-field pl-format pl-winner"><span>Won by</span><span class="seg" role="radiogroup" aria-label="Who won">${seg('challenger', fn(r.challenger), r.winner === r.challenger)}${seg('defender', fn(r.defender), r.winner === r.defender)}${seg('none', 'No result', played && !r.winner)}</span></div>
