@@ -3091,7 +3091,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const n = ++asked;
       api({ id: openId, kind: form.dataset.ce, ...v }).then(p => {
         if (n !== asked) return;
-        box2.innerHTML = `<p class="ce-will-h">Goes into the sheet</p><ul class="ce-diff">${p.changes.map(c => `<li><span>${esc(c.what)}</span><span>${c.was ? `<s>${esc(nice(c.was))}</s> → ` : ''}<b>${esc(nice(c.now))}</b></span></li>`).join('')}</ul>
+        box2.innerHTML = `<p class="ce-will-h">Goes into the sheet</p><ul class="ce-diff">${p.changes.map(c => `<li><span>${esc(c.what)}</span><span>${c.was ? `<s>${esc(nice(c.was))}</s>${c.now ? ' → ' : ''}` : ''}${c.now ? `<b>${esc(nice(c.now))}</b>` : ''}</span></li>`).join('')}</ul>
           ${p.note ? `<p class="small ce-note">${esc(p.note.replace(/\.\.$/, '.'))}</p>` : ''}${p.canWrite ? '' : '<p class="small pf-error">The site can’t write to the sheet: change the Fixtures tab by hand.</p>'}`;
       }).catch(err => { if (n === asked) box2.innerHTML = `<p class="small muted">${/Nothing would change/.test(err.message) ? 'Nothing has changed yet.' : esc(err.message)}</p>`; });
     };
