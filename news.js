@@ -4,7 +4,7 @@
 // link: [where it goes, what the link says] (optional).
 window.News = [
   { date: '2026-12-17', title: 'Ladder challenge or external match, at a glance',
-    text: 'For the Ladder Director: the type in Add a match and Edit the match is now two rows, Our ladder (Challenge) and External (League, TSA, Club Champs, Club ladder). The player boxes say Select a player.' },
+    text: 'For the Ladder Director: Add a match and Edit the match now have Ladder challenge on its own at the top, and under it, as an external match, League, TSA, Club Champs or Other club ladder. The player boxes say Select a player.' },
   { date: '2026-12-17', title: 'Putting a played match right',
     text: 'For the Ladder Director: a played ladder challenge now has Edit the match, to put right its day, time and venue. Its type can change there too: picking League, TSA, Club Champs or Club ladder (with the event) makes it an outside match, for one captured as a ladder challenge by mistake. The result stays.' },
   { date: '2026-12-17', title: 'The Ladder Director’s forms match the players’',

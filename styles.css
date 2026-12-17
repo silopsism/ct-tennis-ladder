@@ -2286,15 +2286,15 @@ a.trk-tile:hover { border-color: var(--gold); }
 :is(.am-form, .am-edit):has(:is(select[name="type"] option[value="ladder"], input[name="type"][value="ladder"]):checked) .am-ev { display: none; }
 /* The Ladder Director's forms: the players' compact look. Five types (Ladder first) in one row; the balls as the
    result form has them, New tin only for a ladder match (an event's balls are new). */
-.ty-row { display: flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.ty-row + .ty-row { margin-top: 6px; }
-.ty-row > b { display: flex; align-items: center; width: 84px; flex: none; padding: 0 10px; font: 700 12.5px var(--font); color: var(--muted); border-right: 1px solid var(--line); }
-.ty-row > label { flex: 1; display: flex; min-width: 0; position: relative; }
-.ty-row > label + label { border-left: 1px solid var(--line); }
-.ty-row input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.ty-row label span { flex: 1; display: grid; place-items: center; text-align: center; min-height: 40px; padding: 4px; font: 700 12.5px/1.15 var(--font); color: var(--muted); cursor: pointer; }
-.ty-row input:checked + span { background: rgb(212 180 105 / .14); color: var(--gold); }
-.ty-row input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
+.am-type2 label { display: flex; position: relative; min-width: 0; }
+.am-type2 input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.ty-lad span { flex: 1; display: flex; align-items: center; min-height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; font: 800 15px var(--font); color: var(--muted); cursor: pointer; }
+.ty-or { display: flex; align-items: center; gap: 8px; margin: 8px 0 6px; font: 600 12px var(--font); color: var(--muted); }
+.ty-or::before, .ty-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.ty-ext { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.ty-ext span { flex: 1; display: grid; place-items: center; text-align: center; min-height: 40px; padding: 4px; border: 1px solid var(--line); border-radius: 8px; font: 700 12.5px/1.15 var(--font); color: var(--muted); cursor: pointer; }
+.am-type2 input:checked + span { background: rgb(212 180 105 / .14); color: var(--gold); border-color: rgb(212 180 105 / .5); }
+.am-type2 input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .am-bl { display: flex; gap: 6px; }
 .am-bl .pf-field { flex: 1; min-width: 0; }
 .am-bl select { width: 100%; min-height: 42px; }
