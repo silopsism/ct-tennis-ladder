@@ -1204,6 +1204,27 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .pk-top { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px dashed var(--line); }
 .pk-top .gain { margin-left: auto; }
 .pk-top .pick-go[hidden] { display: none; }
+/* The challenge form inside a player's card, in place of his results: no labels (kept for screen readers), the day
+   and time on one row and the venue under them, the 3rd set as one row with its name first, and two wide buttons. */
+.rec .pick-go { font-weight: 800; }
+.pickrow.cf-on :is(.pr-row, .pr-none, .pr-full) { display: none; }
+.rec-form.in-card { padding: 0; border: 0; }
+.tf-bare { margin: 2px 0 0; }
+.tf-wk { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.tf-wk b { color: var(--ink); }
+.tf-bare .pf-field > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.tf-bare .pl-slot { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.4fr); gap: 6px; margin-bottom: 6px; }
+.tf-bare .pl-slot > label:last-child { grid-column: 1 / -1; }
+.tf-bare .pl-slot :is(input, select) { width: 100%; min-width: 0; min-height: 42px; }
+.tf-bare .pf-time select { padding-left: 8px; padding-right: 4px; }
+.tf-bare .pl-adds { margin: 4px 0 10px; }
+.tf-bare .pl-adds .pl-wx { padding: 0; border: 0; background: none; font-weight: 700; font-size: 14px; }
+.tf-bare .pl-format { display: flex; flex-direction: row; align-items: stretch; max-width: none; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.tf-bare .pl-format > span:first-child { display: flex; align-items: center; position: static; width: auto; height: auto; clip: auto; flex: none; padding: 9px 10px; font-size: 12.5px; font-weight: 700; color: var(--muted); border-right: 1px solid var(--line); }
+.tf-bare .pl-format .seg { flex: 1; margin: 0; border: 0; border-radius: 0; }
+.tf-bare .btns { display: flex; gap: 8px; margin: 0; }
+.tf-bare .btns .btn { flex: 1; min-height: 42px; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+.tf-bare .btns .btn svg { margin-right: 4px; }
 .rec .pick-go { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 52px; padding: 7px 12px; }
 .rec .pick-go .side-ic { width: 22px; height: 22px; }
 .rec .pick-go svg:not(.side-ic) { width: 15px; height: 15px; margin: 0; }

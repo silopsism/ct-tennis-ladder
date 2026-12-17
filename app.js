@@ -4341,7 +4341,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         ${timeField(`time${i}`)}
         <label class="pf-field"><span>Venue</span><input name="venue${i}" list="pl-venues-${uid}" maxlength="60" value="${i === 0 ? esc(o.venue || D.settings.homeClub || '') : ''}"></label>
       </div><p class="pl-slot-wx" data-i="${i}"></p>`;
-    return `<form class="pl-form" data-pl-form="${o.kind}" ${o.attrs}>
+    return `<form class="pl-form${o.bare ? ' tf-bare' : ''}" data-pl-form="${o.kind}" ${o.attrs}>
       ${o.lead || ''}${o.intro ? `<p class="small muted">${o.intro}</p>` : ''}
       ${[0, 1, 2].map(row).join('')}${venues}
       <p class="pl-adds"><button type="button" class="linkish" data-pl-add>+ Add another time</button><button type="button" class="btn ghost small-btn pl-wx" data-ol-tog aria-expanded="${store.get('ladder-outlook') === 'open'}">☀ Weather</button></p>
@@ -4498,12 +4498,22 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <p class="small muted">${mv.byYou ? `Keep it if none of these suit you after all.` : `Keep it if you can’t move it.`}</p></div>`;
   }
   // viaWA: the opponent isn't on the site, so the challenge and its times go to the Ladder Director on WhatsApp.
-  const challengeForm = (k, play, viaWA) => timesForm(play, {
-    kind: 'challenge', uid: `new-${k}`, attrs: `data-opp="${esc(k)}"${viaWA ? ' data-wa="1"' : ''}`, deadline: play.newDeadline, who: P(k).name, cancel: true,
-    weeks: canChallenge(play.me, k).weeks || Ladder.openWeeks(D, play.me, k, {}),
-    lead: `<h4 class="pl-ch">${sideIcon('challenger', true)}${esc(P(k).name)}</h4>${weeksNote(play.me, k, { weeks: canChallenge(play.me, k).weeks }, play.today, play.newDeadline)}`,
-    button: viaWA ? `${WA_ICON}Send` : 'Send',
-  });
+  // Days as a short span: "21–27 Dec", "30 Dec–3 Jan", or one day.
+  const spanText = (a, b) => a === b ? shortDate(a) : a.slice(0, 7) === b.slice(0, 7) ? `${+a.slice(8)}–${shortDate(b)}` : `${shortDate(a)}–${shortDate(b)}`;
+  // The challenge form, inside the player's card (his name is right above it): no labels, a short line for the days
+  // it can be played on when that's not the whole window, and Send challenge.
+  const challengeForm = (k, play, viaWA) => {
+    const cw = canChallenge(play.me, k).weeks, weeks = cw || Ladder.openWeeks(D, play.me, k, {});
+    const from = play.today, to = play.newDeadline;
+    const days = weeks.reduce((n, w) => n + Ladder.daysBetween(w.from, w.to) + 1, 0);
+    const all = !cw && to && days >= Ladder.daysBetween(from, to) + 1;
+    const note = !to || all ? '' : weeks.length ? `<p class="tf-wk">Pick times in <b>${esc(weeks.map(w => spanText(w.from, w.to)).join(' or '))}</b></p>` : '<p class="tf-wk"><b>There’s no free week left to play it in.</b></p>';
+    const decl = Ladder.declineBlocks(D, play.me).filter(x => x.from <= (to || from) && x.to >= from).length ? weeksNote(play.me, k, {}, from, to).replace(/<p class="small"><b>Pick times[\s\S]*$|<p class="small"><b>There’s no free[\s\S]*$/, '') : '';
+    return timesForm(play, {
+      kind: 'challenge', uid: `new-${k}`, attrs: `data-opp="${esc(k)}"${viaWA ? ' data-wa="1"' : ''}`, deadline: to, who: P(k).name, cancel: true, bare: true,
+      weeks, lead: decl + note, button: viaWA ? `${WA_ICON}Send challenge` : 'Send challenge',
+    });
+  };
   // The WhatsApp to the Ladder Director for a challenge made on the site to someone who isn't on it.
   const challengeWA = (play, k, slots, format) => wa([
     `Hi ${first()}, please check and activate my challenge:`,
@@ -5017,7 +5027,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const gain = s.title ? 'Title' : s.placement ? 'Placement' : `▲${climb}`;
       const act = s.opens ? `<span class="from" title="${esc(isoText(s.lock))}">From ${shortDate(s.opens)}</span>`
         : openWith.has(k) ? '<span class="from">Open</span>'
-        : `<button type="button" class="btn small-btn pick-go" data-pl="challenge" data-opp="${esc(k)}" aria-label="Challenge ${esc(o.name)}${wa ? ' (via the Ladder Director)' : ''}" title="${wa ? 'Challenge: not on the site yet, so it goes via the Ladder Director' : 'Challenge'}"${wa ? ' data-wa="1"' : ''}>${sideIcon('challenger', false)}${wa ? WA_ICON : ''}</button>`;
+        : `<button type="button" class="btn small-btn pick-go" data-pl="challenge" data-opp="${esc(k)}" aria-label="Challenge ${esc(o.name)}${wa ? ' (via the Ladder Director)' : ''}" title="${wa ? 'Challenge: not on the site yet, so it goes via the Ladder Director' : 'Challenge'}"${wa ? ' data-wa="1"' : ''}>${wa ? WA_ICON : ''}Challenge</button>`;
       // Just his name (and when he can be challenged, if not yet); a tap opens the rest: how good a pick he is, how
       // quickly he replies, the places to gain, the Challenge button and his recent results.
       const btn = act.startsWith('<button') ? act : '';
@@ -5052,6 +5062,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (b) b.hidden = false;
       const err = $('#pl-error');
       const holder = f.closest('.rec-form') || f;
+      const card = holder.closest('.pickrow');
+      if (card) card.classList.remove('cf-on');
       if (f.contains(err)) { err.hidden = true; holder.after(err); }
       holder.remove();
     };
@@ -5121,7 +5133,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
         b.hidden = true;
         const row = b.closest('.rec');
         let f;
-        if (row) { row.insertAdjacentHTML('afterend', `<li class="rec-form">${challengeForm(b.dataset.opp, play, !!b.dataset.wa)}</li>`); f = row.nextElementSibling.firstElementChild; }
+        const res = row && row.querySelector('.pick-res');
+        if (res) { res.insertAdjacentHTML('beforeend', `<div class="rec-form in-card">${challengeForm(b.dataset.opp, play, !!b.dataset.wa)}</div>`); row.classList.add('cf-on'); f = res.lastElementChild.firstElementChild; }
+        else if (row) { row.insertAdjacentHTML('afterend', `<li class="rec-form">${challengeForm(b.dataset.opp, play, !!b.dataset.wa)}</li>`); f = row.nextElementSibling.firstElementChild; }
         else { const at = b.closest('p') || b; at.insertAdjacentHTML('afterend', challengeForm(b.dataset.opp, play, !!b.dataset.wa)); f = at.nextElementSibling; }
         f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         f.querySelector('input').focus({ preventScroll: true });

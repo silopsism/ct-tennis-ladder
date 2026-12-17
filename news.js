@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'Challenging someone is tidier',
+    text: 'In Make a challenge, the button now just says Challenge. Tapping it opens the times form inside that player’s card, in place of his recent results: day, hour and minutes on one row, the venue under them, + Add another time and Weather on one line, the 3rd set as one row, and Send challenge beside Cancel. Where only some days are open, one short line says which (for example, Pick times in 21–27 Dec).' },
   { date: '2026-12-17', title: 'Make a challenge is a short list of names',
     text: 'On a player’s page, Make a challenge now lists just the names (and, for someone he can’t challenge yet, from when). Tapping a name opens the rest: how good a pick he is, how quickly he replies, the places to gain, the Challenge button and his recent results. Every button on the page is now gold; the bright lime is kept for the small markers.' },
   { date: '2026-12-17', title: 'Booking the court is now a step',
