@@ -34,7 +34,7 @@ const COLS = {
 // The balls a match was played with, as the player says it on his result (optional): the approved brands, or
 // another, and a new tin or used balls. "Dunlop Fort, new tin", "Other brand, used balls", or '' if not given.
 // (The Soderlings aren't the usual ones, but turn up.)
-const BALLS = ['Slazenger Wimbledon', 'Dunlop Fort', 'Wilson US Open', 'Soderling Black', 'Soderling Pro'];
+const BALLS = ['Slazenger Wimbledon', 'Dunlop Fort', 'Wilson US Open', 'Soderling White', 'Soderling Pro'];
 function checkBalls(brand, state) {
   const b = tidy(brand), s = tidy(state);
   const name = BALLS.find(x => x.toLowerCase() === b.toLowerCase()) || (/^other/i.test(b) ? 'Other brand' : '');

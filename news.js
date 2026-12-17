@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'Soderling White replaces Soderling Black',
+    text: 'The balls list now has Soderling White instead of Soderling Black, wherever it asks for the balls: Add a match, and the result form.' },
   { date: '2026-12-16', title: 'Walkovers in outside events are left out', link: ['#/admin/sheet', 'Open the sheet checks'],
     text: 'A walkover in a league, TSA, club champs or club ladder match no longer moves anyone, even if it’s in the sheet with a Winner: as the rules say, the match has to start on court to count. The sheet checks point it out so you can delete the row. A match that was started and then stopped still counts, as long as its score is there.' },
   { date: '2026-12-16', title: 'Responsiveness: a day with no time isn’t agreed yet', link: ['#/admin/tracker', 'Open Challenges'],
