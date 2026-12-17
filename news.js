@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'Challenger and defender in Add a match',
+    text: 'For the Ladder Director: with Ladder challenge picked in Add a match, the player boxes read Challenger and Defender, and the site keeps them that way round (the challenger has to be the lower of the two on the ladder).' },
   { date: '2026-12-17', title: 'Done challenges, newest first',
     text: 'For the Ladder Director: on the Challenges tab, Done now lists matches by the day they were played, the most recent at the top.' },
   { date: '2026-12-17', title: 'Ladder challenges in Add a match',

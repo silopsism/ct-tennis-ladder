@@ -1327,15 +1327,16 @@ async function addOutside(d, a, b, v, by, approved) {
   if (bookings) bookings.settle(id); // anything left from a deleted row that had the same ID
   return { id };
 }
-// A ladder challenge the Ladder Director adds (one played, or agreed off the site): the lower of the two on the ladder
-// is the challenger. The site's rules only warn him here: it's his call. Returns { id, v, ps, note } or { error }.
+// A ladder challenge the Ladder Director adds (one played, or agreed off the site): a, the challenger, must be the lower
+// of the two on the ladder. The site's other rules only warn him here: it's his call. Returns { id, v, ps, note } or { error }.
 async function addLadder(d, a, b, body) {
   for (const x of [a, b]) if (!x || !d.model.ladder.includes(x.id)) return { error: x ? `${x.name} isn’t on the ladder.` : 'Pick a player from the list: he must be on the ladder.' };
   if (a.id === b.id) return { error: 'Pick two different players.' };
   const v = Bookings.checkOutside({ ...body, type: 'league', event: 'Ladder' }, { today: d.day, launch: d.model.settings.launchDate });
   if (v.error) return v;
   const rank = p => d.model.ladder.indexOf(p.id) + 1;
-  const [c, df] = rank(a) > rank(b) ? [a, b] : [b, a];
+  if (rank(a) < rank(b)) return { error: `${a.name} is above ${b.name} on the ladder: the challenger is the lower of the two.` };
+  const [c, df] = [a, b];
   const open = fixturesOf(d).find(f => !f.outside && OPEN.includes(f.status) && [f.challenger, f.defender].sort().join('|') === [a.id, b.id].sort().join('|'));
   if (open) return { error: `${c.name} and ${df.name} already have a challenge open (ID ${open.id}): set its time or result instead.` };
   const can = Ladder.canChallenge(withMoves(d), c.key, df.key);
@@ -2079,7 +2080,7 @@ function planChallenge(d, b) {
     }
     log = `closed it: ${CLOSE_HOW[how]}${because}`;
   } else return { error: 'Unknown change.' };
-  const LABEL = { status: 'Status', date: 'Match Date', time: 'Time', venue: 'Venue', format: 'Format', winner: 'Winner', score: 'Score', balls: 'Balls', confirmed: 'Confirmed On', notes: 'Notes', type: 'Type', event: 'Event', p1: 'Player 1 (challenger)', p2: 'Player 2', opened: 'Opened' };
+  const LABEL = { status: 'Status', date: 'Match Date', time: 'Time', venue: 'Venue', format: 'Format', winner: 'Winner', score: 'Score', balls: 'Balls', confirmed: 'Confirmed On', notes: 'Notes', type: 'Type', event: 'Event', p1: 'Challenger', p2: 'Defender', opened: 'Opened' };
   const diff = Object.entries(want).filter(([c, v]) => cols[c] >= 0 && String(v) !== raw(c));
   if (!diff.length) return { error: 'Nothing would change.' };
   return {

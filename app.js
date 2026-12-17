@@ -4992,6 +4992,12 @@ To: `)}">Mark me unavailable</a></p></div>`;
   });
   const amSet = li => { const inp = li.closest('.pick').querySelector('input'); inp.value = P(li.dataset.amK).name; amHide(); };
   document.addEventListener('input', e => { if (e.target.matches('[data-am-pick]')) amList(e.target); });
+  // The Ladder Director's Add a match: a ladder challenge has a challenger and a defender, not players 1 and 2.
+  document.addEventListener('change', e => {
+    if (!e.target.matches('.am-form select[name=type]')) return;
+    const f = e.target.closest('form'), lad = e.target.value === 'ladder';
+    [['p1', 'Challenger', 'Player 1'], ['p2', 'Defender', 'Player 2']].forEach(([n, a, b]) => { const l = f.querySelector(`#am-${n}-l`); if (l && f.querySelector('#am-p1')) l.textContent = lad ? a : b; });
+  });
   // + Balls on a player's external game: the balls box comes out.
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-am-balls]');
