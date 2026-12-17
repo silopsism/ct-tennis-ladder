@@ -4280,8 +4280,15 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Challengers Ladder//EN', 'BEGIN:VEVENT', `UID:ladder-${c.id}-${start}@challengersladder.co.za`,
       `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`, `DTSTART;TZID=Africa/Johannesburg:${start}`, `DTEND;TZID=Africa/Johannesburg:${end}`,
       `SUMMARY:${c.kind ? 'Match' : 'Ladder match'} v ${P(opp).name}`, `LOCATION:${c.venue || ''}`, c.kind ? `DESCRIPTION:${matchWhat({ label: KIND[c.kind], event: c.event })}` : `DESCRIPTION:3rd set: ${c.format || 'to agree'}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-    return `<a class="btn ghost small-btn" download="ladder-match.ics" href="data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}">Add to my calendar</a>`;
+    return `<a class="bk-ic" download="ladder-match.ics" href="data:text/calendar;charset=utf-8,${encodeURIComponent(ics)}" title="Add to my calendar" aria-label="Add to my calendar">${BK_ICON.cal}</a>`;
   }
+  // The small icons on a booked match: add to calendar, the court to book, and its Move and Cancel buttons.
+  const BK_ICON = {
+    cal: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 8.5h14M7 2.5v4M13 2.5v4M10 11v4M8 13h4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+    court: '<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="2.5" width="14" height="15" rx="1" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 10h14M6 2.5v15M14 2.5v15M6 6h8M6 14h8" stroke="currentColor" stroke-width="1.1"/></svg>',
+    move: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 7h11l-3-3M16 13H5l3 3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    cancel: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+  };
 
   // A time as an hour and minutes (on the hour by default, or quarter past, half past, quarter to), kept in a hidden
   // field the form reads. Not the browser's own time box: that starts at the current minute (17:49) and offers it.
@@ -4419,7 +4426,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   };
   const cancelForm = c => {
     const on = esc(P(c.you === 'defender' ? c.challenger : c.defender).name);
-    return `<details class="pl-more pl-end"><summary>Can’t play at all? Cancel this match</summary>
+    return `<details class="bk-pane" data-pane="cx-me"><summary hidden></summary>
       <form class="pl-form" data-pl-form="cancel-match" data-id="${esc(c.id)}" data-cost="${esc(forfeitCost(c))}">
         <div class="cx-rule"><p><b>If you cancel, expect to forfeit.</b> The Ladder Director rules on it. As a forfeit, ${esc(forfeitCost(c))}</p>
           <p class="small">A forfeit counts on the ladder as if it had been played, but not in your win/loss stats. Injury, illness and personal emergencies normally count as one too. Three forfeits in a row cost you 5 more places.</p></div>
@@ -4439,7 +4446,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const me2 = P(c.you === 'challenger' ? c.challenger : c.defender), o = P(c.you === 'challenger' ? c.defender : c.challenger);
     return `Hi ${first()}, ${o.name} and I both agree we can't play our ladder match: ${P(c.challenger).name} v ${P(c.defender).name}, ${fmtDate(c.matchDate)}${c.time ? ` at ${niceTime(c.time)}` : ''}${c.venue ? `, ${c.venue}` : ''}. ${(BOTH_WHY.find(x => x[0] === why) || BOTH_WHY[0])[2]} Please could you make a ruling?\n${me2.name}`;
   };
-  const bothForm = c => `<details class="pl-more pl-end"><summary>Both agree you can’t play? Ask for a ruling</summary>
+  const bothForm = c => `<details class="bk-pane" data-pane="cx-both"><summary hidden></summary>
       <div class="pl-form" data-both='${esc(JSON.stringify(Object.fromEntries(BOTH_WHY.map(([k]) => [k, wa(bothText(c, k))]))))}'>
         <p class="small">Only if you’ve both agreed. Either of you can ask. The match stays as it is, with no forfeit, until the Ladder Director rules on it.</p>
         <label class="pf-field"><span>Why</span><select>${BOTH_WHY.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
@@ -4613,13 +4620,16 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <label class="pf-field"><span>New or used <span class="muted">(optional)</span></span><select name="ballState"><option value="">Not saying</option><option value="new">New tin</option><option value="used">Used balls</option></select></label>
       </div>`;
 
-  // A match's day, time and venue in one line, the 3rd set under it, and (for one still to come) Add to calendar on the right.
+  // A match's day, time and venue in one line, with (for one still to come) the calendar icon on the right. Under it,
+  // one line: the forecast (or the weather on court, once it's started), the 3rd set and the balls as tags.
   function whenLine(c, opp, play, cal = true) {
     const moving = !!(c.move && !c.move.agreed && !c.report); // its time is being changed: show the old one struck out
     const when = c.matchDate ? `<b${moving ? ' class="rs-was"' : ''}>${fmtDate(c.matchDate)}${c.time ? ` · ${esc(niceTime(c.time))}` : ''}</b>` : 'Date to be arranged';
     const ics = cal && !moving && c.matchDate && c.matchDate >= play.today ? icsLink(c, opp) : '';
-    const wx = c.matchDate && !moving && !c.report && ['confirmed', 'approval'].includes(c.status) ? wxTag('box', c.venue, c.matchDate, c.time, c.id) : '';
-    return `<div class="pl-when"><p class="pl-booked">${when}${c.venue ? ` · ${esc(c.venue)}` : ''}${c.format ? `<span class="pl-fmt">3rd set: ${thirdSet(c)}</span>` : ''}${c.kind && c.balls ? `<span class="pl-fmt">Balls: ${esc(c.balls)}</span>` : ''}</p>${ics}</div>${wx}`;
+    const wx = c.matchDate && !moving && !c.report && ['confirmed', 'approval'].includes(c.status) ? wxTag('line', c.venue, c.matchDate, c.time, c.id) : '';
+    const tags = [c.format ? `<span class="mv-chip" title="3rd set: ${thirdSet(c)}">3rd: ${esc(FORMAT_SHORT[c.format] || thirdSet(c))}</span>` : '',
+      c.kind && c.balls ? `<span class="mv-chip" title="Balls">${esc(c.balls)}</span>` : ''].join('');
+    return `<div class="pl-when"><p class="pl-booked">${when}${c.venue ? ` · ${esc(c.venue)}` : ''}</p>${ics}</div>${wx || tags ? `<div class="bk-meta">${wx}${tags}</div>` : ''}`;
   }
 
   // One of the player's challenges, with what happens next.
@@ -4667,7 +4677,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const set = !!c.matchDate && !moving && (['confirmed', 'approval'].includes(c.status) || c.resultOnly || (c.status === 'rain' && !!rp));
     const when = set ? { cls: 'done', t: `${shortDate(c.matchDate)}${c.time ? ` ${niceTime(c.time)}` : ''}` }
       : { cls: ['pick', 'offer', 'arrange'].includes(m) ? 'mine' : 'theirs', t: 'When' };
-    const score = rp ? { cls: 'done', t: rp.score || '✓' } : { cls: m === 'result' ? 'mine' : '', t: 'Score' };
+    // Before the result can go in (from an hour before the start): from when, on the Score step.
+    let from = '';
+    if (!rp && set && !c.resultOpen && c.resultFrom) {
+      const [day, at] = c.resultFrom.split('T');
+      from = day === c.matchDate ? (at === '00:00' ? '' : ` · ${at}`) : ` · ${shortDate(day)}`;
+    }
+    const score = rp ? { cls: 'done', t: rp.score || '✓' } : { cls: m === 'result' ? 'mine' : '', t: `Score${from}` };
     const confirm = !rp ? { cls: '', t: 'Confirm' } : rp.agreed && !rp.solo ? { cls: 'done', t: '✓' }
       : m === 'confirm' ? { cls: 'mine', t: 'Confirm' } : { cls: 'theirs', t: 'Confirm' };
     return [when, score, confirm];
@@ -4713,7 +4729,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // A booked ladder match can be moved or cancelled until a result is entered.
     const movable = !c.cancel && !c.resultOnly && !c.kind && !c.report && ['confirmed', 'approval'].includes(c.status);
     const moving = movable && c.move ? moveBlock(c, play, btn, remind) : '';
-    const moveLink = movable && !c.move ? `<details class="pl-more"><summary>Need to move it? Reschedule this match</summary>${moveForm(c, play)}</details>` : '';
+    const moveLink = movable && !c.move ? `<details class="bk-pane" data-pane="move"><summary hidden></summary>${moveForm(c, play)}</details>` : '';
     if (c.cancel) {
       const why = c.cancel.why ? ` (${esc(c.cancel.why)})` : '';
       body += `${whenLine(c, opp, play, false)}<div class="cx-state">${c.cancel.byYou
@@ -4724,7 +4740,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     } else if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && c.report)) {
       body += whenLine(c, opp, play) + moving;
       if (c.toConfirm && !c.report) body += `<p class="small muted">Agreed on WhatsApp. The Ladder Director confirms it with ${on}.</p>`;
-      if (c.court && !c.report && !(c.move && !c.move.agreed)) body += `<p class="small pl-court">${esc(c.court)}</p>`;
+      if (c.court && !c.report && !(c.move && !c.move.agreed)) body += `<p class="pl-court">${BK_ICON.court}${esc(c.court.replace(/\.$/, ''))}</p>`;
       const rp = c.report;
       if (rp && rp.agreed && rp.solo) {
         body += `<p>Result sent: <b>${rpText(rp, c)}</b> (${shortDate(rp.date)}).</p><p class="small muted">The Ladder Director checks it with ${on}, then approves it. ${rp.winner ? 'The ladder updates then.' : 'It goes into the stats then. Nobody moves.'}</p>`;
@@ -4744,12 +4760,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
         // Being moved: no result until it's played at its new time (or kept at the old one).
       } else if (c.resultOpen) {
         body += `<h4 class="pl-sub">Enter the result</h4>${resultForm(c, play)}`;
-      } else {
-        // From an hour before the start (from the start of the day when the sheet has no time).
-        const [day, at] = c.resultFrom.split('T');
-        const from = day === c.matchDate ? (at === '00:00' ? 'on the day' : `from ${at} on the day`) : `from ${at === '00:00' ? '' : `${at} on `}${fmtDate(day)}`;
-        body += `<p class="small muted pl-next">Enter the result here ${from}. ${!c.oppLinked ? `It goes in straight away, and the Ladder Director checks it with ${on} later.` : `${on} confirms it, and it goes in.`}</p>`;
       }
+      // Otherwise the result can't go in yet: the Score step says from when.
     } else if (c.status === 'approval') {
       body += `${whenLine(c, opp, play, false)}${moving}
         <p class="small muted pl-next">You've both agreed this time. ${c.held ? `It needs the Ladder Director first: ${esc(c.held)}. He approves it, then it's confirmed.` : `The Ladder Director approves it next, then it's confirmed.`}</p>`;
@@ -4774,13 +4786,22 @@ To: `)}">Mark me unavailable</a></p></div>`;
       }
       if (['requested', 'finalising'].includes(c.status)) body += endForm(c);
     }
-    body += moveLink;
-    if (movable) body += cancelForm(c) + bothForm(c);
+    // A booked match: Move, Cancel and the Ladder Director as one row of buttons, each opening its own form under
+    // them. Cancel asks who can't play first: just him (normally a forfeit) or neither of them (a ruling).
+    const ld = esc(first());
+    if (movable) {
+      body += `<div class="bk-acts">${moveLink ? `<button type="button" class="btn ghost small-btn" data-bk="move">${BK_ICON.move}Move</button>` : ''}<button type="button" class="btn ghost small-btn" data-bk="cx">${BK_ICON.cancel}Cancel</button>${'{{LD}}'}</div>
+        ${moveLink}<details class="bk-pane bk-cx" data-pane="cx"><summary hidden></summary><p class="bk-q">Who can’t play?</p>
+          <button type="button" class="bk-opt" data-bk="cx-me"><b>Just me</b><span>Expect a forfeit. ${ld} rules on it.</span></button>
+          <button type="button" class="bk-opt" data-bk="cx-both"><b>Neither of us</b><span>Rain, a closed court… ${ld} rules, normally with no forfeit.</span></button></details>
+        ${cancelForm(c)}${bothForm(c)}`;
+    }
     // An outside match: either player can take it off until a result is in (to change it, remove it and add it again).
     if (c.kind && !c.report) body += `<p class="small muted pl-rm">Wrong day or place? <button type="button" class="linkish" data-pl="remove-match" data-id="${esc(c.id)}">Remove this match</button> and add it again.</p>`;
     // On every card: for whatever doesn't fit the steps (no reply, rain, injury, a move, a no-show), with the match filled in.
     const where = c.matchDate ? `, ${fmtDate(c.matchDate)}${c.time ? ` at ${niceTime(c.time)}` : ''}${c.venue ? `, ${c.venue}` : ''}` : '';
     const about = `Hi ${first()}, about my ladder match: ${P(c.challenger).name} (#${P(c.challenger).rank || '–'}) v ${P(c.defender).name} (#${P(c.defender).rank || '–'}). ${c.kind ? (c.status === 'approval' ? 'Waiting for approval' : 'Scheduled') : STATUS[c.status] || ''}${where}.\n`;
+    if (movable) return body.replace('{{LD}}', () => `<a class="btn ghost small-btn bk-ld" target="_blank" rel="noopener" href="${wa(about)}" title="Message the Ladder Director on WhatsApp">${WA_ICON}${ld}</a>`);
     body += `<p class="pl-ld"><a target="_blank" rel="noopener" href="${wa(about)}">${WA_ICON}Message the Ladder Director</a></p>`;
     return body;
   }
@@ -5018,6 +5039,17 @@ To: `)}">Mark me unavailable</a></p></div>`;
       }
     };
     box.onclick = e => {
+      // A booked match's Move and Cancel (and, under Cancel, who can't play): each opens its pane and shuts the others.
+      const bk = e.target.closest('[data-bk]');
+      if (bk) {
+        const det = bk.closest('.mx-det'), want = bk.dataset.bk, pane = n => det.querySelector(`.bk-pane[data-pane="${n}"]`);
+        const opening = !(pane(want) || {}).open;
+        det.querySelectorAll('.bk-pane').forEach(p => { p.open = false; });
+        if (want.startsWith('cx-')) { pane('cx').open = true; if (opening) pane(want).open = true; }
+        else if (opening && pane(want)) pane(want).open = true;
+        det.querySelectorAll('[data-bk]').forEach(x => x.classList.toggle('on', !!(pane(x.dataset.bk) || {}).open));
+        return;
+      }
       const b = e.target.closest('[data-pl]');
       if (!b) {
         // A tap on a player in Make a challenge (not his name or a button): his recent results open under him.

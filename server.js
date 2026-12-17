@@ -1221,7 +1221,9 @@ function courtLines(d, f, venue, me, director, moving) {
   const fn = x => tidy(d.model.players.get(x).first);
   const both = ms.length === 2, mine = ms.includes(me);
   return {
-    mine: both ? `One of you needs to ${v} at ${home} and share the booking with ${director}.` : mine ? `You're the ${home} member, so you ${v} and share the booking with ${director}.` : `${fn(ms[0])} is the ${home} member, so he ${v3} and shares the booking with ${director}.`,
+    // Short, as it shows on the match card: an instruction for a member, who does it for a visitor.
+    mine: both || mine ? (moving ? `Move the court booking and tell ${director}.` : `Book the court and send ${director} the booking.`)
+      : moving ? `${fn(ms[0])} moves the court booking and tells ${director}.` : `${fn(ms[0])} books the court and sends ${director} the booking.`,
     msg: both ? `One of us needs to ${v} at ${home} and share the booking with ${director}.` : mine ? `I'll ${v} at ${home} and share the booking with ${director}.` : `Please could you ${v} at ${home} (you're the member) and share the booking with ${director}?`,
     fin: both ? ` They're both members, so they ${v} themselves.` : ` ${d.model.players.get(ms[0]).name} ${v3}.`,
   };

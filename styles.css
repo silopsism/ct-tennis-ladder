@@ -1230,6 +1230,26 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .sx-booked .sx-n { background: var(--ink); }
 .sx-theirs .sx-h { color: var(--muted); } .sx-theirs .sx-n { background: var(--muted); }
 .sx-make { margin-top: 34px; } .sx-make .sx-h { font-size: 25px; } .sx-make .sx-h .side-ic { width: 26px; height: 26px; }
+/* A booked match: its when line with the calendar icon, one line of weather and tags, the court to book, and a row of
+   buttons (Move, Cancel, the Ladder Director) that each open a pane under them. */
+.bk-ic { display: inline-grid; place-items: center; flex: none; width: 38px; height: 38px; border: 1px solid var(--gold); border-radius: 8px; color: var(--gold); }
+.bk-ic svg { width: 20px; height: 20px; }
+.bk-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 4px 0 6px; }
+.bk-meta .wx { font-size: 13px; } .bk-meta .wx svg { width: 14px; height: 14px; }
+.pl-court { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 13.5px; color: var(--gold); }
+.pl-court svg { width: 18px; height: 18px; flex: none; }
+.bk-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+.play .bk-acts .btn { display: inline-flex; align-items: center; gap: 6px; }
+.bk-acts svg { width: 16px; height: 16px; margin: 0 !important; }
+.bk-acts .btn.on { background: var(--gold); color: #17301f; }
+.bk-ld { margin-left: auto; }
+.bk-pane > summary[hidden] { display: none; }
+.bk-pane[open] { margin-top: 10px; }
+.bk-q { margin: 0 0 8px; font-weight: 700; font-size: 14px; }
+.bk-opt + .bk-opt { margin-top: 8px; }
+.bk-opt { display: grid; gap: 2px; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; }
+.bk-opt b { font-size: 14.5px; } .bk-opt span { font-size: 12.5px; color: var(--muted); }
+.bk-opt.on { border-color: var(--gold); box-shadow: inset 3px 0 0 var(--gold); }
 .me-page .am-sec { margin-top: 22px; max-width: 560px; }
 .me-page .mv-list, .me-page .recs.picks { max-width: 560px; }
 .me-edit { margin: 0 0 12px; text-align: right; }
