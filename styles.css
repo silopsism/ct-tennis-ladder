@@ -1277,16 +1277,16 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 /* The player's own page: every button in one soft look. Do it: a soft gold wash, gold word, faint gold edge; other
    options: no fill, a faint line, muted word (the open one of Move, Cancel, Fin gets the gold); can't undo: the same
    in a muted red. Picked choices in a row of buttons (3rd set, who won) get the soft gold too. */
-.play .btn:not(.pl-wx) { background: rgb(212 180 105 / .12); color: var(--gold); border: 1px solid rgb(212 180 105 / .35); box-shadow: none; border-radius: 8px; min-height: 40px; font-weight: 800; }
-.play .btn:not(.pl-wx):hover, .play .btn:not(.pl-wx):focus-visible { background: rgb(212 180 105 / .2); border-color: rgb(212 180 105 / .55); }
-.play .btn.ghost:not(.pl-wx) { background: none; color: var(--muted); border-color: var(--line); font-weight: 700; }
+.play .btn:not(.pl-wx), :is(#ce-new, .ce-form) .btn { background: rgb(212 180 105 / .12); color: var(--gold); border: 1px solid rgb(212 180 105 / .35); box-shadow: none; border-radius: 8px; min-height: 40px; font-weight: 800; }
+.play .btn:not(.pl-wx):hover, .play .btn:not(.pl-wx):focus-visible, :is(#ce-new, .ce-form) .btn:hover, :is(#ce-new, .ce-form) .btn:focus-visible { background: rgb(212 180 105 / .2); border-color: rgb(212 180 105 / .55); }
+:is(.play, #ce-new, .ce-form) .btn.ghost:not(.pl-wx) { background: none; color: var(--muted); border-color: var(--line); font-weight: 700; }
 .play .btn.ghost:not(.pl-wx):hover { color: var(--ink); border-color: var(--muted); }
 .play .bk-acts .btn.on { background: rgb(212 180 105 / .12); color: var(--gold); border-color: rgb(212 180 105 / .35); }
-.play .btn.ce-warn:not(.ghost) { background: rgb(196 91 66 / .14); color: #e9967f; border-color: rgb(196 91 66 / .45); }
+:is(.play, .ce-form) .btn.ce-warn:not(.ghost) { background: rgb(196 91 66 / .14); color: #e9967f; border-color: rgb(196 91 66 / .45); }
 .play .btn.ghost.am-ext:not(.pl-wx) { background: rgb(212 180 105 / .12); color: var(--gold); border-color: rgb(212 180 105 / .35); }
 .play .pf-field .seg input:checked + span { background: rgb(212 180 105 / .16); color: var(--gold); }
-.play form:not(.ct-form) .btns { display: flex; gap: 8px; }
-.play form:not(.ct-form) .btns .btn, .play form:not(.ct-form) > .btn:not(.pl-wx) { flex: 1; width: 100%; }
+.play form:not(.ct-form) .btns, :is(#ce-new, .ce-form) form .btns, form.ce-form .btns { display: flex; gap: 8px; }
+.play form:not(.ct-form) .btns .btn, .play form:not(.ct-form) > .btn:not(.pl-wx), :is(#ce-new form, form.ce-form) .btns .btn { flex: 1; width: 100%; }
 .tf-bare .pl-why select { width: 100%; min-height: 42px; }
 .tf-bare .pl-agree { margin: 0 0 10px; }
 .tf-bare > .small.muted { margin: 8px 0 0; font-size: 12.5px; }
@@ -2283,7 +2283,20 @@ a.trk-tile:hover { border-color: var(--gold); }
 .am-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
 .am-edit .am-grid { max-width: 620px; }
 /* A ladder challenge has no event. */
-:is(.am-form, .am-edit):has(select[name="type"] option[value="ladder"]:checked) .am-ev { display: none; }
+:is(.am-form, .am-edit):has(:is(select[name="type"] option[value="ladder"], input[name="type"][value="ladder"]):checked) .am-ev { display: none; }
+/* The Ladder Director's forms: the players' compact look. Five types (Ladder first) in one row; the balls as the
+   result form has them, New tin only for a ladder match (an event's balls are new). */
+.am-bare .am-type.am-type5 .seg { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.am-bl { display: flex; gap: 6px; }
+.am-bl .pf-field { flex: 1; min-width: 0; }
+.am-bl select { width: 100%; min-height: 42px; }
+:is(.am-form, .am-edit):not(:has(input[name="type"][value="ladder"]:checked)) .am-bl .pl-new { display: none; }
+.am-edit.am-bare .am-grid { max-width: 520px; }
+.ce-form.tf-bare { max-width: 520px; }
+.ce-form.tf-bare .btns { margin-top: 10px; }
+.ce-stack { display: grid; gap: 8px; margin: 0 0 6px; }
+.ce-stack :is(input, select) { width: 100%; min-height: 42px; }
+.ce-form .am-bl { margin: 0 0 10px; }
 .am-grid .wide { grid-column: 1 / -1; }
 .am-grid .pf-field :is(input, select) { background: var(--surface); color: var(--ink); color-scheme: dark; width: 100%; min-width: 0; min-height: 42px; }
 .am-grid .pick { max-width: none; margin: 0; font-weight: 400; }

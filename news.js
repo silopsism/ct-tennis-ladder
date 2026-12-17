@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'The Ladder Director’s forms match the players’',
+    text: 'For the Ladder Director: Add a match, Edit the match, the time, the result and closing a challenge now look like the players’ forms: the type as buttons, no labels, the venue menu, and the score with Won by and Played rows. Balls are a brand menu and a New tin box, as on the result form.' },
   { date: '2026-12-17', title: 'Challenger and defender in Add a match',
     text: 'For the Ladder Director: with Ladder challenge picked in Add a match, the player boxes read Challenger and Defender, and the site keeps them that way round (the challenger has to be the lower of the two on the ladder).' },
   { date: '2026-12-17', title: 'Done challenges, newest first',

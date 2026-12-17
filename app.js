@@ -2926,6 +2926,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const api = body => fetch('/api/admin/challenge', { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
       .then(async x => { const b = await x.json().catch(() => ({})); if (!x.ok) throw new Error(b.error || x.status); return b; });
     const all = x => [...x.rows, ...(x.outside || [])]; // the challenges, and the outside matches (Add a match)
+    venueSet(data);
     let rows = all(data), filter = 'open', find = '', openId = '', step = null, act = {}; // step: { plan } once saved; act: the action picked, by challenge
     const booked = r => ['confirmed', 'approval', 'rain'].includes(r.status) && !r.end;
     const moving = r => /^(Being moved|Move with)/.test(r.now || '');
@@ -2963,35 +2964,30 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const acts = `<div class="ce-acts" role="group" aria-label="What to do">${Object.keys(ACTS).map(k => `<button type="button" data-ce-act="${k}" aria-pressed="${k === now}"${k === now ? ' class="on"' : ''}>${label(k)}</button>`).join('')}</div>`;
       const will = `<div class="ce-will" aria-live="polite"><p class="muted small">${HINT[now]}</p></div>`;
       const am = r.outside ? amFields(r, data.balls, true) : null;
-      const form = r.outside && now === 'when' ? `<form class="ce-form am-edit" data-ce="when">
-          <div class="am-grid">${am.type}${am.event}${am.date}${am.time}${am.where()}${am.balls}</div>${will}
+      const seg = (v, t, on) => `<label><input type="radio" name="winner" value="${esc(v)}"${on ? ' checked' : ''}><span>${esc(t)}</span></label>`, fn = n => String(n || '').split(/\s+/)[0];
+      const form = r.outside && now === 'when' ? `<form class="ce-form am-bare am-edit" data-ce="when">
+          <div class="am-grid">${typeSeg(r.type, true)}${am.event.replace('placeholder="e.g.', 'placeholder="Event, e.g.')}<div class="am-when">${am.date}${am.time}</div><div class="pf-field"><span>Location</span>${venuePick('venue', r.venue || '', 'Venue')}</div>${ballsRow(data.balls, r.balls)}</div>${will}
           <p class="btns"><button class="btn">Save the match</button></p></form>`
-        : r.outside && now === 'close' ? `<form class="ce-form" data-ce="close"><input type="hidden" name="how" value="cancelled">
-          <label class="pf-field"><span>Why <span class="muted">(optional, the players see it)</span></span><input name="why" maxlength="200"></label>${will}
+        : r.outside && now === 'close' ? `<form class="ce-form tf-bare" data-ce="close"><input type="hidden" name="how" value="cancelled">
+          <div class="ce-stack"><label class="pf-field"><span>Why</span><input name="why" maxlength="200" placeholder="Why? (optional, the players see it)"></label></div>${will}
           <p class="btns"><button class="btn ce-warn">Remove the match</button></p></form>`
-        : now === 'when' ? `<form class="ce-form" data-ce="when">
-          <div class="pf-grid">
+        : now === 'when' ? `<form class="ce-form tf-bare" data-ce="when">
+          <div class="pl-slot">
             <label class="pf-field"><span>Date</span><input type="date" name="date" value="${esc(r.matchDate || '')}"></label>
             ${timeField('time')}
-            <label class="pf-field"><span>Venue</span><input name="venue" list="ce-venues" maxlength="60" value="${esc(r.venue || D.settings.homeClub || '')}"></label>
-            <label class="pf-field"><span>3rd set</span><select name="format">${opt('', 'Keep as it is', !r.format)}${data.formats.map(f => opt(f, f, f === r.format)).join('')}</select></label>
-          </div>${will}
+            <div class="pf-field"><span>Venue</span>${venuePick('venue', r.venue || D.settings.homeClub || '', 'Venue')}</div>
+          </div>${formatField(data.formats, r.format)}${will}
           <p class="btns"><button class="btn">${r.matchDate ? 'Save the new time' : 'Save the time'}</button></p></form>`
-        : now === 'result' ? `<form class="ce-form" data-ce="result">
-          ${scoreBoxes([{ label: esc(r.challenger), short: r.challenger.split(/\s+/)[0], win: 'challenger' }, { label: esc(r.defender), short: r.defender.split(/\s+/)[0], win: 'defender' }], bookedThird(r))}
-          <div class="pf-grid">
-            <label class="pf-field"><span>Winner <span class="muted">(picked from the score)</span></span><select name="winner">${opt('', 'Pick…')}${opt('challenger', r.challenger, r.winner === r.challenger)}${opt('defender', r.defender, r.winner === r.defender)}${opt('none', 'No result (play stopped)')}</select></label>
-            <label class="pf-field"><span>Played on</span><input type="date" name="date" value="${esc(r.matchDate && r.matchDate <= D.today ? r.matchDate : D.today)}" max="${D.today}"></label>
-          </div>
-          <details class="ce-more"${r.balls ? ' open' : ''}><summary>Balls used ${r.balls ? `<span class="muted">· ${esc(r.balls)}</span>` : '<span class="muted">(optional)</span>'}</summary><div class="pf-grid">
-            <label class="pf-field"><span>Balls</span><select name="ballBrand">${opt('', '–')}${data.balls.map(b => opt(b, b, ballBrand === b)).join('')}${opt('other', 'Other', ballBrand === 'other')}</select></label>
-            ${r.outside ? '' : `<label class="pf-field"><span>New or used</span><select name="ballState">${opt('', '–')}${opt('new', 'New tin', /new tin/i.test(r.balls || ''))}${opt('used', 'Used balls', /used balls/i.test(r.balls || ''))}</select></label>`}
-          </div></details>${will}
+        : now === 'result' ? `<form class="ce-form tf-bare rp-form" data-ce="result">
+          ${scoreBoxes([{ label: esc(r.challenger), short: fn(r.challenger), win: 'challenger' }, { label: esc(r.defender), short: fn(r.defender), win: 'defender' }], bookedThird(r), false, true)}
+          <div class="pf-field pl-format pl-winner"><span>Won by</span><span class="seg" role="radiogroup" aria-label="Who won">${seg('challenger', fn(r.challenger), r.winner === r.challenger)}${seg('defender', fn(r.defender), r.winner === r.defender)}${seg('none', 'No result', played && !r.winner)}</span></div>
+          <label class="pf-field pl-format pl-day"><span>Played</span><input type="date" name="date" value="${esc(r.matchDate && r.matchDate <= D.today ? r.matchDate : D.today)}" max="${D.today}"></label>
+          ${ballsRow(data.balls, r.balls, !r.outside)}${will}
           <p class="btns"><button class="btn">${played ? 'Save the new result' : 'Save the result'}</button></p></form>`
-        : `<form class="ce-form" data-ce="close">
-          <div class="pf-grid">
-            <label class="pf-field"><span>How it ended</span><select name="how">${opt('', 'Pick…')}${opt('withdrew', `Withdrawn by ${r.challenger}`)}${opt('declined', `Declined by ${r.defender}`)}${opt('cancelled', 'Cancelled')}${opt('forfeit-d', `Forfeit: ${r.defender} didn’t play`)}${opt('forfeit-c', `Forfeit: ${r.challenger} didn’t play`)}</select></label>
-            <label class="pf-field"><span>Why <span class="muted">(the players see it)</span></span><input name="why" maxlength="200"></label>
+        : `<form class="ce-form tf-bare" data-ce="close">
+          <div class="ce-stack">
+            <label class="pf-field"><span>How it ended</span><select name="how">${opt('', 'How did it end?')}${opt('withdrew', `Withdrawn by ${r.challenger}`)}${opt('declined', `Declined by ${r.defender}`)}${opt('cancelled', 'Cancelled')}${opt('forfeit-d', `Forfeit: ${r.defender} didn’t play`)}${opt('forfeit-c', `Forfeit: ${r.challenger} didn’t play`)}</select></label>
+            <label class="pf-field"><span>Why</span><input name="why" maxlength="200" placeholder="Why? (the players see it)"></label>
           </div>${will}
           <p class="btns"><button class="btn ce-warn">Close the challenge</button></p></form>`;
       return `<div class="ce-edit">${r.outside ? '' : h.stepLine(r)}${acts}<div class="ce-body">${form}</div>
@@ -3019,7 +3015,6 @@ To: `)}">Mark me unavailable</a></p></div>`;
     box.innerHTML = `<div class="ce-bar"><div class="ce-chips" id="ce-chips"></div>
       <input type="search" id="ce-find" placeholder="Find a player or #" aria-label="Find a challenge"></div>
       <div id="ce-new">${amBar(true)}</div>
-      <datalist id="ce-venues">${data.venues.map(v => `<option value="${esc(v)}">`).join('')}</datalist>
       <ul class="ce-list" id="ce-list"></ul>`;
     drawList();
     $('#ce-find').addEventListener('input', e => { find = e.target.value.trim().toLowerCase().replace(/^#/, '#'); drawList(); });
@@ -3034,7 +3029,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (add) {
         const open = add.dataset.ceAdd === 'am-open';
         $('#ce-new').innerHTML = open ? amForm({ admin: true, balls: data.balls }) : amBar(true);
-        $('#ce-new').querySelector(open ? 'select' : 'button').focus();
+        calmFocus($('#ce-new').querySelector(open ? '.am-type input' : 'button'));
         return;
       }
       const li = e.target.closest('[data-ce-id]');
@@ -4893,6 +4888,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const amBar = admin => `<div class="am-top">${admin ? '<button type="button" class="btn ghost small-btn" data-ce-add="am-open">+ Add a match</button>'
     : '<button type="button" class="btn ghost am-ext" data-pl="am-open" title="A league, TSA, club champs or club ladder match against another ladder player">+ Add external game</button>'}</div>`;
   // Its fields: what it is, where and when. m: what's in them already (editing one).
+  // The type as buttons: a player's four outside kinds, or (the Ladder Director's) Ladder first.
+  const typeSeg = (cur, ladder) => `<div class="pf-field am-type${ladder ? ' am-type5' : ''}"><span>Type</span><span class="seg" role="radiogroup" aria-label="Type">${(ladder ? ['ladder', ...OUTSIDE] : OUTSIDE).map(t => `<label title="${esc(t === 'ladder' ? 'Ladder challenge' : KIND[t])}"><input type="radio" name="type" value="${t}"${t === cur ? ' checked' : ''}><span>${esc(t === 'ladder' ? 'Ladder' : SHORT_KIND[t] || KIND[t])}</span></label>`).join('')}</span></div>`;
+  // The balls as the result form has them: the brand, and New tin to tick (state: false for an event's, always new).
+  const ballsRow = (list, balls, state = true) => `<div class="am-bl"><label class="pf-field"><span>Balls</span><select name="ballBrand"><option value="">Which balls?</option>${(list || []).map(b => `<option${brandOf(balls, list) === b ? ' selected' : ''}>${esc(b)}</option>`).join('')}<option value="other"${brandOf(balls, list) === 'other' ? ' selected' : ''}>Other</option></select></label>${state ? `<label class="pl-new"><input type="checkbox" name="ballState" value="new"${/new tin/i.test(balls || '') ? ' checked' : ''}><span>New tin</span></label>` : ''}</div>`;
   // ladder: the Ladder Director's form, which can also add (or turn a match into) a ladder challenge.
   const amFields = (m = {}, balls = [], ladder = false) => ({
     balls: eventBallsField(balls, m.balls),
@@ -4952,12 +4951,15 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // A player's: no labels (each box's hint names it, and the labels stay for screen readers), the type as buttons, the
     // day and time on one row, and the balls behind + Balls. It goes to the Ladder Director, so no note is needed.
     if (!admin) {
-      const typeSeg = `<div class="pf-field am-type"><span>Type</span><span class="seg" role="radiogroup" aria-label="Type">${OUTSIDE.map(t => `<label title="${esc(KIND[t])}"><input type="radio" name="type" value="${t}"><span>${esc(SHORT_KIND[t] || KIND[t])}</span></label>`).join('')}</span></div>`;
       return `<form class="am-form am-bare" novalidate data-pl-form="add-match"><h4 class="pl-ch">External game</h4><div class="am-grid">
-        ${typeSeg}${f.event.replace('placeholder="e.g.', 'placeholder="Event, e.g.')}${amPick('p2', 'Opponent', mine, 'Opponent: type a name')}
+        ${typeSeg('')}${f.event.replace('placeholder="e.g.', 'placeholder="Event, e.g.')}${amPick('p2', 'Opponent', mine, 'Opponent: type a name')}
         <div class="am-when">${f.date}${f.time}</div><div class="pf-field"><span>Location</span>${venuePick('venue', '', 'Venue, e.g. Meadowridge, court 2')}</div><div class="am-balls" hidden>${f.balls.replace('>Not sure yet<', '>Balls: not sure yet<')}</div></div>
         <p class="btns am-btns"><button type="button" class="linkish am-addb" data-am-balls>+ Balls</button><button class="btn" type="submit">Send to ${esc(first())}</button><button type="button" class="btn ghost" data-pl="am-shut">Cancel</button></p></form>`;
     }
+    if (admin) return `<form class="am-form am-bare" novalidate data-ce-new><h4 class="pl-ch">Add a match</h4><div class="am-grid">
+        ${typeSeg('', true)}${f.event.replace('placeholder="e.g.', 'placeholder="Event, e.g.')}${amPick('p1', 'Player 1', '', 'Player 1: type a name')}${amPick('p2', 'Player 2', '', 'Player 2: type a name')}
+        <div class="am-when">${f.date}${f.time}</div><div class="pf-field"><span>Location</span>${venuePick('venue', '', 'Venue, e.g. Meadowridge, court 2')}</div>${ballsRow(balls, '')}</div>
+        <p class="btns am-btns"><button class="btn" type="submit">Add the match</button><button type="button" class="btn ghost" data-ce-add="am-shut">Cancel</button></p></form>`;
     return `<form class="am-form" novalidate ${admin ? 'data-ce-new' : 'data-pl-form="add-match"'}>${admin ? '<h3>Add a match</h3>' : ''}<div class="am-grid">
         ${f.type}${f.event}${admin ? amPick('p1', 'Player 1') + amPick('p2', 'Player 2') : amPick('p2', 'Opponent', mine) + f.where()}${f.date}${f.time}${admin ? f.where() : ''}${f.balls}</div>
       <p class="am-note">${admin ? 'Both players' : 'Your opponent'} must be on the ladder, and the result counts on it. ${admin ? 'Already played? Pick the day, then enter the score.' : 'The Ladder Director approves the match before it goes on Fixtures. Already played? Pick the day, and enter the score once it’s approved.'}</p>
@@ -4994,9 +4996,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
   document.addEventListener('input', e => { if (e.target.matches('[data-am-pick]')) amList(e.target); });
   // The Ladder Director's Add a match: a ladder challenge has a challenger and a defender, not players 1 and 2.
   document.addEventListener('change', e => {
-    if (!e.target.matches('.am-form select[name=type]')) return;
+    if (!e.target.matches('.am-form [name=type]')) return;
     const f = e.target.closest('form'), lad = e.target.value === 'ladder';
-    [['p1', 'Challenger', 'Player 1'], ['p2', 'Defender', 'Player 2']].forEach(([n, a, b]) => { const l = f.querySelector(`#am-${n}-l`); if (l && f.querySelector('#am-p1')) l.textContent = lad ? a : b; });
+    [['p1', 'Challenger', 'Player 1'], ['p2', 'Defender', 'Player 2']].forEach(([n, a, b]) => { const l = f.querySelector(`#am-${n}-l`), i = f.querySelector(`#am-${n}`); if (l && f.querySelector('#am-p1')) { l.textContent = lad ? a : b; i.placeholder = `${lad ? a : b}: type a name`; } });
   });
   // + Balls on a player's external game: the balls box comes out.
   document.addEventListener('click', e => {

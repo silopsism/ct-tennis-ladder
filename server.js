@@ -1346,7 +1346,8 @@ async function addLadder(d, a, b, body) {
   const id = Bookings.nextId(d.tabs);
   put('id', id); put('opened', v.date < d.day ? v.date : d.day); put('p1', Bookings.fullName(c)); put('p2', Bookings.fullName(df)); put('status', 'Confirmed');
   put('date', v.date); put('time', v.time); put('venue', v.venue); put('type', can.placement ? 'Placement' : 'Challenge'); put('confirmed', d.day);
-  if (v.balls) put('balls', v.balls);
+  const balls = Bookings.checkBalls(body.ballBrand, body.ballState);
+  if (balls) put('balls', balls);
   put('notes', 'Added on the site by the Ladder Director');
   await appendRow('Fixtures', row);
   if (bookings) bookings.settle(id);
@@ -1982,7 +1983,7 @@ function planChallenge(d, b) {
     const key = p => p.key, m = f.status === 'played' && (d.view.matches || []).find(x => x.date === f.matchDate && [x.w, x.l].sort().join('|') === ps.map(key).sort().join('|'));
     const lowFirst = m ? (m.wRank > m.lRank ? m.w : m.l) === ps[0].key : rank(ps[0]) > rank(ps[1]);
     const [c, df] = lowFirst ? ps : [ps[1], ps[0]];
-    Object.assign(want, { type: 'Challenge', event: '', p1: Bookings.fullName(c), p2: Bookings.fullName(df) });
+    Object.assign(want, { type: 'Challenge', event: '', p1: Bookings.fullName(c), p2: Bookings.fullName(df) }, b.ballBrand ? { balls: Bookings.checkBalls(b.ballBrand, b.ballState) } : {});
     if (f.status !== 'played') Object.assign(want, { date: v.date, time: v.time, venue: v.venue, ...(f.status === 'approval' ? { status: 'Confirmed' } : {}) });
     if (!raw('opened')) want.opened = f.matchDate && f.matchDate < d.day ? f.matchDate : d.day;
     note = `${c.name} is the challenger${f.status === 'played' ? '. The result stays as it is.' : '.'}`;
@@ -2548,7 +2549,7 @@ const server = http.createServer(async (req, res) => {
       const tabs = SHEET_ID ? await sheetTabs().catch(() => ({})) : {};
       const gid = Object.entries(tabs || {}).find(([t]) => t.toLowerCase() === 'fixtures');
       const venues = [...new Set([st.homeClub, ...fixturesOf(d).filter(f => !f.outside).map(f => f.venue)].map(v => String(v || '').trim()).filter(Boolean))].slice(0, 12);
-      return send(res, 200, { rows, outside: Bookings.outsideRows(fixturesOf(d), bookings, nm, d.day), steps: Bookings.TRACK_STEPS, formats: Bookings.FORMATS, balls: Bookings.BALLS, venues, sheet: SHEET_ID ? `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit${gid ? `#gid=${gid[1]}` : ''}` : '' });
+      return send(res, 200, { rows, outside: Bookings.outsideRows(fixturesOf(d), bookings, nm, d.day), steps: Bookings.TRACK_STEPS, formats: Bookings.FORMATS, balls: Bookings.BALLS, venues, clubs: Object.keys(VENUES).sort(), sheet: SHEET_ID ? `https://docs.google.com/spreadsheets/d/${SHEET_ID}/edit${gid ? `#gid=${gid[1]}` : ''}` : '' });
     }
     if (url.pathname === '/api/admin/approvals' && req.method === 'GET') {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
