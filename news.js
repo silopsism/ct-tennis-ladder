@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'A tidier result form, and quieter buttons',
+    text: 'Entering a score is shorter: the score boxes, then one row for who won (Me, the other player or No result, picked for you from the score), one for the day it was played, the balls as one menu with a New tin tick box, and Send the result. The long help text is gone. On a player’s own page every button now has the same soft gold look: the button that does the thing is a soft gold bar, the other choices are plain, and confirming a cancellation is soft red.' },
   { date: '2026-12-17', title: 'A quieter Challenge button',
     text: 'In Make a challenge, the Challenge button in an open player card is now a slim bar with a soft gold tint, in place of the big solid gold one. Send challenge, in the form it opens, stays solid gold.' },
   { date: '2026-12-17', title: 'Menus look like the site',

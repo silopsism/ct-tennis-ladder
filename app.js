@@ -4076,7 +4076,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <div class="pf-grid">${d.fields.map(field).join('')}</div>
         <label class="pf-consent"><input type="checkbox" id="pf-consent"> I'm happy for this to appear on the public ladder website. If I'm under 18, a parent or guardian has agreed.</label>
         <p class="pf-error" id="pf-error" hidden></p>
-        <p><button class="btn" type="submit">Save for approval</button></p>
+        <p class="btns"><button class="btn" type="submit">Save for approval</button></p>
       </form></div>`;
     const crop = cropper($('#pf-crop'));
     $('#pf-file').addEventListener('change', async e => {
@@ -4497,7 +4497,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     return `<div class="pl-ask pl-move"><form class="pl-form" data-pl-form="move-pick" data-id="${esc(c.id)}">
         <p>${mv.byYou ? `<b>${on} offered other times</b> for moving your match from ${oldTime(c)}. Pick one:` : `<b>${on} needs to move your match</b> on <span class="rs-was">${oldTime(c)}</span>${why}. Pick a new time:`}</p>
         <div class="pl-picks">${of.slots.map((s, i) => `<label class="pl-pick"><input type="radio" name="slot" value="${i}"${s.date < play.today ? ' disabled' : ''}> ${slotText(s)}${wxTag('line', s.venue, s.date, s.time)}</label>`).join('')}</div>
-        <p><button class="btn" type="submit">Move it to this time</button></p></form>
+        <p class="btns"><button class="btn" type="submit">Move it to this time</button></p></form>
       <details class="pl-more"><summary>None of these work? Offer other times</summary>${moveForm(c, play)}</details>
       <p class="btns">${btn('move-keep', keepLabel, true)}</p>
       <p class="small muted">${mv.byYou ? `Keep it if none of these suit you after all.` : `Keep it if you can’t move it.`}</p></div>`;
@@ -4531,34 +4531,32 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const opp = c.you === 'challenger' ? c.defender : c.challenger;
     const day = c.matchDate && c.matchDate <= play.today ? c.matchDate : play.today;
     const first = k => P(k).name.split(/\s+/)[0];
-    return `<form class="pl-form" data-pl-form="report" data-id="${esc(c.id)}">
-      ${scoreBoxes([{ label: `${esc(first(play.me))} <small>(you)</small>`, short: first(play.me), win: play.me }, { label: esc(P(opp).name), short: first(opp), win: opp }], bookedThird(c), true)}
-      <fieldset class="pl-winner"><legend>Who won?</legend>
-        <label><input type="radio" name="winner" value="${esc(play.me)}"> I did</label>
-        <label><input type="radio" name="winner" value="${esc(opp)}"> ${esc(P(opp).name)}</label>
-        <label><input type="radio" name="winner" value="none"> No result <span class="muted">(play stopped)</span></label>
-      </fieldset>
-      <p class="small muted">Ticked for you from the score. A match someone retired from: fill in the score as far as you got and tick the winner. No result is only for a match the Ladder Director has agreed won't be finished: nobody moves, and the sets and games go into your stats.</p>
-      <div class="pl-slot">
-        <label class="pf-field"><span>Played on</span><input type="date" name="date" value="${day}" max="${play.today}"></label>
-      </div>
-      ${ballsFields(play, c)}
-      <p><button class="btn" type="submit">Send the result</button></p>
+    // The compact look of the booking forms: the score boxes, then rows that each start with what they are (Won by,
+    // Played), the balls as two menus that say what they're for, and Send the result. Who won is picked from the
+    // score; tapping a name is for a match someone retired from, No result for one the Director has called off.
+    const seg = (v, t) => `<label><input type="radio" name="winner" value="${esc(v)}"><span>${esc(t)}</span></label>`;
+    return `<form class="pl-form tf-bare rp-form" data-pl-form="report" data-id="${esc(c.id)}">
+      ${scoreBoxes([{ label: `${esc(first(play.me))} <small>(you)</small>`, short: first(play.me), win: play.me }, { label: esc(P(opp).name), short: first(opp), win: opp }], bookedThird(c), true, true)}
+      <div class="pf-field pl-format pl-winner"><span>Won by</span><span class="seg" role="radiogroup" aria-label="Who won">${seg(play.me, 'Me')}${seg(opp, first(opp))}${seg('none', 'No result')}</span></div>
+      <label class="pf-field pl-format pl-day"><span>Played</span><input type="date" name="date" value="${day}" max="${play.today}"></label>
+      ${ballsFields(play, c, true)}
+      <p class="btns"><button class="btn" type="submit">Send the result</button></p>
     </form>`;
   }
   // The score as boxes: a row for each player (rows: [{ label (HTML), short (a first name), win (the winner value
   // that player has in the form) }]), a box for each set; third: the booked 3rd set ('tb', 'short', 'full' or '').
   // you: the first row is the person filling it in. The hidden score is the first row's games first; the server
   // turns it round to the winner's side.
-  function scoreBoxes(rows, third, you) {
+  // bare: the compact form, with no title and no line until there is something to say.
+  function scoreBoxes(rows, third, you, bare) {
     const row = ({ label, short }, r) => `<span class="sc-nm">${label}</span>${[0, 1, 2].map(i => `<input class="sc-in" data-r="${r}" data-s="${i}" inputmode="numeric" pattern="[0-9]*" maxlength="2" autocomplete="off" aria-label="${you && !r ? 'Your' : `${esc(short)}’s`} ${i === 2 && third === 'tb' ? 'tiebreak points' : `games, set ${i + 1}`}">`).join('')}`;
     return `<div class="sc" data-sc data-third="${third}" data-you="${you ? 1 : 0}" data-n0="${esc(rows[0].short)}" data-n1="${esc(rows[1].short)}" data-w0="${esc(rows[0].win)}" data-w1="${esc(rows[1].win)}">
-        <p class="sc-t">The score</p>
+        ${bare ? '' : '<p class="sc-t">The score</p>'}
         <div class="sc-grid">
           <span></span><span class="sc-h">Set 1</span><span class="sc-h">Set 2</span><span class="sc-h">${third === 'tb' ? 'Tiebreak' : third === 'short' ? 'Short set' : 'Set 3'}</span>
           ${row(rows[0], 0)}${row(rows[1], 1)}
         </div>
-        <p class="sc-sum" aria-live="polite">Fill in the games, set by set.</p>
+        <p class="sc-sum" aria-live="polite">${bare ? '' : 'Fill in the games, set by set.'}</p>
         <input type="hidden" name="score">
       </div>`;
   }
@@ -4591,7 +4589,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     }
     const wc = form.elements.winner, pick = wc ? wc.value : '', you = box.dataset.you === '1';
     const { n0, n1, w0, w1 } = box.dataset;
-    let say = 'Fill in the games, set by set.', ret = false, cls = '';
+    let say = form.classList.contains('tf-bare') ? '' : 'Fill in the games, set by set.', ret = false, cls = '';
     if (sc.odd >= 0) { say = `Set ${sc.odd + 1} doesn’t look right: ${sc.sets[sc.odd].join('-')}.`; cls = 'bad'; }
     else if (sc.w0 >= 2 || sc.w1 >= 2) {
       const first = sc.w0 >= 2;
@@ -4630,9 +4628,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const brandOf = (balls, list) => !balls ? '' : (list || []).find(b => balls.toLowerCase().startsWith(b.toLowerCase())) || (/^other/i.test(balls) ? 'other' : '');
   // An external event match is always played with new balls, so only the brand is asked.
   const eventBallsField = (list, balls, none = 'Not sure yet') => `<label class="pf-field"><span>Balls <span class="muted">(new, optional)</span></span><select name="ballBrand"><option value="">${none}</option>${(list || []).map(b => `<option${brandOf(balls, list) === b ? ' selected' : ''}>${esc(b)}</option>`).join('')}<option value="other"${brandOf(balls, list) === 'other' ? ' selected' : ''}>Other</option></select></label>`;
-  const ballsFields = (play, c) => c && c.kind ? `<div class="pl-slot pl-balls">${eventBallsField(play.balls, c.balls, 'Not saying')}</div>` : `<div class="pl-slot pl-balls">
-        <label class="pf-field"><span>Balls used <span class="muted">(optional)</span></span><select name="ballBrand"><option value="">Not saying</option>${(play.balls || []).map(b => `<option>${esc(b)}</option>`).join('')}<option value="other">Other</option></select></label>
-        <label class="pf-field"><span>New or used <span class="muted">(optional)</span></span><select name="ballState"><option value="">Not saying</option><option value="new">New tin</option><option value="used">Used balls</option></select></label>
+  // bare: no labels, so each menu's first choice says what it's for.
+  const ballsFields = (play, c, bare) => c && c.kind ? `<div class="pl-slot pl-balls">${eventBallsField(play.balls, c.balls, bare ? 'Which balls?' : 'Not saying')}</div>` : `<div class="pl-slot pl-balls">
+        <label class="pf-field"><span>Balls used <span class="muted">(optional)</span></span><select name="ballBrand"><option value="">${bare ? 'Which balls?' : 'Not saying'}</option>${(play.balls || []).map(b => `<option>${esc(b)}</option>`).join('')}<option value="other">Other</option></select></label>
+        ${bare ? `<label class="pl-new"><input type="checkbox" name="ballState" value="new"><span>New tin</span></label>` : `<label class="pf-field"><span>New or used <span class="muted">(optional)</span></span><select name="ballState"><option value="">Not saying</option><option value="new">New tin</option><option value="used">Used balls</option></select></label>`}
       </div>`;
 
   // A match's day, time and venue in one line, with (for one still to come) the calendar icon on the right. Under it,
@@ -4783,7 +4782,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       } else if (c.move && !c.move.agreed) {
         // Being moved: no result until it's played at its new time (or kept at the old one).
       } else if (c.resultOpen) {
-        body += `<h4 class="pl-sub">Enter the result</h4>${resultForm(c, play)}`;
+        body += resultForm(c, play);
       }
       // Otherwise the result can't go in yet: the Score step says from when.
     } else if (c.status === 'approval') {
@@ -4797,7 +4796,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       } else if (of && !of.byYou) {
         body += `<form class="pl-form" data-pl-form="accept" data-id="${esc(c.id)}"><p><b>${c.you === 'defender' ? `${on} has challenged you and offered these times` : `${on} offered these times`}</b> (3rd set: ${esc(of.format)}). Pick one to book it:</p>
           <div class="pl-picks">${of.slots.map((s, i) => `<label class="pl-pick"><input type="radio" name="slot" value="${i}"${s.date < play.today ? ' disabled' : ''}> ${slotText(s)}${wxTag('line', s.venue, s.date, s.time)}</label>`).join('')}</div>
-          <p><button class="btn" type="submit">Book this time</button></p></form>
+          <p class="btns"><button class="btn" type="submit">Book this time</button></p></form>
           <details class="pl-more"><summary>None of these work? Offer other times</summary>${offerForm(c, play)}</details>`;
       } else if (of) {
         body += `<p>You offered:</p><ul class="pl-offered">${of.slots.map(s => `<li>${slotText(s)} ${wxTag('line', s.venue, s.date, s.time)}</li>`).join('')}</ul><p class="small muted">3rd set: ${esc(of.format)}. Waiting for ${on} to pick one.</p>
