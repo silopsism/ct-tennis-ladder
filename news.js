@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'Adding an external game is quicker',
+    text: 'On a player’s page, + Add external game now opens a short form: four buttons for the type (League, TSA, Club Champs, Club ladder), then the event, opponent, day and time on one row, and venue, each named inside its box. The balls are behind + Balls. Its button says Send to Fin, and it still comes to you to approve. Your own Add a match in Admin → Challenges hasn’t changed.' },
   { date: '2026-12-17', title: 'A booked match takes far less room',
     text: 'Opening a booked match on a player’s page now shows the day, time and place with a calendar button, then one line with the forecast (temperature, wind, chance of rain) and the 3rd set. At Claremont, one short line says who books the court and sends you the booking. When the score can go in is on the Score step (“Score · 16:00”). Under them are three buttons: Move, Cancel, and one with your name that messages you on WhatsApp. Cancel first asks who can’t play: “Just me” is the usual cancel, normally a forfeit you rule on, and “Neither of us” is the request for a ruling when rain, a closed court or the like stops them both. The forms themselves haven’t changed.' },
   { date: '2026-12-17', title: 'Players’ ladder pages are simpler',

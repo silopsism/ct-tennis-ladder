@@ -1105,7 +1105,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .wk-t.no { color: var(--loss); border-color: color-mix(in srgb, var(--loss) 60%, transparent); position: relative; }
 .wk-t.no::after { content: ''; position: absolute; inset: 50% 22% auto; height: 2px; background: currentColor; transform: rotate(-35deg); }
 /* A match: who, with the racquet or shield and any chips, then its steps. */
-.mv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.mv-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .mv-card > details { border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--raised) 60%, transparent); }
 .mv-card > details[open] { background: var(--raised); }
 .mv-card.mine > details { border-left: 3px solid var(--gold); background: var(--raised); }
@@ -2179,6 +2179,18 @@ a.trk-tile:hover { border-color: var(--gold); }
 .am-note { margin: 12px 0 0; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .am-err { margin: 10px 0 0; color: var(--loss); font-weight: 600; font-size: 14px; }
 .am-form .btns { margin-bottom: 0; }
+/* A player's external game: no labels (kept for screen readers), the type as four buttons, the day and time on one row. */
+.am-bare .pl-ch { margin: 0 0 12px; }
+.am-bare .am-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.am-bare .pf-field > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.am-bare .am-type .seg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0; border: 0; overflow: visible; }
+.am-bare .am-type .seg label + label { border: 0; }
+.am-bare .am-type .seg span { display: grid; place-items: center; height: 100%; min-height: 40px; padding: 6px 2px; border: 1px solid var(--line); border-radius: 8px; font-size: 12.5px; line-height: 1.15; }
+.am-bare .am-when { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px; }
+.am-bare .am-when select { padding-left: 8px; padding-right: 4px; }
+.am-bare .am-balls[hidden] { display: none; }
+.am-btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.am-addb { margin-right: auto; font-weight: 700; }
 @media (max-width: 480px) {
   .am-grid { grid-template-columns: minmax(0, 1fr); }
   .am-top .btn { width: 100%; }

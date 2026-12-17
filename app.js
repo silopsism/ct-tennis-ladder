@@ -4876,12 +4876,21 @@ To: `)}">Mark me unavailable</a></p></div>`;
     time: timeField('time'),
   });
   // A player, found by typing part of his name. Only someone on the ladder can be picked.
-  const amPick = (name, label, not = '') => `<div class="pf-field"><span id="am-${name}-l">${label}</span><div class="pick"><div class="pick-box">
-      <input id="am-${name}" data-am-pick="${name}" data-not="${esc(not)}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="am-${name}-list" aria-labelledby="am-${name}-l" autocomplete="off" spellcheck="false" placeholder="Type a name">
+  const amPick = (name, label, not = '', hint = 'Type a name') => `<div class="pf-field"><span id="am-${name}-l">${label}</span><div class="pick"><div class="pick-box">
+      <input id="am-${name}" data-am-pick="${name}" data-not="${esc(not)}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="am-${name}-list" aria-labelledby="am-${name}-l" autocomplete="off" spellcheck="false" placeholder="${esc(hint)}">
       <button type="button" class="pick-toggle" data-am-toggle tabindex="-1" aria-label="Show everyone"><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
       <ul class="pick-list" id="am-${name}-list" role="listbox" aria-labelledby="am-${name}-l" hidden></ul></div></div>`;
   function amForm({ me: mine, admin, balls }) {
     const f = amFields({}, balls);
+    // A player's: no labels (each box's hint names it, and the labels stay for screen readers), the type as buttons, the
+    // day and time on one row, and the balls behind + Balls. It goes to the Ladder Director, so no note is needed.
+    if (!admin) {
+      const typeSeg = `<div class="pf-field am-type"><span>Type</span><span class="seg" role="radiogroup" aria-label="Type">${OUTSIDE.map(t => `<label title="${esc(KIND[t])}"><input type="radio" name="type" value="${t}"><span>${esc(SHORT_KIND[t] || KIND[t])}</span></label>`).join('')}</span></div>`;
+      return `<form class="am-form am-bare" novalidate data-pl-form="add-match"><h4 class="pl-ch">External game</h4><div class="am-grid">
+        ${typeSeg}${f.event.replace('placeholder="e.g.', 'placeholder="Event, e.g.')}${amPick('p2', 'Opponent', mine, 'Opponent: type a name')}
+        <div class="am-when">${f.date}${f.time}</div>${f.where().replace('placeholder="e.g.', 'placeholder="Venue, e.g.')}<div class="am-balls" hidden>${f.balls.replace('>Not sure yet<', '>Balls: not sure yet<')}</div></div>
+        <p class="btns am-btns"><button type="button" class="linkish am-addb" data-am-balls>+ Balls</button><button class="btn" type="submit">Send to ${esc(first())}</button><button type="button" class="btn ghost" data-pl="am-shut">Cancel</button></p></form>`;
+    }
     return `<form class="am-form" novalidate ${admin ? 'data-ce-new' : 'data-pl-form="add-match"'}>${admin ? '<h3>Add a match</h3>' : ''}<div class="am-grid">
         ${f.type}${f.event}${admin ? amPick('p1', 'Player 1') + amPick('p2', 'Player 2') : amPick('p2', 'Opponent', mine) + f.where()}${f.date}${f.time}${admin ? f.where() : ''}${f.balls}</div>
       <p class="am-note">${admin ? 'Both players' : 'Your opponent'} must be on the ladder, and the result counts on it. ${admin ? 'Already played? Pick the day, then enter the score.' : 'The Ladder Director approves the match before it goes on Fixtures. Already played? Pick the day, and enter the score once it’s approved.'}</p>
@@ -4916,6 +4925,15 @@ To: `)}">Mark me unavailable</a></p></div>`;
   });
   const amSet = li => { const inp = li.closest('.pick').querySelector('input'); inp.value = P(li.dataset.amK).name; amHide(); };
   document.addEventListener('input', e => { if (e.target.matches('[data-am-pick]')) amList(e.target); });
+  // + Balls on a player's external game: the balls box comes out.
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-am-balls]');
+    if (!b) return;
+    const box = b.closest('form').querySelector('.am-balls');
+    box.hidden = false;
+    b.remove();
+    box.querySelector('select').focus();
+  });
   document.addEventListener('focusin', e => { const on = e.target.matches('[data-am-pick]'); if (on) amList(e.target, true); if (!e.target.closest('.pick-list')) amHide(on ? e.target : null); });
   document.addEventListener('mousedown', e => { if (e.target.closest('[data-am-k], [data-am-toggle]')) e.preventDefault(); }); // keep the typing where it is
   document.addEventListener('click', e => {
