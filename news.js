@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'A quieter Challenge button',
+    text: 'In Make a challenge, the Challenge button in an open player card is now a slim bar with a soft gold tint, in place of the big solid gold one. Send challenge, in the form it opens, stays solid gold.' },
   { date: '2026-12-17', title: 'Menus look like the site',
     text: 'Every menu on the site (the hour and minutes, why a match is moving, and the rest) now opens a list in the site’s own colours and font, right under the box, in place of the phone’s plain white pop-up.' },
   { date: '2026-12-17', title: 'Every booking form looks the same',

@@ -1215,7 +1215,9 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .pk-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 10px; padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px dashed var(--line); }
 .pk-top .fit { min-width: 0; }
 .pk-top .gain { justify-self: end; }
-.pk-top .pick-go { grid-column: 1 / -1; width: 100%; min-height: 42px; font-size: 15px; }
+/* Quiet: a soft gold wash, gold word, faint gold edge, so it doesn’t shout over the card. */
+.pk-top .pick-go { grid-column: 1 / -1; width: 100%; min-height: 38px; font-size: 14.5px; background: rgb(212 180 105 / .12); color: var(--gold); border: 1px solid rgb(212 180 105 / .35); box-shadow: none; }
+.pk-top .pick-go:hover, .pk-top .pick-go:focus-visible { background: rgb(212 180 105 / .2); border-color: rgb(212 180 105 / .55); }
 .pk-top .pick-go[hidden] { display: none; }
 /* The challenge form inside a player's card, in place of his results: no labels (kept for screen readers), the day
    and time on one row and the venue under them, the 3rd set as one row with its name first, and two wide buttons. */
