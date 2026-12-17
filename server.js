@@ -1327,6 +1327,30 @@ async function addOutside(d, a, b, v, by, approved) {
   if (bookings) bookings.settle(id); // anything left from a deleted row that had the same ID
   return { id };
 }
+// A ladder challenge the Ladder Director adds (one played, or agreed off the site): the lower of the two on the ladder
+// is the challenger. The site's rules only warn him here: it's his call. Returns { id, v, ps, note } or { error }.
+async function addLadder(d, a, b, body) {
+  for (const x of [a, b]) if (!x || !d.model.ladder.includes(x.id)) return { error: x ? `${x.name} isn’t on the ladder.` : 'Pick a player from the list: he must be on the ladder.' };
+  if (a.id === b.id) return { error: 'Pick two different players.' };
+  const v = Bookings.checkOutside({ ...body, type: 'league', event: 'Ladder' }, { today: d.day, launch: d.model.settings.launchDate });
+  if (v.error) return v;
+  const rank = p => d.model.ladder.indexOf(p.id) + 1;
+  const [c, df] = rank(a) > rank(b) ? [a, b] : [b, a];
+  const open = fixturesOf(d).find(f => !f.outside && OPEN.includes(f.status) && [f.challenger, f.defender].sort().join('|') === [a.id, b.id].sort().join('|'));
+  if (open) return { error: `${c.name} and ${df.name} already have a challenge open (ID ${open.id}): set its time or result instead.` };
+  const can = Ladder.canChallenge(withMoves(d), c.key, df.key);
+  const cols = Bookings.columns((d.tabs.Fixtures || [])[0]);
+  const row = ((d.tabs.Fixtures || [])[0] || []).map(() => '');
+  const put = (k, val) => { if (cols[k] >= 0) row[cols[k]] = val; };
+  const id = Bookings.nextId(d.tabs);
+  put('id', id); put('opened', v.date < d.day ? v.date : d.day); put('p1', Bookings.fullName(c)); put('p2', Bookings.fullName(df)); put('status', 'Confirmed');
+  put('date', v.date); put('time', v.time); put('venue', v.venue); put('type', can.placement ? 'Placement' : 'Challenge'); put('confirmed', d.day);
+  if (v.balls) put('balls', v.balls);
+  put('notes', 'Added on the site by the Ladder Director');
+  await appendRow('Fixtures', row);
+  if (bookings) bookings.settle(id);
+  return { id, v, ps: [c, df], note: can.ok ? '' : `Note: the site wouldn’t allow it (${can.why}).` };
+}
 const outsideWhen = v => `${dayText(v.date || v.matchDate)}${v.time ? ` at ${v.time}` : ''}${v.venue ? `, ${v.venue}` : ''}`;
 
 // One step from a player's page: challenge, offer, accept, withdraw, report, confirm or dispute. Each is checked
@@ -1949,7 +1973,23 @@ function planChallenge(d, b) {
   const want = {};
   const addNote = t => { const n = raw('notes').replace(/\.\s*$/, ''); want.notes = n ? `${n}. ${t}` : t; };
   let note = '', said = '', text = null, log = '', settle = true, week = '', moves = '';
-  if (f.outside && b.kind === 'when') {
+  if (f.outside && b.kind === 'when' && b.type === 'ladder') {
+    // An outside match that was really a ladder challenge: the lower of the two on the ladder (on the day, if it has
+    // been played) becomes the challenger, Player 1. A result already in stays.
+    const v = Bookings.checkOutside({ ...b, type: 'league', event: 'Ladder' }, { today: d.day, launch: d.model.settings.launchDate });
+    if (v.error) return v;
+    const key = p => p.key, m = f.status === 'played' && (d.view.matches || []).find(x => x.date === f.matchDate && [x.w, x.l].sort().join('|') === ps.map(key).sort().join('|'));
+    const lowFirst = m ? (m.wRank > m.lRank ? m.w : m.l) === ps[0].key : rank(ps[0]) > rank(ps[1]);
+    const [c, df] = lowFirst ? ps : [ps[1], ps[0]];
+    Object.assign(want, { type: 'Challenge', event: '', p1: Bookings.fullName(c), p2: Bookings.fullName(df) });
+    if (f.status !== 'played') Object.assign(want, { date: v.date, time: v.time, venue: v.venue, ...(f.status === 'approval' ? { status: 'Confirmed' } : {}) });
+    if (!raw('opened')) want.opened = f.matchDate && f.matchDate < d.day ? f.matchDate : d.day;
+    note = `${c.name} is the challenger${f.status === 'played' ? '. The result stays as it is.' : '.'}`;
+    said = `${c.name} v ${df.name} is a ladder challenge now.`;
+    text = o => `your match against ${o} (${outsideWhen(f.status === 'played' ? f : v)}) is on the ladder site as a ladder challenge.`;
+    log = 'made it a ladder challenge';
+    settle = false;
+  } else if (f.outside && b.kind === 'when') {
     // An outside match: everything about it but the players (for those, remove it and add it again).
     if (f.status === 'played') return { error: 'It has been played: change the result instead.' };
     const v = Bookings.checkOutside(b, { today: d.day, launch: d.model.settings.launchDate });
@@ -2039,7 +2079,7 @@ function planChallenge(d, b) {
     }
     log = `closed it: ${CLOSE_HOW[how]}${because}`;
   } else return { error: 'Unknown change.' };
-  const LABEL = { status: 'Status', date: 'Match Date', time: 'Time', venue: 'Venue', format: 'Format', winner: 'Winner', score: 'Score', balls: 'Balls', confirmed: 'Confirmed On', notes: 'Notes', type: 'Type', event: 'Event' };
+  const LABEL = { status: 'Status', date: 'Match Date', time: 'Time', venue: 'Venue', format: 'Format', winner: 'Winner', score: 'Score', balls: 'Balls', confirmed: 'Confirmed On', notes: 'Notes', type: 'Type', event: 'Event', p1: 'Player 1 (challenger)', p2: 'Player 2', opened: 'Opened' };
   const diff = Object.entries(want).filter(([c, v]) => cols[c] >= 0 && String(v) !== raw(c));
   if (!diff.length) return { error: 'Nothing would change.' };
   return {
@@ -2548,6 +2588,15 @@ const server = http.createServer(async (req, res) => {
       const b = await readJSON(req, 8192);
       if (!canAddPlayers) return send(res, 400, { error: "The site can't write to the sheet, so add a row to the Fixtures tab by hand." });
       const d = await data('now');
+      if (b.type === 'ladder') {
+        const r = await addLadder(d, ...[b.p1, b.p2].map(x => byKey(d.model, String(x || ''))), b);
+        if (r.error) return send(res, 400, { error: r.error });
+        if (bookings) bookings.log(r.id, 'director', `added a ladder challenge: ${r.v.date} ${r.v.time} ${r.v.venue}`);
+        await data('now');
+        const over = nowLocal() >= Bookings.resultFrom({ matchDate: r.v.date, time: r.v.time });
+        return send(res, 200, { ok: true, id: r.id, over, said: `${over ? 'Added. Now enter the score.' : 'Added. It’s on Fixtures.'}${r.note ? ` ${r.note}` : ''}`,
+          messages: r.ps.map((p, i) => ({ to: p.name, whatsapp: waTo(p, `Hi ${tidy(p.first)}, your ladder match against ${r.ps[1 - i].name} is on the ladder site: ${outsideWhen(r.v)}.`) })) });
+      }
       const v = Bookings.checkOutside(b, { today: d.day, launch: d.model.settings.launchDate });
       if (v.error) return send(res, 400, { error: v.error });
       const ps = [b.p1, b.p2].map(x => byKey(d.model, String(x || '')));

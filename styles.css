@@ -2282,6 +2282,8 @@ a.trk-tile:hover { border-color: var(--gold); }
 .am-form h3 { margin: 0 0 10px; font: 700 17px/1.2 var(--serif); }
 .am-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; align-items: start; }
 .am-edit .am-grid { max-width: 620px; }
+/* A ladder challenge has no event. */
+.am-form:has(select[name="type"] option[value="ladder"]:checked) .am-ev { display: none; }
 .am-grid .wide { grid-column: 1 / -1; }
 .am-grid .pf-field :is(input, select) { background: var(--surface); color: var(--ink); color-scheme: dark; width: 100%; min-width: 0; min-height: 42px; }
 .am-grid .pick { max-width: none; margin: 0; font-weight: 400; }

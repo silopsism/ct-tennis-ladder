@@ -2959,7 +2959,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const label = k => r.outside && k !== 'result' ? (k === 'when' ? 'Edit the match' : 'Remove it') : k === 'result' && played ? 'Change the result' : k === 'when' && !r.matchDate ? 'Set the time' : ACTS[k];
       const acts = `<div class="ce-acts" role="group" aria-label="What to do">${Object.keys(ACTS).map(k => `<button type="button" data-ce-act="${k}" aria-pressed="${k === now}"${k === now ? ' class="on"' : ''}>${label(k)}</button>`).join('')}</div>`;
       const will = `<div class="ce-will" aria-live="polite"><p class="muted small">${HINT[now]}</p></div>`;
-      const am = r.outside ? amFields(r, data.balls) : null;
+      const am = r.outside ? amFields(r, data.balls, true) : null;
       const form = r.outside && now === 'when' ? `<form class="ce-form am-edit" data-ce="when">
           <div class="am-grid">${am.type}${am.event}${am.date}${am.time}${am.where()}${am.balls}</div>${will}
           <p class="btns"><button class="btn">Save the match</button></p></form>`
@@ -4890,10 +4890,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const amBar = admin => `<div class="am-top">${admin ? '<button type="button" class="btn ghost small-btn" data-ce-add="am-open">+ Add a match</button>'
     : '<button type="button" class="btn ghost am-ext" data-pl="am-open" title="A league, TSA, club champs or club ladder match against another ladder player">+ Add external game</button>'}</div>`;
   // Its fields: what it is, where and when. m: what's in them already (editing one).
-  const amFields = (m = {}, balls = []) => ({
+  // ladder: the Ladder Director's form, which can also add (or turn a match into) a ladder challenge.
+  const amFields = (m = {}, balls = [], ladder = false) => ({
     balls: eventBallsField(balls, m.balls),
-    type: `<label class="pf-field"><span>Type</span><select name="type"><option value="">Pick…</option>${OUTSIDE.map(t => `<option value="${t}"${m.type === t ? ' selected' : ''}>${KIND[t]}</option>`).join('')}</select></label>`,
-    event: `<label class="pf-field"><span>Event</span><input name="event" maxlength="60" autocomplete="off" placeholder="e.g. Meadowridge Club Champs" value="${esc(m.event || '')}"></label>`,
+    type: `<label class="pf-field"><span>Type</span><select name="type"><option value="">Pick…</option>${ladder ? '<option value="ladder">Ladder challenge</option>' : ''}${OUTSIDE.map(t => `<option value="${t}"${m.type === t ? ' selected' : ''}>${KIND[t]}</option>`).join('')}</select></label>`,
+    event: `<label class="pf-field am-ev"><span>Event</span><input name="event" maxlength="60" autocomplete="off" placeholder="e.g. Meadowridge Club Champs" value="${esc(m.event || '')}"></label>`,
     where: wide => `<label class="pf-field${wide ? ' wide' : ''}"><span>Location</span><input name="venue" maxlength="60" autocomplete="off" placeholder="e.g. Meadowridge, court 2" value="${esc(m.venue || '')}"></label>`,
     date: `<label class="pf-field"><span>Date</span><input type="date" name="date" value="${esc(m.matchDate || '')}"></label>`,
     time: timeField('time'),
@@ -4944,7 +4945,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <button type="button" class="pick-toggle" data-am-toggle tabindex="-1" aria-label="Show everyone"><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
       <ul class="pick-list" id="am-${name}-list" role="listbox" aria-labelledby="am-${name}-l" hidden></ul></div></div>`;
   function amForm({ me: mine, admin, balls }) {
-    const f = amFields({}, balls);
+    const f = amFields({}, balls, admin);
     // A player's: no labels (each box's hint names it, and the labels stay for screen readers), the type as buttons, the
     // day and time on one row, and the balls behind + Balls. It goes to the Ladder Director, so no note is needed.
     if (!admin) {
@@ -4965,7 +4966,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const v = Object.fromEntries(new FormData(form)), one = n => form.querySelector(`[data-am-pick="${n}"]`);
     const m = { type: v.type, event: v.event.trim(), venue: v.venue.trim(), date: v.date, time: v.time, ballBrand: v.ballBrand || '', p1: one('p1') ? amKey(one('p1').value) : '', p2: amKey(one('p2').value) };
     const admin = !!one('p1');
-    const error = !m.type ? 'Pick the type of match.' : !m.event ? 'Say which event it is.'
+    const error = !m.type ? 'Pick the type of match.' : !m.event && m.type !== 'ladder' ? 'Say which event it is.'
       : (admin && !m.p1) || !m.p2 ? 'Pick a player from the list: he must be on the ladder.'
       : admin && m.p1 === m.p2 ? 'Pick two different players.' : m.p2 === one('p2').dataset.not ? 'Pick who you’re playing.'
       : !admin && !m.venue ? 'Say where it is.' : !m.date ? 'Pick the date.' : m.date >= D.today && !m.time ? 'Pick the time.' : !m.venue ? 'Say where it is.' : '';

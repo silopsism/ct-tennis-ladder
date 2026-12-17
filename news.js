@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'Ladder challenges in Add a match',
+    text: 'For the Ladder Director: Add a match on the Challenges tab now has Ladder challenge as a type, for a match played or agreed off the site. The lower of the two on the ladder is the challenger. An outside match added by mistake can be changed too: Edit the match, then pick Ladder challenge (a result already in stays).' },
   { date: '2026-12-17', title: 'Tapping a name opens the card',
     text: 'In Make a challenge, a player’s name is no longer a link to his profile, so tapping anywhere on his row opens his card (with Challenge) instead of taking you away. His profile is one tap further: Full profile, at the bottom of the open card.' },
   { date: '2026-12-17', title: 'Venues to pick from, and no keyboard until you want it',
