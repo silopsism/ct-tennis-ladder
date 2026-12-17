@@ -1217,6 +1217,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 /* The challenge list: rank, name and places a win is worth; under them how good a pick (dots) and how quickly he
    replies, with Challenge on the right. Tapping the row opens his recent results. */
 .rec.pickrow { grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 12px; padding: 12px 2px; cursor: pointer; }
+.rec.pickrow .n .pl, .rec.pickrow .n .pl:hover { text-decoration: none; color: inherit; } /* plain text: the row opens his card */
 .recs.picks { border-top: 1px solid var(--line); }
 .rec.pickrow .n { font-size: 17px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rec.pickrow .n em { font-style: normal; color: var(--gold); margin-right: 6px; }

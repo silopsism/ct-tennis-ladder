@@ -5071,7 +5071,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       // Just his name (and when he can be challenged, if not yet); a tap opens the rest: how good a pick he is, how
       // quickly he replies, the places to gain, the Challenge button and his recent results.
       const btn = act.startsWith('<button') ? act : '';
-      return `<li class="rec pickrow${s.opens ? ' lock' : ''}" data-pl-row><span class="n"><em>#${o.rank}</em>${link(k)}${badge(o.club)}</span>
+      return `<li class="rec pickrow${s.opens ? ' lock' : ''}" data-pl-row><span class="n"><em>#${o.rank}</em><span class="pl">${esc(o.name)}${courtMark(k)}</span>${badge(o.club)}</span>
         ${btn ? '' : act}<span class="pk-chev" aria-hidden="true"></span>
         <span class="pick-res" hidden><span class="pk-top"><span class="fit">${dots(s.dots, s.word)}<a class="rp sm t-${s.reply.tone}" href="#/p/${esc(k)}" title="Responsiveness">${s.reply.word}</a></span>
           <span class="gain">${gain}</span>${btn}</span>${recent(k)}</span></li>`;
@@ -5140,7 +5140,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       }
       const b = e.target.closest('[data-pl]');
       if (!b) {
-        // A tap on a player in Make a challenge (not his name or a button): his recent results open under him.
+        // A tap anywhere on a player in Make a challenge (his name isn’t a link: Full profile is, once open): his card opens.
         const row = e.target.closest('[data-pl-row]');
         if (row && !e.target.closest('a, button, form, .pick-res')) {
           const res = row.querySelector('.pick-res');

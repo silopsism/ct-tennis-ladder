@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'Tapping a name opens the card',
+    text: 'In Make a challenge, a player’s name is no longer a link to his profile, so tapping anywhere on his row opens his card (with Challenge) instead of taking you away. His profile is one tap further: Full profile, at the bottom of the open card.' },
   { date: '2026-12-17', title: 'Venues to pick from, and no keyboard until you want it',
     text: 'Every venue box on your ladder page (challenges, moving a match, external games) now has an arrow: tap it for a list of your recent venues and every club the site knows, or just type. On a phone, opening a form or tapping an arrow no longer brings up the keyboard: it only comes up when you tap into a box to type.' },
   { date: '2026-12-17', title: 'A slimmer top to your ladder page',
