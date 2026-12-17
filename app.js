@@ -4889,8 +4889,12 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const amBar = admin => `<div class="am-top">${admin ? '<button type="button" class="btn ghost small-btn" data-ce-add="am-open">+ Add a match</button>'
     : '<button type="button" class="btn ghost am-ext" data-pl="am-open" title="A league, TSA, club champs or club ladder match against another ladder player">+ Add external game</button>'}</div>`;
   // Its fields: what it is, where and when. m: what's in them already (editing one).
-  // The type as buttons: a player's four outside kinds, or (the Ladder Director's) Ladder first.
-  const typeSeg = (cur, ladder) => `<div class="pf-field am-type${ladder ? ' am-type5' : ''}"><span>Type</span><span class="seg" role="radiogroup" aria-label="Type">${(ladder ? ['ladder', ...OUTSIDE] : OUTSIDE).map(t => `<label title="${esc(t === 'ladder' ? 'Ladder challenge' : KIND[t])}"><input type="radio" name="type" value="${t}"${t === cur ? ' checked' : ''}><span>${esc(t === 'ladder' ? 'Ladder' : SHORT_KIND[t] || KIND[t])}</span></label>`).join('')}</span></div>`;
+  // The type as buttons: a player's four outside kinds. The Ladder Director's has two rows, so a ladder challenge can't be
+  // mistaken for an outside match: Our ladder (Challenge), then External (the four kinds).
+  const tyBtn = (t, txt, cur) => `<label title="${esc(t === 'ladder' ? 'Ladder challenge' : KIND[t])}"><input type="radio" name="type" value="${t}"${t === cur ? ' checked' : ''}><span>${esc(txt)}</span></label>`;
+  const typeSeg = (cur, ladder) => ladder ? `<div class="pf-field am-type am-type2"><span>Type</span><div role="radiogroup" aria-label="Type">
+      <div class="ty-row"><b>Our ladder</b>${tyBtn('ladder', 'Challenge', cur)}</div>
+      <div class="ty-row"><b>External</b>${OUTSIDE.map(t => tyBtn(t, SHORT_KIND[t] || KIND[t], cur)).join('')}</div></div></div>` : `<div class="pf-field am-type"><span>Type</span><span class="seg" role="radiogroup" aria-label="Type">${(ladder ? ['ladder', ...OUTSIDE] : OUTSIDE).map(t => `<label title="${esc(t === 'ladder' ? 'Ladder challenge' : KIND[t])}"><input type="radio" name="type" value="${t}"${t === cur ? ' checked' : ''}><span>${esc(t === 'ladder' ? 'Ladder' : SHORT_KIND[t] || KIND[t])}</span></label>`).join('')}</span></div>`;
   // The balls as the result form has them: the brand, and New tin to tick (state: false for an event's, always new).
   const ballsRow = (list, balls, state = true) => `<div class="am-bl"><label class="pf-field"><span>Balls</span><select name="ballBrand"><option value="">Which balls?</option>${(list || []).map(b => `<option${brandOf(balls, list) === b ? ' selected' : ''}>${esc(b)}</option>`).join('')}<option value="other"${brandOf(balls, list) === 'other' ? ' selected' : ''}>Other</option></select></label>${state ? `<label class="pl-new"><input type="checkbox" name="ballState" value="new"${/new tin/i.test(balls || '') ? ' checked' : ''}><span>New tin</span></label>` : ''}</div>`;
   // ladder: the Ladder Director's form, which can also add (or turn a match into) a ladder challenge.
@@ -4943,7 +4947,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.matches && e.target.matches('[data-vp]')) vpHide(); });
   // A player, found by typing part of his name. Only someone on the ladder can be picked.
-  const amPick = (name, label, not = '', hint = 'Type a name') => `<div class="pf-field"><span id="am-${name}-l">${label}</span><div class="pick"><div class="pick-box">
+  const amPick = (name, label, not = '', hint = 'Select a player') => `<div class="pf-field"><span id="am-${name}-l">${label}</span><div class="pick"><div class="pick-box">
       <input id="am-${name}" data-am-pick="${name}" data-not="${esc(not)}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="am-${name}-list" aria-labelledby="am-${name}-l" autocomplete="off" spellcheck="false" placeholder="${esc(hint)}">
       <button type="button" class="pick-toggle" data-am-toggle tabindex="-1" aria-label="Show everyone"><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
       <ul class="pick-list" id="am-${name}-list" role="listbox" aria-labelledby="am-${name}-l" hidden></ul></div></div>`;
@@ -4953,12 +4957,12 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // day and time on one row, and the balls behind + Balls. It goes to the Ladder Director, so no note is needed.
     if (!admin) {
       return `<form class="am-form am-bare" novalidate data-pl-form="add-match"><h4 class="pl-ch">External game</h4><div class="am-grid">
-        ${typeSeg('')}${f.event.replace('placeholder="e.g.', 'placeholder="Event, e.g.')}${amPick('p2', 'Opponent', mine, 'Opponent: type a name')}
+        ${typeSeg('')}${f.event.replace('placeholder="e.g.', 'placeholder="Event, e.g.')}${amPick('p2', 'Opponent', mine, 'Opponent: select a player')}
         <div class="am-when">${f.date}${f.time}</div><div class="pf-field"><span>Location</span>${venuePick('venue', '', 'Venue, e.g. Meadowridge, court 2')}</div><div class="am-balls" hidden>${f.balls.replace('>Not sure yet<', '>Balls: not sure yet<')}</div></div>
         <p class="btns am-btns"><button type="button" class="linkish am-addb" data-am-balls>+ Balls</button><button class="btn" type="submit">Send to ${esc(first())}</button><button type="button" class="btn ghost" data-pl="am-shut">Cancel</button></p></form>`;
     }
     if (admin) return `<form class="am-form am-bare" novalidate data-ce-new><h4 class="pl-ch">Add a match</h4><div class="am-grid">
-        ${typeSeg('', true)}${f.event.replace('placeholder="e.g.', 'placeholder="Event, e.g.')}${amPick('p1', 'Player 1', '', 'Player 1: type a name')}${amPick('p2', 'Player 2', '', 'Player 2: type a name')}
+        ${typeSeg('', true)}${f.event.replace('placeholder="e.g.', 'placeholder="Event, e.g.')}${amPick('p1', 'Player 1', '', 'Player 1: select a player')}${amPick('p2', 'Player 2', '', 'Player 2: select a player')}
         <div class="am-when">${f.date}${f.time}</div><div class="pf-field"><span>Location</span>${venuePick('venue', '', 'Venue, e.g. Meadowridge, court 2')}</div>${ballsRow(balls, '')}</div>
         <p class="btns am-btns"><button class="btn" type="submit">Add the match</button><button type="button" class="btn ghost" data-ce-add="am-shut">Cancel</button></p></form>`;
     return `<form class="am-form" novalidate ${admin ? 'data-ce-new' : 'data-pl-form="add-match"'}>${admin ? '<h3>Add a match</h3>' : ''}<div class="am-grid">
@@ -4999,7 +5003,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   document.addEventListener('change', e => {
     if (!e.target.matches('.am-form [name=type]')) return;
     const f = e.target.closest('form'), lad = e.target.value === 'ladder';
-    [['p1', 'Challenger', 'Player 1'], ['p2', 'Defender', 'Player 2']].forEach(([n, a, b]) => { const l = f.querySelector(`#am-${n}-l`), i = f.querySelector(`#am-${n}`); if (l && f.querySelector('#am-p1')) { l.textContent = lad ? a : b; i.placeholder = `${lad ? a : b}: type a name`; } });
+    [['p1', 'Challenger', 'Player 1'], ['p2', 'Defender', 'Player 2']].forEach(([n, a, b]) => { const l = f.querySelector(`#am-${n}-l`), i = f.querySelector(`#am-${n}`); if (l && f.querySelector('#am-p1')) { l.textContent = lad ? a : b; i.placeholder = `${lad ? a : b}: select a player`; } });
   });
   // + Balls on a player's external game: the balls box comes out.
   document.addEventListener('click', e => {
