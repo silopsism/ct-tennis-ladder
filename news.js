@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'Every booking form looks the same',
+    text: 'Moving a match, offering other times and putting in a time agreed on WhatsApp now use the same tidy form as making a challenge: day, hour and minutes on one row, the venue under them, and one short line on top where needed. Moving a match asks why again (optional), and no longer shows a 3rd-set choice, which never changed anything there.' },
   { date: '2026-12-17', title: 'Challenging someone is tidier',
     text: 'In Make a challenge, the button now just says Challenge. Tapping it opens the times form inside that player’s card, in place of his recent results: day, hour and minutes on one row, the venue under them, + Add another time and Weather on one line, the 3rd set as one row, and Send challenge beside Cancel. Where only some days are open, one short line says which (for example, Pick times in 21–27 Dec).' },
   { date: '2026-12-17', title: 'Make a challenge is a short list of names',

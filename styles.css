@@ -1229,6 +1229,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .tf-bare .btns { display: flex; gap: 8px; margin: 0; }
 .tf-bare .btns .btn { flex: 1; min-height: 42px; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 .tf-bare .btns .btn svg { margin-right: 4px; }
+.tf-bare .pl-why { margin: 0 0 10px; }
+.tf-bare .pl-why select { width: 100%; min-height: 42px; }
+.tf-bare .pl-agree { margin: 0 0 10px; }
+.tf-bare > .small.muted { margin: 8px 0 0; font-size: 12.5px; }
 .rec .pick-go { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 52px; padding: 7px 12px; }
 .rec .pick-go .side-ic { width: 22px; height: 22px; }
 .rec .pick-go svg:not(.side-ic) { width: 15px; height: 15px; margin: 0 6px 0 0; }
