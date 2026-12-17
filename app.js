@@ -4458,10 +4458,15 @@ To: `)}">Mark me unavailable</a></p></div>`;
   });
   // Moving a booked match: new times up to the end of the match window; the time it has stands until one's agreed.
   const oldTime = c => `${fmtDate(c.matchDate)}${c.time ? ` at ${esc(niceTime(c.time))}` : ''}`;
+  // The Court step: once the court is booked, its club and number (they go in the venue: "Claremont, court 2").
+  const courtForm = c => `<form class="pl-form ct-form" data-pl-form="court" data-id="${esc(c.id)}">
+      <label class="pf-field"><span>Club</span><input name="club" value="${esc(c.court.club || '')}" maxlength="50" autocomplete="off"></label>
+      <label class="pf-field"><span>Court</span><input name="court" inputmode="numeric" maxlength="3" placeholder="No." autocomplete="off"></label>
+      <button class="btn small-btn" type="submit">Booked</button></form>`;
   const moveForm = (c, play) => {
     const who = P(c.you === 'challenger' ? c.defender : c.challenger).name, first = !c.move;
     return timesForm(play, {
-      kind: 'move', uid: `mv-${c.id}`, attrs: `data-id="${esc(c.id)}"`, deadline: c.deadline, venue: c.venue, who, move: true, why: first,
+      kind: 'move', uid: `mv-${c.id}`, attrs: `data-id="${esc(c.id)}"`, deadline: c.deadline, venue: Ladder.clubOf(c.venue), // a new time needs its court booked again who, move: true, why: first,
       weeks: Ladder.openWeeks(D, c.challenger, c.defender, { skip: c.id, end: c.deadline }),
       intro: `Until a new time is picked, <b>${oldTime(c)} stands</b>.`,
       button: 'Send', foot: c.deadline ? `<p class="small muted">To go later than ${fmtDate(c.deadline)}, ask the Ladder Director.</p>` : '',
@@ -4647,14 +4652,15 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (rp && rp.agreed) return 'booked';
       if (rp && !rp.byYou) return c.dispute && c.dispute.byYou ? 'booked' : 'confirm';
       if (rp) return 'booked';
-      return c.resultOpen ? 'result' : 'booked';
+      // Booked: next the court, by whoever books it (Court step), unless the result can already go in.
+      return c.resultOpen ? 'result' : c.court && !c.court.no && !c.court.past && c.court.by !== 'them' ? 'court' : 'booked';
     }
     if (c.status === 'approval') return 'booked';
     if (!c.oppLinked && !c.kind) return 'arrange'; // agree it with him on WhatsApp, then put it in
     if (c.offers) return c.offers.byYou ? 'waiting' : 'pick';
     return c.you === 'defender' ? 'offer' : 'waiting';
   }
-  const MOVE_GROUP = { pick: 'you', offer: 'you', arrange: 'you', result: 'you', confirm: 'you', booked: 'booked', waiting: 'waiting' };
+  const MOVE_GROUP = { pick: 'you', offer: 'you', arrange: 'you', court: 'you', result: 'you', confirm: 'you', booked: 'booked', waiting: 'waiting' };
   // The number on the Challenges tab: what's waiting on him.
   const moveCount = play => {
     const n = play.mine.filter(c => MOVE_GROUP[moveOf(c)] === 'you').length, el = $('.me-tabs .n');
@@ -4667,11 +4673,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // and its three steps: When, Score, Confirm. Lime: his move; an hourglass: theirs; a tick: done; grey: not yet.
   // Tapping it opens what to do (cardBody). One that's his move has its button underneath, which opens it too.
   const SHORT_KIND = { league: 'League', tsa: 'TSA', clubchamps: 'Club Champs', clubladder: 'Club ladder' };
-  const MOVE_BUTTON = { pick: 'Choose when', offer: 'Choose when', arrange: 'Choose when', result: 'Enter score', confirm: 'Check score' };
+  const MOVE_BUTTON = { pick: 'Choose when', offer: 'Choose when', arrange: 'Choose when', court: 'Book court', result: 'Enter score', confirm: 'Check score' };
   // Its group on the page: his move, booked (a time set, nothing for anyone to do yet), or theirs (the other player's
   // or the Ladder Director's).
   const groupOf = (c, m) => MOVE_GROUP[m] === 'you' ? 'you'
-    : m === 'booked' && !c.cancel && !c.report && !c.move && c.status !== 'approval' ? 'booked' : 'theirs';
+    : m === 'booked' && !c.cancel && !c.report && !c.move && c.status !== 'approval' && !courtTheirs(c) ? 'booked' : 'theirs';
+  // The other player still has to book the court.
+  const courtTheirs = c => !!(c.court && !c.court.no && !c.court.past && c.court.by === 'them' && !c.report && c.status === 'confirmed');
   function stagesOf(c, m) {
     const rp = c.report, moving = !!(c.move && !c.move.agreed && !rp);
     const set = !!c.matchDate && !moving && (['confirmed', 'approval'].includes(c.status) || c.resultOnly || (c.status === 'rain' && !!rp));
@@ -4684,9 +4692,16 @@ To: `)}">Mark me unavailable</a></p></div>`;
       from = day === c.matchDate ? (at === '00:00' ? '' : ` · ${at}`) : ` · ${shortDate(day)}`;
     }
     const score = rp ? { cls: 'done', t: rp.score || '✓' } : { cls: m === 'result' ? 'mine' : '', t: `Score${from}` };
-    const confirm = !rp ? { cls: '', t: 'Confirm' } : rp.agreed && !rp.solo ? { cls: 'done', t: '✓' }
+    const confirm = !rp ? { cls: '', t: 'Confirm' } : rp.agreed && !rp.solo ? { cls: 'done', t: 'Confirmed' }
       : m === 'confirm' ? { cls: 'mine', t: 'Confirm' } : { cls: 'theirs', t: 'Confirm' };
-    return [when, score, confirm];
+    // A ladder match's court, once its time is set: booked (its number), or whose move it is to book it.
+    const ct = c.court;
+    // Every ladder match has it, so the steps don't change as it goes: grey until the time is set; one shown for its
+    // result only (or a time set before courts were asked for) counts it as done.
+    if (!ct) return c.kind ? [when, score, confirm] : [when, { cls: set || rp ? 'done' : '', t: 'Court' }, score, confirm];
+    const court = ct.no ? { cls: 'done', t: `Court ${ct.no}` } : ct.past || rp ? { cls: 'done', t: 'Court' }
+      : { cls: moving ? '' : m === 'court' ? 'mine' : courtTheirs(c) ? 'theirs' : '', t: 'Court' };
+    return [when, court, score, confirm];
   }
   function chipsOf(c) {
     const rp = c.report, ld = first(), out = [];
@@ -4707,12 +4722,14 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const opp = c.you === 'challenger' ? c.defender : c.challenger, o = P(opp);
     const g = groupOf(c, m), mine = g === 'you';
     const side = c.kind ? '' : sideIcon(c.you, true, c.you === 'challenger' ? 'You challenged' : 'Challenged you');
-    const steps = stagesOf(c, m).map(s => `<span class="${s.cls}">${esc(s.t)}</span>`).join('');
+    // The steps as dots on a line, their names above and below in turn. The line is green as far as he's got.
+    const st = stagesOf(c, m);
+    const steps = st.map((s, i) => `<i class="${s.cls}${i && st[i - 1].cls === 'done' ? ' l-on' : ''}${s.cls === 'done' && st[i + 1] ? ' r-on' : ''}" style="grid-column:${i + 1}"></i><b class="${s.cls} ${i % 2 ? 'dn' : 'up'}" style="grid-column:${i + 1}">${esc(s.t)}</b>`).join('');
     const firstName = esc(o.name.split(' ')[0]);
     const btns = mine ? `<div class="mv-btns"><button type="button" class="btn mv-go" data-pl="open">${MOVE_BUTTON[m] || 'Open'}</button>${c.waOpp ? `<a class="btn ghost mv-wa" target="_blank" rel="noopener" href="https://wa.me/${esc(c.waOpp)}" aria-label="WhatsApp ${firstName}">${WA_ICON}${firstName}</a>` : ''}</div>` : '';
     return `<li class="mv-card${mine ? ' mine' : ''}"><details>
       <summary class="mv-sum"><span class="mv-top">${side}<span class="mv-p"><em>#${o.rank || '–'}</em>${link(opp)}${badge(o.club)}</span><span class="mv-chips">${chipsOf(c)}</span><span class="mv-chev" aria-hidden="true"></span></span>
-        <span class="mv-pipe">${steps}</span></summary>
+        <span class="mv-pipe" style="--n:${st.length}">${steps}</span></summary>
       <div class="mx-det">${cardBody(c, play)}</div>
     </details>${btns}</li>`;
   }
@@ -4740,7 +4757,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
     } else if (c.status === 'confirmed' || c.resultOnly || (c.status === 'rain' && c.report)) {
       body += whenLine(c, opp, play) + moving;
       if (c.toConfirm && !c.report) body += `<p class="small muted">Agreed on WhatsApp. The Ladder Director confirms it with ${on}.</p>`;
-      if (c.court && !c.report && !(c.move && !c.move.agreed)) body += `<p class="pl-court">${BK_ICON.court}${esc(c.court.replace(/\.$/, ''))}</p>`;
+      const ct = c.court;
+      if (ct && !ct.no && !ct.past && !c.report && !(c.move && !c.move.agreed) && c.status === 'confirmed') {
+        body += ct.by === 'them' ? `<p class="pl-court">${BK_ICON.court}${esc(ct.who)} books the court</p>` : courtForm(c);
+      }
       const rp = c.report;
       if (rp && rp.agreed && rp.solo) {
         body += `<p>Result sent: <b>${rpText(rp, c)}</b> (${shortDate(rp.date)}).</p><p class="small muted">The Ladder Director checks it with ${on}, then approves it. ${rp.winner ? 'The ladder updates then.' : 'It goes into the stats then. Nobody moves.'}</p>`;
@@ -5164,6 +5184,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
         if (!v.get('date') || !v.get('time')) { showErr('Put in the day and the time.', btn.closest('p')); return; }
         if (!v.get('agreed')) { showErr('Tick the box to say he agreed to this on WhatsApp.', btn.closest('p')); return; }
         act('put-time', { id, slot: { date: v.get('date'), time: v.get('time'), venue: String(v.get('venue') || '').trim() }, format: v.get('format') || '', agreed: true }, btn);
+      } else if (kind === 'court') {
+        if (!String(v.get('club') || '').trim()) { showErr('Put in the club.', f); return; }
+        if (!/^\s*\d{1,2}[a-z]?\s*$/i.test(v.get('court') || '')) { showErr('Put in the court number.', f); return; }
+        act('court', { id, club: v.get('club'), court: v.get('court') }, btn);
       } else if (kind === 'accept') {
         if (v.get('slot') === null) { showErr('Pick one of the times.', btn.closest('p')); return; }
         act('accept', { id, slot: +v.get('slot') }, btn);

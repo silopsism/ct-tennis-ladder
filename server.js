@@ -1212,6 +1212,30 @@ function heldWhy(d, f, venue, date) {
 // Who books the court for a match at the home club booked without the Director: the member (or one of the two),
 // who shares the booking with him. In words for the player on the site (mine), for his WhatsApp to the other
 // player (msg) and for the Director (fin). null anywhere else, or with two visitors (held for the Director).
+// A match's court: once one of them has booked it, its venue says so ("Claremont, court 2"), the way Ladder.clubOf
+// reads it, so the weather and the venue pins still find the club.
+const COURT_RE = /[\s,(–-]+(?:courts?|cts?)\.?\s*(\d+[a-z]?)\)?\s*$/i;
+const courtNo = v => (String(v || '').match(COURT_RE) || [])[1] || '';
+const noCourt = v => String(v || '').replace(COURT_RE, '').trim();
+// Who books the court: at the home club its members; elsewhere a player whose club the venue names; otherwise (or
+// two visitors at the home club, which the Director books) either of them.
+function courtBookers(d, f) {
+  const v = noCourt(f.venue).toLowerCase(), home = String(d.model.settings.homeClub || '').toLowerCase();
+  const ps = [f.challenger, f.defender], pl = x => d.model.players.get(x) || {};
+  const who = home && v.includes(home) ? ps.filter(x => pl(x).member)
+    : ps.filter(x => { const c = String(pl(x).club || '').toLowerCase().trim(); return c && v && v.includes(c); });
+  return who.length ? who : ps;
+}
+// The Court step on a player's card: booked (its number), gone by without one, or still to book (and by whom).
+function courtOf(d, f, me) {
+  if (f.outside || !['confirmed', 'approval'].includes(f.status) || !f.matchDate) return undefined;
+  const no = courtNo(f.venue);
+  if (no) return { no };
+  if (f.matchDate < d.day) return { past: true };
+  const bk = courtBookers(d, f);
+  return { by: bk.length === 2 ? 'both' : bk[0] === me ? 'you' : 'them', who: tidy(d.model.players.get(bk[0]).first), club: noCourt(f.venue) };
+}
+
 function courtLines(d, f, venue, me, director, moving) {
   const home = d.model.settings.homeClub;
   if (!home || !String(venue || '').toLowerCase().includes(String(home).toLowerCase())) return null;
@@ -1222,9 +1246,9 @@ function courtLines(d, f, venue, me, director, moving) {
   const both = ms.length === 2, mine = ms.includes(me);
   return {
     // Short, as it shows on the match card: an instruction for a member, who does it for a visitor.
-    mine: both || mine ? (moving ? `Move the court booking and tell ${director}.` : `Book the court and send ${director} the booking.`)
-      : moving ? `${fn(ms[0])} moves the court booking and tells ${director}.` : `${fn(ms[0])} books the court and sends ${director} the booking.`,
-    msg: both ? `One of us needs to ${v} at ${home} and share the booking with ${director}.` : mine ? `I'll ${v} at ${home} and share the booking with ${director}.` : `Please could you ${v} at ${home} (you're the member) and share the booking with ${director}?`,
+    mine: both || mine ? (moving ? 'Next: move the court booking and put the new court in.' : 'Next: book the court and put its number in.')
+      : moving ? `${fn(ms[0])} moves the court booking.` : `${fn(ms[0])} books the court.`,
+    msg: both ? `One of us needs to ${v} at ${home} and put the court on the site.` : mine ? `I'll ${v} at ${home} and put the court on the site.` : `Please could you ${v} at ${home} (you're the member) and put the court on the site?`,
     fin: both ? ` They're both members, so they ${v} themselves.` : ` ${d.model.players.get(ms[0]).name} ${v3}.`,
   };
 }
@@ -1252,7 +1276,7 @@ function playState(d, p) {
       // Why an agreed time is with the Director, and who books the court for one booked without him.
       held: f.status === 'approval' && !f.outside ? (heldWhy(d, f, f.venue, f.matchDate) || {}).text : undefined,
       toConfirm: !!(it.review && it.review.booking && it.review.booking.how === 'whatsapp') || undefined,
-      court: f.status === 'confirmed' && !f.outside && f.matchDate >= d.day ? (courtLines(d, f, f.venue, p.id, String(d.model.settings.director || 'the Ladder Director').split(' ')[0]) || {}).mine : undefined,
+      court: resultOnly ? undefined : courtOf(d, f, p.id),
       kind: f.outside ? f.kind : undefined, event: f.outside ? f.event || undefined : undefined, balls: f.outside ? f.balls || undefined : undefined,
       resultFrom: from, resultOpen: !from || now >= from,
       offers: it.offers ? { byYou: it.offers.by === p.id, slots: it.offers.slots, format: it.offers.format } : undefined,
@@ -1564,6 +1588,7 @@ async function playAction(req, res, code, action) {
       const deadline = deadlineOf(f, s);
       const r = Bookings.checkSlots(body.slots, d.day, deadline);
       if (r.error) return fail(r.error);
+      r.slots.forEach(x => { x.venue = noCourt(x.venue) || x.venue; }); // a new time needs its court booked again
       const clash = weekClash(d, f, r.slots, p.id, { skip: f.id, end: deadline || undefined });
       if (clash) return fail(clash);
       if (!mv) {
@@ -1637,6 +1662,20 @@ async function playAction(req, res, code, action) {
   // challenged refuses it (Declined: nobody moves, but it costs him days of his own challenges). Once they've agreed
   // a time, it's cancel-match. The sheet's Notes say who, at what step and why, and the other player's page says so
   // for a few days.
+  // The court, once it's booked: the club and its number, which go in the venue ("Claremont, court 2").
+  if (action === 'court') {
+    if (f.outside || !['confirmed', 'approval'].includes(f.status)) return fail('The court is booked once the match has a time.');
+    if (it.report) return fail('A result has been entered, so the court is done with.');
+    if (it.move && !it.move.agreed) return fail('The match is being moved: book the court once the new time is set.');
+    const club = noCourt(tidy(body.club)).slice(0, 50), no = tidy(body.court).replace(/^(?:court|ct)\.?\s*/i, '');
+    if (!club) return fail('Put in the club.');
+    if (!/^\d{1,2}[a-z]?$/i.test(no)) return fail('Put in the court number.');
+    const venue = `${club}, court ${no}`;
+    await writeCells(cellsFor(f, { venue }));
+    bookings.log(f.id, p.id, `booked court ${no} at ${club}`);
+    return done(waTo(otherP, `Hi ${firstOf(other)}, I've booked court ${no} at ${club} for our ladder match on ${whenWas}.`), `Court booked: ${venue}.`, nm(other));
+  }
+
   if (action === 'withdraw' || action === 'decline') {
     const declining = action === 'decline';
     if (declining ? f.defender !== p.id : f.challenger !== p.id) return fail(declining ? 'Only the player who was challenged can refuse it.' : 'Only the player who made the challenge can withdraw it.');

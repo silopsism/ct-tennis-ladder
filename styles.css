@@ -1015,7 +1015,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .pl-offered li { padding: 2px 0; }
 .pl-booked { font-size: 15px; }
 .pl-when { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 8px 0 4px; }
-.pl-when .pl-booked { margin: 0; }
+.pl-when { flex-wrap: nowrap; }
+.pl-when .pl-booked { margin: 0; min-width: 0; }
 .pl-fmt { display: block; font-size: 13px; color: var(--muted); }
 .pl-next { margin: 6px 0 0; }
 .pl-sub { font: 700 14px/1.2 var(--font); margin: 12px 0 4px; }
@@ -1124,16 +1125,27 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .mv-chev { flex: none; width: 8px; height: 8px; border-right: 2px solid var(--faint); border-bottom: 2px solid var(--faint); transform: rotate(45deg); margin: 0 3px 3px 2px; transition: transform .15s; }
 .mv-card > details[open] .mv-chev { transform: rotate(-135deg); margin: 5px 3px 0 2px; }
 /* The steps: When, Score, Confirm. Lime: his move; an hourglass: theirs; green with a tick: done; grey: not yet. */
-.mv-pipe { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin-top: 9px; }
-.mv-pipe span { font: 600 11.5px var(--font); text-align: center; padding: 5px 4px 5px 9px; color: var(--faint); background: var(--surface); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%, 7px 50%); }
-.mv-pipe span:first-child { padding-left: 4px; border-radius: 5px 0 0 5px; clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%); }
-.mv-pipe .done { background: color-mix(in srgb, var(--win) 22%, var(--surface)); color: var(--win); }
-.mv-pipe .done::after { content: ' ✓'; }
-.mv-pipe .done:last-child::after { content: ''; }
-.mv-pipe .mine { background: rgba(212, 180, 105, .28); color: var(--gold); font-weight: 800; }
-.mv-pipe .theirs { background: color-mix(in srgb, var(--ink) 14%, var(--surface)); color: var(--ink); font-weight: 800; }
-.mv-pipe .theirs::before { content: '⏳ '; font-size: 10px; }
+/* The steps: dots on a line, green as far as he's got; his step a gold dot, theirs a pale one with an hourglass.
+   Their names go above and below in turn, so each can be as long as it needs. */
+.mv-pipe { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); grid-template-rows: auto 14px auto; margin-top: 6px; }
+.mv-pipe i { grid-row: 2; position: relative; height: 14px; --l: var(--line); --r: var(--line); }
+.mv-pipe i::before { content: ''; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: linear-gradient(to right, var(--l) 50%, var(--r) 50%); }
+.mv-pipe i:first-of-type { --l: transparent; }
+.mv-pipe i:nth-last-of-type(1) { --r: transparent; }
+.mv-pipe i.l-on { --l: color-mix(in srgb, var(--win) 60%, var(--surface)); }
+.mv-pipe i.r-on { --r: color-mix(in srgb, var(--win) 60%, var(--surface)); }
+.mv-pipe i::after { content: ''; position: absolute; left: 50%; top: 7px; width: 8px; height: 8px; transform: translate(-50%, -50%); border-radius: 50%; background: var(--raised); border: 2px solid var(--line); }
+.mv-pipe i.done::after { background: var(--win); border-color: var(--win); }
+.mv-pipe i.mine::after { width: 10px; height: 10px; background: var(--gold); border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212, 180, 105, .25); }
+.mv-pipe i.theirs::after { width: 10px; height: 10px; background: var(--ink); border-color: var(--ink); }
+.mv-pipe b { justify-self: center; padding: 0 2px; font: 600 11.5px var(--font); color: var(--faint); white-space: nowrap; }
+.mv-pipe b.up { grid-row: 1; align-self: end; padding-bottom: 3px; }
+.mv-pipe b.dn { grid-row: 3; padding-top: 3px; }
+.mv-pipe b.done { color: var(--win); }
+.mv-pipe b.done::after { content: ' ✓'; }
+.mv-pipe b.mine { color: var(--gold); font-weight: 800; }
+.mv-pipe b.theirs { color: var(--ink); font-weight: 800; }
+.mv-pipe b.theirs::before { content: '⏳ '; font-size: 10px; }
 /* His move: its button (and a WhatsApp to the other player) under the card, until it's open. */
 .mv-btns { display: flex; justify-content: flex-end; gap: 8px; margin: 8px 0 2px; }
 .mv-btns .btn { padding: 9px 14px; font-size: 14px; }
@@ -1238,6 +1250,12 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .bk-meta .wx { font-size: 13px; } .bk-meta .wx svg { width: 14px; height: 14px; }
 .pl-court { display: flex; align-items: center; gap: 8px; margin: 8px 0; font-size: 13.5px; color: var(--gold); }
 .pl-court svg { width: 18px; height: 18px; flex: none; }
+/* Booking the court: the club and its number, on one row. The labels stay small above the boxes. */
+.ct-form { display: grid; grid-template-columns: minmax(0, 1fr) 64px auto; gap: 8px; align-items: end; margin: 8px 0; padding: 10px; border: 1px dashed var(--gold); border-radius: 8px; background: rgba(212, 180, 105, .08); }
+.ct-form .pf-field { margin: 0; }
+.ct-form .pf-field > span { font-size: 12px; }
+.ct-form input { min-height: 38px; width: 100%; min-width: 0; }
+.ct-form .btn { min-height: 38px; margin: 0; }
 .bk-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
 .play .bk-acts .btn { display: inline-flex; align-items: center; gap: 6px; }
 .bk-acts svg { width: 16px; height: 16px; margin: 0 !important; }

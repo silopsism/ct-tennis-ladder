@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'Booking the court is now a step',
+    text: 'Every ladder match now goes When, Court, Score, Confirm, shown as dots on a line on the player’s page. Once a time is booked, whoever books the court (at Claremont the member; elsewhere a player from that club; otherwise either of them) gets a Book court button: he puts in the club and court number and taps Booked. The venue then reads, for example, Claremont, court 2, on his page, his opponent’s and Fixtures, so players no longer send you the booking. Moving a match clears the court, to be booked again. For two visitors at Claremont you book it as before and tell them the court, and either of them puts it in. The Guide says the same.' },
   { date: '2026-12-17', title: 'Adding an external game is quicker',
     text: 'On a player’s page, + Add external game now opens a short form: four buttons for the type (League, TSA, Club Champs, Club ladder), then the event, opponent, day and time on one row, and venue, each named inside its box. The balls are behind + Balls. Its button says Send to Fin, and it still comes to you to approve. Your own Add a match in Admin → Challenges hasn’t changed.' },
   { date: '2026-12-17', title: 'A booked match takes far less room',

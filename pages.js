@@ -608,12 +608,12 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
     <section class="hw">
       <h3 class="g-h">Who books the court at ${home}</h3>
       <div class="bk">
-        <div class="bk-c"><span class="bk-ps">${person('v')}${person('v')}</span><b>Two visitors</b><span>The Ladder Director books the court, and your match is confirmed once he has.</span></div>
-        <div class="bk-c"><span class="bk-ps">${person('m')}${person('v')}</span><b>A member and a visitor</b><span>The member books the court and shares the booking with the Ladder Director.</span></div>
-        <div class="bk-c"><span class="bk-ps">${person('m')}${person('m')}</span><b>Two members</b><span>One of you books the court and shares the booking with the Ladder Director.</span></div>
+        <div class="bk-c"><span class="bk-ps">${person('v')}${person('v')}</span><b>Two visitors</b><span>The Ladder Director books the court, and your match is confirmed once he has. He tells you which court: put it in on your ladder page.</span></div>
+        <div class="bk-c"><span class="bk-ps">${person('m')}${person('v')}</span><b>A member and a visitor</b><span>The member books the court and puts its number in on his ladder page.</span></div>
+        <div class="bk-c"><span class="bk-ps">${person('m')}${person('m')}</span><b>Two members</b><span>One of you books the court and puts its number in on your ladder page.</span></div>
       </div>
       <p class="bk-key"><span class="bk-p m"></span> member <span class="bk-p v"></span> visitor</p>
-      <p class="hw-note">Playing away from ${home}? You settle that club's fees.</p>
+      <p class="hw-note">Playing away from ${home}? You settle that club's fees. Wherever you play, the court number goes in on your ladder page once it's booked.</p>
     </section>
 
     <section class="hw">
