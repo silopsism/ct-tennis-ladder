@@ -2938,7 +2938,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const lineOf = r => !r.open ? esc(r.now) : booked(r) && r.matchDate
       ? `${fmtDate(r.matchDate)}${r.time ? `, ${esc(niceTime(r.time))}` : ''}${r.venue ? ` · ${esc(r.venue)}` : ''}${r.format ? ` · ${esc(r.format)}` : ''}` : esc(r.now);
     const shown = () => rows.filter(r => r.id === openId || (filter === 'all' || (filter === 'open' ? r.open && !isBooked(r) : filter === 'booked' ? isBooked(r) : !r.open))
-      && (!find || `#${r.id} ${r.challenger} ${r.defender} ${r.outside ? matchWhat(r) : ''}`.toLowerCase().includes(find)));
+      && (!find || `#${r.id} ${r.challenger} ${r.defender} ${r.outside ? matchWhat(r) : ''}`.toLowerCase().includes(find)))
+      // Done: the most recently played first (by the day it was played, else the day it ended).
+      .sort(filter === 'done' ? (x, y) => doneDay(y).localeCompare(doneDay(x)) || String(y.time || '').localeCompare(String(x.time || '')) : () => 0);
+    const doneDay = r => r.matchDate || r.endedOn || r.opened || '';
     const nice = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? fmtDate(v) : v;
     const opt = (v, label, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(label)}</option>`;
     // One match open: what it is, then one thing to do at a time (enter the result, change the time, or close it),
