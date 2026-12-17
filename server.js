@@ -1290,7 +1290,8 @@ function playState(d, p) {
   });
   const venues = [...new Set([d.model.settings.homeClub, ...list.filter(f => !f.outside).map(f => f.venue)].map(v => String(v || '').trim()).filter(Boolean))].slice(0, 12);
   return {
-    mode: online ? 'on' : 'off', me: p.key, mine, venues, formats: Bookings.FORMATS, balls: Bookings.BALLS, today: d.day,
+    // clubs: every club the site has a pin for, for the venue menus.
+    mode: online ? 'on' : 'off', me: p.key, mine, venues, clubs: Object.keys(VENUES).sort(), formats: Bookings.FORMATS, balls: Bookings.BALLS, today: d.day,
     newDeadline: Ladder.addDays(d.day, d.model.settings.matchWindowDays), // the last day for a challenge made today
     // Who can be challenged online: only players with their own link, so they can answer on their page.
     linked: online ? [...d.model.players.values()].filter(x => x.id !== p.id && profiles.hasLink(x.id)).map(x => x.key) : undefined,

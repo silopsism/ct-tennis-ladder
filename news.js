@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'Venues to pick from, and no keyboard until you want it',
+    text: 'Every venue box on your ladder page (challenges, moving a match, external games) now has an arrow: tap it for a list of your recent venues and every club the site knows, or just type. On a phone, opening a form or tapping an arrow no longer brings up the keyboard: it only comes up when you tap into a box to type.' },
   { date: '2026-12-17', title: 'A slimmer top to your ladder page',
     text: 'Your ladder page no longer opens with your name and rank. It starts with your photo (or your initials, until you add one), with the Challenges and Profile tabs beside it; tap the photo for your profile. This week and next now sit on one slim strip under it, so your matches start higher up the screen.' },
   { date: '2026-12-17', title: 'A tidier result form, and quieter buttons',

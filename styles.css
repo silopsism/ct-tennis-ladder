@@ -985,6 +985,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .pick-box input[aria-expanded="true"] + .pick-toggle svg { transform: rotate(180deg); }
 .pick-list { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); max-height: min(50vh, 360px); overflow-y: auto; margin: 0; padding: 4px 0; list-style: none;
   background: var(--raised, var(--surface)); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 28px rgb(0 0 0 / .4); }
+/* The venue menus: the same box and list as the opponent's, with only a name on each line. */
+.vp { max-width: none; margin: 0; }
+.vp .pick-box input { font-size: 15px; min-height: 42px; padding: 8px 40px 8px 10px; border-radius: 6px; }
+.vp .pick-list li { display: block; }
+/* In a card the lists open in place, pushing the form down, so the card’s edge never cuts them off. */
+.play :is(.vp, .am-form .pick) .pick-list { position: static; margin-top: 4px; max-height: 260px; }
+.vp .pick-list li[aria-selected="true"] .pick-name { color: var(--gold); font-weight: 700; }
 .pick-list li { display: grid; grid-template-columns: 2.4em 1fr auto; gap: 8px; align-items: baseline; padding: 8px 12px; cursor: pointer; }
 .pick-list li.active { background: var(--hover, var(--line)); }
 .pick-list li[aria-selected="true"] .pick-name { color: var(--gold); }
@@ -1239,7 +1246,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .tf-wk b { color: var(--ink); }
 .tf-bare .pf-field > span:first-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .tf-bare .pl-slot { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.4fr); gap: 6px; margin-bottom: 6px; }
-.tf-bare .pl-slot > label:last-child { grid-column: 1 / -1; }
+.tf-bare .pl-slot > :last-child { grid-column: 1 / -1; }
 .tf-bare .pl-slot :is(input, select) { width: 100%; min-width: 0; min-height: 42px; }
 .tf-bare .pf-time select { padding-left: 8px; padding-right: 4px; }
 .tf-bare .pl-adds { margin: 4px 0 10px; }

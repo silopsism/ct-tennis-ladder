@@ -4326,7 +4326,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const add = e.target.closest('[data-pl-add]');
     if (add) {
       const f = add.closest('form'), next = f.querySelector('.pl-slot[hidden]');
-      if (next) { showSlot(f, next.dataset.i); next.querySelector('input').focus(); }
+      if (next) { showSlot(f, next.dataset.i); calmFocus(next.querySelector('input')); }
       return;
     }
     const wx = e.target.closest('[data-ol-tog]');
@@ -4336,15 +4336,14 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // One time shows to start; a venue left blank is the same as the one above.
   function timesForm(play, o) {
     const uid = esc(o.uid);
-    const venues = `<datalist id="pl-venues-${uid}">${play.venues.map(v => `<option value="${esc(v)}">`).join('')}</datalist>`;
     const row = i => `<div class="pl-slot" data-i="${i}"${i ? ' hidden' : ''}>
         <label class="pf-field"><span>Day</span><input type="date" name="date${i}" min="${play.today}"${o.deadline ? ` max="${o.deadline}"` : ''}></label>
         ${timeField(`time${i}`)}
-        <label class="pf-field"><span>Venue</span><input name="venue${i}" list="pl-venues-${uid}" maxlength="60" value="${i === 0 ? esc(o.venue || D.settings.homeClub || '') : ''}"></label>
+        <div class="pf-field"><span>Venue</span>${venuePick(`venue${i}`, i === 0 ? o.venue || D.settings.homeClub || '' : '', i ? 'Venue (same as above)' : 'Venue')}</div>
       </div><p class="pl-slot-wx" data-i="${i}"></p>`;
     return `<form class="pl-form${o.bare ? ' tf-bare' : ''}" data-pl-form="${o.kind}" ${o.attrs}>
       ${o.lead || ''}${o.intro ? `<p class="small muted">${o.intro}</p>` : ''}
-      ${[0, 1, 2].map(row).join('')}${venues}
+      ${[0, 1, 2].map(row).join('')}
       <p class="pl-adds"><button type="button" class="linkish" data-pl-add>+ Add another time</button><button type="button" class="btn ghost small-btn pl-wx" data-ol-tog aria-expanded="${store.get('ladder-outlook') === 'open'}">☀ Weather</button></p>
       ${outlook(play, o)}
       ${o.move ? '' : formatField(play.formats, o.format)}
@@ -4378,8 +4377,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <div class="pl-slot">
         <label class="pf-field"><span>Day</span><input type="date" name="date" min="${min}"${c.deadline ? ` max="${c.deadline}"` : ''}></label>
         ${timeField('time')}
-        <label class="pf-field"><span>Venue</span><input name="venue" list="pl-venues-put-${uid}" maxlength="60" value="${esc(c.venue || D.settings.homeClub || '')}"></label>
-      </div><datalist id="pl-venues-put-${uid}">${play.venues.map(v => `<option value="${esc(v)}">`).join('')}</datalist>
+        <div class="pf-field"><span>Venue</span>${venuePick('venue', c.venue || D.settings.homeClub || '', 'Venue')}</div>
+      </div>
       ${formatField(play.formats, c.format)}
       <label class="pl-agree"><input type="checkbox" name="agreed" value="1"> ${esc(P(c.you === 'challenger' ? c.defender : c.challenger).name)} agreed to all of this on WhatsApp</label>
       <p class="btns"><button class="btn" type="submit">Book it</button></p>
@@ -4899,6 +4898,46 @@ To: `)}">Mark me unavailable</a></p></div>`;
     date: `<label class="pf-field"><span>Date</span><input type="date" name="date" value="${esc(m.matchDate || '')}"></label>`,
     time: timeField('time'),
   });
+  // Focus for a form that has just opened: only on a computer. On a phone a box you type in would bring the keyboard
+  // up over the page before he's touched anything (and anything else would just wear a focus ring).
+  const TOUCH = matchMedia('(pointer: coarse)').matches;
+  const calmFocus = el => {
+    if (!el) return;
+    if (TOUCH) return; // nothing is picked out on a phone until he taps it
+    el.focus({ preventScroll: true });
+  };
+  // A venue box with an arrow: type any venue, or tap the arrow (no keyboard) for the list: his own recent venues
+  // first, then every club the site knows, A to Z. Typing narrows it.
+  let venueList = [];
+  const venueSet = play => { venueList = [...new Set([...(play.venues || []).map(v => Ladder.clubOf(v)), ...(play.clubs || [])].filter(Boolean))]; };
+  const venuePick = (name, value, hint) => `<div class="pick vp"><div class="pick-box">
+      <input name="${name}" data-vp role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="${esc(hint)}" maxlength="60" autocomplete="off" spellcheck="false" placeholder="${esc(hint)}" value="${esc(value)}">
+      <button type="button" class="pick-toggle" data-vp-toggle tabindex="-1" aria-label="Show venues"><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
+      <ul class="pick-list" role="listbox" hidden></ul></div>`;
+  const vpHide = but => document.querySelectorAll('[data-vp]').forEach(i => { if (i === but) return; i.closest('.pick').querySelector('.pick-list').hidden = true; i.setAttribute('aria-expanded', 'false'); });
+  const vpList = (inp, all) => {
+    const ul = inp.closest('.pick').querySelector('.pick-list'), q = all ? '' : inp.value.trim().toLowerCase();
+    const hit = venueList.filter(v => v.toLowerCase().includes(q));
+    if (!hit.length) { vpHide(); return; }
+    ul.innerHTML = hit.map(v => `<li role="option" data-vp-v="${esc(v)}" aria-selected="${Ladder.clubOf(inp.value).toLowerCase() === v.toLowerCase()}"><span class="pick-name">${esc(v)}</span></li>`).join('');
+    ul.hidden = false;
+    inp.setAttribute('aria-expanded', 'true');
+  };
+  document.addEventListener('input', e => { if (e.target.matches('[data-vp]')) vpList(e.target); });
+  document.addEventListener('mousedown', e => { if (e.target.closest('[data-vp-v], [data-vp-toggle]')) e.preventDefault(); });
+  document.addEventListener('click', e => {
+    const li = e.target.closest('[data-vp-v]'), t = e.target.closest('[data-vp-toggle]');
+    if (li) {
+      const inp = li.closest('.pick').querySelector('input');
+      inp.value = li.dataset.vpV;
+      vpHide();
+      inp.dispatchEvent(new Event('change', { bubbles: true }));
+      return;
+    }
+    if (t) { const inp = t.parentNode.querySelector('input'); if (inp.getAttribute('aria-expanded') === 'true') vpHide(); else { vpHide(inp); amHide(); vpList(inp, true); } return; }
+    if (!e.target.closest('.vp')) vpHide();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.matches && e.target.matches('[data-vp]')) vpHide(); });
   // A player, found by typing part of his name. Only someone on the ladder can be picked.
   const amPick = (name, label, not = '', hint = 'Type a name') => `<div class="pf-field"><span id="am-${name}-l">${label}</span><div class="pick"><div class="pick-box">
       <input id="am-${name}" data-am-pick="${name}" data-not="${esc(not)}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="am-${name}-list" aria-labelledby="am-${name}-l" autocomplete="off" spellcheck="false" placeholder="${esc(hint)}">
@@ -4912,7 +4951,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const typeSeg = `<div class="pf-field am-type"><span>Type</span><span class="seg" role="radiogroup" aria-label="Type">${OUTSIDE.map(t => `<label title="${esc(KIND[t])}"><input type="radio" name="type" value="${t}"><span>${esc(SHORT_KIND[t] || KIND[t])}</span></label>`).join('')}</span></div>`;
       return `<form class="am-form am-bare" novalidate data-pl-form="add-match"><h4 class="pl-ch">External game</h4><div class="am-grid">
         ${typeSeg}${f.event.replace('placeholder="e.g.', 'placeholder="Event, e.g.')}${amPick('p2', 'Opponent', mine, 'Opponent: type a name')}
-        <div class="am-when">${f.date}${f.time}</div>${f.where().replace('placeholder="e.g.', 'placeholder="Venue, e.g.')}<div class="am-balls" hidden>${f.balls.replace('>Not sure yet<', '>Balls: not sure yet<')}</div></div>
+        <div class="am-when">${f.date}${f.time}</div><div class="pf-field"><span>Location</span>${venuePick('venue', '', 'Venue, e.g. Meadowridge, court 2')}</div><div class="am-balls" hidden>${f.balls.replace('>Not sure yet<', '>Balls: not sure yet<')}</div></div>
         <p class="btns am-btns"><button type="button" class="linkish am-addb" data-am-balls>+ Balls</button><button class="btn" type="submit">Send to ${esc(first())}</button><button type="button" class="btn ghost" data-pl="am-shut">Cancel</button></p></form>`;
     }
     return `<form class="am-form" novalidate ${admin ? 'data-ce-new' : 'data-pl-form="add-match"'}>${admin ? '<h3>Add a match</h3>' : ''}<div class="am-grid">
@@ -4963,7 +5002,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   document.addEventListener('click', e => {
     const li = e.target.closest('[data-am-k]'), t = e.target.closest('[data-am-toggle]');
     if (li) { amSet(li); return; }
-    if (t) { const inp = t.parentNode.querySelector('input'), open = inp.getAttribute('aria-expanded') === 'true'; if (open) amHide(); else { inp.focus(); amList(inp, true); } return; }
+    if (t) { const inp = t.parentNode.querySelector('input'), open = inp.getAttribute('aria-expanded') === 'true'; if (open) amHide(); else { amHide(inp); amList(inp, true); } return; } // no focus: no keyboard until he taps the box
     if (e.target.matches('[data-am-pick]')) { if (e.target.getAttribute('aria-expanded') !== 'true') amList(e.target, true); return; }
     if (!e.target.closest('.pick-list')) amHide();
   });
@@ -4992,6 +5031,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
 
   function playSection(box, d, code, flash) {
     const play = d.play;
+    venueSet(play);
     // Without online challenges, the page only has the player's scheduled matches, for their results.
     const off = play.mode === 'off';
     const mine = play.mine;
@@ -5115,7 +5155,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         const det = b.closest('.mv-card').querySelector('details');
         det.open = true;
         const go = det.querySelector('.mx-det form input:not([type=hidden]), .mx-det form select, .mx-det .pl-ask button, .mx-det form button');
-        if (go) go.focus({ preventScroll: true });
+        if (go) calmFocus(go);
         det.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
@@ -5123,7 +5163,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         const at = b.closest('[data-am]'), err = $('#pl-error');
         if (at.contains(err)) { err.hidden = true; at.after(err); }
         at.innerHTML = a === 'am-open' ? amForm({ me: play.me, balls: play.balls }) : amBar();
-        (at.querySelector('select') || at.querySelector('button')).focus({ preventScroll: true });
+        calmFocus(a === 'am-open' ? at.querySelector('.am-type input') : at.querySelector('button'));
         if (a === 'am-open') at.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         return;
       }
@@ -5138,7 +5178,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         else if (row) { row.insertAdjacentHTML('afterend', `<li class="rec-form">${challengeForm(b.dataset.opp, play, !!b.dataset.wa)}</li>`); f = row.nextElementSibling.firstElementChild; }
         else { const at = b.closest('p') || b; at.insertAdjacentHTML('afterend', challengeForm(b.dataset.opp, play, !!b.dataset.wa)); f = at.nextElementSibling; }
         f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        f.querySelector('input').focus({ preventScroll: true });
+        calmFocus(f.querySelector('input'));
       } else if (a === 'cancel') {
         closeChallenge(b.closest('form'));
       } else if (a === 'withdraw') {
