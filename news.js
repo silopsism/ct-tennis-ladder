@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'Menus look like the site',
+    text: 'Every menu on the site (the hour and minutes, why a match is moving, and the rest) now opens a list in the site’s own colours and font, right under the box, in place of the phone’s plain white pop-up.' },
   { date: '2026-12-17', title: 'Every booking form looks the same',
     text: 'Moving a match, offering other times and putting in a time agreed on WhatsApp now use the same tidy form as making a challenge: day, hour and minutes on one row, the venue under them, and one short line on top where needed. Moving a match asks why again (optional), and no longer shows a 3rd-set choice, which never changed anything there.' },
   { date: '2026-12-17', title: 'Challenging someone is tidier',

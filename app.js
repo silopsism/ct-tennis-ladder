@@ -5297,5 +5297,83 @@ To: `)}">Mark me unavailable</a></p></div>`;
     setInterval(() => { if (document.visibilityState === 'visible') check(); }, 30 * 60000);
   })();
 
+  // Every dropdown opens the site's own list, not the phone's or browser's: the menu stays a real <select> (its
+  // look, its value, the code that reads it, the keyboard), but taps pass through it (CSS) to here, and Enter,
+  // Space or Alt+Down open this list in place of the system one.
+  (() => {
+    let pop = null, sel = null;
+    const close = (back = true) => {
+      if (!pop) return;
+      pop.remove(); pop = null;
+      if (sel && back) sel.focus({ preventScroll: true });
+      sel = null;
+    };
+    const pick = (s, i) => {
+      if (s.selectedIndex !== i) {
+        s.selectedIndex = i;
+        s.dispatchEvent(new Event('input', { bubbles: true }));
+        s.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      close();
+    };
+    const open = s => {
+      close(false);
+      if (s.disabled || !s.options.length) return;
+      sel = s;
+      pop = document.createElement('div');
+      pop.className = 'sel-pop';
+      pop.setAttribute('role', 'listbox');
+      pop.innerHTML = [...s.options].map((o, i) => `<button type="button" role="option" data-i="${i}" aria-selected="${o.selected}"${o.disabled ? ' disabled' : ''}${o.hidden ? ' hidden' : ''}>${esc(o.label || o.textContent)}</button>`).join('');
+      document.body.appendChild(pop);
+      const r = s.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+      const w = Math.min(Math.max(r.width, 160), vw - 16);
+      pop.style.width = `${w}px`;
+      pop.style.left = `${Math.max(8, Math.min(r.left, vw - w - 8))}px`;
+      const below = vh - r.bottom - 8, above = r.top - 8, h = Math.min(pop.scrollHeight, 320);
+      if (below >= h || below >= above) { pop.style.top = `${r.bottom + 4}px`; pop.style.maxHeight = `${Math.max(below - 4, 120)}px`; }
+      else { pop.style.bottom = `${vh - r.top + 4}px`; pop.style.maxHeight = `${above - 4}px`; }
+      const cur = pop.querySelector('[aria-selected="true"]') || pop.querySelector('button:not([disabled])');
+      if (cur) { cur.scrollIntoView({ block: 'center' }); cur.focus({ preventScroll: true }); }
+    };
+    // A tap lands on whatever is under the menu (it lets taps through): find the menu at that spot.
+    const menuAt = e => {
+      for (let el = e.target, up = 0; el && el !== document && up < 4; el = el.parentElement, up++) {
+        for (const s of el.querySelectorAll ? el.querySelectorAll('select:not([multiple])') : []) {
+          const r = s.getBoundingClientRect();
+          if (r.width && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) return s;
+        }
+      }
+      return null;
+    };
+    document.addEventListener('click', e => {
+      if (pop && pop.contains(e.target)) {
+        const b = e.target.closest('button[data-i]');
+        if (b && !b.disabled) pick(sel, +b.dataset.i);
+        return;
+      }
+      if (pop) { close(false); e.preventDefault(); e.stopPropagation(); return; } // a tap outside only closes it
+      const s = menuAt(e);
+      if (!s) return;
+      e.preventDefault(); e.stopPropagation();
+      open(s);
+    }, true);
+    document.addEventListener('keydown', e => {
+      if (pop) {
+        const items = [...pop.querySelectorAll('button:not([disabled]):not([hidden])')], at = items.indexOf(document.activeElement);
+        if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); close(); }
+        else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const n = items[Math.max(0, Math.min(items.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1)))]; if (n) n.focus(); }
+        else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); const n = items[e.key === 'Home' ? 0 : items.length - 1]; if (n) n.focus(); }
+        return;
+      }
+      const s = e.target;
+      if (!(s instanceof HTMLSelectElement) || s.multiple) return;
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'F4' || (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp'))) { e.preventDefault(); open(s); }
+    }, true);
+    // The page moving or resizing leaves the list behind it: close it (a scroll inside the list is fine).
+    window.addEventListener('scroll', e => { if (pop && !pop.contains(e.target)) close(false); }, true);
+    window.addEventListener('resize', () => close(false));
+    window.addEventListener('hashchange', () => close(false));
+  })();
+
   load();
 })();

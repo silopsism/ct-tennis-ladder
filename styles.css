@@ -287,6 +287,15 @@ h3.sub { font: 700 17px/1.2 var(--serif); color: var(--gold); margin: 26px 0 8px
 .seg button.on { background: var(--gold); color: var(--accent-ink); }
 
 .me-pick { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+/* Dropdowns open the site's own list (app.js), so taps go through the menu itself to the page under it. */
+select:not([multiple]) { pointer-events: none; cursor: pointer; }
+.sel-pop { position: fixed; z-index: 50; overflow-y: auto; overscroll-behavior: contain; padding: 4px; background: #183526; border: 1px solid var(--gold); border-radius: 10px; box-shadow: 0 12px 30px rgb(0 0 0 / .5); }
+.sel-pop button { display: block; width: 100%; min-height: 42px; padding: 8px 32px 8px 12px; border: 0; border-radius: 6px; background: none; color: var(--ink); font: 500 15px/1.3 var(--font); text-align: left; cursor: pointer; position: relative; }
+.sel-pop button[hidden] { display: none; }
+.sel-pop button:hover, .sel-pop button:focus-visible { background: rgb(212 180 105 / .14); outline: none; }
+.sel-pop button[aria-selected="true"] { color: var(--gold); font-weight: 700; }
+.sel-pop button[aria-selected="true"]::after { content: "✓"; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
+.sel-pop button:disabled { color: var(--muted); opacity: .6; cursor: default; }
 select, input[type=password] { font: inherit; font-size: 14px; padding: 6px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); max-width: 100%; }
 
 /* Who's looking, under the ladder: a dotted box with the name picker, or Viewing as … and Activate your profile. */
