@@ -1201,8 +1201,12 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 /* Make a challenge: a chevron to open a player, and once open, his line (fit, reply, places to gain, Challenge). */
 .pk-chev { grid-column: 3; grid-row: 1; width: 8px; height: 8px; margin: 0 6px 4px 0; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); }
 .rec.pickrow.open .pk-chev { transform: rotate(-135deg); margin-bottom: -4px; }
-.pk-top { display: flex; align-items: center; gap: 10px; padding-bottom: 10px; margin-bottom: 4px; border-bottom: 1px dashed var(--line); }
-.pk-top .gain { margin-left: auto; }
+/* Open: the fit, reply and places to gain on one line, and the Challenge button across the card under them (a long
+   reply tag, like No challenges yet, leaves no room for it beside them on a phone). */
+.pk-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 10px; padding-bottom: 12px; margin-bottom: 4px; border-bottom: 1px dashed var(--line); }
+.pk-top .fit { min-width: 0; }
+.pk-top .gain { justify-self: end; }
+.pk-top .pick-go { grid-column: 1 / -1; width: 100%; min-height: 42px; font-size: 15px; }
 .pk-top .pick-go[hidden] { display: none; }
 /* The challenge form inside a player's card, in place of his results: no labels (kept for screen readers), the day
    and time on one row and the venue under them, the 3rd set as one row with its name first, and two wide buttons. */
@@ -1227,7 +1231,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .tf-bare .btns .btn svg { margin-right: 4px; }
 .rec .pick-go { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 52px; padding: 7px 12px; }
 .rec .pick-go .side-ic { width: 22px; height: 22px; }
-.rec .pick-go svg:not(.side-ic) { width: 15px; height: 15px; margin: 0; }
+.rec .pick-go svg:not(.side-ic) { width: 15px; height: 15px; margin: 0 6px 0 0; }
 .rec.pickrow.open { background: color-mix(in srgb, var(--raised) 70%, transparent); border-radius: 10px; padding-left: 10px; padding-right: 10px; }
 .fit-dots { display: inline-flex; align-items: center; gap: 4px; }
 .fit-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ball); }
