@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-17', title: 'Make a challenge is a short list of names',
+    text: 'On a player’s page, Make a challenge now lists just the names (and, for someone he can’t challenge yet, from when). Tapping a name opens the rest: how good a pick he is, how quickly he replies, the places to gain, the Challenge button and his recent results. Every button on the page is now gold; the bright lime is kept for the small markers.' },
   { date: '2026-12-17', title: 'Booking the court is now a step',
     text: 'Every ladder match now goes When, Court, Score, Confirm, shown as dots on a line on the player’s page. Once a time is booked, whoever books the court (at Claremont the member; elsewhere a player from that club; otherwise either of them) gets a Book court button: he puts in the club and court number and taps Booked. The venue then reads, for example, Claremont, court 2, on his page, his opponent’s and Fixtures, so players no longer send you the booking. Moving a match clears the court, to be booked again. For two visitors at Claremont you book it as before and tell them the court, and either of them puts it in. The Guide says the same.' },
   { date: '2026-12-17', title: 'Adding an external game is quicker',

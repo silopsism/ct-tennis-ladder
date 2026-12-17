@@ -5017,15 +5017,17 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const gain = s.title ? 'Title' : s.placement ? 'Placement' : `▲${climb}`;
       const act = s.opens ? `<span class="from" title="${esc(isoText(s.lock))}">From ${shortDate(s.opens)}</span>`
         : openWith.has(k) ? '<span class="from">Open</span>'
-        : `<button type="button" class="btn ball small-btn pick-go" data-pl="challenge" data-opp="${esc(k)}" aria-label="Challenge ${esc(o.name)}${wa ? ' (via the Ladder Director)' : ''}" title="${wa ? 'Challenge: not on the site yet, so it goes via the Ladder Director' : 'Challenge'}"${wa ? ' data-wa="1"' : ''}>${sideIcon('challenger', false)}${wa ? WA_ICON : ''}</button>`;
+        : `<button type="button" class="btn small-btn pick-go" data-pl="challenge" data-opp="${esc(k)}" aria-label="Challenge ${esc(o.name)}${wa ? ' (via the Ladder Director)' : ''}" title="${wa ? 'Challenge: not on the site yet, so it goes via the Ladder Director' : 'Challenge'}"${wa ? ' data-wa="1"' : ''}>${sideIcon('challenger', false)}${wa ? WA_ICON : ''}</button>`;
+      // Just his name (and when he can be challenged, if not yet); a tap opens the rest: how good a pick he is, how
+      // quickly he replies, the places to gain, the Challenge button and his recent results.
+      const btn = act.startsWith('<button') ? act : '';
       return `<li class="rec pickrow${s.opens ? ' lock' : ''}" data-pl-row><span class="n"><em>#${o.rank}</em>${link(k)}${badge(o.club)}</span>
-        <span class="gain">${gain}</span>
-        <span class="fit">${dots(s.dots, s.word)}<a class="rp sm t-${s.reply.tone}" href="#/p/${esc(k)}" title="Responsiveness">${s.reply.word}</a></span>
-        ${act}
-        <span class="pick-res" hidden>${recent(k)}</span></li>`;
+        ${btn ? '' : act}<span class="pk-chev" aria-hidden="true"></span>
+        <span class="pick-res" hidden><span class="pk-top"><span class="fit">${dots(s.dots, s.word)}<a class="rp sm t-${s.reply.tone}" href="#/p/${esc(k)}" title="Responsiveness">${s.reply.word}</a></span>
+          <span class="gain">${gain}</span>${btn}</span>${recent(k)}</span></li>`;
     };
     const free = sugg.filter(x => !x.opens).length;
-    const recs = off ? '' : `<section class="sx sx-make"><h3 class="sx-h">${sideIcon('challenger', false)}<span>Make a challenge</span></h3>
+    const recs = off ? '' : `<section class="sx sx-make"><h3 class="sx-h"><span>Make a challenge</span></h3>
       ${sugg.length ? `${free ? '' : '<p class="small muted">Nobody you can challenge today. These are the first you can, and when.</p>'}<ul class="recs picks">${sugg.map(recRow).join('')}</ul>`
         : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}</section>`;
     box.innerHTML = `${flash ? `<div class="pl-flash" role="status"><p>${esc(String(flash.said || '').replace(/\.\./g, '.'))}</p>${flash.whatsapp ? `<p class="btns"><a class="btn small-btn" target="_blank" rel="noopener" href="${esc(flash.whatsapp)}">Tell ${esc(flash.to || 'them')} on WhatsApp</a>${flash.also && flash.also.whatsapp ? ` <a class="btn ghost small-btn" target="_blank" rel="noopener" href="${esc(flash.also.whatsapp)}">Tell ${esc(flash.also.to || 'them')} on WhatsApp</a>` : ''}</p>` : ''}</div>` : ''}
