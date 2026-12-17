@@ -4946,7 +4946,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     for (const c of mine) { const m = moveOf(c); groups[groupOf(c, m)].push({ c, m }); }
     const soon = x => x.c.matchDate || x.c.deadline || '9';
     for (const g of Object.values(groups)) g.sort((a, b) => soon(a).localeCompare(soon(b)));
-    const group = (title, list) => list.length ? `<h3 class="day-head">${title}</h3><ul class="mv-list">${list.map(x => matchBanner(x.c, x.m, play)).join('')}</ul>` : '';
+    // Each group is its own section: a heading in the logo's italic with a count, each group in its own colour.
+    const group = (g, title, list) => list.length ? `<section class="sx sx-${g}"><h3 class="sx-h"><span>${title}</span><b class="sx-n">${list.length}</b></h3><ul class="mv-list">${list.map(x => matchBanner(x.c, x.m, play)).join('')}</ul></section>` : '';
     // A row each: rank and name, and on the right how many places a win is worth and the Challenge button (someone
     // locked for now: the day he opens up instead, with why in its title). Under the name, how good a pick he is (dots)
     // and how quickly he replies (on its own: not part of the pick). Tapping the row shows his recent results.
@@ -4971,14 +4972,14 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <span class="pick-res" hidden>${recent(k)}</span></li>`;
     };
     const free = sugg.filter(x => !x.opens).length;
-    const recs = off ? '' : `<h3 class="day-head">Make a challenge</h3>
+    const recs = off ? '' : `<section class="sx sx-make"><h3 class="sx-h">${sideIcon('challenger', false)}<span>Make a challenge</span></h3>
       ${sugg.length ? `${free ? '' : '<p class="small muted">Nobody you can challenge today. These are the first you can, and when.</p>'}<ul class="recs picks">${sugg.map(recRow).join('')}</ul>`
-        : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}`;
+        : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}</section>`;
     box.innerHTML = `${flash ? `<div class="pl-flash" role="status"><p>${esc(String(flash.said || '').replace(/\.\./g, '.'))}</p>${flash.whatsapp ? `<p class="btns"><a class="btn small-btn" target="_blank" rel="noopener" href="${esc(flash.whatsapp)}">Tell ${esc(flash.to || 'them')} on WhatsApp</a>${flash.also && flash.also.whatsapp ? ` <a class="btn ghost small-btn" target="_blank" rel="noopener" href="${esc(flash.also.whatsapp)}">Tell ${esc(flash.also.to || 'them')} on WhatsApp</a>` : ''}</p>` : ''}</div>` : ''}
       ${!play.canWrite ? '<div class="banner frozen">The site can’t write to the ladder sheet just now, so nothing here can be saved.</div>' : ''}
       ${(play.ended || []).map(endedNote).join('')}
       ${off || D.startsOn ? '' : weekStrip(play.me)}
-      ${group('Your move', groups.you)}${group('Booked', groups.booked)}${group('Their move', groups.theirs)}
+      ${group('you', 'Your move', groups.you)}${group('booked', 'Booked', groups.booked)}${group('theirs', 'Their move', groups.theirs)}
       ${mine.length || !off ? '' : `<p class="empty">No matches scheduled. Once the Ladder Director has one of yours in the fixtures, you'll enter its result here.</p>`}
       ${recs}
       ${play.canWrite ? `<section class="am-sec"><div data-am>${amBar()}</div></section>` : ''}

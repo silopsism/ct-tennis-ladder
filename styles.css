@@ -1108,7 +1108,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .mv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .mv-card > details { border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--raised) 60%, transparent); }
 .mv-card > details[open] { background: var(--raised); }
-.mv-card.mine > details { border-left: 5px solid var(--ball); background: var(--raised); }
+.mv-card.mine > details { border-left: 3px solid var(--gold); background: var(--raised); }
 .mv-sum { display: block; padding: 10px 12px; cursor: pointer; list-style: none; }
 .mv-sum::-webkit-details-marker { display: none; }
 .mv-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -1131,13 +1131,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .mv-pipe .done { background: color-mix(in srgb, var(--win) 22%, var(--surface)); color: var(--win); }
 .mv-pipe .done::after { content: ' ✓'; }
 .mv-pipe .done:last-child::after { content: ''; }
-.mv-pipe .mine { background: var(--ball); color: #17301f; font-weight: 800; }
+.mv-pipe .mine { background: rgba(212, 180, 105, .28); color: var(--gold); font-weight: 800; }
 .mv-pipe .theirs { background: color-mix(in srgb, var(--ink) 14%, var(--surface)); color: var(--ink); font-weight: 800; }
 .mv-pipe .theirs::before { content: '⏳ '; font-size: 10px; }
 /* His move: its button (and a WhatsApp to the other player) under the card, until it's open. */
-.mv-btns { display: flex; gap: 8px; margin: 8px 0 2px; }
+.mv-btns { display: flex; justify-content: flex-end; gap: 8px; margin: 8px 0 2px; }
 .mv-btns .btn { padding: 9px 14px; font-size: 14px; }
-.mv-go { flex: 1; background: var(--ball); border-color: var(--ball); color: #17301f; }
+.mv-go { background: var(--gold); border-color: var(--gold); color: #17301f; }
 .mv-card > details[open] + .mv-btns .mv-go { display: none; }
 .mv-wa { display: inline-flex; align-items: center; gap: 6px; }
 .mv-wa svg, .rec .btn svg, .pl-form .btn svg { width: 15px; height: 15px; vertical-align: -2px; margin-right: 5px; }
@@ -1221,6 +1221,15 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .pf-field .seg input:checked + span { background: var(--gold); color: #17301f; font-weight: 700; }
 .seg input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: -2px; }
 .am-ext { display: block; width: 100%; text-align: center; color: var(--gold); border-color: var(--gold); }
+/* The player page's sections: a heading in the logo's heavy italic, a rule running to the edge and a count. Your move
+   counts in gold (the cards' colour for your move), Booked in cream, Their move greyed; Make a challenge is the biggest. */
+.sx { max-width: 560px; }
+.sx-h { display: flex; align-items: center; gap: 10px; margin: 26px 2px 10px; font: italic 800 21px/1.1 var(--font); color: var(--ink); }
+.sx-h::after { content: ""; flex: 1; height: 2px; background: linear-gradient(90deg, var(--line), transparent); }
+.sx-n { order: 2; display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 12px; font: normal 700 13px/1 var(--font); background: var(--gold); color: #17301f; }
+.sx-booked .sx-n { background: var(--ink); }
+.sx-theirs .sx-h { color: var(--muted); } .sx-theirs .sx-n { background: var(--muted); }
+.sx-make { margin-top: 34px; } .sx-make .sx-h { font-size: 25px; } .sx-make .sx-h .side-ic { width: 26px; height: 26px; }
 .me-page .am-sec { margin-top: 22px; max-width: 560px; }
 .me-page .mv-list, .me-page .recs.picks { max-width: 560px; }
 .me-edit { margin: 0 0 12px; text-align: right; }
