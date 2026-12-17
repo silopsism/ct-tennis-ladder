@@ -5063,8 +5063,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
         if (!res.ok) throw new Error(out.error);
         await load(true); // the public ladder and fixtures change too: the week strip and suggestions read them
         if (meCache && meCache.code === code) { meCache.d = { ...meCache.d, play: out.play }; meCache.at = Date.now(); }
-        playSection(box, { ...d, play: out.play }, code, out);
-        box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // Nothing to say (a court booked: the card shows it): no message at the top, and the page stays put.
+        const flash = out.said || out.whatsapp ? out : null;
+        playSection(box, { ...d, play: out.play }, code, flash);
+        if (flash) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
       } catch (err) {
         showErr(err instanceof TypeError ? "That didn't go through: check your connection and try again." : err.message || "That didn't work. Try again.", btn && (btn.closest('p') || btn));
         if (btn) { btn.disabled = false; btn.textContent = was; }

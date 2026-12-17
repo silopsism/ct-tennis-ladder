@@ -1673,7 +1673,7 @@ async function playAction(req, res, code, action) {
     const venue = `${club}, court ${no}`;
     await writeCells(cellsFor(f, { venue }));
     bookings.log(f.id, p.id, `booked court ${no} at ${club}`);
-    return done(waTo(otherP, `Hi ${firstOf(other)}, I've booked court ${no} at ${club} for our ladder match on ${whenWas}.`), `Court booked: ${venue}.`, nm(other));
+    return done(); // the card shows it (Court ✓, the venue with its court): nothing to say, nobody to tell
   }
 
   if (action === 'withdraw' || action === 'decline') {
