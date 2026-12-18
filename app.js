@@ -1900,8 +1900,33 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const chip = e => { const n = c[e], on = rxOn(a.id, e); return `<button type="button" class="rx-b${on ? ' on' : ''}" data-rx-e="${e}" aria-pressed="${on}" aria-label="${e} ${n} ${n === 1 ? 'reaction' : 'reactions'}${on ? ', yours' : ''}"><span class="rx-e">${e}</span><span class="rx-n">${n}</span></button>`; };
     return `<div class="rx" role="group" aria-label="Reactions" data-rx="${esc(a.id)}">${used.map(chip).join('')}<span class="rx-add-w">
       <button type="button" class="rx-add${used.length ? '' : ' rx-first'}" data-rx-open aria-expanded="${!!open}" aria-label="Add a reaction">${RX_ICON}${used.length ? '' : '<span>React</span>'}</button>
-      ${open ? `<span class="rx-pick" role="menu">${RX.map(e => `<button type="button" role="menuitem" class="${rxOn(a.id, e) ? 'on' : ''}" data-rx-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</span>` : ''}</span></div>`;
+      ${open ? `<span class="rx-pick" role="menu">${RX.map(e => `<button type="button" role="menuitem" class="${rxOn(a.id, e) ? 'on' : ''}" data-rx-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</span>` : ''}</span>${rxWho(a)}</div>`;
   };
+  // Who reacted: players who tapped on a phone that has opened their personal link. One line of names ("Liam P.,
+  // Sipho D. and 13 others"); tapped open, a row per emoji with its names, and how many more gave it with no name.
+  const rwOpen = new Set();
+  function rxWho(a) {
+    const w = (D.reactors || {})[a.id] || {}, c = rxCounts(a.id), used = RX.filter(e => c[e]);
+    const keysOf = e => (w[e] ? w[e].keys : []).filter(k => D.players[k]);
+    const people = [...new Set(used.flatMap(keysOf))];
+    if (!people.length) return '';
+    const nm = k => esc(P(k).name), shown = people.slice(0, 2), total = used.reduce((n, e) => n + c[e], 0);
+    const others = total - used.reduce((n, e) => n + keysOf(e).filter(k => shown.includes(k)).length, 0);
+    const line = others > 0 ? `${shown.map(nm).join(', ')} and ${others} ${others === 1 ? 'other' : 'others'}` : shown.map(nm).join(' and ');
+    const row = e => {
+      const ks = keysOf(e), more = ks.length ? Math.max(0, (w[e] || {}).more || 0) : c[e];
+      return `<li><span class="rw-e">${e}</span><span>${ks.map(k => `<a href="#/p/${esc(k)}">${nm(k)}</a>`).join(', ')}${ks.length ? (more ? ` +${more}` : '') : `${more} ${more === 1 ? 'person' : 'people'}`}</span></li>`;
+    };
+    const open = rwOpen.has(a.id);
+    return `<div class="rw${open ? ' open' : ''}"><button type="button" class="rw-line" data-rw aria-expanded="${open}">${line}</button>${open ? `<ul class="rw-list">${used.map(row).join('')}</ul>` : ''}</div>`;
+  }
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-rw]'), row = b && b.closest('[data-rx]');
+    if (!row) return;
+    const id = row.dataset.rx;
+    if (rwOpen.has(id)) rwOpen.delete(id); else rwOpen.add(id);
+    row.outerHTML = rxRow({ id });
+  });
   // On a card: the three most tapped, with their counts.
   const rxSum = a => {
     const c = rxCounts(a.id), top = RX.filter(e => c[e]).sort((x, y) => c[y] - c[x]).slice(0, 3);
@@ -1925,8 +1950,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (fromPick && rxOn(id, emoji)) { row.outerHTML = rxRow({ id }); return; }
     const on = fromPick || !rxOn(id, emoji);
     if (!device) return;
-    const keep = (counts, mine) => {
+    const keep = (counts, mine, who) => {
       D.reactions = { ...(D.reactions || {}), [id]: counts };
+      if (who) D.reactors = { ...(D.reactors || {}), [id]: who };
       const all = rxMine(); all[id] = mine; if (!mine.length) delete all[id];
       try { localStorage.setItem('rx-mine', JSON.stringify(all)); } catch { /* not kept */ }
       row.outerHTML = rxRow({ id });
@@ -1938,11 +1964,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
     keep(counts, on ? [...new Set([...was, emoji])] : was.filter(x => x !== emoji));
     rxBusy.add(id);
     try {
-      const r = await fetch(`/api/reactions/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji, on, device }) });
+      const r = await fetch(`/api/reactions/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji, on, device, link: (myLink() || {}).code }) });
       const j = await r.json().catch(() => ({}));
       const now = document.querySelector(`[data-rx="${CSS.escape(id)}"]`);
       if (!now) return;
-      if (r.ok) { row = now; keep(j.counts || {}, j.mine || []); }
+      if (r.ok) { row = now; keep(j.counts || {}, j.mine || [], j.who); }
       else { row = now; keep(before, was); }
     } catch { const now = document.querySelector(`[data-rx="${CSS.escape(id)}"]`); if (now) { row = now; keep(before, was); } }
     finally { rxBusy.delete(id); }
@@ -3463,6 +3489,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         try {
           await api(`/api/reactions/${encodeURIComponent(a.id)}`, { clear: true });
           D.reactions = { ...(D.reactions || {}) }; delete D.reactions[a.id];
+          D.reactors = { ...(D.reactors || {}) }; delete D.reactors[a.id];
           flash = `Cleared the reactions on “${esc(a.title)}”.`; draw();
         } catch (err) { b.disabled = false; alert(`That didn't go through: ${err.message}`); }
         return;

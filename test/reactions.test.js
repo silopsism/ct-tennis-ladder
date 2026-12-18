@@ -35,3 +35,18 @@ test('reactions: only the set emoji, a real browser ID and an article ID; an art
   assert.strictEqual(rx.clear('x'), false);
   assert.deepStrictEqual(rx.counts(), {});
 });
+
+test('reactions: a tap from a phone with a personal link keeps the player, shown with the ones that have none', () => {
+  const C = 'c'.repeat(32);
+  const rx = Reactions.makeStore(null);
+  rx.set('x', '👏', A, true, 'liam p');
+  rx.set('x', '👏', B, true);
+  rx.set('x', '🔥', C, true);
+  assert.deepStrictEqual(rx.who(), { x: { '👏': { ids: ['liam p'], more: 1 } } });
+  // B opens his link and taps the one he already gave: it's still one tap, now with his name.
+  assert.deepStrictEqual(rx.set('x', '👏', B, true, 'sipho d'), { counts: { '🔥': 1, '👏': 2 }, mine: ['👏'] });
+  assert.deepStrictEqual(rx.whoOf('x'), { '👏': { ids: ['liam p', 'sipho d'], more: 0 } });
+  // Taken back with the name on it.
+  assert.deepStrictEqual(rx.set('x', '👏', A, false), { counts: { '🔥': 1, '👏': 1 }, mine: [] });
+  assert.deepStrictEqual(rx.whoOf('x'), { '👏': { ids: ['sipho d'], more: 0 } });
+});

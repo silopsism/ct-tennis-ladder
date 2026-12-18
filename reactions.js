@@ -1,6 +1,7 @@
 // Reactions on News articles: a fixed set of emoji, anyone can tap one, and each count is how many phones or
 // browsers tapped it. Each browser has its own random ID (kept in its localStorage); only a short hash of it is
-// kept, in reactions.json next to the profiles: { articleId: { emoji: [hash, ...] } }.
+// kept, in reactions.json next to the profiles: { articleId: { emoji: [hash, ...] } }. A tap from a phone that has
+// opened a player's personal link also keeps who he is, as "hash|playerId", so his name can show with it.
 'use strict';
 const fs = require('fs');
 const crypto = require('crypto');
@@ -26,7 +27,24 @@ function makeStore(file) {
     for (const e of EMOJI) if (a[e] && a[e].length) out[e] = a[e].length;
     return out;
   };
+  const hashPart = x => x.split('|')[0];
+  // One article's names: { emoji: { ids: [playerId, ...], more: taps with no name } }, only emoji with names.
+  const whoOf = id => {
+    const out = {}, a = st[id] || {};
+    for (const e of EMOJI) {
+      const list = a[e] || [], ids = [...new Set(list.filter(x => x.includes('|')).map(x => x.slice(x.indexOf('|') + 1)))];
+      if (ids.length) out[e] = { ids, more: list.filter(x => !x.includes('|')).length };
+    }
+    return out;
+  };
   return {
+    // Every article's names, only articles with any: { articleId: { emoji: { ids, more } } }.
+    who() {
+      const out = {};
+      for (const id of Object.keys(st)) { const w = whoOf(id); if (Object.keys(w).length) out[id] = w; }
+      return out;
+    },
+    whoOf,
     // Every article's counts: { articleId: { emoji: n } }, only articles with any.
     counts() {
       const out = {};
@@ -34,16 +52,21 @@ function makeStore(file) {
       return out;
     },
     countsOf,
-    // Tap an emoji on (on: true) or off. Returns { counts, mine } for the article, or { error }.
-    set(id, emoji, device, on) {
+    // Tap an emoji on (on: true) or off; player: the player whose link this phone has opened, if any. Returns
+    // { counts, mine } for the article, or { error }.
+    set(id, emoji, device, on, player) {
       if (!ART_ID.test(String(id || ''))) return { error: 'No such article.' };
       if (!EMOJI.includes(emoji)) return { error: 'That reaction isn’t one of the choices.' };
       if (!DEVICE.test(String(device || ''))) return { error: 'Couldn’t tell which browser this is.' };
       const h = hashOf(device), a = st[id] = st[id] || {}, list = a[emoji] = a[emoji] || [];
-      const i = list.indexOf(h);
-      if (on && i < 0 && list.length < MAX_PER) { list.push(h); save(); }
-      if (!on && i >= 0) { list.splice(i, 1); if (!list.length) delete a[emoji]; if (!Object.keys(a).length) delete st[id]; save(); }
-      return { counts: countsOf(id), mine: EMOJI.filter(e => (st[id] && st[id][e] || []).includes(h)) };
+      const i = list.findIndex(x => hashPart(x) === h), entry = player ? `${h}|${String(player).replace(/\|/g, '')}` : h;
+      if (on && i < 0 && list.length < MAX_PER) { list.push(entry); save(); }
+      if (on && i >= 0 && player && list[i] !== entry) { list[i] = entry; save(); } // tapped before he opened his link
+      if (!on && i >= 0) list.splice(i, 1);
+      if (!list.length) delete a[emoji];
+      if (!Object.keys(a).length) delete st[id];
+      if (!on && i >= 0) save();
+      return { counts: countsOf(id), mine: EMOJI.filter(e => (st[id] && st[id][e] || []).some(x => hashPart(x) === h)) };
     },
     // Clear an article's reactions (Admin → News), or when it's deleted.
     clear(id) { if (!st[id]) return false; delete st[id]; save(); return true; },

@@ -2456,8 +2456,8 @@ const server = http.createServer(async (req, res) => {
       if (!post) return send(res, 400, { error: 'Put in the score.' });
       return send(res, 200, { ok: true, post, metres, known: venueKnown(f.venue) });
     }
-    // Reactions on a News article: { emoji, on, device } taps one on or off; the reply is the article's counts and
-    // which of them are this browser's. The admins clear an article's with { clear: true }.
+    // Reactions on a News article: { emoji, on, device, link? } taps one on or off; the reply is the article's counts,
+    // which of them are this browser's, and the names of the players who gave them. The admins clear an article's with { clear: true }.
     const rm = /^\/api\/reactions\/([\w-]{1,80})$/.exec(url.pathname);
     if (rm && req.method === 'POST') {
       if (!reacts) return send(res, 503, { error: 'Reactions aren’t switched on here.' });
@@ -2470,8 +2470,11 @@ const server = http.createServer(async (req, res) => {
       }
       if (tooMany(`rx:${clientIP(req)}`, 300)) return send(res, 429, { error: 'That’s a lot of reactions: try again in a while.' });
       if (stories && !stories.showing().some(a => a.id === rm[1])) return send(res, 404, { error: 'That article isn’t showing.' });
-      const r = reacts.set(rm[1], String(b.emoji || ''), String(b.device || ''), !!b.on);
-      return r.error ? send(res, 400, { error: r.error }) : send(res, 200, { ok: true, ...r });
+      // A phone that has opened a player's personal link sends it ({ link }): his name shows with the tap.
+      const player = profiles && b.link ? profiles.whoseLink(String(b.link)) : null;
+      const r = reacts.set(rm[1], String(b.emoji || ''), String(b.device || ''), !!b.on, player);
+      if (r.error) return send(res, 400, { error: r.error });
+      return send(res, 200, { ok: true, ...r, who: rxWho(await data(), { [rm[1]]: reacts.whoOf(rm[1]) })[rm[1]] || {} });
     }
     // A page opened, from the browser ({ page, arg, phone, pl: it has a player's link }): counted for the Traffic tab.
     if (url.pathname === '/api/hit' && req.method === 'POST') {
@@ -2756,7 +2759,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/ladder') {
       const d = await data(url.searchParams.has('fresh'));
       const md = onlineMode(d);
-      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, fixtures: withEnded(d.view.fixtures), moving: movingIds(), owes: owesOf(d), articles: stories ? stories.showing() : undefined, reactions: reacts ? reacts.counts() : undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined, pins: Object.keys(VENUES) });
+      return send(res, 200, { ...d.view, players: withProfiles(d), online: (bookings && md.on) || undefined, fixtures: withEnded(d.view.fixtures), moving: movingIds(), owes: owesOf(d), articles: stories ? stories.showing() : undefined, reactions: reacts ? reacts.counts() : undefined, reactors: reacts ? rxWho(d, reacts.who()) : undefined, badges: badgesPublic() || undefined, stale: lastError ? true : undefined, rulesAt: rulesDoc ? rulesDoc.at : undefined, ask: asker ? true : undefined, pins: Object.keys(VENUES) });
     }
     // The full rules from the Director's doc (fetched by the Rules page only, as they're long).
     if (url.pathname === '/api/rules') return rulesDoc ? send(res, 200, { html: rulesDoc.html, at: rulesDoc.at }) : send(res, 404, { error: 'No rules doc read yet' });
@@ -2859,6 +2862,19 @@ const server = http.createServer(async (req, res) => {
 // The public ladder with each player's approved profile added (looked up per request, so an approval
 // shows straight away).
 // (and their badges: only the ones they've earned).
+// Who reacted, for the site: the players' ids turned into the keys the site knows them by. A player no longer on
+// the ladder is counted with the ones that have no name. { articleId: { emoji: { keys, more } } }
+function rxWho(d, who) {
+  const keyOf = new Map([...d.model.players.values()].map(p => [p.id.toLowerCase(), p.key]));
+  const out = {};
+  for (const [art, es] of Object.entries(who)) {
+    for (const [e, w] of Object.entries(es)) {
+      const keys = w.ids.map(id => keyOf.get(id)).filter(k => k && d.view.players[k]);
+      if (keys.length) (out[art] = out[art] || {})[e] = { keys, more: w.more + w.ids.length - keys.length };
+    }
+  }
+  return out;
+}
 function withProfiles(d) {
   const out = { ...d.view.players };
   for (const p of d.model.players.values()) {

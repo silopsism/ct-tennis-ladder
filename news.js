@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'See who reacted', link: ['#/news', 'Open News'],
+    text: 'Reactions on News articles now show who gave them. Under the reactions, a line like “Liam P., Sipho D. and 3 others” opens a list of names for each emoji. Your name shows when you react on a phone where you’ve opened your personal link. Reactions from anywhere else, and every reaction from before today, are counted without a name.' },
   { date: '2026-12-18', title: 'Retirement scores can be corrected',
     text: 'When someone retires, the score is now kept the right way round for whoever won, whether it’s entered by a player or the Ladder Director. Swapping the sets on a retirement in the admin page now saves, where before it said nothing had changed.' },
   { date: '2026-12-18', title: 'Playing soon moves on by itself',

@@ -2252,6 +2252,15 @@ a.trk-tile:hover { border-color: var(--gold); }
 .rx-pick button:hover { transform: scale(1.18); background: color-mix(in srgb, var(--ink) 8%, transparent); }
 .rx-pick button.on { background: color-mix(in srgb, var(--gold) 20%, transparent); }
 .rx-sum { display: flex; gap: 12px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.rx .rw { flex-basis: 100%; margin-top: 2px; }
+.rw-line { display: block; padding: 6px 2px; border: 0; background: none; color: var(--muted); font: 500 14px/1.4 var(--font); text-align: left; cursor: pointer; }
+.rw-line:hover, .rw.open .rw-line { color: var(--ink); }
+.rw-line:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.rw-list { list-style: none; margin: 0; padding: 0 2px; }
+.rw-list li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; padding: 4px 0; color: var(--muted); font: 500 14px/1.5 var(--font); }
+.rw-e { font-size: 17px; line-height: 21px; }
+.rw-list a { color: var(--ink); text-decoration: none; }
+.rw-list a:hover { text-decoration: underline; }
 .story-tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 18px 0 26px; }
 .story-more h3 { margin: 0 0 4px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font: 700 18px/1.2 var(--font); color: var(--gold); }
 .story-more .hm-art:first-of-type { border-top: 0; }
