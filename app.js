@@ -4014,8 +4014,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const onTab = tab === 'edit' ? 'profile' : tab;
     main.innerHTML = panel({
       cls: 'me-page play',
-      // Not his own name and rank (he knows them): his photo, or his initials, which open his profile.
-      title: `<a class="me-ph" href="${base}/profile" aria-label="Your profile">${p && p.profile && p.profile.photo ? `<img src="${esc(p.profile.photo)}" alt="">` : `<span>${esc((p ? p.name : d.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase())}</span>`}</a><span class="sr-only">${esc(p ? p.name : d.name)}${p && p.rank ? ` #${p.rank}` : ''}</span>`,
+      // His photo (or initials, which open his profile), name and club, and his rank as the page's one big number.
+      title: `<span class="me-id"><a class="me-ph" href="${base}/profile" aria-label="Your profile">${p && p.profile && p.profile.photo ? `<img src="${esc(p.profile.photo)}" alt="">` : `<span>${esc((p ? p.name : d.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase())}</span>`}</a><span class="me-nm">${esc(p ? p.name : d.name)}${p && p.club ? `<small>${esc(p.club)}</small>` : ''}</span>${p && p.rank ? `<span class="me-rk" aria-label="Rank ${p.rank}">${p.rank}<small>on the ladder</small></span>` : ''}</span>`,
       tools: `<nav class="tabs me-tabs">${tabs.map(([t, label]) => `<a href="${base}${t === 'challenges' ? '' : `/${t}`}"${t === onTab ? ' class="on"' : ''}>${label}${t === 'challenges' ? '<span class="n" hidden></span>' : ''}</a>`).join('')}</nav>`,
       body: '<div id="me-tab"></div>',
     });
@@ -4733,12 +4733,32 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const st = stagesOf(c, m);
     const steps = st.map((s, i) => `<i class="${s.cls}${i && st[i - 1].cls === 'done' ? ' l-on' : ''}${s.cls === 'done' && st[i + 1] ? ' r-on' : ''}" style="grid-column:${i + 1}"></i><b class="${s.cls} ${i % 2 ? 'dn' : 'up'}" style="grid-column:${i + 1}">${esc(s.t)}</b>`).join('');
     const firstName = esc(o.name.split(' ')[0]);
-    const btns = mine ? `<div class="mv-btns"><button type="button" class="btn mv-go" data-pl="open">${MOVE_BUTTON[m] || 'Open'}</button>${c.waOpp ? `<a class="btn ghost mv-wa" target="_blank" rel="noopener" href="https://wa.me/${esc(c.waOpp)}" aria-label="WhatsApp ${firstName}">${WA_ICON}${firstName}</a>` : ''}</div>` : '';
+    const btns = mine ? `<span class="mv-btns">${c.waOpp ? `<a class="btn ghost mv-wa" target="_blank" rel="noopener" href="https://wa.me/${esc(c.waOpp)}" aria-label="WhatsApp ${firstName}" title="WhatsApp ${firstName}">${WA_ICON}</a>` : ''}<button type="button" class="btn mv-go" data-pl="open">${MOVE_BUTTON[m] || 'Open'}</button></span>` : g === 'booked' ? icsLink(c, opp).replace('class="bk-ic"', 'class="btn mv-cal"').replace('</svg></a>', '</svg>Add to calendar</a>') : '';
+    const note = footNote(c, m, g, firstName);
+    const foot = note || btns ? `<div class="mv-foot">${note ? `<span class="mv-note">${note}</span>` : ''}${btns}</div>` : '';
     return `<li class="mv-card${mine ? ' mine' : ''}" data-id="${esc(c.id)}"><details>
       <summary class="mv-sum"><span class="mv-top">${side}<span class="mv-p"><em>#${o.rank || '–'}</em>${link(opp)}${badge(o.club)}</span><span class="mv-chips">${chipsOf(c)}</span><span class="mv-chev" aria-hidden="true"></span></span>
         <span class="mv-pipe" style="--n:${st.length}">${steps}</span></summary>
       <div class="mx-det">${cardBody(c, play)}</div>
-    </details>${btns}</li>`;
+    </details>${foot}</li>`;
+  }
+  // The line at the foot of a closed card: when and where once it's booked, else what's happening, in a few words.
+  function footNote(c, m, g, fn) {
+    const at = c.matchDate ? `${fmtDate(c.matchDate)}${c.time ? ` at ${esc(niceTime(c.time))}` : ''}` : '';
+    const where = [c.venue, c.court && c.court.no && !/court/i.test(c.venue || '') ? `court ${c.court.no}` : ''].filter(Boolean).map(esc).join(', ');
+    if (g === 'booked') return at ? `<b>${at}</b>${where ? `<small>${where}</small>` : ''}` : '';
+    const of = c.offers, rp = c.report;
+    if (m === 'tell' && of && of.slots[0]) return `Sent: ${fmtDate(of.slots[0].date)}, ${esc(niceTime(of.slots[0].time))}`;
+    if (m === 'pick') return `${fn} offered times`;
+    if (m === 'offer') return `${fn} challenged you`;
+    if (m === 'confirm') return `${fn} entered the score`;
+    if (['court', 'result'].includes(m)) return at;
+    if (g !== 'theirs' || c.cancel || c.status === 'approval') return '';
+    if (rp && rp.byYou && !rp.agreed) return `${fn} confirms the score`;
+    if (courtTheirs(c)) return `${fn} books the court`;
+    if (['requested', 'finalising'].includes(c.status) && of && of.byYou) return `${fn} picks one of your times`;
+    if (['requested', 'finalising'].includes(c.status) && !of && c.you === 'challenger') return `${fn} offers times`;
+    return '';
   }
 
   // A challenge he's just made, as three steps: sent, let him know, he picks a time. Letting him know is a WhatsApp
@@ -5095,7 +5115,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     for (const c of mine) { const m = moveOf(c); groups[groupOf(c, m)].push({ c, m }); }
     const soon = x => x.c.matchDate || x.c.deadline || '9';
     for (const g of Object.values(groups)) g.sort((a, b) => soon(a).localeCompare(soon(b)));
-    // Each group is its own section: a heading in the logo's italic with a count, each group in its own colour.
+    // Each group is its own section, under a small plain heading with a count.
     const group = (g, title, list) => list.length ? `<section class="sx sx-${g}"><h3 class="sx-h"><span>${title}</span><b class="sx-n">${list.length}</b></h3><ul class="mv-list">${list.map(x => matchBanner(x.c, x.m, play)).join('')}</ul></section>` : '';
     // A row each: rank and name, and on the right how many places a win is worth and the Challenge button (someone
     // locked for now: the day he opens up instead, with why in its title). Under the name, how good a pick he is (dots)
@@ -5123,17 +5143,20 @@ To: `)}">Mark me unavailable</a></p></div>`;
           <span class="gain">${gain}</span>${btn}</span>${recent(k)}</span></li>`;
     };
     const free = sugg.filter(x => !x.opens).length;
-    const recs = off ? '' : `<section class="sx sx-make"><h3 class="sx-h"><span>Make a challenge</span></h3>
-      ${sugg.length ? `${free ? '' : '<p class="small muted">Nobody you can challenge today. These are the first you can, and when.</p>'}<ul class="recs picks">${sugg.map(recRow).join('')}</ul>`
-        : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}</section>`;
+    const ext = play.canWrite && !off;
+    const recs = off ? '' : `<section class="mk" data-mk="lad"><h3 class="mk-h">Make a challenge</h3>
+      ${ext ? `<div class="mk-sw" role="group" aria-label="What kind"><button type="button" data-pl="mk" data-to="lad" aria-pressed="true">Ladder challenge</button><button type="button" data-pl="mk" data-to="ext" aria-pressed="false">External match</button></div>` : ''}
+      <div class="mk-pane" data-pane="lad">${sugg.length ? `${free ? '' : '<p class="small muted">Nobody you can challenge today. These are the first you can, and when.</p>'}<ul class="recs picks">${sugg.map(recRow).join('')}</ul>`
+        : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}</div>
+      ${ext ? `<div class="mk-pane" data-pane="ext" data-am hidden>${amForm({ me: play.me, balls: play.balls })}</div>` : ''}</section>`;
     box.innerHTML = `${flash ? `<div class="pl-flash" role="status"><p>${esc(String(flash.said || '').replace(/\.\./g, '.'))}</p>${flash.whatsapp ? `<p class="btns"><a class="btn small-btn" target="_blank" rel="noopener" href="${esc(flash.whatsapp)}">Tell ${esc(flash.to || 'them')} on WhatsApp</a>${flash.also && flash.also.whatsapp ? ` <a class="btn ghost small-btn" target="_blank" rel="noopener" href="${esc(flash.also.whatsapp)}">Tell ${esc(flash.also.to || 'them')} on WhatsApp</a>` : ''}</p>` : ''}</div>` : ''}
       ${!play.canWrite ? '<div class="banner frozen">The site can’t write to the ladder sheet just now, so nothing here can be saved.</div>' : ''}
       ${(play.ended || []).map(endedNote).join('')}
       ${off || D.startsOn ? '' : weekStrip(play.me)}
-      ${group('you', 'Your move', groups.you)}${group('booked', 'Booked', groups.booked)}${group('theirs', 'Their move', groups.theirs)}
+      ${group('you', 'Your move', groups.you)}${group('booked', 'Booked', groups.booked)}${group('theirs', 'Waiting on them', groups.theirs)}
       ${mine.length || !off ? '' : `<p class="empty">No matches scheduled. Once the Ladder Director has one of yours in the fixtures, you'll enter its result here.</p>`}
       ${recs}
-      ${play.canWrite ? `<section class="am-sec"><div data-am>${amBar()}</div></section>` : ''}
+      ${play.canWrite && off ? `<section class="am-sec"><div data-am>${amBar()}</div></section>` : ''}
       <p class="pf-error" id="pl-error" hidden></p>`;
     moveCount(play);
     // An error shows under the button that caused it (else at the bottom), so it's seen where the player is looking.
@@ -5211,6 +5234,16 @@ To: `)}">Mark me unavailable</a></p></div>`;
         const go = det.querySelector('.mx-det form input:not([type=hidden]), .mx-det form select, .mx-det .pl-ask button, .mx-det form button');
         if (go) calmFocus(go);
         det.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        return;
+      }
+      if (a === 'mk' || (a === 'am-shut' && b.closest('.mk'))) {
+        // The switch: a ladder challenge or an external match, in the same place. Cancel on the form goes back.
+        const mk = b.closest('.mk'), to = a === 'mk' ? b.dataset.to : 'lad', err = $('#pl-error');
+        if (mk.contains(err)) { err.hidden = true; mk.after(err); }
+        mk.dataset.mk = to;
+        mk.querySelectorAll('.mk-sw button').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.to === to)));
+        mk.querySelectorAll('.mk-pane').forEach(x => { x.hidden = x.dataset.pane !== to; });
+        if (a === 'am-shut') mk.querySelector('[data-pane="ext"]').innerHTML = amForm({ me: play.me, balls: play.balls });
         return;
       }
       if (a === 'am-open' || a === 'am-shut') {
