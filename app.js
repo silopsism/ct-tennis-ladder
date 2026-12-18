@@ -4735,7 +4735,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
   function stagesOf(c, m) {
     const rp = c.report, moving = !!(c.move && !c.move.agreed && !rp);
     const set = !!c.matchDate && !moving && (['confirmed', 'approval'].includes(c.status) || c.resultOnly || (c.status === 'rain' && !!rp));
-    const when = set ? { cls: 'done', t: `${shortDate(c.matchDate)}${c.time ? ` ${niceTime(c.time)}` : ''}` }
+    // This week's day by name (Today, Fri), a later or earlier one by its date.
+    const away = Math.round((Date.parse(c.matchDate) - Date.parse(D.today)) / 864e5);
+    const day = away === 0 ? 'Today' : away > 0 && away < 7 ? new Date(`${c.matchDate}T12:00`).toLocaleDateString('en-GB', { weekday: 'short' }) : shortDate(c.matchDate);
+    const when = set ? { cls: 'done', t: `${day}${c.time ? ` ${niceTime(c.time)}` : ''}` }
       : { cls: ['pick', 'offer', 'arrange'].includes(m) ? 'mine' : m === 'tell' ? '' : 'theirs', t: 'When' };
     const told = c.tell ? [m === 'tell' ? { cls: 'mine', t: 'Tell him' } : { cls: 'done', t: 'Told' }] : [];
     const score = rp ? { cls: 'done', t: rp.score || '✓' } : { cls: m === 'result' ? 'mine' : '', t: 'Score' };
@@ -4768,16 +4771,16 @@ To: `)}">Mark me unavailable</a></p></div>`;
   function matchBanner(c, m, play) {
     const opp = c.you === 'challenger' ? c.defender : c.challenger, o = P(opp);
     const g = groupOf(c, m), mine = g === 'you';
-    const side = c.kind ? '' : sideIcon(c.you, true, c.you === 'challenger' ? 'You challenged' : 'Challenged you');
-    // The steps as dots on a line, their names above and below in turn. The line is green as far as he's got.
-    const st = stagesOf(c, m);
-    const steps = st.map((s, i) => `<i class="${s.cls}${i && st[i - 1].cls === 'done' ? ' l-on' : ''}${s.cls === 'done' && st[i + 1] ? ' r-on' : ''}" style="grid-column:${i + 1}"></i><b class="${s.cls} ${i % 2 ? 'dn' : 'up'}" style="grid-column:${i + 1}">${esc(s.t)}</b>`).join('');
+    // The steps as a row of short lines with a word under each: green as far as he's got, gold for his move, and the
+    // next one in white when it's nobody's move yet.
+    const st = stagesOf(c, m), next = st.findIndex(s => s.cls !== 'done');
+    const steps = st.map((s, i) => `<b class="${s.cls || (i === next ? 'nx' : '')}">${esc(s.t)}</b>`).join('');
     const firstName = esc(o.name.split(' ')[0]);
     const btns = mine ? `<span class="mv-btns">${c.waOpp ? `<a class="btn ghost mv-wa" target="_blank" rel="noopener" href="https://wa.me/${esc(c.waOpp)}" aria-label="WhatsApp ${firstName}" title="WhatsApp ${firstName}">${WA_ICON}</a>` : ''}<button type="button" class="btn mv-go" data-pl="open">${MOVE_BUTTON[m] || 'Open'}</button></span>` : '';
     const note = footNote(c, m, g, firstName);
     const foot = note || btns ? `<div class="mv-foot">${note ? `<span class="mv-note">${note}</span>` : ''}${btns}</div>` : '';
     return `<li class="mv-card${mine ? ' mine' : ''}" data-id="${esc(c.id)}"><details>
-      <summary class="mv-sum"><span class="mv-top">${side}<span class="mv-p"><em>#${o.rank || '–'}</em>${link(opp)}${badge(o.club)}</span><span class="mv-chips">${chipsOf(c)}</span><span class="mv-chev" aria-hidden="true"></span></span>
+      <summary class="mv-sum"><span class="mv-top"><span class="mv-p"><em>#${o.rank || '–'}</em>${link(opp)}${badge(o.club)}</span><span class="mv-chips">${chipsOf(c)}</span><span class="mv-chev" aria-hidden="true"></span></span>
         <span class="mv-pipe" style="--n:${st.length}">${steps}</span></summary>
       <div class="mx-det">${cardBody(c, play)}</div>
     </details>${foot}</li>`;
@@ -5196,7 +5199,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const soon = x => x.c.matchDate || x.c.deadline || '9';
     for (const g of Object.values(groups)) g.sort((a, b) => soon(a).localeCompare(soon(b)));
     // Each group is its own section, under a small plain heading with a count.
-    const group = (g, title, list) => list.length ? `<section class="sx sx-${g}"><h3 class="sx-h"><span>${title}</span><b class="sx-n">${list.length}</b></h3><ul class="mv-list">${list.map(x => matchBanner(x.c, x.m, play)).join('')}</ul></section>` : '';
+    const group = (g, title, list) => list.length ? `<section class="sx sx-${g}"><h3 class="sx-h">${title}</h3><ul class="mv-list">${list.map(x => matchBanner(x.c, x.m, play)).join('')}</ul></section>` : '';
     // A row each: rank and name, and on the right how many places a win is worth and the Challenge button (someone
     // locked for now: the day he opens up instead, with why in its title). Under the name, how good a pick he is (dots)
     // and how quickly he replies (on its own: not part of the pick). Tapping the row shows his recent results.
@@ -5225,7 +5228,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const free = sugg.filter(x => !x.opens).length;
     const ext = play.canWrite && !off;
     // While he fills in a challenge, the other players fold away (styles.css), and All players brings them back.
-    const recs = off ? '' : `<section class="mk" data-mk="lad"><button type="button" class="mk-back" data-pl="mk-back"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="M6.5 1 1.5 6l5 5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>All players</button><h3 class="mk-h">Make a challenge</h3>
+    const recs = off ? '' : `<h3 class="sx-h mk-t">Make a challenge</h3><section class="mk" data-mk="lad"><button type="button" class="mk-back" data-pl="mk-back"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="M6.5 1 1.5 6l5 5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>All players</button>
       ${ext ? `<div class="mk-sw" role="group" aria-label="What kind"><button type="button" data-pl="mk" data-to="lad" aria-pressed="true">Ladder challenge</button><button type="button" data-pl="mk" data-to="ext" aria-pressed="false">External match</button></div>` : ''}
       <div class="mk-pane" data-pane="lad">${sugg.length ? `${free ? '' : '<p class="small muted">Nobody you can challenge today. These are the first you can, and when.</p>'}<ul class="recs picks">${sugg.map(recRow).join('')}</ul>`
         : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}</div>

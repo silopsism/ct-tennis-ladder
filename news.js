@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'A calmer ladder page',
+    text: 'Your challenges show their steps as a row of short lines with a word under each, like Today 17:00, Court 5, Score. Club tags are thin outlines across the site. Your move, Booked, Waiting on them and Make a challenge now share one heading style.' },
   { date: '2026-12-18', title: 'Booked matches, without the repeats',
     text: 'A booked match no longer repeats its day, time and court under its steps, closed or open. Moving one has no extra notes. If its window has ended, Move just says only the Ladder Director can move it.' },
   { date: '2026-12-18', title: 'Do you have his number?',
