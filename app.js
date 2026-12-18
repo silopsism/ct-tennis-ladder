@@ -4806,13 +4806,14 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const waHim = (label, ghost) => `<a class="btn${ghost ? ' ghost' : ''} tl-btn" target="_blank" rel="noopener" data-pl="tell" data-how="wa" data-id="${esc(c.id)}" href="https://wa.me/${esc(c.waOpp || '')}?text=${encodeURIComponent(toHim)}">${WA_ICON}${label}</a>`;
     const st = c.tell.state, done = st === 'done';
     const step = (cls, dot, title, sub, more = '') => `<li class="${cls}"><span class="tl-dot">${dot}</span><div><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}${more}</div></li>`;
+    // The site never has his number (WhatsApp opens with the message, and he picks him from his contacts), so it asks.
     const acts = st === 'fin'
-      ? `<div class="tl-acts">${waHim(`I have ${fn}’s number`)}<button type="button" class="btn ghost tl-btn" data-pl="tell" data-how="findone" data-id="${esc(c.id)}">${esc(ld)} has let him know</button></div>`
-      : `<div class="tl-acts">${waHim(`WhatsApp ${fn}`)}<a class="btn ghost tl-btn" target="_blank" rel="noopener" data-pl="tell" data-how="fin" data-id="${esc(c.id)}" href="${esc(wa(toFin))}">${WA_ICON}I’ll notify ${esc(ld)}</a></div>`;
+      ? `<div class="tl-acts">${waHim(`I have ${fn}’s number`)}<button type="button" class="btn ghost tl-btn" data-pl="tell" data-how="findone" data-id="${esc(c.id)}">He’s been told</button></div>`
+      : `<div class="tl-acts">${waHim('Yes, WhatsApp him')}<a class="btn ghost tl-btn" target="_blank" rel="noopener" data-pl="tell" data-how="fin" data-id="${esc(c.id)}" href="${esc(wa(toFin))}">No, ask the Ladder Director</a></div>`;
     return `<ul class="tl-steps">
       ${step('ok', '✓', 'Challenge sent', of.slots.map(s => slotText(s)).join('<br>'))}
-      ${done ? step('ok', '✓', `${fn} knows`, c.tell.by === 'fin' ? `${esc(ld)} let him know` : 'On WhatsApp')
-        : step('now', '', `Let ${fn} know`, st === 'fin' ? `You’ve asked ${esc(ld)} to pass it on` : '', acts)}
+      ${done ? step('ok', '✓', `${fn} knows`, c.tell.by === 'fin' ? 'The Ladder Director let him know' : 'On WhatsApp')
+        : step('now', '', `Let ${fn} know`, st === 'fin' ? 'You’ve asked the Ladder Director to pass it on' : 'Do you have his number?', acts)}
       ${step(done ? 'now' : 'later', '', `${fn} picks a time`, 'One of your times, or others', done && remind('') ? `<p class="btns">${remind(`a reminder about our ladder match: I've offered some times. Please pick one on your ladder page:`).trim()}</p>` : '')}
     </ul>`;
   }

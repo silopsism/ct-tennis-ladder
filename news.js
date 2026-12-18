@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'Do you have his number?',
+    text: 'After you challenge someone, Let him know now asks: Do you have his number? Yes opens WhatsApp with the message ready, for you to pick him from your contacts. No asks the Ladder Director to pass it on.' },
   { date: '2026-12-18', title: 'Event names from before',
     text: 'Typing an event name for an external match now suggests events already used, latest first: eden finds Eden Super 6 Masters. Tap one to use it, or keep typing a new one.' },
   { date: '2026-12-18', title: 'Venue and player lists on a phone',
