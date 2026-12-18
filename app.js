@@ -5008,7 +5008,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const vpHide = but => document.querySelectorAll('[data-vp]').forEach(i => { if (i === but) return; i.closest('.pick').querySelector('.pick-list').hidden = true; i.setAttribute('aria-expanded', 'false'); });
   const vpList = (inp, all) => {
     const ul = inp.closest('.pick').querySelector('.pick-list'), q = all ? '' : inp.value.trim().toLowerCase();
-    const hit = venueList.filter(v => v.toLowerCase().includes(q));
+    // Part of a club's name, or its name with more after it ("Hartenbosh Tennis Club", "Claremont, court 2"), or
+    // another spelling of it (Ladder.clubOf knows them): all find the club.
+    const qc = Ladder.clubOf(q).toLowerCase();
+    const hit = venueList.filter(v => { const l = v.toLowerCase(); return l.includes(q) || l.includes(qc) || (q && q.startsWith(l)); });
     if (!hit.length) { vpHide(); return; }
     ul.innerHTML = hit.map(v => `<li role="option" data-vp-v="${esc(v)}" aria-selected="${Ladder.clubOf(inp.value).toLowerCase() === v.toLowerCase()}"><span class="pick-name">${esc(v)}</span></li>`).join('');
     ul.hidden = false;
@@ -5022,6 +5025,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const inp = li.closest('.pick').querySelector('input');
       inp.value = li.dataset.vpV;
       vpHide();
+      if (inp.dataset.typing) inp.blur(); // a phone: the keyboard goes away
       inp.dispatchEvent(new Event('change', { bubbles: true }));
       return;
     }
@@ -5029,6 +5033,27 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (!e.target.closest('.vp')) vpHide();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.matches && e.target.matches('[data-vp]')) vpHide(); });
+  // On a phone the keyboard covers a picker's list, so a tap on the box opens the list only (the box is read-only
+  // until then). A second tap is for typing: the keyboard comes up and the box moves to the top of the screen, so the
+  // list shows between it and the keyboard. Picking from the list puts the keyboard away.
+  const PICK_BOX = '[data-vp], [data-am-pick]';
+  document.addEventListener('pointerdown', e => {
+    const inp = e.target.closest && e.target.closest(PICK_BOX);
+    if (!inp || e.pointerType !== 'touch') return;
+    if (document.activeElement !== inp) { inp.readOnly = true; delete inp.dataset.typing; delete inp.dataset.again; }
+    else if (inp.readOnly) inp.dataset.again = '1';
+  }, true);
+  document.addEventListener('click', e => {
+    const inp = e.target.closest && e.target.closest(PICK_BOX);
+    if (!inp || !inp.readOnly) return;
+    if (!inp.dataset.again) { if (inp.matches('[data-vp]')) { vpHide(inp); amHide(); vpList(inp, true); } return; }
+    delete inp.dataset.again;
+    inp.readOnly = false;
+    inp.blur(); inp.focus(); // focused again, not read-only: the keyboard comes up
+    inp.dataset.typing = '1';
+    setTimeout(() => inp.scrollIntoView({ block: 'start', behavior: 'smooth' }), 350);
+  });
+  document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches(PICK_BOX) && !e.target.dataset.again) { e.target.readOnly = false; delete e.target.dataset.typing; } });
   // A player, found by typing part of his name. Only someone on the ladder can be picked.
   const amPick = (name, label, not = '', hint = 'Select a player') => `<div class="pf-field"><span id="am-${name}-l">${label}</span><div class="pick"><div class="pick-box">
       <input id="am-${name}" data-am-pick="${name}" data-not="${esc(not)}" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="am-${name}-list" aria-labelledby="am-${name}-l" autocomplete="off" spellcheck="false" placeholder="${esc(hint)}">
@@ -5080,7 +5105,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     i.setAttribute('aria-expanded', 'false');
     i.removeAttribute('aria-activedescendant');
   });
-  const amSet = li => { const inp = li.closest('.pick').querySelector('input'); inp.value = P(li.dataset.amK).name; amHide(); };
+  const amSet = li => { const inp = li.closest('.pick').querySelector('input'); inp.value = P(li.dataset.amK).name; amHide(); if (inp.dataset.typing) inp.blur(); };
   document.addEventListener('input', e => { if (e.target.matches('[data-am-pick]')) amList(e.target); });
   // The Ladder Director's Add a match: a ladder challenge has a challenger and a defender, not players 1 and 2.
   document.addEventListener('change', e => {
