@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'Booked matches, without the repeats',
+    text: 'A booked match no longer repeats its day, time and court under its steps, closed or open. Moving one has no extra notes. If its window has ended, Move just says only the Ladder Director can move it.' },
   { date: '2026-12-18', title: 'Do you have his number?',
     text: 'After you challenge someone, Let him know now asks: Do you have his number? Yes opens WhatsApp with the message ready, for you to pick him from your contacts. No asks the Ladder Director to pass it on.' },
   { date: '2026-12-18', title: 'Event names from before',

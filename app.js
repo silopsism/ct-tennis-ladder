@@ -4502,12 +4502,15 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <button class="btn small-btn" type="submit">Booked</button></form>`;
   const moveForm = (c, play) => {
     const who = P(c.you === 'challenger' ? c.defender : c.challenger).name, first = !c.move;
+    const weeks = Ladder.openWeeks(D, c.challenger, c.defender, { skip: c.id, end: c.deadline });
+    if (!weeks.length) {
+      const why = c.deadline && c.deadline < play.today ? `The window to play this ended on ${fmtDate(c.deadline)}` : 'There’s no free day left in the window';
+      return `<p class="tf-wk">${why}: only ${esc(window.Pages.first(D.settings))} can move it.</p>`;
+    }
     return timesForm(play, {
       // The venue without the old court: a new time needs its court booked again.
       kind: 'move', uid: `mv-${c.id}`, attrs: `data-id="${esc(c.id)}"`, deadline: c.deadline, venue: Ladder.clubOf(c.venue), who, move: true, why: first, bare: true,
-      weeks: Ladder.openWeeks(D, c.challenger, c.defender, { skip: c.id, end: c.deadline }), pair: { c: c.challenger, d: c.defender, skip: c.id },
-      lead: `<p class="tf-wk"><b>${oldTime(c)}</b> stands until a new time is picked</p>`,
-      button: 'Send', foot: c.deadline ? `<p class="small muted">To go later than ${fmtDate(c.deadline)}, ask the Ladder Director.</p>` : '',
+      weeks, pair: { c: c.challenger, d: c.defender, skip: c.id }, button: 'Send',
     });
   };
   // A move under way, on the card: picked and with the Director; new times waiting on the other player; or new
@@ -4671,12 +4674,15 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // one line: the forecast (or the weather on court, once it's started), the 3rd set and the balls as tags.
   function whenLine(c, opp, play, cal = true) {
     const moving = !!(c.move && !c.move.agreed && !c.report); // its time is being changed: show the old one struck out
-    const when = c.matchDate ? `<b${moving ? ' class="rs-was"' : ''}>${fmtDate(c.matchDate)}${c.time ? ` · ${esc(niceTime(c.time))}` : ''}</b>` : 'Date to be arranged';
+    // The steps above already show the day and time once it's set, and the court once it's booked: not again here.
+    const onSteps = !!c.matchDate && !moving && (['confirmed', 'approval'].includes(c.status) || c.resultOnly || c.status === 'rain');
+    const when = onSteps ? '' : c.matchDate ? `<b${moving ? ' class="rs-was"' : ''}>${fmtDate(c.matchDate)}${c.time ? ` · ${esc(niceTime(c.time))}` : ''}</b>` : 'Date to be arranged';
+    const venue = c.venue ? (onSteps && c.court && c.court.no ? Ladder.clubOf(c.venue) : c.venue) : '';
     const ics = cal && !moving && c.matchDate && c.matchDate >= play.today ? icsLink(c, opp) : '';
     const wx = c.matchDate && !moving && !c.report && ['confirmed', 'approval'].includes(c.status) ? wxTag('line', c.venue, c.matchDate, c.time, c.id) : '';
     const tags = [c.format ? `<span class="mv-chip" title="3rd set: ${thirdSet(c)}">3rd: ${esc(FORMAT_SHORT[c.format] || thirdSet(c))}</span>` : '',
       c.kind && c.balls ? `<span class="mv-chip" title="Balls">${esc(c.balls)}</span>` : ''].join('');
-    return `<div class="pl-when"><p class="pl-booked">${when}${c.venue ? ` · ${esc(c.venue)}` : ''}</p>${ics}</div>${wx || tags ? `<div class="bk-meta">${wx}${tags}</div>` : ''}`;
+    return `<div class="pl-when"><p class="pl-booked">${[when, venue ? esc(venue) : ''].filter(Boolean).join(' · ')}</p>${ics}</div>${wx || tags ? `<div class="bk-meta">${wx}${tags}</div>` : ''}`;
   }
 
   // One of the player's challenges, with what happens next.
@@ -4767,7 +4773,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const st = stagesOf(c, m);
     const steps = st.map((s, i) => `<i class="${s.cls}${i && st[i - 1].cls === 'done' ? ' l-on' : ''}${s.cls === 'done' && st[i + 1] ? ' r-on' : ''}" style="grid-column:${i + 1}"></i><b class="${s.cls} ${i % 2 ? 'dn' : 'up'}" style="grid-column:${i + 1}">${esc(s.t)}</b>`).join('');
     const firstName = esc(o.name.split(' ')[0]);
-    const btns = mine ? `<span class="mv-btns">${c.waOpp ? `<a class="btn ghost mv-wa" target="_blank" rel="noopener" href="https://wa.me/${esc(c.waOpp)}" aria-label="WhatsApp ${firstName}" title="WhatsApp ${firstName}">${WA_ICON}</a>` : ''}<button type="button" class="btn mv-go" data-pl="open">${MOVE_BUTTON[m] || 'Open'}</button></span>` : g === 'booked' ? icsLink(c, opp).replace('class="bk-ic"', 'class="btn mv-cal"').replace('</svg></a>', '</svg>Add to calendar</a>') : '';
+    const btns = mine ? `<span class="mv-btns">${c.waOpp ? `<a class="btn ghost mv-wa" target="_blank" rel="noopener" href="https://wa.me/${esc(c.waOpp)}" aria-label="WhatsApp ${firstName}" title="WhatsApp ${firstName}">${WA_ICON}</a>` : ''}<button type="button" class="btn mv-go" data-pl="open">${MOVE_BUTTON[m] || 'Open'}</button></span>` : '';
     const note = footNote(c, m, g, firstName);
     const foot = note || btns ? `<div class="mv-foot">${note ? `<span class="mv-note">${note}</span>` : ''}${btns}</div>` : '';
     return `<li class="mv-card${mine ? ' mine' : ''}" data-id="${esc(c.id)}"><details>
@@ -4776,17 +4782,15 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <div class="mx-det">${cardBody(c, play)}</div>
     </details>${foot}</li>`;
   }
-  // The line at the foot of a closed card: when and where once it's booked, else what's happening, in a few words.
+  // The line at the foot of a closed card: what's happening, in a few words. Not when or where: the steps above
+  // already say the day and the court.
   function footNote(c, m, g, fn) {
-    const at = c.matchDate ? `${fmtDate(c.matchDate)}${c.time ? ` at ${esc(niceTime(c.time))}` : ''}` : '';
-    const where = [c.venue, c.court && c.court.no && !/court/i.test(c.venue || '') ? `court ${c.court.no}` : ''].filter(Boolean).map(esc).join(', ');
-    if (g === 'booked') return at ? `<b>${at}</b>${where ? `<small>${where}</small>` : ''}` : '';
+    if (g === 'booked') return '';
     const of = c.offers, rp = c.report;
     if (m === 'tell' && of && of.slots[0]) return `Sent: ${fmtDate(of.slots[0].date)}, ${esc(niceTime(of.slots[0].time))}`;
     if (m === 'pick') return `${fn} offered times`;
     if (m === 'offer') return `${fn} challenged you`;
     if (m === 'confirm') return `${fn} entered the score`;
-    if (['court', 'result'].includes(m)) return at;
     if (g !== 'theirs' || c.cancel || c.status === 'approval') return '';
     if (rp && rp.byYou && !rp.agreed) return `${fn} confirms the score`;
     if (courtTheirs(c)) return `${fn} books the court`;
