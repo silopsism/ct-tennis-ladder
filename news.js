@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'Plainer names and headings',
+    text: 'Player names in lists and cards, on Fixtures, Results and your ladder page, are in the plain font, easier to read at a glance. Day headings on Fixtures and Results match the other headings. The ladder itself keeps its classic look.' },
   { date: '2026-12-18', title: 'A calmer ladder page',
     text: 'Your challenges show their steps as a row of short lines with a word under each, like Today 17:00, Court 5, Score. Club tags are thin outlines across the site. Your move, Booked, Waiting on them and Make a challenge now share one heading style.' },
   { date: '2026-12-18', title: 'Booked matches, without the repeats',
