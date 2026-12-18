@@ -1050,7 +1050,9 @@
   // each player. Biggest = the best average ranking of the two players (so #20 v #21 beats #2 v #30); on a tie,
   // the one with the best-ranked player. An external event match counts too; only a challenge is a Title match.
   const isTitle = f => !f.outside && (f.dRank || P(f.defender).rank) === 1;
-  function featureMatch() { return Ladder.featureMatch(everyFx(), k => P(k).rank, D.today, D.moving); }
+  // Only a match still to come (or on court now): once its time is up it waits with the played ones, and the next
+  // biggest takes over (the pages redraw each minute as matches go on and off court).
+  function featureMatch() { return Ladder.featureMatch(everyFx().filter(f => courtState(f) !== 'done'), k => P(k).rank, D.today, D.moving); }
   // A poster's photo: the player's approved profile photo; if only the other player has one, a disc with
   // their initials keeps the two sides matched.
   const initials = name => { const w = String(name).trim().split(/\s+/); return (w[0][0] + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase(); };
