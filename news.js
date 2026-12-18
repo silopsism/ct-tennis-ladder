@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'One player at a time',
+    text: 'While you fill in a challenge, the other players you could challenge fold away, so only the one you picked shows. All players, or Cancel, brings the list back.' },
   { date: '2026-12-18', title: 'Only days you can use',
     text: 'When you pick times for a challenge, the day box starts at the first day you can use, and the line above says why, e.g. You already have a challenge this week. Pick a day in a week you can’t use and it says so straight away, instead of when you press Send.' },
   { date: '2026-12-18', title: 'Weather when you pick times',

@@ -1389,6 +1389,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .mk .pl-ch { display: none; }
 .mk .recs.picks { margin: 0; }
 .mk .rec .n { font-size: 17px; }
+/* Filling in a challenge: only that player shows; All players (and Cancel) bring the rest back. */
+.mk-back { display: none; align-items: center; gap: 7px; margin: 0 2px 10px; padding: 4px 0; border: 0; background: none; font: 700 14px var(--font); color: var(--muted); cursor: pointer; }
+.mk-back svg { width: 8px; height: 12px; }
+.mk-back:hover, .mk-back:focus-visible { color: var(--ink); }
+.mk:has(.rec.open.cf-on) .mk-back { display: flex; }
+.mk:has(.rec.open.cf-on) :is(.mk-h, .mk-sw, .rec:not(.cf-on), .mk-pane > p.small) { display: none; }
+.mk { scroll-margin-top: 12px; }
 .mk .empty, .mk .small.muted { margin: 4px 2px 2px; font: 600 14px/1.4 var(--font); font-style: normal; color: var(--muted); }
 .play .mk .am-form { margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; max-width: none; }
 .mk .am-btns [data-pl="am-shut"] { display: none; }

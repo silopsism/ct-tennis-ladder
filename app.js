@@ -5178,7 +5178,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     };
     const free = sugg.filter(x => !x.opens).length;
     const ext = play.canWrite && !off;
-    const recs = off ? '' : `<section class="mk" data-mk="lad"><h3 class="mk-h">Make a challenge</h3>
+    // While he fills in a challenge, the other players fold away (styles.css), and All players brings them back.
+    const recs = off ? '' : `<section class="mk" data-mk="lad"><button type="button" class="mk-back" data-pl="mk-back"><svg viewBox="0 0 8 12" aria-hidden="true"><path d="M6.5 1 1.5 6l5 5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>All players</button><h3 class="mk-h">Make a challenge</h3>
       ${ext ? `<div class="mk-sw" role="group" aria-label="What kind"><button type="button" data-pl="mk" data-to="lad" aria-pressed="true">Ladder challenge</button><button type="button" data-pl="mk" data-to="ext" aria-pressed="false">External match</button></div>` : ''}
       <div class="mk-pane" data-pane="lad">${sugg.length ? `${free ? '' : '<p class="small muted">Nobody you can challenge today. These are the first you can, and when.</p>'}<ul class="recs picks">${sugg.map(recRow).join('')}</ul>`
         : `<p class="empty">${D.startsOn ? 'Challenges open when the ladder starts.' : blocked ? `Nobody to suggest just now: ${esc(isoText(blocked))}.` : 'Nobody you can challenge just now.'}</p>`}</div>
@@ -5298,8 +5299,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
         if (res) { res.insertAdjacentHTML('beforeend', `<div class="rec-form in-card">${challengeForm(b.dataset.opp, play, !!b.dataset.wa)}</div>`); row.classList.add('cf-on'); f = res.lastElementChild.firstElementChild; }
         else if (row) { row.insertAdjacentHTML('afterend', `<li class="rec-form">${challengeForm(b.dataset.opp, play, !!b.dataset.wa)}</li>`); f = row.nextElementSibling.firstElementChild; }
         else { const at = b.closest('p') || b; at.insertAdjacentHTML('afterend', challengeForm(b.dataset.opp, play, !!b.dataset.wa)); f = at.nextElementSibling; }
-        f.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        // The other players fold away, so the panel's top is where the form starts.
+        const mk = f.closest('.mk');
+        (mk || f).scrollIntoView({ behavior: 'smooth', block: mk ? 'start' : 'nearest' });
         calmFocus(f.querySelector('input'));
+      } else if (a === 'mk-back') {
+        box.querySelectorAll('[data-pl-form="challenge"]').forEach(closeChallenge);
+        b.closest('.mk').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       } else if (a === 'cancel') {
         closeChallenge(b.closest('form'));
       } else if (a === 'withdraw') {
