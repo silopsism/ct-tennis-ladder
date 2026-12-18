@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'Other ladder',
+    text: 'In External game on your ladder page, Club ladder is now Other ladder, so it isn’t mistaken for this one.' },
   { date: '2026-12-17', title: 'Ladder challenge or external match, at a glance',
     text: 'For the Ladder Director: Add a match and Edit the match now have Ladder challenge on its own at the top, and under it, as an external match, League, TSA, Club Champs or Other club ladder. The player boxes say Select a player.' },
   { date: '2026-12-17', title: 'Putting a played match right',
