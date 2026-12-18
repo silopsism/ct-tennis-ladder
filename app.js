@@ -497,7 +497,7 @@
       ball,
       D.ladder.some(k => P(k).placementDue) ? item('<span class="ic new">New</span>', 'Placement match due') : '',
     ] : [ball];
-    return `<ul class="key-row">${arrows}${marks.join('')}<li class="more">Tap a player for their profile · <a href="#/rules">More in the Rules</a></li></ul>`;
+    return `<ul class="key-row">${arrows}${marks.join('')}</ul>`;
   }
 
   function ladder() {

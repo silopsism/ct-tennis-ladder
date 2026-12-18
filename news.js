@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'One plain font across the site',
+    text: 'Headings, numbers and notes across the site are now in the plain font. The classic serif stays on the ladder itself, your name and rank on your ladder page, and news stories. The note under the ladder is gone too.' },
   { date: '2026-12-18', title: 'Plainer names and headings',
     text: 'Player names in lists and cards, on Fixtures, Results and your ladder page, are in the plain font, easier to read at a glance. Day headings on Fixtures and Results match the other headings. The ladder itself keeps its classic look.' },
   { date: '2026-12-18', title: 'A calmer ladder page',
