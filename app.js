@@ -1896,29 +1896,28 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // one to add yours or take it back), then a React button that opens all six. With none yet, just the button.
   const RX_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20.9 13.5A9 9 0 1 1 10.5 3.1"/><path d="M9 10h.01M15 10h.01"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M19 2v6M16 5h6"/></svg>';
   const rxRow = (a, open) => {
-    const c = rxCounts(a.id), used = RX.filter(e => c[e]);
+    const c = rxCounts(a.id), used = RX.filter(e => c[e]), who = rxWho(a);
     const chip = e => { const n = c[e], on = rxOn(a.id, e); return `<button type="button" class="rx-b${on ? ' on' : ''}" data-rx-e="${e}" aria-pressed="${on}" aria-label="${e} ${n} ${n === 1 ? 'reaction' : 'reactions'}${on ? ', yours' : ''}"><span class="rx-e">${e}</span><span class="rx-n">${n}</span></button>`; };
-    return `<div class="rx" role="group" aria-label="Reactions" data-rx="${esc(a.id)}">${used.map(chip).join('')}<span class="rx-add-w">
+    return `<div class="rx" role="group" aria-label="Reactions" data-rx="${esc(a.id)}"><div class="rx-bar">${used.map(chip).join('')}<span class="rx-add-w">
       <button type="button" class="rx-add${used.length ? '' : ' rx-first'}" data-rx-open aria-expanded="${!!open}" aria-label="Add a reaction">${RX_ICON}${used.length ? '' : '<span>React</span>'}</button>
-      ${open ? `<span class="rx-pick" role="menu">${RX.map(e => `<button type="button" role="menuitem" class="${rxOn(a.id, e) ? 'on' : ''}" data-rx-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</span>` : ''}</span>${rxWho(a)}</div>`;
+      ${open ? `<span class="rx-pick" role="menu">${RX.map(e => `<button type="button" role="menuitem" class="${rxOn(a.id, e) ? 'on' : ''}" data-rx-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</span>` : ''}</span>${who.btn}</div>${who.list}</div>`;
   };
-  // Who reacted: players who tapped on a phone that has opened their personal link. One line of names ("Liam P.,
-  // Sipho D. and 13 others"); tapped open, a row per emoji with its names, and how many more gave it with no name.
+  // Who reacted: players who tapped on a phone that has opened their personal link. A "Who reacted" button at the
+  // end of the row, only once someone has a name; tapped open, a row per emoji with its names under the row, and
+  // how many more gave it with no name.
   const rwOpen = new Set();
   function rxWho(a) {
     const w = (D.reactors || {})[a.id] || {}, c = rxCounts(a.id), used = RX.filter(e => c[e]);
     const keysOf = e => (w[e] ? w[e].keys : []).filter(k => D.players[k]);
     const people = [...new Set(used.flatMap(keysOf))];
-    if (!people.length) return '';
-    const nm = k => esc(P(k).name), shown = people.slice(0, 2), total = used.reduce((n, e) => n + c[e], 0);
-    const others = total - used.reduce((n, e) => n + keysOf(e).filter(k => shown.includes(k)).length, 0);
-    const line = others > 0 ? `${shown.map(nm).join(', ')} and ${others} ${others === 1 ? 'other' : 'others'}` : shown.map(nm).join(' and ');
+    if (!people.length) return { btn: '', list: '' };
+    const nm = k => esc(P(k).name);
     const row = e => {
       const ks = keysOf(e), more = ks.length ? Math.max(0, (w[e] || {}).more || 0) : c[e];
       return `<li><span class="rw-e">${e}</span><span>${ks.map(k => `<a href="#/p/${esc(k)}">${nm(k)}</a>`).join(', ')}${ks.length ? (more ? ` +${more}` : '') : `${more} ${more === 1 ? 'person' : 'people'}`}</span></li>`;
     };
     const open = rwOpen.has(a.id);
-    return `<div class="rw${open ? ' open' : ''}"><button type="button" class="rw-line" data-rw aria-expanded="${open}">${line}</button>${open ? `<ul class="rw-list">${used.map(row).join('')}</ul>` : ''}</div>`;
+    return { btn: `<button type="button" class="rw-line" data-rw aria-expanded="${open}">Who reacted</button>`, list: open ? `<ul class="rw-list">${used.map(row).join('')}</ul>` : '' };
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-rw]'), row = b && b.closest('[data-rx]');
