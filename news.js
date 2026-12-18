@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'A tidier challenge form',
+    text: 'Making a challenge: one wide Send challenge button (All players at the top takes you back), slimmer weather tiles and no extra note under them. Every dropdown on the site, like the hour and minutes, now has the site’s own look.' },
   { date: '2026-12-18', title: 'Stats count played challenges only',
     text: 'On Stats, Activity, Made and Received now count only challenges that were played, not cancelled ones or ones still to be played.' },
   { date: '2026-12-18', title: 'One plain font across the site',

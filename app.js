@@ -4207,7 +4207,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       body.innerHTML = `<p class="ol-head">°C · wind km/h · ${esc(p.venue)}</p>
         <table><thead><tr><th class="d"></th>${OL_SLOTS.map(([, n, span]) => `<th>${n}<small>${span}</small></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
         <p class="ol-key"><span><i class="w1"></i>Under 20 km/h</span><span><i class="w2"></i>Breezy 20+</span><span><i class="w3"></i>Very windy 34+</span><span><i class="wet"></i>Rain likely</span></p>
-        <p class="small muted ol-msg">Tap a time to put it in the next empty day.</p>`;
+        <p class="small muted ol-msg" aria-live="polite"></p>`;
     });
   }
   // The forecast under each time on an offer or challenge form, once it has a day and a time.
