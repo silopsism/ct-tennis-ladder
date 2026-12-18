@@ -4,7 +4,7 @@
 // link: [where it goes, what the link says] (optional).
 window.News = [
   { date: '2026-12-18', title: 'New reactions, and who gave them', link: ['#/news', 'Open News'],
-    text: 'Reactions on News articles are simpler. Under each article, tap React and pick one of twelve: 🎾 🔥 👏 😂 😮 💪 and now 🍿 🐐 🙌 😱 🚀 🏆. You give one per article: pick another to change it, or the same again to take it back. Tap the reactions total on the left to see who gave each one. Your name shows when you react on a phone where you’ve opened your personal link; other reactions, and every reaction from before today, are counted without a name.' },
+    text: 'Reactions on News articles are simpler. Under each article, tap React and pick one of twelve: 🎾 🔥 👏 😂 😮 💪 and now 🍿 🐐 🙌 🍺 🚀 🏆. You give one per article: pick another to change it, or the same again to take it back. Tap the reactions total on the left to see who gave each one. Your name shows when you react on a phone where you’ve opened your personal link; other reactions, and every reaction from before today, are counted without a name.' },
   { date: '2026-12-18', title: 'Retirement scores can be corrected',
     text: 'When someone retires, the score is now kept the right way round for whoever won, whether it’s entered by a player or the Ladder Director. Swapping the sets on a retirement in the admin page now saves, where before it said nothing had changed.' },
   { date: '2026-12-18', title: 'Playing soon moves on by itself',

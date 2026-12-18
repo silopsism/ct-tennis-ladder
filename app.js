@@ -1881,7 +1881,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // Reactions on an article: a fixed set of emoji (the server's reactions.js has the same). Anyone gives one per
   // article: picking another moves it, picking theirs again takes it back. Counted once per browser; this browser's
   // random ID and the one it gave are kept in its localStorage.
-  const RX = ['🎾', '🔥', '👏', '😂', '😮', '💪', '🍿', '🐐', '🙌', '😱', '🚀', '🏆'];
+  const RX = ['🎾', '🔥', '👏', '😂', '😮', '💪', '🍿', '🐐', '🙌', '🍺', '🚀', '🏆'];
   const rxDevice = () => {
     try {
       let d = localStorage.getItem('rx-device');

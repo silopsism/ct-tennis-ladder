@@ -6,7 +6,7 @@
 const fs = require('fs');
 const crypto = require('crypto');
 
-const EMOJI = ['🎾', '🔥', '👏', '😂', '😮', '💪', '🍿', '🐐', '🙌', '😱', '🚀', '🏆'];
+const EMOJI = ['🎾', '🔥', '👏', '😂', '😮', '💪', '🍿', '🐐', '🙌', '🍺', '🚀', '🏆'];
 const MAX_PER = 20000; // taps on one emoji of one article, a ceiling against anyone filling the file
 const ART_ID = /^[\w-]{1,80}$/;
 const DEVICE = /^[0-9a-f]{16,64}$/;
