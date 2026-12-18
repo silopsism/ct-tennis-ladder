@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'Stats count played challenges only',
+    text: 'On Stats, Activity, Made and Received now count only challenges that were played, not cancelled ones or ones still to be played.' },
   { date: '2026-12-18', title: 'One plain font across the site',
     text: 'Headings, numbers and notes across the site are now in the plain font. The classic serif stays on the ladder itself, your name and rank on your ladder page, and news stories. The note under the ladder is gone too.' },
   { date: '2026-12-18', title: 'Plainer names and headings',

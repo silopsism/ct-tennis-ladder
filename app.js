@@ -1440,10 +1440,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // Forfeits count on the ladder, not here: they're no win or loss.
   const wonOf = s => s.wins, decidedOf = s => s.wins + s.losses;
   const rec = t => `<small class="st-rec">${t}</small>`;
-  // Challenges made and received (every one, whatever became of it), by player key.
+  // Challenges made and received, by player key: only those played (like every other stat here, not cancelled,
+  // forfeited or still to be played).
   const challengeCounts = () => {
     const out = {}, get = k => out[k] || (out[k] = { made: 0, received: 0 });
-    for (const f of D.fixtures || []) if (!f.outside && f.challenger && f.defender) { get(f.challenger).made++; get(f.defender).received++; }
+    for (const f of D.fixtures || []) if (!f.outside && f.challenger && f.defender && f.status === 'played') { get(f.challenger).made++; get(f.defender).received++; }
     return out;
   };
   const GROUPS = [
