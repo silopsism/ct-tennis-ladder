@@ -1316,7 +1316,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .rec .pick-go { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 52px; padding: 7px 12px; }
 .rec .pick-go .side-ic { width: 22px; height: 22px; }
 .rec .pick-go svg:not(.side-ic) { width: 15px; height: 15px; margin: 0 6px 0 0; }
-.rec.pickrow.open { background: color-mix(in srgb, var(--raised) 70%, transparent); border-radius: 10px; padding-left: 10px; padding-right: 10px; }
+/* An opened player stands apart from the names above and below: a thin gold outline and a little space. */
+.rec.pickrow.open { margin: 6px 0; background: color-mix(in srgb, var(--raised) 70%, transparent); border-radius: 10px; border-bottom-color: transparent; box-shadow: inset 0 0 0 1px rgb(212 180 105 / .5); padding-left: 10px; padding-right: 10px; }
 .fit-dots { display: inline-flex; align-items: center; gap: 4px; }
 .fit-dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--ball); }
 .fit-dots i.off { width: 9px; height: 9px; background: none; border: 1.5px solid var(--line); box-sizing: border-box; }
