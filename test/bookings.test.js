@@ -94,6 +94,10 @@ test('scores are written from the winner’s side', () => {
   assert.deepStrictEqual(B.checkScore('6-3 6-2'), { score: '6-3 6-2' });
   assert.ok(B.checkScore('won easily').error);
   assert.ok(B.checkScore('6-4 4-6').error);
+  // A retirement: its sets can't say who won, so the side the winner's games are on is given.
+  assert.deepStrictEqual(B.checkScore('6-3 3-6 2-2 ret', false), { score: '3-6 6-3 2-2 ret.' });
+  assert.deepStrictEqual(B.checkScore('3-6 6-3 2-2 ret', true), { score: '3-6 6-3 2-2 ret.' });
+  assert.deepStrictEqual(B.checkScore('3-6 1-0 ret', true), { score: '3-6 1-0 ret.' });
 });
 
 test('a no-result score is kept as played, turned to the challenger’s side, and can’t have a winner', () => {

@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'Retirement scores can be corrected',
+    text: 'When someone retires, the score is now kept the right way round for whoever won, whether it’s entered by a player or the Ladder Director. Swapping the sets on a retirement in the admin page now saves, where before it said nothing had changed.' },
   { date: '2026-12-18', title: 'Playing soon moves on by itself',
     text: 'Once a match’s time is up, it leaves Playing soon on the home page and the next match takes its place. On Fixtures it waits with the played matches until the result is in.' },
   { date: '2026-12-18', title: 'Clearer match cards on Fixtures',

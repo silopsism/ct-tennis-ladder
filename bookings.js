@@ -156,11 +156,16 @@ function checkSlots(slots, today, deadline) {
   return { slots: list };
 }
 
-// A score as the site writes it: from the winner's side ("6-4 3-6 10-7"), or an error.
-function checkScore(text) {
+// A score as the site writes it: from the winner's side ("6-4 3-6 10-7"), or an error. firstWon: whether the
+// first games in the text are the winner's. A retirement needs it: its sets can't say who won ("6-3 3-6 2-2 ret.").
+function checkScore(text, firstWon) {
   const s = Ladder.parseScore(tidy(text).slice(0, 40));
   if (!s) return { error: 'Type the score set by set, like 6-4 3-6 10-7.' };
   if (s.setsW + s.mtbW === s.setsL + s.mtbL && !s.retired) return { error: "That score doesn't have a winner. Type it set by set, like 6-4 3-6 10-7." };
+  if (s.retired && typeof firstWon === 'boolean') {
+    const sets = [...tidy(text).slice(0, 40).matchAll(/(\d{1,2})\s*[-–:\/]\s*(\d{1,2})/g)].map(m => (firstWon ? `${m[1]}-${m[2]}` : `${m[2]}-${m[1]}`));
+    return { score: `${sets.join(' ')} ret.` };
+  }
   return { score: s.text.replace(/\[(\d+)-(\d+)\]/, '$1-$2') };
 }
 

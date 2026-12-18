@@ -1755,7 +1755,7 @@ async function playAction(req, res, code, action) {
     const date = String(body.date || f.matchDate || '');
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail('Pick the day you played.');
     if (date > d.day) return fail("That day hasn't come yet: enter the result after the match.");
-    const sc = none ? Bookings.checkNoResult(body.score, p.id !== f.challenger) : Bookings.checkScore(body.score);
+    const sc = none ? Bookings.checkNoResult(body.score, p.id !== f.challenger) : Bookings.checkScore(body.score, winner.id === p.id);
     if (sc.error) return fail(sc.error);
     const balls = f.outside ? Bookings.eventBalls(body.ballBrand) : Bookings.checkBalls(body.ballBrand, body.ballState); // optional
     bookings.report(f.id, p.id, none ? '' : winner.id, sc.score, date, balls);
@@ -2078,14 +2078,14 @@ function planChallenge(d, b) {
     } else {
       const w = b.winner === 'challenger' ? ps[0] : b.winner === 'defender' ? ps[1] : null;
       if (!w) return { error: 'Pick who won.' };
-      const r = Bookings.checkScore(b.score);
+      const r = Bookings.checkScore(b.score, w === ps[0]); // the form has the challenger's games first
       if (r.error) return r;
       Object.assign(want, { status: 'Played', winner: Bookings.fullName(w), score: r.score, date });
       const l = w === ps[0] ? ps[1] : ps[0];
       note = (w === ps[0] || f.outside) && rank(w) > rank(l) && !f.placement
         ? `${w.name} goes from #${rank(w)} to #${rank(l)}; ${l.name} and those between go down one.`
         : f.placement ? 'A placement match: the ladder moves as the placement rules say.' : 'Nobody moves on the ladder.';
-      said = `${w.name} won ${r.score}.`;
+      said = `${w.name} won ${r.score.replace(/\.$/, '')}.`;
       text = o => `your result against ${o} (${w.name} won ${r.score}) is in and the ladder is updated.`;
     }
     if (balls) want.balls = balls;
