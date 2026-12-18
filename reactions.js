@@ -1,12 +1,12 @@
-// Reactions on News articles: a fixed set of emoji, anyone can tap one, and each count is how many phones or
-// browsers tapped it. Each browser has its own random ID (kept in its localStorage); only a short hash of it is
+// Reactions on News articles: a fixed set of emoji, anyone can give one per article (picking another moves it), and
+// each count is how many phones or browsers gave it. Each browser has its own random ID (kept in its localStorage); only a short hash of it is
 // kept, in reactions.json next to the profiles: { articleId: { emoji: [hash, ...] } }. A tap from a phone that has
 // opened a player's personal link also keeps who he is, as "hash|playerId", so his name can show with it.
 'use strict';
 const fs = require('fs');
 const crypto = require('crypto');
 
-const EMOJI = ['🎾', '🔥', '👏', '😂', '😮', '💪'];
+const EMOJI = ['🎾', '🔥', '👏', '😂', '😮', '💪', '🍿', '🐐', '🙌', '😱', '🚀', '🏆'];
 const MAX_PER = 20000; // taps on one emoji of one article, a ceiling against anyone filling the file
 const ART_ID = /^[\w-]{1,80}$/;
 const DEVICE = /^[0-9a-f]{16,64}$/;
@@ -60,6 +60,16 @@ function makeStore(file) {
       if (!DEVICE.test(String(device || ''))) return { error: 'Couldn’t tell which browser this is.' };
       const h = hashOf(device), a = st[id] = st[id] || {}, list = a[emoji] = a[emoji] || [];
       const i = list.findIndex(x => hashPart(x) === h), entry = player ? `${h}|${String(player).replace(/\|/g, '')}` : h;
+      // One reaction each: giving one takes this browser's others on the article away (ones given before reactions
+      // were one each stay until then).
+      if (on && (i >= 0 || list.length < MAX_PER)) {
+        for (const e of EMOJI) {
+          if (e === emoji || !a[e] || !a[e].some(x => hashPart(x) === h)) continue;
+          a[e] = a[e].filter(x => hashPart(x) !== h);
+          if (!a[e].length) delete a[e];
+          save();
+        }
+      }
       if (on && i < 0 && list.length < MAX_PER) { list.push(entry); save(); }
       if (on && i >= 0 && player && list[i] !== entry) { list[i] = entry; save(); } // tapped before he opened his link
       if (!on && i >= 0) list.splice(i, 1);

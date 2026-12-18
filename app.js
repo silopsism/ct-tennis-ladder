@@ -1878,9 +1878,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
     return `<a class="hm-art${cls}" href="${artHref(a)}"><span class="hm-k">${a.pinned ? '📌 ' : ''}${esc(a.kind || 'News')} · ${ruDay(a.date)}</span>
       <h3>${esc(a.title)}</h3>${a.photo ? `<span class="art-ph"><img class="art-th${a.photoShape === 'tall' ? ' tall' : ''}" src="${esc(a.photo)}" alt="" loading="lazy"><span class="art-tx">${sum}</span></span>` : sum}${rxSum(a)}</a>`;
   }
-  // Reactions on an article: a fixed set of emoji (the server's reactions.js has the same), anyone taps one on or
-  // off, counted once per browser. This browser's random ID and the ones it tapped are kept in its localStorage.
-  const RX = ['🎾', '🔥', '👏', '😂', '😮', '💪'];
+  // Reactions on an article: a fixed set of emoji (the server's reactions.js has the same). Anyone gives one per
+  // article: picking another moves it, picking theirs again takes it back. Counted once per browser; this browser's
+  // random ID and the one it gave are kept in its localStorage.
+  const RX = ['🎾', '🔥', '👏', '😂', '😮', '💪', '🍿', '🐐', '🙌', '😱', '🚀', '🏆'];
   const rxDevice = () => {
     try {
       let d = localStorage.getItem('rx-device');
@@ -1890,87 +1891,78 @@ To: `)}">Mark me unavailable</a></p></div>`;
   };
   const rxMine = () => { try { return JSON.parse(localStorage.getItem('rx-mine') || '{}') || {}; } catch { return {}; } };
   const rxCounts = id => (D.reactions || {})[id] || {};
-  // Tapped here and still counted (an admin may have cleared them since).
-  const rxOn = (id, e) => (rxMine()[id] || []).includes(e) && (rxCounts(id)[e] || 0) > 0;
-  // Under the article: only the emoji someone has used, each with its count (the ones this browser tapped lit; tap
-  // one to add yours or take it back), then a React button that opens all six. With none yet, just the button.
-  const RX_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M20.9 13.5A9 9 0 1 1 10.5 3.1"/><path d="M9 10h.01M15 10h.01"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M19 2v6M16 5h6"/></svg>';
-  const rxRow = (a, open) => {
-    const c = rxCounts(a.id), used = RX.filter(e => c[e]), who = rxWho(a);
-    const chip = e => { const n = c[e], on = rxOn(a.id, e); return `<button type="button" class="rx-b${on ? ' on' : ''}" data-rx-e="${e}" aria-pressed="${on}" aria-label="${e} ${n} ${n === 1 ? 'reaction' : 'reactions'}${on ? ', yours' : ''}"><span class="rx-e">${e}</span><span class="rx-n">${n}</span></button>`; };
-    return `<div class="rx" role="group" aria-label="Reactions" data-rx="${esc(a.id)}"><div class="rx-bar">${used.map(chip).join('')}<span class="rx-add-w">
-      <button type="button" class="rx-add${used.length ? '' : ' rx-first'}" data-rx-open aria-expanded="${!!open}" aria-label="Add a reaction">${RX_ICON}${used.length ? '' : '<span>React</span>'}</button>
-      ${open ? `<span class="rx-pick" role="menu">${RX.map(e => `<button type="button" role="menuitem" class="${rxOn(a.id, e) ? 'on' : ''}" data-rx-e="${e}" aria-label="React ${e}">${e}</button>`).join('')}</span>` : ''}</span>${who.btn}</div>${who.list}</div>`;
+  // This browser's reaction on an article, if it's still counted (an admin may have cleared them since). One given
+  // before reactions were one each may have several: the first.
+  const rxMineOf = id => (rxMine()[id] || []).find(e => (rxCounts(id)[e] || 0) > 0) || null;
+  const rxTop = c => RX.filter(e => c[e]).sort((x, y) => c[y] - c[x]);
+  const rxTotal = c => Object.values(c).reduce((n, x) => n + x, 0);
+  const RX_SMILE = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/></svg>';
+  const RX_CHEV = '<svg class="rx-chev" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
+  // Under the article, one line: on the left everyone's reactions (the three most given and how many), which opens
+  // who gave each; on the right this browser's own, a React button until it gives one. Either opens under the line,
+  // so nothing is ever covered: the twelve to pick from, or the names.
+  const rxOpenOn = new Map(); // article → 'pick' or 'who'
+  let rxPop = '';             // the article whose reaction was just given: it pops once
+  const rxRow = a => {
+    const c = rxCounts(a.id), total = rxTotal(c), mine = rxMineOf(a.id), open = rxOpenOn.get(a.id);
+    const sum = total ? `<button type="button" class="rx-sum-b" data-rx-who aria-expanded="${open === 'who'}"><span class="rx-stack" aria-hidden="true">${rxTop(c).slice(0, 3).join('')}</span>${total} ${total === 1 ? 'reaction' : 'reactions'}${RX_CHEV}</button>` : '<span></span>';
+    const me = `<button type="button" class="rx-me${mine ? ' on' : ''}${rxPop === a.id ? ' pop' : ''}" data-rx-open aria-expanded="${open === 'pick'}"${mine ? ` aria-label="Your reaction: ${mine}. Change it"` : ''}>${mine ? `<span class="rx-e">${mine}</span>You` : `${RX_SMILE}React`}</button>`;
+    const pick = open === 'pick' ? `<div class="rx-pick" role="group" aria-label="Pick a reaction">${RX.map(e => `<button type="button" data-rx-e="${e}" class="${mine === e ? 'on' : ''}" aria-pressed="${mine === e}" aria-label="${e}${mine === e ? ', yours: tap to take it back' : ''}">${e}</button>`).join('')}</div>` : '';
+    return `<div class="rx" data-rx="${esc(a.id)}"><div class="rx-bar">${sum}${me}</div>${pick}${open === 'who' ? rxWho(a) : ''}</div>`;
   };
-  // Who reacted: players who tapped on a phone that has opened their personal link. A "Who reacted" button at the
-  // end of the row, only once someone has a name; tapped open, a row per emoji with its names under the row, and
-  // how many more gave it with no name.
-  const rwOpen = new Set();
+  // Who gave each, most given first: "You" first, then the players who gave it on a phone that has opened their
+  // personal link, then how many more gave it with no name.
   function rxWho(a) {
-    const w = (D.reactors || {})[a.id] || {}, c = rxCounts(a.id), used = RX.filter(e => c[e]);
-    const keysOf = e => (w[e] ? w[e].keys : []).filter(k => D.players[k]);
-    const people = [...new Set(used.flatMap(keysOf))];
-    if (!people.length) return { btn: '', list: '' };
-    const nm = k => esc(P(k).name);
+    const w = (D.reactors || {})[a.id] || {}, c = rxCounts(a.id), mine = rxMineOf(a.id), l = myLink(), me = l && l.key;
     const row = e => {
-      const ks = keysOf(e), more = ks.length ? Math.max(0, (w[e] || {}).more || 0) : c[e];
-      return `<li><span class="rw-e">${e}</span><span>${ks.map(k => `<a href="#/p/${esc(k)}">${nm(k)}</a>`).join(', ')}${ks.length ? (more ? ` +${more}` : '') : `${more} ${more === 1 ? 'person' : 'people'}`}</span></li>`;
+      const names = [...(mine === e ? ['You'] : []), ...(w[e] ? w[e].keys : []).filter(k => D.players[k] && k !== me).map(k => `<a href="#/p/${esc(k)}">${esc(P(k).name)}</a>`)];
+      const more = Math.max(0, c[e] - names.length);
+      return `<li><span class="rx-e">${e}</span><span>${names.join(', ')}${more ? `${names.length ? ' ' : ''}<span class="rx-more">${names.length ? '+' : ''}${more}</span>` : ''}</span></li>`;
     };
-    const open = rwOpen.has(a.id);
-    return { btn: `<button type="button" class="rw-line" data-rw aria-expanded="${open}">Who reacted</button>`, list: open ? `<ul class="rw-list">${used.map(row).join('')}</ul>` : '' };
+    return `<ul class="rx-who">${rxTop(c).map(row).join('')}</ul>`;
   }
-  document.addEventListener('click', e => {
-    const b = e.target.closest('[data-rw]'), row = b && b.closest('[data-rx]');
-    if (!row) return;
-    const id = row.dataset.rx;
-    if (rwOpen.has(id)) rwOpen.delete(id); else rwOpen.add(id);
-    row.outerHTML = rxRow({ id });
-  });
-  // On a card: the three most tapped, with their counts.
+  // On a card: the three most given and how many.
   const rxSum = a => {
-    const c = rxCounts(a.id), top = RX.filter(e => c[e]).sort((x, y) => c[y] - c[x]).slice(0, 3);
-    return top.length ? `<span class="rx-sum" aria-label="Reactions">${top.map(e => `<span>${e} ${c[e]}</span>`).join('')}</span>` : '';
+    const c = rxCounts(a.id), total = rxTotal(c);
+    return total ? `<span class="rx-sum" aria-label="${total} ${total === 1 ? 'reaction' : 'reactions'}"><span class="rx-stack" aria-hidden="true">${rxTop(c).slice(0, 3).join('')}</span>${total}</span>` : '';
   };
-  // The React button opens the six and closes them; tapping anywhere else, or Escape, closes them.
-  const rxClose = () => { for (const r of document.querySelectorAll('.rx .rx-pick')) { const row = r.closest('[data-rx]'); row.outerHTML = rxRow({ id: row.dataset.rx }); } };
-  document.addEventListener('click', e => {
-    const o = e.target.closest('[data-rx-open]');
-    if (o) { const row = o.closest('[data-rx]'), was = o.getAttribute('aria-expanded') === 'true'; rxClose(); const now = document.querySelector(`[data-rx="${CSS.escape(row.dataset.rx)}"]`); if (!was && now) { now.outerHTML = rxRow({ id: row.dataset.rx }, true); const f = document.querySelector(`[data-rx="${CSS.escape(row.dataset.rx)}"] .rx-pick button`); if (f) f.focus(); } return; }
-    if (!e.target.closest('.rx-pick')) rxClose();
-  });
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('.rx .rx-pick')) { const id = document.querySelector('.rx .rx-pick').closest('[data-rx]').dataset.rx; rxClose(); const b = document.querySelector(`[data-rx="${CSS.escape(id)}"] [data-rx-open]`); if (b) b.focus(); } });
+  const rxRedraw = id => { const now = document.querySelector(`[data-rx="${CSS.escape(id)}"]`); if (now) now.outerHTML = rxRow({ id }); };
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && rxOpenOn.size) { const ids = [...rxOpenOn.keys()]; rxOpenOn.clear(); ids.forEach(rxRedraw); } });
   const rxBusy = new Set(); // an article whose tap is still on its way: the next waits
   document.addEventListener('click', async e => {
-    const b = e.target.closest('[data-rx-e]');
-    let row = b && b.closest('[data-rx]');
-    if (!row || rxBusy.has(row.dataset.rx)) return;
-    const id = row.dataset.rx, emoji = b.dataset.rxE, fromPick = !!b.closest('.rx-pick'), device = rxDevice();
-    // From the six, it's added (already yours: the menu just closes); on a chip, it's added or taken back.
-    if (fromPick && rxOn(id, emoji)) { row.outerHTML = rxRow({ id }); return; }
-    const on = fromPick || !rxOn(id, emoji);
-    if (!device) return;
+    const t = e.target.closest('[data-rx-who],[data-rx-open],[data-rx-e]'), row = t && t.closest('[data-rx]');
+    if (!row) return;
+    const id = row.dataset.rx;
+    // The summary opens the names; React (or yours) opens the twelve. One at a time; the same again closes it.
+    if (!('rxE' in t.dataset)) {
+      const want = 'rxWho' in t.dataset ? 'who' : 'pick';
+      if (rxOpenOn.get(id) === want) rxOpenOn.delete(id); else rxOpenOn.set(id, want);
+      rxRedraw(id);
+      if (rxOpenOn.get(id) === 'pick') { const f = document.querySelector(`[data-rx="${CSS.escape(id)}"] .rx-pick button`); if (f) f.focus(); }
+      return;
+    }
+    const emoji = t.dataset.rxE, device = rxDevice();
+    if (rxBusy.has(id) || !device) return;
+    const was = (rxMine()[id] || []).filter(x => rxCounts(id)[x]), on = rxMineOf(id) !== emoji;
     const keep = (counts, mine, who) => {
       D.reactions = { ...(D.reactions || {}), [id]: counts };
       if (who) D.reactors = { ...(D.reactors || {}), [id]: who };
       const all = rxMine(); all[id] = mine; if (!mine.length) delete all[id];
       try { localStorage.setItem('rx-mine', JSON.stringify(all)); } catch { /* not kept */ }
-      row.outerHTML = rxRow({ id });
+      rxRedraw(id); rxPop = '';
     };
-    // Straight away on the page, then the server's own numbers.
-    const before = { ...rxCounts(id) }, was = (rxMine()[id] || []).slice();
-    const counts = { ...before, [emoji]: Math.max(0, (before[emoji] || 0) + (on ? 1 : -1)) };
-    if (!counts[emoji]) delete counts[emoji];
-    keep(counts, on ? [...new Set([...was, emoji])] : was.filter(x => x !== emoji));
+    // Straight away on the page, then the server's own numbers. A new one takes the place of any this browser gave.
+    const before = { ...rxCounts(id) }, counts = { ...before };
+    for (const x of on ? was : [emoji]) { counts[x] -= 1; if (!counts[x]) delete counts[x]; }
+    if (on) counts[emoji] = (counts[emoji] || 0) + 1;
+    rxOpenOn.delete(id); rxPop = on ? id : '';
+    keep(counts, on ? [emoji] : was.filter(x => x !== emoji));
     rxBusy.add(id);
     try {
       const r = await fetch(`/api/reactions/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji, on, device, link: (myLink() || {}).code }) });
       const j = await r.json().catch(() => ({}));
-      const now = document.querySelector(`[data-rx="${CSS.escape(id)}"]`);
-      if (!now) return;
-      if (r.ok) { row = now; keep(j.counts || {}, j.mine || [], j.who); }
-      else { row = now; keep(before, was); }
-    } catch { const now = document.querySelector(`[data-rx="${CSS.escape(id)}"]`); if (now) { row = now; keep(before, was); } }
-    finally { rxBusy.delete(id); }
+      if (r.ok) keep(j.counts || {}, j.mine || [], j.who); else keep(before, was);
+    } catch { keep(before, was); } finally { rxBusy.delete(id); }
   });
   // The whole article, on its own page (and the admin's preview).
   function articleHtml(a) {
