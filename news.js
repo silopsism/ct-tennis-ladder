@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'After you challenge someone',
+    text: 'No more long message at the top. The new challenge opens with its next step, Let him know: WhatsApp him yourself, or ask Fin to pass it on if you don’t have his number. Labels like 3rd set now sit beside their options, so they don’t look like one.' },
   { date: '2026-12-18', title: 'Other ladder',
     text: 'In External game on your ladder page, Club ladder is now Other ladder, so it isn’t mistaken for this one.' },
   { date: '2026-12-17', title: 'Ladder challenge or external match, at a glance',

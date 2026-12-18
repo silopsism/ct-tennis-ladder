@@ -1280,6 +1280,8 @@ function playState(d, p) {
       kind: f.outside ? f.kind : undefined, event: f.outside ? f.event || undefined : undefined, balls: f.outside ? f.balls || undefined : undefined,
       resultFrom: from, resultOpen: !from || now >= from,
       offers: it.offers ? { byYou: it.offers.by === p.id, slots: it.offers.slots, format: it.offers.format } : undefined,
+      // A new challenge: whether the challenger has let the other player know yet (only he sees it).
+      tell: it.tell && you === 'challenger' ? { state: it.tell.state, by: it.tell.by } : undefined,
       report: it.report ? { byYou: it.report.by === p.id, winner: it.report.winner ? k(it.report.winner) : '', score: it.report.score, date: it.report.date, balls: it.report.balls || undefined, agreed: !!it.report.agreed || undefined, solo: it.report.solo || undefined } : undefined,
       dispute: it.dispute ? { byYou: it.dispute.by === p.id, why: it.dispute.why } : undefined,
       cancel: it.cancel && ['confirmed', 'approval'].includes(f.status) ? { byYou: it.cancel.by === p.id, why: Bookings.cancelWhy(it.cancel) } : undefined,
@@ -1417,13 +1419,9 @@ async function playAction(req, res, code, action) {
     bookings.offer(fid, p.id, r.slots, format);
     bookings.log(fid, p.id, `challenged ${them.id}, offering ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')} (${format})`);
     used('challenge', p.id); used('booking', p.id);
-    if (unopened) {
-      return done(waTo(them, `Hi ${tidy(them.first)}, I've challenged you on the ${s.ladderName}. These times suit me (3rd set: ${format}):\n${slotLines(r.slots)}\nPick one on your ladder page. If you haven't opened it yet, use the personal link ${director} sent you on WhatsApp (or ask him for it). After that, this works too:\n${myPageURL}`),
-        `You've challenged ${them.name} and offered ${r.slots.length === 1 ? 'a time' : `${r.slots.length} times`}. It's on his ladder page, but he hasn't opened it yet, so he may not see it: WhatsApp him to check his page, and ask ${director} to send him his link.`, them.name,
-        { whatsapp: directorWA(s, `Hi ${director}, I've challenged ${Bookings.fullName(them)} on the site (ID ${fid}), but he hasn't opened his ladder page yet. Please could you send him his link so he can answer?`), to: director });
-    }
-    return done(waTo(them, `Hi ${tidy(them.first)}, I've challenged you on the ${s.ladderName}. These times suit me (3rd set: ${format}):\n${slotLines(r.slots)}\nPick one on your ladder page, or offer others:\n${myPageURL}`),
-      `You've challenged ${them.name} and offered ${r.slots.length === 1 ? 'a time' : `${r.slots.length} times`}.`, them.name);
+    // Nothing to say at the top: the new card's steps take over (Let him know, on WhatsApp or through the Director).
+    bookings.tell(fid, 'due');
+    return done('', '', them.name);
   }
 
   // A challenge to someone who isn't on the site yet: the challenger's phone opens a WhatsApp to the Ladder
@@ -1493,6 +1491,16 @@ async function playAction(req, res, code, action) {
     return done(waTo(otherP, `Hi ${firstOf(other)}, sorry, I have to cancel our ladder match on ${whenWas}${because}. ${director} will rule on it: normally that's a forfeit by me.`),
       `Cancelled, and sent to the Ladder Director to rule on. Expect it to be a forfeit. Let ${nm(other)} know, so he doesn't go to the court.`, nm(other),
       { whatsapp: directorWA(s, `Hi ${director}, I've cancelled my ladder match: ${nm(f.challenger)} v ${nm(f.defender)}, ${whenWas}${f.venue ? `, ${f.venue}` : ''}${because}. Please rule on it on the admin page:\n${siteURL(req)}/#/admin/approvals`), to: director });
+  }
+  // The challenger has let the other player know about a new challenge (wa: on WhatsApp himself; findone: the
+  // Director has), or asked the Director to (fin). Only while the challenge is still waiting on the other player.
+  if (action === 'tell') {
+    if (f.challenger !== p.id || !it.tell) return fail('Refresh the page: this isn’t waiting on you.');
+    const how = { wa: ['done', 'wa'], fin: ['fin'], findone: ['done', 'fin'] }[body.how];
+    if (!how) return fail('Refresh the page and try again.');
+    bookings.tell(f.id, ...how);
+    bookings.log(f.id, p.id, { wa: `let ${other} know on WhatsApp`, fin: `asked ${director} to let ${other} know`, findone: `${director} let ${other} know` }[body.how]);
+    return done('', '', '');
   }
   if (action === 'cancel-undo') {
     if (!it.cancel) return fail('This match isn’t cancelled any more. Refresh the page.');

@@ -214,6 +214,9 @@ function makeStore(file) {
     all: () => db.items,
     log(id, by, what) { item(id).log.push({ at: now(), by, what }); save(); },
     offer(id, by, slots, format) { Object.assign(item(id), { offers: { by, slots, format, at: now() } }); save(); },
+    // Whether the challenged player has been told about a new challenge: due (not yet), fin (the challenger asked the
+    // Ladder Director to pass it on) or done (by: 'wa', the challenger's own WhatsApp, or 'fin').
+    tell(id, state, by) { item(id).tell = { state, ...(by ? { by } : {}), at: now() }; save(); },
     clearOffers(id) { if (db.items[id]) { delete db.items[id].offers; save(); } },
     report(id, by, winner, score, date, balls) { Object.assign(item(id), { report: { by, winner, score, date, ...(balls ? { balls } : {}), at: now() } }); delete item(id).dispute; save(); },
     // Both players agree the result (it then goes into the sheet, for the Director to check later).

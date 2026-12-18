@@ -4665,10 +4665,14 @@ To: `)}">Mark me unavailable</a></p></div>`;
     }
     if (c.status === 'approval') return 'booked';
     if (!c.oppLinked && !c.kind) return 'arrange'; // agree it with him on WhatsApp, then put it in
+    if (tellDue(c)) return 'tell'; // a new challenge: let him know first
     if (c.offers) return c.offers.byYou ? 'waiting' : 'pick';
     return c.you === 'defender' ? 'offer' : 'waiting';
   }
-  const MOVE_GROUP = { pick: 'you', offer: 'you', arrange: 'you', court: 'you', result: 'you', confirm: 'you', booked: 'booked', waiting: 'waiting' };
+  // A challenge he's just made, still waiting on the other player, who hasn't been told about it yet.
+  const tellOn = c => !!(c.tell && ['requested', 'finalising'].includes(c.status) && c.offers && c.offers.byYou);
+  const tellDue = c => tellOn(c) && c.tell.state !== 'done';
+  const MOVE_GROUP = { tell: 'you', pick: 'you', offer: 'you', arrange: 'you', court: 'you', result: 'you', confirm: 'you', booked: 'booked', waiting: 'waiting' };
   // The number on the Challenges tab: what's waiting on him.
   const moveCount = play => {
     const n = play.mine.filter(c => MOVE_GROUP[moveOf(c)] === 'you').length, el = $('.me-tabs .n');
@@ -4681,7 +4685,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // and its three steps: When, Score, Confirm. Lime: his move; an hourglass: theirs; a tick: done; grey: not yet.
   // Tapping it opens what to do (cardBody). One that's his move has its button underneath, which opens it too.
   const SHORT_KIND = { league: 'League', tsa: 'TSA', clubchamps: 'Club Champs', clubladder: 'Club ladder' };
-  const MOVE_BUTTON = { pick: 'Choose when', offer: 'Choose when', arrange: 'Choose when', court: 'Book court', result: 'Enter score', confirm: 'Check score' };
+  const MOVE_BUTTON = { tell: 'Let him know', pick: 'Choose when', offer: 'Choose when', arrange: 'Choose when', court: 'Book court', result: 'Enter score', confirm: 'Check score' };
   // Its group on the page: his move, booked (a time set, nothing for anyone to do yet), or theirs (the other player's
   // or the Ladder Director's).
   const groupOf = (c, m) => MOVE_GROUP[m] === 'you' ? 'you'
@@ -4692,7 +4696,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const rp = c.report, moving = !!(c.move && !c.move.agreed && !rp);
     const set = !!c.matchDate && !moving && (['confirmed', 'approval'].includes(c.status) || c.resultOnly || (c.status === 'rain' && !!rp));
     const when = set ? { cls: 'done', t: `${shortDate(c.matchDate)}${c.time ? ` ${niceTime(c.time)}` : ''}` }
-      : { cls: ['pick', 'offer', 'arrange'].includes(m) ? 'mine' : 'theirs', t: 'When' };
+      : { cls: ['pick', 'offer', 'arrange'].includes(m) ? 'mine' : m === 'tell' ? '' : 'theirs', t: 'When' };
+    const told = c.tell ? [m === 'tell' ? { cls: 'mine', t: 'Tell him' } : { cls: 'done', t: 'Told' }] : [];
     const score = rp ? { cls: 'done', t: rp.score || '✓' } : { cls: m === 'result' ? 'mine' : '', t: 'Score' };
     const confirm = !rp ? { cls: '', t: 'Confirm' } : rp.agreed && !rp.solo ? { cls: 'done', t: 'Confirmed' }
       : m === 'confirm' ? { cls: 'mine', t: 'Confirm' } : { cls: 'theirs', t: 'Confirm' };
@@ -4700,10 +4705,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const ct = c.court;
     // Every ladder match has it, so the steps don't change as it goes: grey until the time is set; one shown for its
     // result only (or a time set before courts were asked for) counts it as done.
-    if (!ct) return c.kind ? [when, score, confirm] : [when, { cls: set || rp ? 'done' : '', t: 'Court' }, score, confirm];
+    if (!ct) return c.kind ? [when, score, confirm] : [...told, when, { cls: set || rp ? 'done' : '', t: 'Court' }, score, confirm];
     const court = ct.no ? { cls: 'done', t: `Court ${ct.no}` } : ct.past || rp ? { cls: 'done', t: 'Court' }
       : { cls: moving ? '' : m === 'court' ? 'mine' : courtTheirs(c) ? 'theirs' : '', t: 'Court' };
-    return [when, court, score, confirm];
+    return [...told, when, court, score, confirm];
   }
   function chipsOf(c) {
     const rp = c.report, ld = first(), out = [];
@@ -4729,11 +4734,33 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const steps = st.map((s, i) => `<i class="${s.cls}${i && st[i - 1].cls === 'done' ? ' l-on' : ''}${s.cls === 'done' && st[i + 1] ? ' r-on' : ''}" style="grid-column:${i + 1}"></i><b class="${s.cls} ${i % 2 ? 'dn' : 'up'}" style="grid-column:${i + 1}">${esc(s.t)}</b>`).join('');
     const firstName = esc(o.name.split(' ')[0]);
     const btns = mine ? `<div class="mv-btns"><button type="button" class="btn mv-go" data-pl="open">${MOVE_BUTTON[m] || 'Open'}</button>${c.waOpp ? `<a class="btn ghost mv-wa" target="_blank" rel="noopener" href="https://wa.me/${esc(c.waOpp)}" aria-label="WhatsApp ${firstName}">${WA_ICON}${firstName}</a>` : ''}</div>` : '';
-    return `<li class="mv-card${mine ? ' mine' : ''}"><details>
+    return `<li class="mv-card${mine ? ' mine' : ''}" data-id="${esc(c.id)}"><details>
       <summary class="mv-sum"><span class="mv-top">${side}<span class="mv-p"><em>#${o.rank || '–'}</em>${link(opp)}${badge(o.club)}</span><span class="mv-chips">${chipsOf(c)}</span><span class="mv-chev" aria-hidden="true"></span></span>
         <span class="mv-pipe" style="--n:${st.length}">${steps}</span></summary>
       <div class="mx-det">${cardBody(c, play)}</div>
     </details>${btns}</li>`;
+  }
+
+  // A challenge he's just made, as three steps: sent, let him know, he picks a time. Letting him know is a WhatsApp
+  // from the challenger, or (no number for him) one to the Ladder Director, who passes it on; then the challenger
+  // says once he has (or messages him himself after all).
+  function tellSteps(c, play, o, remind) {
+    const of = c.offers, fn = esc(o.name.split(' ')[0]), ld = first(), opp = c.you === 'challenger' ? c.defender : c.challenger;
+    const unopened = (play.unopened || []).includes(opp);
+    const toHim = `Hi ${o.name.split(' ')[0]}, I've challenged you on the ${D.settings.ladderName}. These times suit me (3rd set: ${of.format}):\n${of.slots.map(s => `• ${fmtDate(s.date)} at ${niceTime(s.time)}, ${s.venue}`).join('\n')}\nPick one on your ladder page${unopened ? `. If you haven't opened it yet, use the personal link ${ld} sent you on WhatsApp (or ask him for it). After that, this works too` : ', or offer others'}:\n${location.origin}/#/my`;
+    const toFin = `Hi ${ld}, I've challenged ${o.name} on the site (ID ${c.id}), but I don't have his number. Please could you let him know${unopened ? ' and send him his ladder link' : ''}?`;
+    const waHim = (label, ghost) => `<a class="btn${ghost ? ' ghost' : ''} tl-btn" target="_blank" rel="noopener" data-pl="tell" data-how="wa" data-id="${esc(c.id)}" href="https://wa.me/${esc(c.waOpp || '')}?text=${encodeURIComponent(toHim)}">${WA_ICON}${label}</a>`;
+    const st = c.tell.state, done = st === 'done';
+    const step = (cls, dot, title, sub, more = '') => `<li class="${cls}"><span class="tl-dot">${dot}</span><div><b>${title}</b>${sub ? `<span>${sub}</span>` : ''}${more}</div></li>`;
+    const acts = st === 'fin'
+      ? `<div class="tl-acts">${waHim(`I have ${fn}’s number`)}<button type="button" class="btn ghost tl-btn" data-pl="tell" data-how="findone" data-id="${esc(c.id)}">${esc(ld)} has let him know</button></div>`
+      : `<div class="tl-acts">${waHim(`WhatsApp ${fn}`)}<a class="btn ghost tl-btn" target="_blank" rel="noopener" data-pl="tell" data-how="fin" data-id="${esc(c.id)}" href="${esc(wa(toFin))}">${WA_ICON}I’ll notify ${esc(ld)}</a></div>`;
+    return `<ul class="tl-steps">
+      ${step('ok', '✓', 'Challenge sent', of.slots.map(s => slotText(s)).join('<br>'))}
+      ${done ? step('ok', '✓', `${fn} knows`, c.tell.by === 'fin' ? `${esc(ld)} let him know` : 'On WhatsApp')
+        : step('now', '', `Let ${fn} know`, st === 'fin' ? `You’ve asked ${esc(ld)} to pass it on` : '', acts)}
+      ${step(done ? 'now' : 'later', '', `${fn} picks a time`, 'One of your times, or others', done && remind('') ? `<p class="btns">${remind(`a reminder about our ladder match: I've offered some times. Please pick one on your ladder page:`).trim()}</p>` : '')}
+    </ul>`;
   }
 
   // What to do in a match, under its banner: the step it's at, with its form or buttons.
@@ -4797,6 +4824,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
           <div class="pl-picks">${of.slots.map((s, i) => `<label class="pl-pick"><input type="radio" name="slot" value="${i}"${s.date < play.today ? ' disabled' : ''}> ${slotText(s)}${wxTag('line', s.venue, s.date, s.time)}</label>`).join('')}</div>
           <p class="btns"><button class="btn" type="submit">Book this time</button></p></form>
           <details class="pl-more"><summary>None of these work? Offer other times</summary>${offerForm(c, play)}</details>`;
+      } else if (of && tellOn(c)) {
+        body += tellSteps(c, play, o, remind) + `<details class="pl-more"><summary>Offer different times</summary>${offerForm(c, play)}</details>`;
       } else if (of) {
         body += `<p>You offered:</p><ul class="pl-offered">${of.slots.map(s => `<li>${slotText(s)} ${wxTag('line', s.venue, s.date, s.time)}</li>`).join('')}</ul><p class="small muted">3rd set: ${esc(of.format)}. Waiting for ${on} to pick one.</p>
           <p class="btns">${remind(`a reminder about our ladder match: I've offered some times. Please pick one on your ladder page:`).trim()}</p>
@@ -5138,6 +5167,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
         const flash = out.said || out.whatsapp ? out : null;
         playSection(box, { ...d, play: out.play }, code, flash);
         if (flash) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        // A new challenge opens at Let him know, and stays open as he goes through it.
+        const made = action === 'challenge' ? out.play.mine.find(x => x.tell && x.defender === payload.opponent) : action === 'tell' ? { id: payload.id } : null;
+        const card = made && box.querySelector(`.mv-card[data-id="${made.id}"] details`);
+        if (card) { card.open = true; card.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
       } catch (err) {
         showErr(err instanceof TypeError ? "That didn't go through: check your connection and try again." : err.message || "That didn't work. Try again.", btn && (btn.closest('p') || btn));
         if (btn) { btn.disabled = false; btn.textContent = was; }
@@ -5167,6 +5200,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
         return;
       }
       const a = b.dataset.pl;
+      if (a === 'tell') {
+        act('tell', { id: b.dataset.id, how: b.dataset.how }, b.tagName === 'BUTTON' ? b : null);
+        return;
+      }
       if (a === 'open') {
         // A match that's his move: its button opens the card at what to do.
         const det = b.closest('.mv-card').querySelector('details');

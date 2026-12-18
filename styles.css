@@ -1093,6 +1093,22 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .pl-ld { margin: 12px 0 0 !important; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13.5px; }
 .pl-ld a { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .pl-ld svg { width: 16px; height: 16px; }
+/* A new challenge's steps on its card: sent, let him know, he picks a time. */
+.tl-steps { list-style: none; margin: 4px 0 10px; padding: 0; }
+.tl-steps li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 10px; padding: 7px 0; position: relative; }
+.tl-steps li:not(:last-child)::after { content: ''; position: absolute; left: 10px; top: 31px; bottom: -6px; width: 2px; background: var(--line); }
+.tl-steps li.ok:not(:last-child)::after { background: color-mix(in srgb, var(--win) 60%, var(--surface)); }
+.tl-dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font: 900 12px var(--font); border: 2px solid var(--line); color: var(--muted); background: var(--raised); position: relative; z-index: 1; }
+.tl-steps .ok .tl-dot { background: var(--win); border-color: var(--win); color: #10251a; }
+.tl-steps .now .tl-dot { background: var(--gold); border-color: var(--gold); box-shadow: 0 0 0 4px rgba(212, 180, 105, .22); }
+.tl-steps b { display: block; font: 700 14px var(--font); color: var(--ink); }
+.tl-steps .ok b { color: var(--win); }
+.tl-steps .later b { color: var(--muted); font-weight: 600; }
+.tl-steps li span:not(.tl-dot) { display: block; margin-top: 2px; font: 600 12.5px/1.35 var(--font); color: var(--muted); }
+.tl-acts { display: grid; gap: 8px; margin: 8px 0 2px; }
+.tl-btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; width: 100%; }
+.tl-btn svg { width: 17px; height: 17px; flex: none; }
+.tl-steps .btns { margin: 8px 0 0; }
 .pl-flash { margin: 12px 0; padding: 10px 12px; border-radius: 6px; background: color-mix(in srgb, #3c8a4f 14%, transparent); border: 1px solid color-mix(in srgb, #3c8a4f 45%, transparent); font-weight: 600; }
 .pl-flash p { margin: 0; }
 .pl-flash .btns { margin-top: 8px !important; }
@@ -1252,9 +1268,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .tf-bare .pf-time select { padding-left: 8px; padding-right: 4px; }
 .tf-bare .pl-adds { margin: 4px 0 10px; }
 .tf-bare .pl-adds .pl-wx { padding: 0; border: 0; background: none; font-weight: 700; font-size: 14px; }
-.tf-bare .pl-format { display: flex; flex-direction: row; align-items: stretch; gap: 0; max-width: none; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-.tf-bare .pl-format > span:first-child { display: flex; align-items: center; position: static; width: auto; height: auto; clip: auto; flex: none; padding: 9px 10px; font-size: 12.5px; font-weight: 700; color: var(--muted); border-right: 1px solid var(--line); }
-.tf-bare .pl-format .seg { flex: 1; margin: 0; border: 0; border-radius: 0; }
+/* A row's label (3rd set, Won by, Played) sits beside its box as plain text, so it can't be taken for an option. */
+.tf-bare .pl-format { display: flex; flex-direction: row; align-items: center; gap: 0; max-width: none; margin: 0 0 10px; }
+.tf-bare .pl-format > span:first-child { display: flex; align-items: center; position: static; width: 64px; height: auto; clip: auto; flex: none; padding: 0 8px 0 2px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.tf-bare .pl-format .seg { flex: 1; margin: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .tf-bare .btns { display: flex; gap: 8px; margin: 0; }
 .tf-bare .btns .btn { flex: 1; min-height: 42px; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
 .tf-bare .btns .btn svg { margin-right: 4px; }
@@ -1266,7 +1283,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .rp-form .sc-sum { margin: 8px 0 0; }
 .rp-form .sc-sum:empty { display: none; }
 .rp-form .pl-winner .seg span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.rp-form .pl-day input { flex: 1; min-width: 0; min-height: 40px; border: 0; border-radius: 0; background: none; padding: 0 10px; font: 500 15px var(--font); color: var(--ink); color-scheme: dark; }
+.rp-form .pl-day input { flex: 1; min-width: 0; min-height: 40px; border: 1px solid var(--line); border-radius: 8px; background: none; padding: 0 10px; font: 500 15px var(--font); color: var(--ink); color-scheme: dark; }
 .rp-form .pl-balls { grid-template-columns: minmax(0, 1fr) auto; }
 /* New tin: a tick box in a box the height of the balls menu beside it. */
 .pl-new { display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font: 600 14.5px var(--font); color: var(--muted); cursor: pointer; white-space: nowrap; }
@@ -2305,7 +2322,7 @@ a.trk-tile:hover { border-color: var(--gold); }
 /* A ladder challenge's Change the time / Edit the match: the type first (another one makes it an outside match, with
    its event); the 3rd set only while it's a ladder match. */
 .ce-when .am-grid { margin: 0 0 8px; }
-.ce-when.tf-bare.am-bare .pl-format > span:first-child { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+.ce-when.tf-bare.am-bare .pl-format > span:first-child { position: static; width: 64px; height: auto; overflow: visible; clip: auto; }
 .ce-when:not(:has(input[name="type"][value="ladder"]:checked)) .ce-fmt { display: none; }
 .ce-stack { display: grid; gap: 8px; margin: 0 0 6px; }
 .ce-stack :is(input, select) { width: 100%; min-height: 42px; }
