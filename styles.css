@@ -1127,7 +1127,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .wk-sl { display: flex; gap: 6px; }
 .wk-t { flex: 0 0 34px; display: grid; place-items: center; height: 30px; border-radius: 7px; border: 1px solid var(--line); color: color-mix(in srgb, var(--muted) 55%, var(--bg)); }
 .wk-t .side-ic { width: 19px; height: 19px; }
-.wk-t.bk { color: var(--gold); border: 1.5px solid var(--gold); background: color-mix(in srgb, var(--gold) 10%, transparent); }
+.wk-t.bk { grid-template-columns: auto; gap: 0; /* not the booking cards’ .bk grid */ color: var(--gold); border: 1.5px solid var(--gold); background: color-mix(in srgb, var(--gold) 10%, transparent); }
 .wk-t.bk.pen { border-style: dashed; }
 .wk-t.no { color: var(--loss); border-color: color-mix(in srgb, var(--loss) 60%, transparent); position: relative; }
 .wk-t.no::after { content: ''; position: absolute; inset: 50% 22% auto; height: 2px; background: currentColor; transform: rotate(-35deg); }
