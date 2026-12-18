@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'Clearer match cards on Fixtures',
+    text: 'Tap a match and its card stays put, with Close to fold it back. When there’s a live score, a switch under the card shows the live score or the tale of the tape. A match nobody kept score on no longer says Not started once it’s been played.' },
   { date: '2026-12-18', title: 'A tidier challenge form',
     text: 'Making a challenge: one wide Send challenge button (All players at the top takes you back), slimmer weather tiles and no extra note under them. Every dropdown on the site, like the hour and minutes, now has the site’s own look.' },
   { date: '2026-12-18', title: 'Stats count played challenges only',

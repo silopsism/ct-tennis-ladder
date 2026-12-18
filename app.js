@@ -771,7 +771,7 @@
   };
   const liveSend = async (path, method, body) => fetch(`/api/live/${path}`, { method, headers: { 'Content-Type': 'application/json', 'x-badges-key': deskKey.get(), 'x-admin-key': deskKey.get() }, body: JSON.stringify({ ...(body || {}), ...(await herePos()) }) }).catch(() => null);
   const liveScore = f => { const ps = LIVE[f.id] || []; for (let i = ps.length - 1; i >= 0; i--) if (ps[i].score) return ps[i].score; return ''; };
-  const showsCommentary = f => (LIVE[f.id] || []).length > 0 || ((canPost() || pinned(f)) && f.status === 'confirmed' && f.matchDate === D.today && !!courtState(f));
+  const showsCommentary = f => (LIVE[f.id] || []).length > 0 || ((canPost() || pinned(f)) && f.status === 'confirmed' && f.matchDate === D.today && courtState(f) === 'live'); // once its time is up, only if someone kept score
   const lcTime = iso => new Date(iso).toLocaleTimeString('en-ZA', { timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit' });
   const lcFeed = f => {
     // A tap on the score pad isn't a line of its own, unless it finished a set.
@@ -782,7 +782,7 @@
   // Live score only for now: the written commentary (the text box and the feed, lcFeed) is switched off.
   const lcBlock = f => !showsCommentary(f) ? '' : `<section class="lc" data-fid="${esc(f.id)}">
       <h4><span class="live-dot"></span>Live score</h4>
-      ${!canScore(f) ? `<p class="lc-now"><b>${esc(liveScore(f) || 'Not started')}</b><span>${esc(P(f.challenger).name)} first</span><span class="lc-srv"${liveServe(f) === null ? ' hidden' : ''}><i class="ball-dot"></i><span>${liveServe(f) === null ? '' : esc(P(liveServe(f) ? f.defender : f.challenger).name)}</span> serving</span></p>` : ''}
+      ${!canScore(f) ? `<p class="lc-now"><b>${esc(liveScore(f) || 'No score yet')}</b><span>${esc(P(f.challenger).name)} first</span><span class="lc-srv"${liveServe(f) === null ? ' hidden' : ''}><i class="ball-dot"></i><span>${liveServe(f) === null ? '' : esc(P(liveServe(f) ? f.defender : f.challenger).name)}</span> serving</span></p>` : ''}
       ${!canScore(f) && pinned(f) && courtState(f) ? `<div class="lc-keep"><button type="button" class="btn small-btn" data-lc-keep="${esc(f.id)}">Update the score</button><span class="lc-msg" role="status">At the courts? Anyone there can update the live score.</span></div>` : ''}
       ${canScore(f) ? `${scorePad(f)}<form class="lc-form" data-lc-form="${esc(f.id)}">
         <details class="lc-fix"><summary>Fix the score by typing it</summary>
@@ -865,11 +865,13 @@
       if (feed) feed.innerHTML = lcFeed(f);
       const now = box && box.querySelector('.lc-now');
       if (now) {
-        now.querySelector('b').textContent = liveScore(f) || 'Not started';
+        now.querySelector('b').textContent = liveScore(f) || 'No score yet';
         const srv = now.querySelector('.lc-srv'), sv = liveServe(f);
         srv.hidden = sv === null;
         if (sv !== null) srv.querySelector('span').textContent = P(sv ? f.defender : f.challenger).name;
       }
+      // A finished match someone kept score on gets its box once the score arrives (it isn't drawn before).
+      if (!box && showsCommentary(f) && main.querySelector(`[data-fx="${CSS.escape(f.id)}"]`)) missing = true;
       const pad = box && box.querySelector('.pad');
       if (pad) pad.outerHTML = scorePad(f);
       else if (canScore(f) && showsCommentary(f) && courtState(f) === 'live') missing = true;
@@ -978,33 +980,38 @@
         ${live ? liveChip(f) : ''}
         ${live ? `<span class="bn-wx">${wxTag('line', f.venue, f.matchDate, f.time, f.id)}</span>` : ''}
         ${info ? `<span class="bn-info">${info}</span>` : ''}
-        ${feature && !live ? '<span class="bn-more">Tale of the tape</span>' : ''}
+        ${feature && !live ? '<span class="bn-more"><span class="bm-o">Tale of the tape</span><span class="bm-c">Close</span></span>' : ''}
       </span>${feature && !live ? '' : '<span class="bn-chev" aria-hidden="true"></span>'}`;
     // On court, the feature match opens like any match being played (the live score first), not into its poster:
     // it keeps its gold banner and tag.
-    if (!feature || live) return `<li class="bn-x" data-fx="${esc(f.id)}"><details>
+    // With a live score, the opened match has a switch: the live score or the tale of the tape, one at a time (on
+    // court, the score first). The banner stays put, so it's clear which match is open and a tap closes it all.
+    const lc = lcBlock(f), show = lc ? ` class="fx-show-${courtState(f) === 'live' ? 'sc' : 'tp'}"` : '';
+    if (!feature || live) return `<li class="bn-x" data-fx="${esc(f.id)}"><details${show}>
       <summary class="bn${feature ? ' ft' : ''}${pen ? ' pen' : ''}${past ? ' past' : ''}${live ? ' live' : ''}${f.outside ? ' ot' : ''}">${f.outside ? otTag(f) : ''}${body}</summary>
-      ${matchPanel(f)}
+      ${matchPanel(f, lc)}
     </details></li>`;
-    return `<li class="bn-feature${title ? ' tm' : ''}" data-fx="${esc(f.id)}"><details${title ? ' open' : ''}>
+    return `<li class="bn-feature${title ? ' tm' : ''}" data-fx="${esc(f.id)}"><details${show}${title ? ' open' : ''}>
       <summary class="bn ft${live ? ' live' : ''}${f.outside ? ' ot' : ''}">${f.outside ? otTag(f) : ''}${body}</summary>
-      ${lcBlock(f) ? `<div class="bn-det lc-ft">${lcBlock(f)}</div>` : ''}${poster(f)}
+      ${lc ? `${fxSwitch(f)}<div class="bn-det lc-ft fx-sc">${lc}</div>` : ''}<div class="fx-tp">${poster(f)}</div>
     </details></li>`;
   }
+  const fxSwitch = f => { const sc = courtState(f) === 'live';
+    return `<div class="fx-sw" role="group" aria-label="Show"><button type="button" data-fx-sw="sc" aria-pressed="${sc}">Live score</button><button type="button" data-fx-sw="tp" aria-pressed="${!sc}">Tale of the tape</button></div>`; };
   // An ordinary match opened on Fixtures: a small panel, not a poster. Record, win rate and form side by side,
   // then head to head and what the result would do to the ladder.
-  function matchPanel(f) {
+  function matchPanel(f, lc) {
     const c = P(f.challenger), d = P(f.defender), cr = c.rank || f.cRank, dr = d.rank || f.dRank;
     const first = p => esc(p.name);
     const stakes = f.placement ? 'Placement match: the Ladder Director places the winner'
       : cr && dr && cr > dr ? `A win for ${first(c)} takes #${dr}; a win for ${first(d)} keeps the order`
       : f.outside && cr && dr && dr > cr ? `A win for ${first(d)} takes #${cr}; a win for ${first(c)} keeps the order`
       : '';
-    return `<div class="bn-det">${lcBlock(f)}
+    return `<div class="bn-det">${lc ? `${fxSwitch(f)}<div class="fx-sc">${lc}</div><div class="fx-tp">` : ''}
         ${tape(f.challenger, f.defender, ['Record', 'Win rate', 'Form'])}
         <p class="bn-det-line">${headToHead(f)}${stakes ? ` · ${stakes}` : ''}</p>
         <p class="bn-det-share">${shareBtn(`/s/f/${encodeURIComponent(f.id)}`, `${c.name} v ${d.name}`, 'Share this match')}</p>
-      </div>`;
+      ${lc ? '</div>' : ''}</div>`;
   }
   function byDay(list, top) {
     if (!list.length) return '<p class="empty">No matches lined up.</p>';
@@ -1139,7 +1146,7 @@
   const posterFoot = f => `<p class="feature-h2h">${headToHead(f)}${f.format ? ` · 3rd set: ${thirdSet(f)}` : ''}</p>`
     + `<p class="feature-share">${shareBtn(`/s/f/${encodeURIComponent(f.id)}`, `${P(f.challenger).name} v ${P(f.defender).name}`, 'Share this match')}</p>`
     + '<button type="button" class="poster-close">Close <span aria-hidden="true">▴</span></button>';
-  // The poster opens in place of its banner on Fixtures; × (top) and Close (bottom) fold it back.
+  // The poster opens under its banner on Fixtures; the banner and Close (bottom) fold it back (× is for elsewhere).
   const POSTER_X = '<button type="button" class="poster-close poster-x" aria-label="Close the poster">×</button>';
   function poster(f) {
     if (isTitle(f)) return titlePoster(f);
@@ -1182,6 +1189,12 @@
       big: 'Fixtures',
       body: byDay(list, featureMatch()) + `<p class="foot-note">To challenge someone, open their profile. <a href="#/results">Results →</a></p>`,
     });
+    // The switch on an opened match: the live score or the tale of the tape.
+    main.querySelectorAll('[data-fx-sw]').forEach(b => b.addEventListener('click', () => {
+      const d = b.closest('details'), v = b.dataset.fxSw;
+      d.classList.toggle('fx-show-sc', v === 'sc'); d.classList.toggle('fx-show-tp', v === 'tp');
+      d.querySelectorAll('[data-fx-sw]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    }));
     // Closing the poster brings its banner back; if the page was scrolled down the poster, the banner comes into view.
     main.querySelectorAll('.poster-close').forEach(b => b.addEventListener('click', () => {
       const d = b.closest('details');
