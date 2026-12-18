@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'Only days you can use',
+    text: 'When you pick times for a challenge, the day box starts at the first day you can use, and the line above says why, e.g. You already have a challenge this week. Pick a day in a week you can’t use and it says so straight away, instead of when you press Send.' },
   { date: '2026-12-18', title: 'Weather when you pick times',
     text: 'The weather table on a challenge only shows days you can play it. Days in a week you can’t use (one challenge made and one received a week) are left out, instead of showing greyed.' },
   { date: '2026-12-18', title: 'A calmer ladder page',

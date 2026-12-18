@@ -1708,6 +1708,7 @@ details.sec[open] { padding-bottom: 14px; }
 .pl-offered .wx { margin-left: 4px; }
 .pl-slot-wx { margin: -4px 0 10px; }
 .pl-slot-wx:empty { display: none; }
+.pl-slot-err { margin: -4px 0 10px; font: 600 13px/1.4 var(--font); color: var(--loss); }
 .poster-when .wx { justify-content: center; margin-top: 4px; }
 .wx-box { margin: 8px 0 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
 .wx-box h5 { margin: 0 0 8px; font: 600 11px var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }

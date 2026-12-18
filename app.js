@@ -4253,6 +4253,20 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const ol = f.querySelector('.ol[data-ol]');
     if (ol && e.target.name === 'venue0') drawOutlook(ol);
   });
+  // A day picked in a week that can't be used (one between free ones: the box can't leave it out): said right
+  // under it, and cleared. Runs before the forecast line, so that goes too.
+  document.addEventListener('change', e => {
+    const f = e.target.closest('form[data-weeks]'), m = /^date(\d)$/.exec(e.target.name || '');
+    if (!f || !m) return;
+    const slot = f.querySelector(`.pl-slot-wx[data-i="${m[1]}"]`);
+    let err = f.querySelector(`.pl-slot-err[data-i="${m[1]}"]`);
+    const day = e.target.value, weeks = JSON.parse(f.dataset.weeks);
+    if (!day || Ladder.inWeeks(weeks, day)) { if (err) err.remove(); return; }
+    const why = weekWhy(f.dataset.c, f.dataset.d, day, f.dataset.skip, (meCache && meCache.d.key) || me);
+    if (!err) { err = document.createElement('p'); err.className = 'pl-slot-err'; err.dataset.i = m[1]; slot.after(err); }
+    err.textContent = `${shortDate(day)}: ${why ? `${why.replace(/^You/, 'you')} ${why.includes('away') ? 'then' : 'that week'}` : 'not a day this challenge can be played'}. ${weeks.length ? `Pick a day in ${weeks.map(w => spanText(w.from, w.to)).join(' or ')}.` : ''}`.trim();
+    e.target.value = '';
+  }, true);
   // Tapping a time in the weather table puts it in the first empty day on the form.
   document.addEventListener('click', e => {
     const b = e.target.closest('.ol button.c');
@@ -4336,12 +4350,18 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // One time shows to start; a venue left blank is the same as the one above.
   function timesForm(play, o) {
     const uid = esc(o.uid);
+    // Only the days he can use: the box starts at the first free day and ends at the last (a week ruled out in
+    // between is caught as soon as it's picked, with why).
+    const ws = Array.isArray(o.weeks) && o.weeks.length ? o.weeks : null;
+    const lo = ws ? [play.today, ws[0].from].sort().pop() : play.today;
+    const hi = [o.deadline, ws && ws[ws.length - 1].to].filter(Boolean).sort()[0] || '';
+    const pair = o.pair ? ` data-weeks="${esc(JSON.stringify(o.weeks || []))}" data-c="${esc(o.pair.c)}" data-d="${esc(o.pair.d)}" data-skip="${esc(o.pair.skip || '')}"` : '';
     const row = i => `<div class="pl-slot" data-i="${i}"${i ? ' hidden' : ''}>
-        <label class="pf-field"><span>Day</span><input type="date" name="date${i}" min="${play.today}"${o.deadline ? ` max="${o.deadline}"` : ''}></label>
+        <label class="pf-field"><span>Day</span><input type="date" name="date${i}" min="${lo}"${hi ? ` max="${hi}"` : ''}></label>
         ${timeField(`time${i}`)}
         <div class="pf-field"><span>Venue</span>${venuePick(`venue${i}`, i === 0 ? o.venue || D.settings.homeClub || '' : '', i ? 'Venue (same as above)' : 'Venue')}</div>
       </div><p class="pl-slot-wx" data-i="${i}"></p>`;
-    return `<form class="pl-form${o.bare ? ' tf-bare' : ''}" data-pl-form="${o.kind}" ${o.attrs}>
+    return `<form class="pl-form${o.bare ? ' tf-bare' : ''}" data-pl-form="${o.kind}" ${o.attrs}${pair}>
       ${o.lead || ''}${o.intro ? `<p class="small muted">${o.intro}</p>` : ''}
       ${[0, 1, 2].map(row).join('')}
       <p class="pl-adds"><button type="button" class="linkish" data-pl-add>+ Add another time</button><button type="button" class="btn ghost small-btn pl-wx" data-ol-tog aria-expanded="${store.get('ladder-outlook') === 'open'}">☀ Weather</button></p>
@@ -4352,6 +4372,17 @@ To: `)}">Mark me unavailable</a></p></div>`;
       ${o.foot || ''}
     </form>`;
   }
+  // Why a day can't be used for a challenge between these two (the weekly limits, or someone away), as the start of a
+  // sentence: "You already have a challenge", "Sipho D. is away". '' for anything else (a decline, the range).
+  function weekWhy(ch, df, day, skip, viewer) {
+    const wk = Ladder.weekOf(day), moving = new Set(D.moving || []);
+    const has = (id, side) => (D.fixtures || []).some(x => x.id !== skip && !moving.has(x.id) && x[side] === id && Ladder.holdsWeek(x) && Ladder.weekOf(Ladder.weekDay(x)) === wk);
+    const away = id => ((D.players[id] || {}).away || []).some(x => x.from <= day && (!x.to || x.to >= day));
+    const who = (id, you, he) => id === viewer ? you : `${P(id).name} ${he}`;
+    if (has(ch, 'challenger') || has(df, 'defender')) return who(has(ch, 'challenger') ? ch : df, 'You already have a challenge', 'already has a challenge');
+    if (away(ch) || away(df)) return who(away(ch) ? ch : df, 'You’re away', 'is away');
+    return '';
+  }
   // The weekly limits (one challenge made and one received a week): when a week in the window is ruled out, the
   // form says which days are left.
   // short: one line, "Pick times in 21–27 Dec", for the compact forms.
@@ -4360,7 +4391,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const weeks = opts.weeks || Ladder.openWeeks(D, challenger, defender, opts);
     const dw = opts.skip ? [] : Ladder.declineBlocks(D, challenger).filter(x => x.from <= to && x.to >= from);
     const decl = dw.length ? `<p class="small">You refused ${esc([...new Set(dw.map(x => P(x.by).name))].join(' and '))}’s challenge, so no challenge you make can be played ${esc(dw.map(x => x.from <= from ? `before ${fmtDate(Ladder.addDays(x.to, 1))}` : `from ${fmtDate(x.from)} to ${fmtDate(x.to)}`).join(', or '))}.</p>` : '';
-    const shortLine = ws => ws.length ? `<p class="tf-wk">Pick times in <b>${esc(ws.map(w => spanText(w.from, w.to)).join(' or '))}</b></p>` : '<p class="tf-wk"><b>There’s no free week left to play it in.</b></p>';
+    const lead = ws => { const w = ws.length && ws[0].from > from ? weekWhy(challenger, defender, from, opts.skip, opts.me) : ''; return w ? `${esc(w)} ${Ladder.weekOf(from) === Ladder.weekOf(D.today) ? 'this week' : 'that week'}. ` : ''; };
+    const shortLine = ws => ws.length ? `<p class="tf-wk">${lead(ws)}Pick times in <b>${esc(ws.map(w => spanText(w.from, w.to)).join(' or '))}</b></p>` : '<p class="tf-wk"><b>There’s no free week left to play it in.</b></p>';
     if (opts.weeks && short) return decl + shortLine(weeks);
     if (opts.weeks) return decl + `<p class="small"><b>Pick times from ${esc(weeks.map(w => w.from === w.to ? fmtDate(w.from) : `${fmtDate(w.from)} to ${fmtDate(w.to)}`).join(', or '))}</b>: ${esc(P(defender).name)} is more than ${D.settings.challengeRange || 4} places up, so he’s only in range when none of the ${D.settings.challengeRange || 4} above you is available.</p>`;
     const days = weeks.reduce((n, w) => n + Ladder.daysBetween(w.from, w.to) + 1, 0);
@@ -4385,9 +4417,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
     </form>`;
   };
   const offerForm = (c, play) => timesForm(play, {
-    lead: c.kind ? '' : weeksNote(c.challenger, c.defender, { skip: c.id, end: c.deadline }, play.today, c.deadline, true),
+    lead: c.kind ? '' : weeksNote(c.challenger, c.defender, { skip: c.id, end: c.deadline, me: play.me }, play.today, c.deadline, true),
     kind: 'offer', uid: c.id, attrs: `data-id="${esc(c.id)}"`, deadline: c.deadline, venue: c.venue, format: c.format, bare: true,
     weeks: c.kind ? null : Ladder.openWeeks(D, c.challenger, c.defender, { skip: c.id, end: c.deadline }),
+    pair: c.kind ? null : { c: c.challenger, d: c.defender, skip: c.id },
     who: P(c.you === 'challenger' ? c.defender : c.challenger).name, button: 'Send',
   });
   // Calling off a challenge before it's booked, at any step up to the Director's approval: the player challenged
@@ -4472,7 +4505,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     return timesForm(play, {
       // The venue without the old court: a new time needs its court booked again.
       kind: 'move', uid: `mv-${c.id}`, attrs: `data-id="${esc(c.id)}"`, deadline: c.deadline, venue: Ladder.clubOf(c.venue), who, move: true, why: first, bare: true,
-      weeks: Ladder.openWeeks(D, c.challenger, c.defender, { skip: c.id, end: c.deadline }),
+      weeks: Ladder.openWeeks(D, c.challenger, c.defender, { skip: c.id, end: c.deadline }), pair: { c: c.challenger, d: c.defender, skip: c.id },
       lead: `<p class="tf-wk"><b>${oldTime(c)}</b> stands until a new time is picked</p>`,
       button: 'Send', foot: c.deadline ? `<p class="small muted">To go later than ${fmtDate(c.deadline)}, ask the Ladder Director.</p>` : '',
     });
@@ -4511,7 +4544,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const cw = canChallenge(play.me, k).weeks, to = play.newDeadline;
     return timesForm(play, {
       kind: 'challenge', uid: `new-${k}`, attrs: `data-opp="${esc(k)}"${viaWA ? ' data-wa="1"' : ''}`, deadline: to, who: P(k).name, cancel: true, bare: true,
-      weeks: cw || Ladder.openWeeks(D, play.me, k, {}), lead: weeksNote(play.me, k, { weeks: cw }, play.today, to, true), button: viaWA ? `${WA_ICON}Send challenge` : 'Send challenge',
+      weeks: cw || Ladder.openWeeks(D, play.me, k, {}), pair: { c: play.me, d: k }, lead: weeksNote(play.me, k, { weeks: cw, me: play.me }, play.today, to, true), button: viaWA ? `${WA_ICON}Send challenge` : 'Send challenge',
     });
   };
   // The WhatsApp to the Ladder Director for a challenge made on the site to someone who isn't on it.
