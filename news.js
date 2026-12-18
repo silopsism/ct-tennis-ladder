@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'A clearer v on the match card',
+    text: 'On the homepage’s Feature match and Title match card, the v between the names is now a small gold lowercase v, so it no longer reads like a capital initial.' },
   { date: '2026-12-18', title: 'New reactions, and who gave them', link: ['#/news', 'Open News'],
     text: 'Reactions on News articles are simpler. Under each article, tap React and pick one of twelve: 🎾 🔥 👏 😂 😮 💪 and now 🍿 🐐 🙌 🍺 🚀 🏆. You give one per article: pick another to change it, or the same again to take it back. Tap the reactions total on the left to see who gave each one. Your name shows when you react on a phone where you’ve opened your personal link; other reactions, and every reaction from before today, are counted without a name.' },
   { date: '2026-12-18', title: 'Retirement scores can be corrected',

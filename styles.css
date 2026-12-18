@@ -1945,6 +1945,7 @@ details.sec[open] { padding-bottom: 14px; }
 .rup-next:hover { background-color: var(--hover); }
 .rup-next .vs { font: italic 800 26px/1.05 var(--font); text-transform: uppercase; color: #fff; margin: 6px 0; }
 .rup-next .vs small { font: 700 14px var(--font); color: var(--gold); }
+.rup-next .vs-v { font-size: .72em; font-weight: 500; text-transform: none; color: var(--gold); } /* lowercase in the capitals: not read as an initial */
 /* Each player (name and place) wraps as one piece, the "v" with the second, so a narrow phone breaks the line
    between them, never inside a name. A name too long for a line on its own still wraps inside it. */
 .rup-next .vs-p { display: inline-block; max-width: 100%; }
