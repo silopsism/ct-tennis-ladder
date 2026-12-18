@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'Weather when you pick times',
+    text: 'The weather table on a challenge only shows days you can play it. Days in a week you can’t use (one challenge made and one received a week) are left out, instead of showing greyed.' },
   { date: '2026-12-18', title: 'A calmer ladder page',
     text: 'Your ladder page has a cleaner look: your name and rank at the top, your matches grouped as Your move, Booked and Waiting on them, each with a line saying what happens next, and a booked match shows when and where with Add to calendar. Make a challenge now has a switch: Ladder challenge, or External match for a league, TSA, club champs or other ladder match.' },
   { date: '2026-12-18', title: 'After you challenge someone',

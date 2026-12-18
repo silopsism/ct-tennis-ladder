@@ -4162,7 +4162,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     return `<${tag} class="wx-ph" data-wx="${kind}" data-v="${esc(venue || '')}" data-d="${esc(date)}" data-t="${hourOf(time)}" data-at="${esc(niceTime(time))}"${id ? ` data-id="${esc(id)}"` : ''}></${tag}>`;
   };
   // The weather table on the offer and challenge forms: each day he could play (today to the last day of the
-  // window), morning, afternoon and evening. Days in a week he can't use are greyed. It starts hidden (Show opens
+  // window), morning, afternoon and evening. Days in a week he can't use are left out. It starts hidden (Show opens
   // it), and stays open on this device once he's opened it, until he hides it again.
   const OL_SLOTS = [[8, 'Morning', '8–10'], [13, 'Afternoon', '1–3'], [17, 'Evening', '5–7']];
   const outlook = (play, o) => {
@@ -4189,23 +4189,24 @@ To: `)}">Mark me unavailable</a></p></div>`;
       for (let d = ol.dataset.from; d <= ol.dataset.to && p.days[d]; d = Ladder.addDays(d, 1)) list.push(d);
       const now = capeHour();
       const rows = list.map(d => {
-        const wd = dt(d).toLocaleDateString('en-ZA', { weekday: 'short', timeZone: 'UTC' }), off = !free(d), isToday = d === D.today;
+        if (!free(d)) return ''; // a week he can't use: not shown at all
+        const wd = dt(d).toLocaleDateString('en-ZA', { weekday: 'short', timeZone: 'UTC' });
         const cells = OL_SLOTS.map(([h]) => {
           // Today's slots that have started stay in (to compare with what it's like out there) but can't be
           // picked; the one going on now shows this hour's.
           const started = d === D.today && h <= now, isNow = started && now < h + 2;
           const s = isNow ? wxHour(p, d, now) : wxSlot(p, d, h);
           if (!s) return '<td></td>';
-          return `<td><button type="button" class="c w${windLvl(s.w) === 'vhi' ? 3 : windLvl(s.w) ? 2 : 1}${s.r >= 40 ? ' wet' : ''}${isNow ? ' now' : started || (off && isToday) ? ' past' : ''}" data-d="${d}" data-h="${h}"${off || started ? ' disabled' : ''} title="${esc(`${isNow ? `Now (${now}:00)` : `${fmtDate(d)} ${h}:00`}: ${s.t}°C, wind ${s.w} km/h${s.d ? ` from the ${s.d}` : ''}${s.r != null ? `, ${s.r}% chance of rain` : ''}`)}">${isNow ? '<em>Now</em>' : ''}<b>${s.t}°</b><span><b>${s.w}</b><i> km/h ${s.d || ''}</i></span></button></td>`;
+          return `<td><button type="button" class="c w${windLvl(s.w) === 'vhi' ? 3 : windLvl(s.w) ? 2 : 1}${s.r >= 40 ? ' wet' : ''}${isNow ? ' now' : started ? ' past' : ''}" data-d="${d}" data-h="${h}"${started ? ' disabled' : ''} title="${esc(`${isNow ? `Now (${now}:00)` : `${fmtDate(d)} ${h}:00`}: ${s.t}°C, wind ${s.w} km/h${s.d ? ` from the ${s.d}` : ''}${s.r != null ? `, ${s.r}% chance of rain` : ''}`)}">${isNow ? '<em>Now</em>' : ''}<b>${s.t}°</b><span><b>${s.w}</b><i> km/h ${s.d || ''}</i></span></button></td>`;
         }).join('');
         if (!cells.includes('<button')) return ''; // nothing left of the day
-        // Today's row isn't greyed as a whole (it's there to compare with what it's like now): its cells are.
-        return `<tr class="${off && !isToday ? 'off' : ''}"><td class="d${/^(Sat|Sun)/.test(wd) ? ' we' : ''}">${wd}<small>${esc(shortDate(d))}</small></td>${cells}</tr>`;
+        return `<tr><td class="d${/^(Sat|Sun)/.test(wd) ? ' we' : ''}">${wd}<small>${esc(shortDate(d))}</small></td>${cells}</tr>`;
       }).join('');
+      if (!rows) { body.innerHTML = '<p class="small muted">No days you can use in the forecast.</p>'; return; }
       body.innerHTML = `<p class="ol-head">°C · wind km/h · ${esc(p.venue)}</p>
         <table><thead><tr><th class="d"></th>${OL_SLOTS.map(([, n, span]) => `<th>${n}<small>${span}</small></th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
         <p class="ol-key"><span><i class="w1"></i>Under 20 km/h</span><span><i class="w2"></i>Breezy 20+</span><span><i class="w3"></i>Very windy 34+</span><span><i class="wet"></i>Rain likely</span></p>
-        <p class="small muted ol-msg">Tap a time to put it in the next empty day${weeks && list.some(d => !free(d)) ? '. Greyed days are in a week you can’t use (one challenge made and one received a week)' : ''}.</p>`;
+        <p class="small muted ol-msg">Tap a time to put it in the next empty day.</p>`;
     });
   }
   // The forecast under each time on an offer or challenge form, once it has a day and a time.
