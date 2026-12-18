@@ -4,7 +4,7 @@
 // link: [where it goes, what the link says] (optional).
 window.News = [
   { date: '2026-12-18', title: 'Venue and player lists on a phone',
-    text: 'Tapping a venue or player box now opens its list without the keyboard, so the keyboard no longer covers it. Tap the box again to type, and it moves up so the list shows above the keyboard. The venue list also finds a club spelt another way or typed in full, e.g. Hartenbosh Tennis Club finds Hartenbos.' },
+    text: 'Tapping a venue or player box now opens its list without the keyboard, so the keyboard no longer covers it. Tap the box again to type, and it moves up so the list shows above the keyboard. The venue list also finds a club spelt another way or typed in full, e.g. Hartenbosh Tennis Club finds Hartenbos. For the Ladder Director: Add a match now lists every club, not only the venues already used.' },
   { date: '2026-12-18', title: 'One player at a time',
     text: 'While you fill in a challenge, the other players you could challenge fold away, so only the one you picked shows. All players, or Cancel, brings the list back.' },
   { date: '2026-12-18', title: 'Only days you can use',

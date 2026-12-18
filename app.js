@@ -3104,7 +3104,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   async function trackerAdmin(box, k, mode = 'all', onCount = () => {}) {
     const res = await fetch('/api/admin/tracker', { headers: { 'x-admin-key': k } });
     if (!res.ok) { box.innerHTML = '<p class="empty">The tracker isn’t available just now.</p>'; return; }
-    const { rows, outside = [], steps, sheet, formats = [], balls = [], venues = [] } = await res.json();
+    const { rows, outside = [], steps, sheet, formats = [], balls = [], venues = [], clubs = [] } = await res.json();
     const at = iso => iso ? (iso.length > 10 ? `${shortDate(iso.slice(0, 10))}, ${iso.slice(11, 16)}` : shortDate(iso)) : '';
     const day = iso => iso === D.today ? 'Today' : fmtDate(iso).replace(/,.*$/, '') + ` ${+iso.slice(8, 10)}`;
     const ends = r => r.end === 'declined' ? 'Declined' : r.end === 'withdrew' ? 'Withdrawn' : 'Cancelled';
@@ -3162,7 +3162,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <ul class="trk-list">${mine.map(r => card(r, 'you')).join('')}</ul>` : '<p class="empty">Nothing to chase.</p>';
     };
     onCount(toChase(you).length, { wait: wait.length, booked: booked.length });
-    if (mode !== 'todo') { challengeEditor(box, k, { rows, outside, formats, balls, venues }, { stepLine, day, ends, rowLink }); return; }
+    if (mode !== 'todo') { challengeEditor(box, k, { rows, outside, formats, balls, venues, clubs }, { stepLine, day, ends, rowLink }); return; }
     box.innerHTML = todoList();
     box.onclick = async e => {
       const b = e.target.closest('[data-trk-link]');
