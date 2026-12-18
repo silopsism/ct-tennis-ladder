@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-18', title: 'Event names from before',
+    text: 'Typing an event name for an external match now suggests events already used, latest first: eden finds Eden Super 6 Masters. Tap one to use it, or keep typing a new one.' },
   { date: '2026-12-18', title: 'Venue and player lists on a phone',
     text: 'Tapping a venue or player box now opens its list without the keyboard, so the keyboard no longer covers it. Tap the box again to type, and it moves up so the list shows above the keyboard. The venue list also finds a club spelt another way or typed in full, e.g. Hartenbosh Tennis Club finds Hartenbos. For the Ladder Director: Add a match now lists every club, not only the venues already used.' },
   { date: '2026-12-18', title: 'One player at a time',

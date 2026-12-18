@@ -4984,7 +4984,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const amFields = (m = {}, balls = [], ladder = false) => ({
     balls: eventBallsField(balls, m.balls),
     type: `<label class="pf-field"><span>Type</span><select name="type"><option value="">Pick…</option>${ladder ? '<option value="ladder">Ladder challenge</option>' : ''}${OUTSIDE.map(t => `<option value="${t}"${m.type === t ? ' selected' : ''}>${KIND[t]}</option>`).join('')}</select></label>`,
-    event: `<label class="pf-field am-ev"><span>Event</span><input name="event" maxlength="60" autocomplete="off" placeholder="e.g. Meadowridge Club Champs" value="${esc(m.event || '')}"></label>`,
+    // Free text, with the events already used to pick from as he types (the same list as the venues').
+    event: `<div class="pf-field am-ev"><span>Event</span>${venuePick('event', m.event || '', 'e.g. Meadowridge Club Champs').replace('data-vp ', 'data-vp="ev" ').replace('aria-label="Show venues"', 'aria-label="Show past events"')}</div>`,
     where: wide => `<label class="pf-field${wide ? ' wide' : ''}"><span>Location</span><input name="venue" maxlength="60" autocomplete="off" placeholder="e.g. Meadowridge, court 2" value="${esc(m.venue || '')}"></label>`,
     date: `<label class="pf-field"><span>Date</span><input type="date" name="date" value="${esc(m.matchDate || '')}"></label>`,
     time: timeField('time'),
@@ -4999,8 +5000,20 @@ To: `)}">Mark me unavailable</a></p></div>`;
   };
   // A venue box with an arrow: type any venue, or tap the arrow (no keyboard) for the list: his own recent venues
   // first, then every club the site knows, A to Z. Typing narrows it.
-  let venueList = [];
-  const venueSet = play => { venueList = [...new Set([...(play.venues || []).map(v => Ladder.clubOf(v)), ...(play.clubs || [])].filter(Boolean))]; };
+  let venueList = [], evMore = [];
+  const venueSet = play => {
+    venueList = [...new Set([...(play.venues || []).map(v => Ladder.clubOf(v)), ...(play.clubs || [])].filter(Boolean))];
+    // Events in matches the public ladder doesn't show yet (waiting for approval, or not played).
+    evMore = [...(play.mine || []), ...(play.rows || []), ...(play.outside || [])].map(x => ({ e: x.event, d: x.matchDate || x.date || '' }));
+  };
+  // Every event name used before, latest first, each once (however it was capitalised).
+  const eventList = () => {
+    const all = [...(D.matches || []).map(x => ({ e: x.event, d: x.date })), ...(D.fixtures || []).map(x => ({ e: x.event, d: x.matchDate || x.issued || '' })), ...evMore]
+      .filter(x => x.e && String(x.e).trim()).sort((a, b) => String(b.d || '').localeCompare(String(a.d || '')));
+    const seen = new Map();
+    for (const x of all) { const t = String(x.e).trim(); if (!seen.has(t.toLowerCase())) seen.set(t.toLowerCase(), t); }
+    return [...seen.values()];
+  };
   const venuePick = (name, value, hint) => `<div class="pick vp"><div class="pick-box">
       <input name="${name}" data-vp role="combobox" aria-autocomplete="list" aria-expanded="false" aria-label="${esc(hint)}" maxlength="60" autocomplete="off" spellcheck="false" placeholder="${esc(hint)}" value="${esc(value)}">
       <button type="button" class="pick-toggle" data-vp-toggle tabindex="-1" aria-label="Show venues"><svg viewBox="0 0 12 8" aria-hidden="true"><path d="M1 1.5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button></div>
@@ -5010,8 +5023,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const ul = inp.closest('.pick').querySelector('.pick-list'), q = all ? '' : inp.value.trim().toLowerCase();
     // Part of a club's name, or its name with more after it ("Hartenbosh Tennis Club", "Claremont, court 2"), or
     // another spelling of it (Ladder.clubOf knows them): all find the club.
-    const qc = Ladder.clubOf(q).toLowerCase();
-    const hit = venueList.filter(v => { const l = v.toLowerCase(); return l.includes(q) || l.includes(qc) || (q && q.startsWith(l)); });
+    const qc = Ladder.clubOf(q).toLowerCase(), words = q.split(/\s+/).filter(Boolean);
+    // An event: every word typed is somewhere in its name ("eden mast" finds Eden Super 6 Masters).
+    const hit = inp.dataset.vp === 'ev' ? eventList().filter(v => words.every(w => v.toLowerCase().includes(w)) && v.toLowerCase() !== q)
+      : venueList.filter(v => { const l = v.toLowerCase(); return l.includes(q) || l.includes(qc) || (q && q.startsWith(l)); });
     if (!hit.length) { vpHide(); return; }
     ul.innerHTML = hit.map(v => `<li role="option" data-vp-v="${esc(v)}" aria-selected="${Ladder.clubOf(inp.value).toLowerCase() === v.toLowerCase()}"><span class="pick-name">${esc(v)}</span></li>`).join('');
     ul.hidden = false;
@@ -5036,7 +5051,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // On a phone the keyboard covers a picker's list, so a tap on the box opens the list only (the box is read-only
   // until then). A second tap is for typing: the keyboard comes up and the box moves to the top of the screen, so the
   // list shows between it and the keyboard. Picking from the list puts the keyboard away.
-  const PICK_BOX = '[data-vp], [data-am-pick]';
+  const PICK_BOX = '[data-vp]:not([data-vp="ev"]), [data-am-pick]';
+  document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('[data-vp="ev"]') && matchMedia('(pointer: coarse)').matches) setTimeout(() => e.target.scrollIntoView({ block: 'start', behavior: 'smooth' }), 350); });
   document.addEventListener('pointerdown', e => {
     const inp = e.target.closest && e.target.closest(PICK_BOX);
     if (!inp || e.pointerType !== 'touch') return;
