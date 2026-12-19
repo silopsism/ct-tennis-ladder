@@ -858,6 +858,7 @@ async function data(fresh) {
         fillConfirmed(tabs, model, day);
         fillWeather(tabs, day);
         cache = { at: Date.now(), day, tabs, opts, model, badges, view: { ...view, pages: pagesOf(tabs), example }, rulesDoc: settingOf(tabs, 'Rules Doc') };
+        try { articleScores(cache); } catch (e) { console.error('Articles:', e.message); } // never in the way of the ladder
         lastError = '';
       } catch (e) {
         lastError = e.message;
@@ -2874,6 +2875,17 @@ function rxWho(d, who) {
     }
   }
   return out;
+}
+// A result corrected after its match report was written: the score in the report's line follows it.
+function articleScores(d) {
+  if (!stories) return;
+  const byKey = new Map((d.view.matches || []).map(m => [`${m.date}~${m.w}~${m.l}`, m]));
+  const first = k => String((d.view.players[k] || {}).name || '').split(/\s+/)[0];
+  const n = stories.fixScores(a => {
+    const m = byKey.get(a.match);
+    return m && m.score && m.type !== 'forfeit' ? { lead: `${first(m.w)} beat ${first(m.l)} `, score: m.score } : null;
+  });
+  if (n) console.log(`Articles: ${n} score line${n === 1 ? '' : 's'} brought up to date with ${n === 1 ? 'its result' : 'their results'}.`);
 }
 function withProfiles(d) {
   const out = { ...d.view.players };

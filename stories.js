@@ -138,6 +138,23 @@ function makeStore(file, seed = [], photoDir = '') {
       save();
       return a;
     },
+    // Keeps the score in an article's line the same as its result's, when the result is corrected afterwards (in
+    // the admin or on the sheet). want(article): { lead, score } for one linked to a result, where lead is how the
+    // line starts when the site wrote it ("Francios beat Fin "); a line written some other way is left alone.
+    // Returns how many changed.
+    fixScores(want) {
+      let n = 0;
+      for (const a of list) {
+        const w = a.match && a.line ? want(a) : null;
+        if (!w || !w.score || !a.line.startsWith(w.lead)) continue;
+        const rest = a.line.slice(w.lead.length), old = rest.split(' · ')[0];
+        if (!/^\d/.test(old) || old === w.score) continue;
+        a.line = w.lead + w.score + rest.slice(old.length);
+        n++;
+      }
+      if (n) save();
+      return n;
+    },
     remove(id) {
       const i = list.findIndex(a => a.id === id);
       if (i < 0) return false;

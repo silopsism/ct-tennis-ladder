@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-19', title: 'Match reports follow corrected scores',
+    text: 'When a result’s score is corrected, in the admin page or on the sheet, the score in the line under its match report’s headline is now corrected too. A line you wrote yourself, rather than the one the site filled in, is left as it is.' },
   { date: '2026-12-18', title: 'A clearer v on the match card',
     text: 'On the homepage’s Feature match and Title match card, the v between the names is now a small gold lowercase v, so it no longer reads like a capital initial.' },
   { date: '2026-12-18', title: 'New reactions, and who gave them', link: ['#/news', 'Open News'],
