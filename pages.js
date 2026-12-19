@@ -483,25 +483,14 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
   };
   const FOLD_BTN = '<span class="g-fold-btn" aria-hidden="true"></span>'; // reads Show or Hide (styles.css)
 
-  // o.quickOpen: false when the player hid the quick start. o.activated: this device has the player's link,
-  // so the Activate part has nothing left to tell them and goes.
+  // o.activated: this device has the player's link, so the Activate part has nothing left to tell them and goes.
   const guide = (s, o = {}) => `
-    <details class="g-quick g-fold"${o.quickOpen === false ? '' : ' open'}>
-      <summary><h3 class="g-h">Quick start</h3>${FOLD_BTN}</summary>
-      <ol class="g-steps">
-        <li><span><b>Challenge anyone up to ${range(s)} places above you.</b></span></li>
-        <li><span><b>Win and you take his place.</b> Everyone in between drops one.</span></li>
-        <li><span><b>Best of three sets,</b> at ${esc(s.homeClub || 'Claremont')} or an agreed alternate location.</span></li>
-        <li><span><b>Offer him times on your ladder page.</b> He picks one, and it goes on Fixtures.</span></li>
-        <li><span><b>Enter the score on your ladder page.</b> Once he confirms it, the ladder moves.</span></li>
-      </ol>
-    </details>
     ${o.activated ? '' : activate(s, { ...o, fold: true })}
     <div class="g-cards">
       <a class="g-card" href="#/rules/how-it-works">
         <span class="g-icon" aria-hidden="true">${ICONS.climb}</span>
         <span class="g-title">How it works</span>
-        <span class="g-desc">Challenge up, take his place, defend yours. Setting up a match, booking a court and reporting the result, in pictures.</span>
+        <span class="g-desc">Challenge up to ${range(s)} places above, take his place, defend yours. Every step from challenge to result, in pictures.</span>
         <span class="g-go">The ladder basics</span>
       </a>
       <a class="g-card" href="#/rules">
@@ -549,10 +538,16 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
     cal: '<svg viewBox="0 0 24 24"><rect x="4" y="5.5" width="16" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
     phone: '<svg viewBox="0 0 24 24"><rect x="6.5" y="3" width="11" height="18" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10.5 18h3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
     check: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 12.3l2.8 2.8L16 9.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    ball: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.2 7.2c3 1.6 4.6 3.6 4.6 4.8s-1.6 3.2-4.6 4.8M18.8 7.2c-3 1.6-4.6 3.6-4.6 4.8s1.6 3.2 4.6 4.8" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+    no: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 18 18 6" stroke="currentColor" stroke-width="1.8"/></svg>',
+    rain: '<svg viewBox="0 0 24 24"><path d="M7 15.5h10a4 4 0 0 0 .4-8A5.5 5.5 0 0 0 7 8.6a3.5 3.5 0 0 0 0 6.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M9 18.5l-1 2M13 18.5l-1 2M17 18.5l-1 2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+    away: '<svg viewBox="0 0 24 24"><path d="M3 14.5l18-6.5-3.5 7.5-6-1-3 4-1-4.5z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+    crown: '<svg viewBox="0 0 24 24"><path d="M4 17.5h16l1-10-5 4-4-6-4 6-5-4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M4.5 20.5h15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
     score: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 5v14M7 10v4M16 10h1.5v4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
   };
 
-  // How it works, drawn: the climb (animated in app.js), the match, setting one up, who books the court, and reporting the result.
+  // How it works, drawn: the climb (animated in app.js), the match, making a challenge, being challenged, who books the
+  // court, reporting the result, and the rest in short.
   const person = (cls, label) => `<span class="bk-p ${cls}" aria-hidden="true"></span>`;
   const howPictures = s => {
     const r = Math.min(range(s), 4), fin = esc(first(s)), home = esc(s.homeClub || 'Claremont');
@@ -590,19 +585,32 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
           <li><b>Best of three sets,</b> normal scoring.</li>
           <li><b>6–6 in a set?</b> A tiebreak to 7.</li>
           <li><b>The 3rd set</b> is a full set, unless you both agree before you start to play a <b>4-game short set</b> or a <b>10-point tiebreak</b>.</li>
+          <li><b>Balls:</b> you each bring a new tin of Slazenger Wimbledon, Dunlop Fort or Wilson US Open. One is opened; the winner keeps the other.</li>
         </ul>
       </div>
     </section>
 
     <section class="hw">
-      <h3 class="g-h">Setting up a match</h3>
+      <h3 class="g-h">Making a challenge</h3>
       <ol class="tl">
-        <li><span class="tl-i">${ICONS.phone}</span><b>Open your ladder page</b><span>It's where you challenge, book and report. No link yet? <a href="#/guide/activate">Ask the Ladder Director</a>.</span></li>
-        <li><span class="tl-i">${ICONS.cal}</span><b>Challenge and offer times</b><span>Pick a player, then offer up to three times, with a venue and the 3rd-set format. Tap the WhatsApp button to let him know.</span></li>
-        <li><span class="tl-i">${ICONS.check}</span><b>He picks one</b><span>The match is booked and goes on Fixtures. If none suit, he offers others. Need to move it later? Tap Reschedule.</span></li>
-        <li><span class="tl-i">${ICONS.racket}</span><b>Play your match</b><span>Best of three sets. Then report the result, as below.</span></li>
+        <li><span class="tl-i">${ICONS.phone}</span><b>Open your ladder page</b><span>Your personal link opens it. No link yet? <a href="#/guide/activate">Ask the Ladder Director</a>.</span></li>
+        <li><span class="tl-i">${ICONS.ball}</span><b>Tap the ball by a name</b><span>On the ladder, anyone up to ${range(s)} places above you.</span></li>
+        <li><span class="tl-i">${ICONS.cal}</span><b>Offer up to three times</b><span>Within ${s.matchWindowDays || 10} days, with a venue and the 3rd-set format. Send it, then tap WhatsApp to tell him.</span></li>
+        <li><span class="tl-i">${ICONS.check}</span><b>He picks one</b><span>The match is booked and goes on Fixtures.</span></li>
       </ol>
-      <p class="hw-note">You can also ask the Ladder Director directly to help with your challenge booking.</p>
+      <ul class="hw-facts">
+        <li>Up to ${s.openRequestsMax || 4} challenges out at once. Once one is booked, the others are cancelled.</li>
+        <li>Each week, one challenge you made and one you received.</li>
+      </ul>
+    </section>
+
+    <section class="hw">
+      <h3 class="g-h">When you're challenged</h3>
+      <ol class="tl tl3">
+        <li><span class="tl-i">${ICONS.msg}</span><b>Answer it first</b><span>You can't send a challenge of your own until you do.</span></li>
+        <li><span class="tl-i">${ICONS.cal}</span><b>Pick a time</b><span>Or, if none suit, offer up to three of your own.</span></li>
+        <li><span class="tl-i">${ICONS.no}</span><b>Or decline</b><span>Nobody moves, but you can't play a challenge you make for 14 days.</span></li>
+      </ol>
     </section>
 
     <section class="hw">
@@ -625,6 +633,18 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
         <li><span class="tl-i">${ICONS.climb}</span><b>The ladder moves</b><span>The result goes on Results. If the challenger won, he takes the place. If not, nothing changes.</span></li>
       </ol>
       <p class="hw-note"><a href="#/guide/videos/result">▶ Watch how to enter a result (1 min)</a></p>
+    </section>
+
+    <section class="hw">
+      <h3 class="g-h">Good to know</h3>
+      <ul class="hw-grid">
+        <li><span class="tl-i">${ICONS.cal}</span><b>Can't make it?</b><span>Reschedule on your ladder page and he picks a new time. If you cancel, expect to forfeit.</span></li>
+        <li><span class="tl-i">${ICONS.rain}</span><b>Rained out</b><span>Carry on from the exact score within 7 days.</span></li>
+        <li><span class="tl-i">${ICONS.away}</span><b>Away or injured</b><span>Tell the Ladder Director. Away a week or more and nobody can challenge you.</span></li>
+        <li><span class="tl-i">${ICONS.racket}</span><b>Outside matches count</b><span>League, TSA, club champs and club ladders. Beat someone above you and you take his place. Add it on your ladder page.</span></li>
+        <li><span class="tl-i">${ICONS.crown}</span><b>The Title Match</b><span>Only #2 can challenge #1, after winning 3 ladder matches in a row.</span></li>
+        <li><span class="tl-i">${ICONS.pin}</span><b>Playing at ${home}</b><span>Not a member? The visitor pass is R250 for six months.</span></li>
+      </ul>
     </section>
 
     <p class="g-more"><a class="btn ghost" href="#/rules/how-it-works/full">How it works in full</a> <a class="btn ghost" href="#/rules">Rules in full</a></p>`;

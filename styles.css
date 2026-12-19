@@ -1576,7 +1576,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 
 /* ---------- the Guide (#/guide) and How it works in pictures ---------- */
 .g-h { margin: 0 0 12px; font: 700 20px/1.2 var(--font); color: var(--ink); }
-.g-quick { padding: 4px 0 22px; }
 .g-steps { list-style: none; counter-reset: g; margin: 0; padding: 0; display: grid; gap: 10px; max-width: 640px; }
 .g-steps li { counter-increment: g; display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: baseline; font-size: 16px; line-height: 1.4; }
 .g-steps li::before { content: counter(g); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--ball); color: #17301f; font: 800 15px/1 var(--font); transform: translateY(-2px); }
@@ -1600,7 +1599,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .g-fold > summary::-webkit-details-marker { display: none; }
 .g-fold > summary .g-h { margin: 0; }
 .g-fold > summary .g-act-lead { margin: 2px 0 0; }
-.g-quick[open] > summary { margin-bottom: 12px; }
 .g-act[open] > summary { margin-bottom: 14px; }
 .g-fold-btn { flex: none; padding: 3px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .g-fold > summary:hover .g-fold-btn { border-color: var(--ball); color: var(--ink); }
@@ -1667,12 +1665,20 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .tl li > b { font-size: 15px; }
 .tl li > b::before { content: counter(tl) ". "; color: var(--ball); }
 .tl li span:not(.tl-i) { color: var(--muted); }
+.tl.tl3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.hw-facts { margin: 14px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14.5px; line-height: 1.45; color: var(--muted); }
+.hw-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 22px; }
+.hw-grid li { display: grid; grid-template-columns: 34px 1fr; column-gap: 10px; font-size: 14px; line-height: 1.45; }
+.hw-grid li .tl-i { grid-row: span 2; }
+.hw-grid li > b { font-size: 15px; }
+.hw-grid li > span:not(.tl-i) { color: var(--muted); }
 .tl li strong { color: var(--ink); font-weight: 600; }
 .hw-note { margin: 12px 0 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
 .tl-i { width: 28px; height: 28px; color: var(--ball); margin-bottom: 4px; }
 .tl-i svg { width: 100%; height: 100%; }
 .tl li:not(:last-child)::after { content: ""; position: absolute; top: 28px; right: -12px; width: 12px; height: 2px; background: var(--ball); }
 @media (max-width: 760px) { .tl { grid-template-columns: 1fr 1fr; } .tl li::after { display: none; } }
+@media (max-width: 760px) { .tl.tl3, .hw-grid { grid-template-columns: 1fr; } }
 
 /* Who books the court. */
 .bk { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }

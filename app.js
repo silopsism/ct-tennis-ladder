@@ -2275,14 +2275,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
   function guidePage(r) {
     if (r && r.arg === 'videos') return videosPage(r);
     // Activate your profile starts folded, open from the ladder's "Why?" or if it was open before a re-render
-    // (picking yourself in it). The quick start stays hidden once a player hides it, on this device.
+    // (picking yourself in it).
     const was = $('#g-activate');
     const open = (r && r.arg === 'activate') || !!(was && was.open);
-    let quickOpen = true;
-    try { quickOpen = localStorage.getItem('guide-quick') !== 'hidden'; } catch {}
-    main.innerHTML = panel({ title: 'Guide', big: 'Guide', quiet: true, body: window.Pages.guide(D.settings, { online: D.online, action: activateAction(), open, quickOpen, activated: !!myPage() }) });
-    const q = $('.g-quick');
-    if (q) q.addEventListener('toggle', () => { try { localStorage.setItem('guide-quick', q.open ? 'shown' : 'hidden'); } catch {} });
+    main.innerHTML = panel({ title: 'Guide', big: 'Guide', quiet: true, body: window.Pages.guide(D.settings, { online: D.online, action: activateAction(), open, activated: !!myPage() }) });
     // #/guide/activate (the ladder's "Why?"): straight to that part.
     if (r && r.arg === 'activate') { const el = $('#g-activate'); if (el) setTimeout(() => el.scrollIntoView({ block: 'start' })); } // after render() puts the page at its top
   }
