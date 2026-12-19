@@ -635,6 +635,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
       <h3 class="g-h">Good to know</h3>
       <ul class="hw-grid">
         <li><span class="tl-i">${ICONS.cal}</span><b>Can't make it?</b><span>Check the <a href="#/rules">full rules</a> for how different situations are dealt with.</span></li>
+        <li><span class="tl-i">${ICONS.msg}</span><b>Quick rules answer?</b><span>An AI assistant is ready to take your questions, at the top of the <a href="#/rules">Rules</a> page.</span></li>
         <li><span class="tl-i">${ICONS.live}</span><b>Live scoring</b><span>Anyone at the venue can keep a live score on the site, for everyone else to follow along.</span></li>
         <li><span class="tl-i">${ICONS.news}</span><b>Match report</b><span>Send photos and quotes, or have a chat with the Ladder Director, and he can publish a report on your match for everyone to enjoy.</span></li>
         <li><span class="tl-i">${ICONS.crown}</span><b>The Title Match</b><span>Only #2 can challenge #1, after winning 3 ladder matches in a row.</span></li>
