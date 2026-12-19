@@ -1622,7 +1622,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 
 /* The climb: ranks fixed on the left, names sliding past them. */
 .climb { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 22px 28px; align-items: center; }
-.climb-board { position: relative; display: grid; grid-template-columns: 44px 150px; }
+.climb-board { position: relative; display: grid; grid-template-columns: 44px 150px; padding-right: 84px; /* room for "in range" beside the bracket */ }
 .climb-ranks { list-style: none; margin: 0; padding: 0; }
 .climb-ranks li { height: 44px; display: flex; align-items: center; font: 700 18px/1 var(--font); color: var(--muted); }
 .climb-names { position: relative; height: 264px; }
@@ -1635,13 +1635,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .climb-bracket { position: absolute; left: 200px; top: 4px; width: 10px; border: 2px solid var(--ball); border-left: 0; border-radius: 0 6px 6px 0; opacity: 0; transition: opacity .3s; box-sizing: border-box; height: 0; }
 .climb-bracket.on { opacity: 1; }
 .climb-bracket span { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--ball); }
-.climb-caps { list-style: none; margin: 0 0 14px; padding: 0; min-height: 96px; }
+.climb-caps { list-style: none; margin: 0 0 14px; padding: 0; min-height: 78px; }
 .climb-caps li { display: none; font-size: 17px; line-height: 1.45; }
-.climb-caps li.on { display: block; animation: cap-in .4s ease; }
+.climb-caps li.on { display: grid; grid-template-columns: 34px 1fr; gap: 12px; align-items: start; animation: cap-in .4s ease; }
+.climb-caps li .tl-i { margin: 0; }
+.climb.still .climb-caps li { display: grid; grid-template-columns: 34px 1fr; gap: 12px; margin-bottom: 10px; }
+.climb-caps b { color: var(--ball); font-weight: 700; }
 @keyframes cap-in { from { opacity: 0; transform: translateY(4px); } }
-.climb-dots { display: flex; gap: 6px; }
-.climb-dots button { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 700 13px var(--font); cursor: pointer; }
-.climb-dots button[aria-pressed="true"] { background: var(--ball); border-color: var(--ball); color: #17301f; }
 @media (max-width: 560px) {
   .climb { grid-template-columns: 1fr; }
   .climb-board { justify-self: start; }
@@ -1682,6 +1682,10 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 
 /* Who books the court. */
 .bk { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.bk.bk4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .bk.bk4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bk-pin { display: inline-block; width: 22px; height: 22px; color: var(--ball); }
+.bk-pin svg { width: 100%; height: 100%; }
 .bk-c { display: flex; flex-direction: column; gap: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); font-size: 14px; line-height: 1.4; }
 .bk-c > span:last-child { color: var(--muted); }
 .bk-ps { display: flex; flex: none; gap: 4px; margin-bottom: 6px; }
@@ -1691,7 +1695,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .bk-key { margin: 10px 0 0; font-size: 13px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .bk-key .bk-p { width: 14px; height: 14px; }
 .bk-key .bk-p.v { margin-left: 10px; }
-@media (max-width: 640px) { .bk { grid-template-columns: 1fr; } .bk-c { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 10px; } .bk-ps { margin: 0; } .bk-c > span:last-child { flex-basis: 100%; } }
+@media (max-width: 640px) { .bk, .bk.bk4 { grid-template-columns: 1fr; } .bk-c { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 10px; } .bk-ps { margin: 0; } .bk-c > span:last-child { flex-basis: 100%; } }
 
 /* Rules at a glance. */
 .glance { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 4px 0 18px; }

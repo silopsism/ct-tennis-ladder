@@ -3,8 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
-  { date: '2026-12-19', title: 'How it works, updated',
-    text: 'The Guide’s How it works page now covers making a challenge from the ladder, what to do when you’re challenged, balls, and a short Good to know: rescheduling, rain, being away, outside matches, the Title Match and the visitor pass. The Quick start on the Guide is gone; How it works has it all.' },
+  { date: '2026-12-19', title: 'How it works, rewritten',
+    text: 'The Guide’s How it works page now covers the basics in short steps: the ladder format (with tips beside the animation), activating your personal page, making a challenge from the ladder, being challenged, booking the venue, reporting the result, and live scoring and match reports. The Quick start on the Guide is gone.' },
   { date: '2026-12-19', title: 'Match reports follow corrected scores',
     text: 'When a result’s score is corrected, in the admin page or on the sheet, the score in the line under its match report’s headline is now corrected too. Only a line that says who beat whom with the same number of sets is changed; anything else you wrote is left as it is.' },
   { date: '2026-12-18', title: 'A clearer v on the match card',

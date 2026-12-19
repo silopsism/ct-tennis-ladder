@@ -2319,17 +2319,16 @@ To: `)}">Mark me unavailable</a></p></div>`;
     main.innerHTML = panel({ kicker: '<a href="#/guide">Guide</a>', title: 'How it works', body: window.Pages.howPictures(D.settings) });
     climb($('#climb'));
   }
-  // The climb, step by step: who's in range, the challenge, the win (the names slide), and a defended place.
-  // It plays by itself (not for anyone who has asked for less motion); the numbered buttons pick a step.
+  // The format: the picture plays who's in range, the challenge, the win (the names slide) and a defended place, and
+  // beside it the tips take turns, each on its own clock (slower: they're for reading). Neither plays for anyone
+  // who has asked for less motion: they see the first picture and every tip.
   function climb(box) {
     if (!box) return;
-    const r = +box.dataset.range, names = [...box.querySelectorAll('.cl-n')], caps = [...box.querySelectorAll('.climb-caps li')], dots = [...box.querySelectorAll('[data-go]')];
+    const r = +box.dataset.range, names = [...box.querySelectorAll('.cl-n')], caps = [...box.querySelectorAll('.climb-caps li')];
     const ROW = 44, bracket = box.querySelector('.climb-bracket');
     // Where each name (0 Sam … 5 Tom) sits at each step: after the win, You (4) takes #6 and Lee, Max, Ben drop one.
     const order = [[0, 1, 2, 3, 4, 5], [0, 1, 2, 3, 4, 5], [0, 2, 3, 4, 1, 5], [0, 1, 2, 3, 4, 5]];
-    let step = 0, timer = null;
     const show = n => {
-      step = n;
       names.forEach((el, i) => {
         el.style.transform = `translateY(${order[n][i] * ROW}px)`;
         el.classList.toggle('target', i === 1 && n >= 1);
@@ -2339,14 +2338,15 @@ To: `)}">Mark me unavailable</a></p></div>`;
       });
       bracket.style.transform = `translateY(${(4 - r) * ROW}px)`; bracket.style.height = `${r * ROW}px`;
       bracket.classList.toggle('on', n === 0);
-      caps.forEach((c, i) => c.classList.toggle('on', i === n));
-      dots.forEach((d, i) => d.setAttribute('aria-pressed', String(i === n)));
     };
+    const tip = n => caps.forEach((c, i) => c.classList.toggle('on', i === n));
     show(0);
-    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const tick = () => { if (!document.contains(box)) { clearInterval(timer); return; } show((step + 1) % 4); };
-    if (!still) timer = setInterval(tick, 3600);
-    box.addEventListener('click', e => { const b = e.target.closest('[data-go]'); if (b) { clearInterval(timer); show(+b.dataset.go); } });
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { box.classList.add('still'); return; }
+    tip(0);
+    let pic = 0, cap = 0;
+    const every = (ms, fn) => { const t = setInterval(() => { if (!document.contains(box)) clearInterval(t); else fn(); }, ms); };
+    every(3000, () => show(pic = (pic + 1) % order.length));
+    every(5500, () => tip(cap = (cap + 1) % caps.length));
   }
   // A long page in folds: each heading opens its own section, showing its first line until it's opened. The
   // Director's pages and the rules all fold the same way; "Open all" is there for reading straight through.
