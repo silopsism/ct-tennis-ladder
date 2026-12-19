@@ -113,17 +113,19 @@ test('a photo: kept beside the articles, replaced, taken off, and gone when its 
   assert.equal(s.photoFile('../articles.json'), null);
 });
 
-test('a corrected result: the score in the line the site wrote follows it; a line written another way stays', () => {
+test('a corrected result: the score in a who-beat-whom line follows it; any other line stays', () => {
   const s = Stories.makeStore(null, [
     { id: 'r', date: '2026-12-18', kind: 'Match report', title: 'R', line: 'Francios beat Fin 6-3 3-6 2-2 ret. · Francios moves up to #29', match: '2026-12-18~francios-vr~i-fin-m', body: ['x'] },
     { id: 'h', date: '2026-12-18', kind: 'Match report', title: 'H', line: 'A thriller at Eden', match: '2026-12-18~francios-vr~i-fin-m', body: ['x'] },
     { id: 'n', date: '2026-12-18', kind: 'News', title: 'N', line: 'Francios beat Fin 6-3', match: '', body: ['x'] },
+    { id: 'd', date: '2026-12-18', kind: 'Match report', title: 'D', line: 'Francios beat Fin 6-3 6-7 7-6 7-6', match: '2026-12-18~francios-vr~i-fin-m', body: ['x'] },
   ]);
-  const want = a => a.match === '2026-12-18~francios-vr~i-fin-m' ? { lead: 'Francios beat Fin ', score: '3-6 6-3 2-2 ret.' } : null;
+  const want = a => a.match === '2026-12-18~francios-vr~i-fin-m' ? { score: '3-6 6-3 2-2 ret.' } : null;
   assert.equal(s.fixScores(want), 1);
   const line = id => s.all().find(a => a.id === id).line;
   assert.equal(line('r'), 'Francios beat Fin 3-6 6-3 2-2 ret. · Francios moves up to #29');
   assert.equal(line('h'), 'A thriller at Eden');
   assert.equal(line('n'), 'Francios beat Fin 6-3');
+  assert.equal(line('d'), 'Francios beat Fin 6-3 6-7 7-6 7-6'); // not the same number of sets: not a correction
   assert.equal(s.fixScores(want), 0); // already right
 });

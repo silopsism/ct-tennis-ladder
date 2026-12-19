@@ -32,6 +32,8 @@ function photoBytes(s) {
   const b = m ? Buffer.from(m[1], 'base64') : null;
   return b && b.length > 1000 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? b : null;
 }
+// A score in a line: sets like 6-3, a match tiebreak as [10-8] or 10-8, and "ret." if someone retired.
+const SCORE_IN = /\b\d{1,2}-\d{1,2}(?:\s+\[?\d{1,2}-\d{1,2}\]?)*(?:\s+ret\.?)?/;
 const SHOWN = 6; // the homepage's News box: the newest six showing and not off Home (a pinned one first)
 
 const tidy = (s, n) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n);
@@ -139,17 +141,20 @@ function makeStore(file, seed = [], photoDir = '') {
       return a;
     },
     // Keeps the score in an article's line the same as its result's, when the result is corrected afterwards (in
-    // the admin or on the sheet). want(article): { lead, score } for one linked to a result, where lead is how the
-    // line starts when the site wrote it ("Francios beat Fin "); a line written some other way is left alone.
+    // the admin or on the sheet). want(article): { score } for one linked to a result. Only a line that says who beat
+    // whom with a score ("Francios beat Fin 6-3 3-6 2-2 ret. · ...") has its score changed, and only when it has as
+    // many sets as the result's; any other is left alone.
     // Returns how many changed.
     fixScores(want) {
       let n = 0;
       for (const a of list) {
-        const w = a.match && a.line ? want(a) : null;
-        if (!w || !w.score || !a.line.startsWith(w.lead)) continue;
-        const rest = a.line.slice(w.lead.length), old = rest.split(' · ')[0];
-        if (!/^\d/.test(old) || old === w.score) continue;
-        a.line = w.lead + w.score + rest.slice(old.length);
+        const w = a.match && a.line && /\bbeat\b/.test(a.line) ? want(a) : null;
+        const m = w && w.score ? SCORE_IN.exec(a.line) : null;
+        // Only a correction of the same match: as many sets either way (a line with a different match's score, or
+        // one written on purpose another way, stays as it is).
+        const sets = t => (t.match(/\d{1,2}-\d{1,2}/g) || []).length;
+        if (!m || m[0] === w.score || sets(m[0]) !== sets(w.score)) continue;
+        a.line = a.line.slice(0, m.index) + w.score + a.line.slice(m.index + m[0].length);
         n++;
       }
       if (n) save();

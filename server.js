@@ -2880,10 +2880,9 @@ function rxWho(d, who) {
 function articleScores(d) {
   if (!stories) return;
   const byKey = new Map((d.view.matches || []).map(m => [`${m.date}~${m.w}~${m.l}`, m]));
-  const first = k => String((d.view.players[k] || {}).name || '').split(/\s+/)[0];
   const n = stories.fixScores(a => {
     const m = byKey.get(a.match);
-    return m && m.score && m.type !== 'forfeit' ? { lead: `${first(m.w)} beat ${first(m.l)} `, score: m.score } : null;
+    return m && m.score && m.type !== 'forfeit' ? { score: m.score } : null;
   });
   if (n) console.log(`Articles: ${n} score line${n === 1 ? '' : 's'} brought up to date with ${n === 1 ? 'its result' : 'their results'}.`);
 }
