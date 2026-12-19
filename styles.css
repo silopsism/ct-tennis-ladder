@@ -1137,6 +1137,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 /* The player's own page: his photo (or initials) on the left, the tabs beside it, in one row; the tabs in the soft look. */
 /* His page's head: photo, name and club, his rank as one big number; the tabs under it, underlined. */
 .me-page > .panel-head { flex-wrap: wrap; align-items: stretch; gap: 0; padding: 18px 16px 0; }
+/* Under the mountain: Table Mountain at dusk behind the player's name and rank (Devil's Peak, the flat top, Lion's Head). */
+.me-page > .panel-head {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='100' viewBox='0 0 400 100'%3E%3Cpath d='M120 100 L168 70 L196 34 L206 30 L222 46 L236 24 L246 20 L338 19 L346 23 L362 50 L372 56 L380 44 Q387 35 395 42 L404 56 V100Z' fill='%232c5139' fill-opacity='.7'/%3E%3Cpath d='M90 100 L150 78 L182 44 L194 40 L210 56 L226 34 L236 30 L334 29 L342 33 L358 60 L368 66 L378 54 Q386 45 394 52 L404 66 V100Z' fill='%230f2418' stroke='%23d4b469' stroke-opacity='.45' stroke-width='2'/%3E%3C/svg%3E") right bottom / auto 52% no-repeat,
+    radial-gradient(65% 75% at 78% 105%, rgb(212 180 105 / .30), transparent 72%),
+    linear-gradient(180deg, #10251a 0%, #1d3a28 75%, #2a4630 100%);
+}
 .me-page > .panel-head .title { flex: 1 1 100%; }
 .me-page > .panel-head h2 { margin: 0; }
 .me-id { display: flex; align-items: center; gap: 12px; }

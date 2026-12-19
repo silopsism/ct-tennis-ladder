@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-19', title: 'Table Mountain on every ladder page',
+    text: 'The top of each player’s own ladder page, behind his name and place, now has Table Mountain at dusk.' },
   { date: '2026-12-19', title: 'How it works, rewritten',
     text: 'The Guide’s How it works page now covers the basics in short steps: the ladder format (with tips beside the animation), activating your personal page, making a challenge from the ladder, being challenged, booking the venue, reporting the result, the rules assistant, live scoring and match reports. The Quick start on the Guide is gone.' },
   { date: '2026-12-19', title: 'Match reports follow corrected scores',
