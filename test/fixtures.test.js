@@ -206,3 +206,21 @@ test('Requested and Finalising (or Finalizing) are still being arranged: they ho
   const v = L.publicView(m);
   assert.deepStrictEqual(v.fixtures.map(f => f.status).sort(), ['confirmed', 'finalising', 'finalising', 'requested']);
 });
+
+test('Type Void (entered by mistake or a test): the row counts for nothing, a result on it included', () => {
+  const Players = [['ID', 'First Name', 'Last Name', 'Club', 'Joined', 'Entry Position'],
+    ...['A', 'B', 'C', 'D'].map((x, i) => [`P${i + 1}`, x + 'nn', x, 'Claremont', '2026-11-01', i + 1])];
+  const Settings = [['Setting', 'Value'], ['Launch Date', '2026-11-01']];
+  const H = ['ID', 'OpenedDate', 'Player 1 (Challenger)', 'Player 2 (Defender)', 'Status', 'Match Date', 'Winner', 'Score', 'Type'];
+  const rows = type => [H,
+    ['1', '2026-11-10', 'P3', 'P1', 'Played', '2026-11-12', 'P3', '6-1 6-1', type],
+    ['2', '2026-11-18', 'P4', 'P2', 'Confirmed', '2026-11-22', '', '', type]];
+  const real = L.build({ Players, Settings, Fixtures: rows('Challenge') }, '2026-11-20');
+  assert.strictEqual(real.ladder[0], 'P3', 'the real result moves P3 to the top');
+  assert.strictEqual(real.pending.P4, '2');
+  const m = L.build({ Players, Settings, Fixtures: rows('Void') }, '2026-11-20');
+  assert.deepStrictEqual(m.ladder, ['P1', 'P2', 'P3', 'P4'], 'the voided result comes off');
+  assert.strictEqual(m.challenges.length, 0);
+  assert.ok(!m.pending.P4 && !m.pending.P2, 'a voided challenge holds nobody');
+  assert.strictEqual(L.matchType('Void'), 'test');
+});

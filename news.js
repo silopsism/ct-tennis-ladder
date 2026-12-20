@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-20', title: 'Void: for a challenge entered by mistake or a test', link: ['#/admin/tracker', 'Open Challenges'],
+    text: 'On the admin page’s Challenges tab, Close it now has “Void: entered by mistake or a test” (for an outside match it’s under Remove it). A voided row counts for nothing: it comes off Fixtures, uses no week, isn’t on either player’s record or reply rating, and a result on it comes off the ladder (what goes into the sheet, and who moves back, shows before you save). The sheet gets Type Void and a note. No message is needed, but you can still tell the players on WhatsApp.' },
   { date: '2026-12-19', title: 'Table Mountain on every ladder page',
     text: 'The top of each player’s own ladder page, behind his name and place, now has Table Mountain at dusk.' },
   { date: '2026-12-19', title: 'How it works, rewritten',

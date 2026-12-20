@@ -1983,8 +1983,25 @@ function planChallenge(d, b) {
   const rank = p => d.model.ladder.indexOf(p.id) + 1;
   const want = {};
   const addNote = t => { const n = raw('notes').replace(/\.\s*$/, ''); want.notes = n ? `${n}. ${t}` : t; };
-  let note = '', said = '', text = null, log = '', settle = true, week = '', moves = '';
-  if (f.outside && b.kind === 'when' && b.type === 'ladder') {
+  let note = '', said = '', text = null, log = '', settle = true, week = '', moves = '', quiet = false;
+  if (b.kind === 'close' && b.how === 'void') {
+    // Entered by mistake, or a test: Type "Void" takes the row off the ladder altogether, as Type "Test" does. It holds
+    // no week, isn't on either player's record or reply rating, and a result on it comes off (the ladder is worked out
+    // again without it). No message is needed, so the players are only told if he chooses to.
+    const why = tidy(b.why).slice(0, 200), because = why ? `: ${why}` : '';
+    const key = p => p.key, done = ['played', 'forfeit'].includes(f.status);
+    const m = done && (d.view.matches || []).find(x => x.date === f.matchDate && [x.w, x.l].sort().join('|') === ps.map(key).sort().join('|'));
+    const W = m && ps.find(p => p.key === m.w), L = m && ps.find(p => p.key === m.l);
+    want.type = 'Void';
+    addNote(`Voided by the Ladder Director${because}`);
+    note = !done ? 'It comes off Fixtures and counts for nothing: no week used, nothing on either player’s record.'
+      : m && (m.moved || m.placed) && W && L ? `The result comes off and the ladder is worked out again without it: ${W.name} loses the places he took by beating ${L.name}.`.replace(/\.\.$/, '.')
+      : 'The result comes off. Nobody moved for it, so the ladder stays as it is.';
+    said = `${ps[0].name} v ${ps[1].name} is void: it’s off the ladder site.`;
+    text = o => `your ${f.outside ? `${f.event || Ladder.MATCH_TYPES[f.kind].label} match` : 'ladder challenge'} against ${o} was entered by mistake, so it’s off the ladder site${because}. It counts for nothing.`;
+    log = `voided it${because}`;
+    quiet = true;
+  } else if (f.outside && b.kind === 'when' && b.type === 'ladder') {
     // An outside match that was really a ladder challenge: the lower of the two on the ladder (on the day, if it has
     // been played) becomes the challenger, Player 1. A result already in stays.
     const v = Bookings.checkOutside({ ...b, type: 'league', event: 'Ladder' }, { today: d.day, launch: d.model.settings.launchDate });
@@ -2118,7 +2135,7 @@ function planChallenge(d, b) {
   const diff = Object.entries(want).filter(([c, v]) => cols[c] >= 0 && String(v) !== raw(c));
   if (!diff.length) return { error: 'Nothing would change.' };
   return {
-    f, settle, log, note, said, week, moves,
+    f, settle, log, note, said, week, moves, quiet,
     cells: diff.map(([c, value]) => ({ tab: 'Fixtures', row: f.row, col: cols[c], value })),
     changes: diff.map(([c, v]) => ({ what: LABEL[c], was: raw(c), now: String(v) })),
     messages: ps.map((p, i) => ({ to: p.name, whatsapp: waTo(p, `Hi ${tidy(p.first)}, ${text(ps[1 - i].name)}`) })),
@@ -2618,7 +2635,7 @@ const server = http.createServer(async (req, res) => {
       await writeCells(plan.cells);
       if (bookings) { if (plan.week) bookings.holdWeek(plan.f.id, plan.week); if (plan.settle) bookings.settle(plan.f.id); else { bookings.unmove(plan.f.id); bookings.clearOffers(plan.f.id); } bookings.log(plan.f.id, 'director', plan.log); }
       await data('now');
-      return send(res, 200, { ...out(plan), saved: true, said: plan.said, messages: plan.messages });
+      return send(res, 200, { ...out(plan), saved: true, said: plan.said, messages: plan.messages, quiet: plan.quiet || undefined });
     }
     // Add a match from the Challenges tab: { p1, p2 (player keys), type, event, venue, date, time }.
     if (url.pathname === '/api/admin/add-match' && req.method === 'POST') {

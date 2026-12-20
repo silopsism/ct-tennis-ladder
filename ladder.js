@@ -136,7 +136,8 @@ function splitFixtures(rows) {
   if (!fx.length) return null;
   const challenges = [], matches = [], stale = [], outside = [];
   for (const r of fx) {
-    // Type "Test": made by the players testing online challenges. Not part of the ladder at all.
+    // Type "Test" (made by the players testing online challenges) or "Void" (the Director's "entered by mistake or a
+    // test"): not part of the ladder at all.
     if (matchType(r.type) === 'test') continue;
     const p1 = r.player1challenger || r.challenger || r.player1 || '';
     const p2 = r.player2defender || r.defender || r.player2 || '';
@@ -177,7 +178,7 @@ function isNoResult(v) {
 function matchType(v) {
   const s = clean(v).toLowerCase();
   if (!s) return 'challenge';
-  if (/^test/.test(s)) return 'test';
+  if (/^(test|void)/.test(s)) return 'test'; // Void: entered by mistake, counts for nothing (as a Test row)
   if (/friend|practi|social/.test(s)) return 'friendly';
   if (/incomplete|rain|abandon|no ?result/.test(s)) return 'incomplete';
   if (/forfeit|walk ?over|w\/o|default/.test(s)) return 'forfeit';

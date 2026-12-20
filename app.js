@@ -2961,7 +2961,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const moving = r => /^(Being moved|Move with)/.test(r.now || '');
     const toClear = r => r.open && /^Cancelled by .* for you to clear$/.test(r.now || '');
     const isBooked = r => r.open && r.status === 'confirmed' && !moving(r) && !toClear(r); // a time agreed, nothing to sort out: the rest are Open
-    const pill = r => r.end ? [h.ends(r), 'done'] : !r.open ? [r.status === 'forfeit' ? 'Forfeit' : /^No result/.test(r.now) ? 'No result' : 'Played', 'done']
+    const pill = r => r.voided ? ['Void', 'done'] : r.end ? [h.ends(r), 'done'] : !r.open ? [r.status === 'forfeit' ? 'Forfeit' : /^No result/.test(r.now) ? 'No result' : 'Played', 'done']
       : toClear(r) ? ['Cancelled: to clear', 'wait'] : moving(r) ? ['Being moved', 'move'] : r.status === 'approval' ? ['To approve', 'wait'] : r.status === 'rain' ? ['Rained out', 'wait']
       : r.status === 'confirmed' ? ['Booked', 'book'] : ['No time yet', 'wait'];
     const line = r => `${r.outside ? `${esc(matchWhat(r))} · ` : ''}${lineOf(r)}`;
@@ -2983,7 +2983,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const editor = r => {
       if (step && step.plan && step.plan.saved) {
         const p = step.plan;
-        return `<div class="ce-check"><div class="pl-flash" role="status"><p><b>Saved.</b> ${esc(p.said || '')}</p><p class="btns">${(p.messages || []).map(m => `<a class="btn small-btn" target="_blank" rel="noopener" href="${esc(m.whatsapp)}">Tell ${esc(m.to.split(' ')[0])} on WhatsApp</a>`).join('')}</p></div>
+        const tell = (p.messages || []).map(m => `<a class="btn ${p.quiet ? 'ghost ' : ''}small-btn" target="_blank" rel="noopener" href="${esc(m.whatsapp)}">Tell ${esc(m.to.split(' ')[0])} on WhatsApp</a>`).join('');
+        return `<div class="ce-check"><div class="pl-flash" role="status"><p><b>Saved.</b> ${esc(p.said || '')}</p>${p.quiet ? '<p class="small muted">No message is needed for a test. If they should know, tell them:</p>' : ''}<p class="btns">${tell}</p></div>
             <p class="btns"><button type="button" class="btn ghost btn-small" data-ce-done>Done</button></p></div>`;
       }
       const played = ['played', 'forfeit'].includes(r.status) && !r.end, now = actOf(r);
@@ -2997,8 +2998,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const form = r.outside && now === 'when' ? `<form class="ce-form am-bare am-edit" data-ce="when">
           <div class="am-grid">${typeSeg(r.type, true)}${am.event.replace('placeholder="e.g.', 'placeholder="Event, e.g.')}<div class="am-when">${am.date}${am.time}</div><div class="pf-field"><span>Location</span>${venuePick('venue', r.venue || '', 'Venue')}</div>${ballsRow(data.balls, r.balls)}</div>${will}
           <p class="btns"><button class="btn">Save the match</button></p></form>`
-        : r.outside && now === 'close' ? `<form class="ce-form tf-bare" data-ce="close"><input type="hidden" name="how" value="cancelled">
-          <div class="ce-stack"><label class="pf-field"><span>Why</span><input name="why" maxlength="200" placeholder="Why? (optional, the players see it)"></label></div>${will}
+        : r.outside && now === 'close' ? `<form class="ce-form tf-bare" data-ce="close">
+          <div class="ce-stack"><label class="pf-field"><span>How</span><select name="how">${opt('cancelled', 'It’s off', true)}${opt('void', 'Void: entered by mistake or a test')}</select></label>
+          <label class="pf-field"><span>Why</span><input name="why" maxlength="200" placeholder="Why? (optional, the players see it)"></label></div>${will}
           <p class="btns"><button class="btn ce-warn">Remove the match</button></p></form>`
         : now === 'when' ? `<form class="ce-form tf-bare am-bare am-edit ce-when" data-ce="when">
           <div class="am-grid">${typeSeg('ladder', true)}${amFields({}, data.balls).event.replace('placeholder="e.g.', 'placeholder="Event, e.g.')}</div>
@@ -3016,7 +3018,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
           <p class="btns"><button class="btn">${played ? 'Save the new result' : 'Save the result'}</button></p></form>`
         : `<form class="ce-form tf-bare" data-ce="close">
           <div class="ce-stack">
-            <label class="pf-field"><span>How it ended</span><select name="how">${opt('', 'How did it end?')}${opt('withdrew', `Withdrawn by ${r.challenger}`)}${opt('declined', `Declined by ${r.defender}`)}${opt('cancelled', 'Cancelled')}${opt('forfeit-d', `Forfeit: ${r.defender} didn’t play`)}${opt('forfeit-c', `Forfeit: ${r.challenger} didn’t play`)}</select></label>
+            <label class="pf-field"><span>How it ended</span><select name="how">${opt('', 'How did it end?')}${opt('withdrew', `Withdrawn by ${r.challenger}`)}${opt('declined', `Declined by ${r.defender}`)}${opt('cancelled', 'Cancelled')}${opt('forfeit-d', `Forfeit: ${r.defender} didn’t play`)}${opt('forfeit-c', `Forfeit: ${r.challenger} didn’t play`)}${opt('void', 'Void: entered by mistake or a test')}</select></label>
             <label class="pf-field"><span>Why</span><input name="why" maxlength="200" placeholder="Why? (the players see it)"></label>
           </div>${will}
           <p class="btns"><button class="btn ce-warn">Close the challenge</button></p></form>`;
@@ -3068,7 +3070,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const pickAct = e.target.closest('[data-ce-act]');
       if (pickAct) { act[li.dataset.ceId] = pickAct.dataset.ceAct; drawList(); return; }
       if (e.target.closest('[data-ce-back]')) { step = null; drawList(); return; }
-      if (e.target.closest('[data-ce-done]')) { step = null; openId = ''; drawList(); return; }
+      if (e.target.closest('[data-ce-done]')) { step = null; openId = ''; rows = rows.filter(r => !r.voided); drawList(); return; }
       const save = e.target.closest('[data-ce-save]');
       if (save) {
         save.disabled = true;
@@ -3105,7 +3107,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const btn = form.querySelector('.btns .btn');
       btn.disabled = true;
       form.querySelectorAll('.pf-error-inline').forEach(x => x.remove());
-      try { step = { plan: await api(body) }; await reload(); drawList(); load(true); }
+      try {
+        step = { plan: await api(body) };
+        const was = rows.find(x => x.id === openId);
+        await reload();
+        if (was && !rows.some(x => x.id === openId)) rows.push({ ...was, voided: true }); // void: off the tracker now
+        drawList(); load(true);
+      }
       catch (err) { btn.disabled = false; btn.insertAdjacentHTML('afterend', ` <span class="pf-error-inline">${esc(err.message)}</span>`); }
     };
     // What will go into the sheet, worked out by the server as Fin fills it in (nothing is saved until he taps Save).
