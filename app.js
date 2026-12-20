@@ -1911,11 +1911,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
     return `<div class="rx" data-rx="${esc(a.id)}"><div class="rx-bar">${sum}${me}</div>${pick}${open === 'who' ? rxWho(a) : ''}</div>`;
   };
   // Who gave each, most given first: "You" first, then the players who gave it on a phone that has opened their
-  // personal link, then how many more gave it with no name.
+  // personal link, then how many more gave it with no name. "You" is this browser's own tap, or one the player whose
+  // link this device has open gave from any of his phones or computers.
   function rxWho(a) {
     const w = (D.reactors || {})[a.id] || {}, c = rxCounts(a.id), mine = rxMineOf(a.id), l = myLink(), me = l && l.key;
     const row = e => {
-      const names = [...(mine === e ? ['You'] : []), ...(w[e] ? w[e].keys : []).filter(k => D.players[k] && k !== me).map(k => `<a href="#/p/${esc(k)}">${esc(P(k).name)}</a>`)];
+      const keys = w[e] ? w[e].keys : [], you = mine === e || (!!me && keys.includes(me));
+      const names = [...(you ? ['You'] : []), ...keys.filter(k => D.players[k] && k !== me).map(k => `<a href="#/p/${esc(k)}">${esc(P(k).name)}</a>`)];
       const more = Math.max(0, c[e] - names.length);
       return `<li><span class="rx-e">${e}</span><span>${names.join(', ')}${more ? `${names.length ? ' ' : ''}<span class="rx-more">${names.length ? '+' : ''}${more}</span>` : ''}</span></li>`;
     };
