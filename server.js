@@ -2244,7 +2244,8 @@ async function profileRoutes(req, res, url) {
       if (traffic) traffic.link(today(), { ip: clientIP(req), ua: String(req.headers['user-agent'] || '') }, id); // his phone and computer count as one visitor
       profiles.opened(id, d.day);
       staleNotes(d);
-      return send(res, 200, { key: p.key, play: playState(d, p) || null });
+      // With it, the emoji this player gave each article from any of their devices, for the reaction button.
+      return send(res, 200, { key: p.key, play: playState(d, p) || null, rx: reacts ? reacts.mineOf(id) : {}, quiet: RX_QUIET.has(p.key) || undefined });
     }
     if (parts[3] && req.method === 'POST') {
       try { return await playAction(req, res, parts[2], parts[3]); } catch (e) {
@@ -2882,12 +2883,14 @@ const server = http.createServer(async (req, res) => {
 // (and their badges: only the ones they've earned).
 // Who reacted, for the site: the players' ids turned into the keys the site knows them by. A player no longer on
 // the ladder is counted with the ones that have no name. { articleId: { emoji: { keys, more } } }
+// The Ladder Director's and the site owner's reactions count, but never with their names (not even as You).
+const RX_QUIET = new Set(['i-fin-m', 'david-alexander']);
 function rxWho(d, who) {
   const keyOf = new Map([...d.model.players.values()].map(p => [p.id.toLowerCase(), p.key]));
   const out = {};
   for (const [art, es] of Object.entries(who)) {
     for (const [e, w] of Object.entries(es)) {
-      const keys = w.ids.map(id => keyOf.get(id)).filter(k => k && d.view.players[k]);
+      const keys = w.ids.map(id => keyOf.get(id)).filter(k => k && d.view.players[k] && !RX_QUIET.has(k));
       if (keys.length) (out[art] = out[art] || {})[e] = { keys, more: w.more + w.ids.length - keys.length };
     }
   }

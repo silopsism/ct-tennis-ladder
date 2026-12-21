@@ -84,6 +84,7 @@
   // how many things are waiting on him (a challenge to answer with a time, times to offer, a result to enter or
   // confirm), the same number as his Challenges tab. Looked up at most once a minute, and not counted as a visit.
   let headCount = { code: '', at: 0, n: 0, items: [] };
+  let myRx = { code: '', rx: {}, quiet: false }; // this link's reactions from any of the player's devices, and whether its name is hidden
   const MOVE_WORDS = { pick: 'Pick a time', offer: 'Offer times', result: 'Enter the result', confirm: 'Confirm the result' };
   function setHeadCount(code, play) {
     const todo = play ? play.mine.filter(c => MOVE_GROUP[moveOf(c)] === 'you') : [];
@@ -95,7 +96,12 @@
     try {
       const res = await fetch(`/api/me/${encodeURIComponent(code)}/play`, { cache: 'no-store' });
       if (res.status === 404) { store.set('ladder-link', ''); render(false); return; } // a new link was sent: this one's gone
-      if (res.ok) setHeadCount(code, (await res.json()).play);
+      if (res.ok) {
+        const j = await res.json(), rx = { code, rx: j.rx || {}, quiet: !!j.quiet }, sig = x => JSON.stringify([x.code, x.rx, x.quiet]);
+        const changed = sig(rx) !== sig(myRx);
+        myRx = { ...rx, asked: myRx.asked }; setHeadCount(code, j.play);
+        if (changed && route().page === 'news') render(false);
+      }
     } catch { /* offline: try again next time */ }
   }
   // Admin looks like a site of its own: an Admin badge where My ladder page goes, no site menu, and a way back to
@@ -1894,7 +1900,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // This browser's reaction on an article, if it's still counted (an admin may have cleared them since). One given
   // before reactions were one each may have several: the first.
   // With a player's link open, the one given from any of that player's phones or computers counts as this one's too.
-  const rxLinked = id => { const l = myLink(), w = (D.reactors || {})[id] || {}; return (l && RX.find(e => w[e] && (w[e].keys || []).includes(l.key))) || null; };
+  const rxLinked = id => {
+    const l = myLink(), w = (D.reactors || {})[id] || {};
+    if (l && myRx.code !== l.code && myRx.asked !== l.code) { myRx.asked = l.code; refreshCount(l.code); } // not fetched for this link yet
+    const e = l && myRx.code === l.code && myRx.rx[id];
+    if (e && (rxCounts(id)[e] || 0) > 0) return e;
+    return (l && RX.find(e => w[e] && (w[e].keys || []).includes(l.key))) || null;
+  };
   const rxMineOf = id => (rxMine()[id] || []).find(e => (rxCounts(id)[e] || 0) > 0) || rxLinked(id);
   const rxTop = c => RX.filter(e => c[e]).sort((x, y) => c[y] - c[x]);
   const rxTotal = c => Object.values(c).reduce((n, x) => n + x, 0);
@@ -1918,7 +1930,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   function rxWho(a) {
     const w = (D.reactors || {})[a.id] || {}, c = rxCounts(a.id), mine = rxMineOf(a.id), l = myLink(), me = l && l.key;
     const row = e => {
-      const keys = w[e] ? w[e].keys : [], you = mine === e || (!!me && keys.includes(me));
+      const keys = w[e] ? w[e].keys : [], you = !myRx.quiet && (mine === e || (!!me && keys.includes(me)));
       const names = [...(you ? ['You'] : []), ...keys.filter(k => D.players[k] && k !== me).map(k => `<a href="#/p/${esc(k)}">${esc(P(k).name)}</a>`)];
       const more = Math.max(0, c[e] - names.length);
       return `<li><span class="rx-e">${e}</span><span>${names.join(', ')}${more ? `${names.length ? ' ' : ''}<span class="rx-more">${names.length ? '+' : ''}${more}</span>` : ''}</span></li>`;
@@ -1952,6 +1964,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       D.reactions = { ...(D.reactions || {}), [id]: counts };
       if (who) D.reactors = { ...(D.reactors || {}), [id]: who };
       const all = rxMine(); all[id] = mine; if (!mine.length) delete all[id];
+      if (myLink()) { if (mine.length) myRx.rx[id] = mine[0]; else delete myRx.rx[id]; }
       try { localStorage.setItem('rx-mine', JSON.stringify(all)); } catch { /* not kept */ }
       rxRedraw(id); rxPop = '';
     };

@@ -63,3 +63,13 @@ test('reactions: a player with the link open on two devices has one reaction, se
   assert.deepStrictEqual(rx.set('art', '🏆', A, false, 'fin-m'), { counts: { '🏆': 1 }, mine: [] });
   assert.deepStrictEqual(rx.whoOf('art'), {});
 });
+
+test('reactions: a player’s own, by their link, from any device', () => {
+  const rx = Reactions.makeStore(null);
+  rx.set('one', '🔥', A, true, 'fin-m');
+  rx.set('two', '🏆', B, true, 'fin-m');
+  rx.set('two', '🎾', 'c'.repeat(32), true, 'other');
+  rx.set('three', '🎾', A, true); // no link open then: not known as theirs
+  assert.deepStrictEqual(rx.mineOf('fin-m'), { one: '🔥', two: '🏆' });
+  assert.deepStrictEqual(rx.mineOf(''), {});
+});

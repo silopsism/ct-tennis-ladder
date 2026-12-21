@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-21', title: 'Your reactions stay anonymous', link: ['#/news', 'Open News'],
+    text: 'Your reactions to News articles (and David’s) now count only as a number: your name doesn’t show in the list of who reacted, not even as You. The reaction button still shows the one you gave, on every phone or computer with your link open.' },
   { date: '2026-12-21', title: 'One reaction per player, on every device', link: ['#/news', 'Open News'],
     text: 'A player with their personal link open on a phone and a computer now has one reaction on each article, not one per device. Their reaction shows as theirs on both, picking another on either moves it, and tapping it off on either takes it back.' },
   { date: '2026-12-21', title: 'Site wording works for everyone', link: ['#/rules/how-it-works', 'Open How it works'],

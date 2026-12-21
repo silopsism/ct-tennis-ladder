@@ -46,6 +46,16 @@ function makeStore(file) {
       return out;
     },
     whoOf,
+    // One player's reactions, by their link: { articleId: emoji }, from whichever of their devices gave them.
+    mineOf(player) {
+      const pid = String(player || '').replace(/\|/g, ''), out = {};
+      if (!pid) return out;
+      for (const [id, a] of Object.entries(st)) {
+        const e = EMOJI.find(e => (a[e] || []).some(x => x.includes('|') && x.slice(x.indexOf('|') + 1) === pid));
+        if (e) out[id] = e;
+      }
+      return out;
+    },
     // Every article's counts: { articleId: { emoji: n } }, only articles with any.
     counts() {
       const out = {};
