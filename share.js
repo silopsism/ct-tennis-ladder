@@ -167,6 +167,9 @@ function page(c, site, self, picture, drawn) {
   const big = drawn || !c.photo;
   const img = drawn ? `${site}${drawn}` : c.photo ? `${site}${c.photo}` : `${site}${picture}`;
   const to = `/${c.to}`;
+  // Which kind of share link it was (p, i, f, r, n), for the site's count of where visits come from: kept in this
+  // tab only, and read once by the page it opens.
+  const kind = (/^\/s\/([a-z])\b/.exec(self || '') || [])[1] || '';
   return `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8">
@@ -182,7 +185,7 @@ function page(c, site, self, picture, drawn) {
 ${big ? '<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:type" content="image/jpeg">\n' : ''}<meta property="og:image:alt" content="${esc(drawn || c.photo ? c.title : SITE)}">
 <meta name="twitter:card" content="${big ? 'summary_large_image' : 'summary'}">
 <meta name="theme-color" content="#24503a">
-<script>location.replace(${JSON.stringify(to).replace(/</g, '\\u003c')});</script>
+<script>try{sessionStorage.setItem('ladder-from',${JSON.stringify(`s-${kind}`)})}catch(e){}location.replace(${JSON.stringify(to).replace(/</g, '\\u003c')});</script>
 <style>body{background:#24503a;color:#fff8ee;font:16px system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;margin:0}a{color:#d9e64a}</style>
 </head><body><p><a href="${esc(to)}">Open the ${SITE}</a></p></body></html>`;
 }

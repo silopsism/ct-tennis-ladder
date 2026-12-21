@@ -192,7 +192,7 @@
       render(false, !fresh);
     } catch (e) {
       $('#status').innerHTML = `<span class="dot err"></span> Couldn't load the ladder (${esc(e.message)}). <button type="button" class="linkish" id="refresh">Try again</button>`;
-      if (!D) main.innerHTML = panel({ title: 'Ladder unavailable', body: '<p class="empty">The ladder sheet couldn\'t be read just now. Try again in a minute.</p>' });
+      if (!D) { main.innerHTML = panel({ title: 'Ladder unavailable', body: '<p class="empty">The ladder sheet couldn\'t be read just now. Try again in a minute.</p>' }); shown = true; problem('load'); }
     }
   }
   // The line under the logo only shows when something's off: the sheet couldn't be read just now.
@@ -328,7 +328,7 @@
     if (tabs) { tabs.scrollLeft = tabsWas || 0; inView(tabs); }
     if (ex) main.insertAdjacentHTML('afterbegin', `<p class="example-note"><b>Example results, not real ones.</b> Until the first ladder match is lined up, these fixtures, results and stats are made up, to show how the site will work. They'll be cleared when the ladder starts. The <a href="#/ladder">ladder</a> itself is the real one.</p>`);
     const key = `${r.page}/${r.arg}`;
-    if (key !== lastRoute) countVisit(r);
+    countVisit(r, Object.prototype.hasOwnProperty.call(pages, r.page));
     if (navigated && key !== lastRoute) {
       if (r.page === 'rules' && r.arg && r.arg !== 'how-it-works') openSection(r.arg, true);
       else if (focusShared(r)) { /* a shared match or result, opened and in view */ }
@@ -345,19 +345,83 @@
     window.scrollTo({ top: Math.min(window.scrollY, document.querySelector('.hero').offsetHeight), behavior: 'instant' });
     location.reload();
   });
-  // Each page opened is counted for the owner's Traffic page: which page (a player's private code never), whether
-  // it's a phone, and whether this device has a player's link (pl; which player, the server knows only from the
-  // link itself, when the header asks for his count). No cookies. The Director's and owner's phones aren't counted (set when they unlock).
-  const COUNTED = ['home', 'ladder', 'fixtures', 'results', 'stats', 'guide', 'news', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me', 'rankings'];
-  function countVisit(r) {
-    if (!COUNTED.includes(r.page)) return;
-    sendCount({ page: r.page, arg: r.page === 'p' ? r.arg : '', phone: matchMedia('(max-width: 700px)').matches });
+  // Each page opened is counted for the Site stats tab: which page (a player's private code never), whether it's a
+  // phone, and whether this device has a player's link (pl; which player, the server knows only from the link
+  // itself, when the header asks for his count). No cookies. The Director's and owner's phones aren't counted (set
+  // when they unlock). Also what was opened inside the page (sub: a Stats table, a Rules section, a shared result;
+  // never a player's code), and whether it was a switch inside the page that was open (sw: not another page view).
+  // The first page since the site loaded carries where the visit came from and how long the site took to show.
+  const COUNTED = ['home', 'ladder', 'fixtures', 'results', 'stats', 'guide', 'news', 'rules', 'about', 'join', 'credits', 'feedback', 'p', 'me', 'rankings', 'my', 'missing'];
+  const SUB_OK = /^[a-z0-9-]{1,30}$/;
+  function subOf(r) {
+    const a = String(r.arg || '').toLowerCase(), b = String(r.arg2 || '');
+    if (r.page === 'stats' || r.page === 'rules') return SUB_OK.test(a) ? a : '';
+    if (r.page === 'results') return a === 'm' ? 'match' : /^\d+$/.test(a) && +a > 1 ? 'older' : '';
+    if (r.page === 'fixtures') return a ? 'match' : '';
+    if (r.page === 'guide') return a === 'videos' || a === 'activate' ? a : '';
+    if (r.page === 'join') return a === 'more' ? 'more' : '';
+    if (r.page === 'news') return !a ? '' : /^\d{4}-\d{2}-\d{2}$/.test(a) ? 'week' : 'article';
+    if (r.page === 'p') return /^\d+$/.test(b) && +b > 1 ? 'older' : '';
+    return '';
+  }
+  // Where this visit came from, read once as the site loads: a share link (its page leaves a note in this tab), a
+  // reload, a player's own link, an invite, Google, another website, or typed in / a bookmark / a plain link.
+  const visitFrom = (() => {
+    let s = '';
+    try { s = sessionStorage.getItem('ladder-from') || ''; sessionStorage.removeItem('ladder-from'); } catch { /* private mode */ }
+    const share = { r: 'result', n: 'roundup', p: 'profile', f: 'match', i: 'invite' }[s.slice(2)];
+    if (s.startsWith('s-') && share) return share;
+    try { const nav = performance.getEntriesByType('navigation')[0]; if (nav && (nav.type === 'reload' || nav.type === 'back_forward')) return 'reload'; } catch { /* an old browser */ }
+    if (/^#\/me\//.test(location.hash)) return 'link';
+    if (/^#\/invite\//.test(location.hash)) return 'invite';
+    let ref = '';
+    try { ref = document.referrer ? new URL(document.referrer).hostname : ''; } catch { /* none */ }
+    if (ref && ref !== location.hostname) return /(^|\.)google\./.test(ref) ? 'google' : 'site';
+    return 'typed';
+  })();
+  let counted = '', countedPage = '', firstCount = true, shown = false;
+  function countVisit(r, known) {
+    shown = true;
+    const page = known ? r.page : 'missing';
+    if (!COUNTED.includes(page)) return;
+    const ck = page === 'p' ? `p/${r.arg}/${r.arg2}` : page === 'me' ? 'me' : `${page}/${r.arg}`;
+    if (ck === counted) return;
+    // A switch: the same page as the last one counted (another profile, or a news article, is a page of its own).
+    const sw = !firstCount && page === countedPage && page !== 'news' && (page !== 'p' || counted.split('/')[1] === r.arg);
+    const o = { page, arg: page === 'p' ? r.arg : '', phone: matchMedia('(max-width: 700px)').matches };
+    const sub = page === 'me' || page === 'missing' ? '' : subOf(r);
+    if (sub) o.sub = sub;
+    if (sw) o.sw = 1;
+    if (firstCount) Object.assign(o, { first: 1, from: visitFrom, ms: Math.round(performance.now()) });
+    firstCount = false; counted = ck; countedPage = page;
+    sendCount(o);
   }
   function sendCount(o) {
     if (store.get('ladder-staff')) return;
     const body = JSON.stringify(myLink() ? { ...o, pl: 1 } : o);
     try { if (!(navigator.sendBeacon && navigator.sendBeacon('/api/hit', body))) fetch('/api/hit', { method: 'POST', body, keepalive: true }).catch(() => {}); } catch { /* not counted */ }
   }
+  // The buttons that matter (the server counts each once a day per visitor): a [data-tap] button or link, a Share
+  // button (by what it shares), and on Who can join a WhatsApp link (to the Ladder Director).
+  const tapsSent = new Set();
+  function tapped(id) { if (!tapsSent.has(id)) { tapsSent.add(id); sendCount({ tap: id }); } }
+  document.addEventListener('click', e => {
+    const el = e.target.closest && e.target.closest('[data-tap], [data-share], a[href*="wa.me/"]');
+    if (!el) return;
+    let id = el.dataset.tap || '';
+    if (!id && el.dataset.share) id = { p: 'share-profile', i: 'invite', f: 'share-match', r: 'share-result', n: 'share-roundup' }[el.dataset.share.split('/')[2]] || '';
+    if (!id && !el.dataset.share && route().page === 'join') id = 'join-wa';
+    if (id) tapped(id);
+  }, true);
+  // Problems: the ladder couldn't be loaded at all, or they left before the first page showed.
+  const probsSent = new Set();
+  function problem(id) { if (!probsSent.has(id)) { probsSent.add(id); sendCount({ problem: id }); } }
+  addEventListener('pagehide', () => { if (!shown) problem('gaveup'); });
+  // The browser's own error messages from the site's scripts (not a browser add-on's), a few a page load at most.
+  let errsSent = 0;
+  const sendErr = msg => { if (msg && errsSent < 3) { errsSent++; sendCount({ err: String(msg).slice(0, 200), page: route().page }); } };
+  addEventListener('error', e => { if (e.filename && e.filename.startsWith(location.origin)) sendErr(e.message); });
+  addEventListener('unhandledrejection', e => { const x = e.reason; sendErr(x && x.message ? x.message : typeof x === 'string' ? x : ''); });
   // How far someone got with a how-to video (open, play, half, end), each once per page opened.
   function countVideo(vid, id) {
     const sent = new Set(), step = s => { if (!sent.has(s)) { sent.add(s); sendCount({ video: id, step: s }); } };
@@ -567,7 +631,7 @@
     const myBitP = myBit ? `<p class="me-box-note">${myBit}</p>` : '';
     const meBox = myPage() ? (myBit ? `<div class="me-box plain">${myBitP}</div>` : '')
       : me && P(me) ? `<div class="me-box"><p class="me-who">Viewing as <b>${esc(P(me).name)}</b>${P(me).rank ? ` (#${P(me).rank})` : ''}</p>
-        <a class="btn small-btn" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a> <a class="me-why" href="#/guide/activate">Why?</a>
+        <a class="btn small-btn" data-tap="activate" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a> <a class="me-why" href="#/guide/activate">Why?</a>
         <button type="button" class="linkish me-change" data-me-clear>Not you? Change</button>${myBitP}</div>`
       : `<div class="me-box">${mePicker('On the ladder? Pick your name to see who you can challenge')}${myBitP}</div>`;
     main.innerHTML = ribbon + panel({
@@ -1338,7 +1402,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       return `<div class="cbox mine"><p><b>This is you.</b> Send results, and say when you'll be unavailable, to the Ladder Director:</p>
         <p class="btns"><a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, ladder result:\n${p.name} v \nWinner: \nScore: \nDate: \nType (challenge / league / TSA / club champs): \nBalls (brand, new tin or used): `)}">Report a result</a>
         <a class="btn ghost" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, I'll be unavailable for the ladder (${p.name}).\nReason (holiday / injury / tournament): \nFrom: \nTo: `)}">Mark me unavailable</a>
-        <a class="btn ghost" target="_blank" rel="noopener" href="${activateLink(p)}">Activate your profile</a></p></div>`;
+        <a class="btn ghost" data-tap="activate" target="_blank" rel="noopener" href="${activateLink(p)}">Activate your profile</a></p></div>`;
     }
     const c = canChallenge(me, k);
     const mine = P(me);
@@ -1718,6 +1782,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const form = $('#join-form');
     if (!form) return;
     const problem = $('#join-problem'), btn = form.querySelector('.join-send');
+    // Counted for Site stats: the form came into view, they started filling it in, they sent it.
+    if (window.IntersectionObserver) { const io = new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) { io.disconnect(); tapped('join-form'); } }, { threshold: 0.3 }); io.observe(form); }
+    form.addEventListener('input', () => tapped('join-start'), { once: true });
     form.addEventListener('submit', async e => {
       e.preventDefault();
       const f = Object.fromEntries(new FormData(form));
@@ -1731,6 +1798,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         return;
       }
       const fin = esc(window.Pages.first(D.settings));
+      tapped('join-sent');
       if (f.invited) invite.set(''); // sent: the invite has done its job
       $('.join').innerHTML = `<div class="join-done">
           <p class="join-tick" aria-hidden="true">✓</p>
@@ -1772,6 +1840,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const res = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f) }).catch(() => null);
       const body = res ? await res.json().catch(() => ({})) : {};
       if (!res || !res.ok) { btn.disabled = false; btn.textContent = 'Send feedback'; problem.textContent = body.error || "It couldn't be sent. Check your connection and try again."; return; }
+      tapped('feedback');
       $('.join').innerHTML = `<div class="join-done"><p class="join-tick" aria-hidden="true">✓</p><p class="join-k">Thanks, we've got it</p><p>Every message is read.${f.contact.trim() ? ' We\'ll get back to you if it needs a reply.' : ''}</p><p><a href="${feedbackFrom || '#/'}">Back to where you were</a></p></div>`;
     });
   }
@@ -1843,7 +1912,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // WhatsApp to the Director if they've picked themselves, else the picker first.
   function activateAction() {
     if (myPage()) return `<p class="g-act-done"><a class="btn" href="${myPage()}">Your ladder page</a> <span class="muted">You're activated on this device.</span></p>`;
-    if (me && P(me).rank !== undefined) return `<a class="btn" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a>`;
+    if (me && P(me).rank !== undefined) return `<a class="btn" data-tap="activate" target="_blank" rel="noopener" href="${activateLink(P(me))}">Activate your profile</a>`;
     return `<div class="g-act-pick">${mePicker("First, who are you?")}</div>`;
   }
   // News in the menu opens the weekly Round-up (#/news; #/roundup links still open it). News articles can join it
@@ -1975,6 +2044,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     rxOpenOn.delete(id); rxPop = on ? id : '';
     keep(counts, on ? [emoji] : was.filter(x => x !== emoji));
     rxBusy.add(id);
+    if (on) tapped('react');
     try {
       const r = await fetch(`/api/reactions/${encodeURIComponent(id)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emoji, on, device, link: (myLink() || {}).code }) });
       const j = await r.json().catch(() => ({}));
@@ -2255,7 +2325,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     let more = all.filter(x => x !== a && Ladder.weekOf(x.date) === mon), moreH = newsWeek(mon) === 'This week' ? 'Also this week' : 'Also that week';
     if (!more.length) { more = all.filter(x => x !== a).sort((x, y) => y.date.localeCompare(x.date)); moreH = 'More news'; }
     const body = `<div class="story-page"><a class="story-back" href="#/news">← News</a>${articleHtml(a)}
-      ${rxRow(a)}<div class="story-tools"><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>${a.match ? `<a class="btn ghost" href="#/results/m/${encodeURIComponent(a.match)}">The match →</a>` : ''}</div>
+      ${rxRow(a)}<div class="story-tools"><a class="btn ghost" data-tap="share-article" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>${a.match ? `<a class="btn ghost" href="#/results/m/${encodeURIComponent(a.match)}">The match →</a>` : ''}</div>
 <i class="read-end" aria-hidden="true"></i>
       ${more.length ? `<section class="story-more"><h3>${moreH}</h3>${more.slice(0, 3).map(x => artCard(x)).join('')}</section>` : ''}</div>`;
     main.innerHTML = panel({ title: 'News', big: 'News', quiet: true, body });
@@ -2282,7 +2352,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         ${arrows(`#/news/${prev}`, 'The week before', prev >= oldest, '‹')}
         <div class="rup-wk"><span class="lbl">Week · </span>${weekMenu(weeks, end, ruRange(from, end))}</div>
         ${arrows(`#/news/${later}`, 'The week after', later <= Roundup.sundayOf(D.today), '›')}
-        ${share ? `<a class="btn ghost rup-share" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>` : ''}
+        ${share ? `<a class="btn ghost rup-share" data-tap="share-roundup" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>` : ''}
       </div>${ru ? ruBody(ru) : soon}<i class="read-end" aria-hidden="true"></i>${news}`;
     const side = `<aside class="panel hm-lad nws-side"><div class="hm-hd"><h2>Weeks</h2></div>
       ${weekList(weeks, end)}</aside>`;
@@ -2488,7 +2558,42 @@ To: `)}">Mark me unavailable</a></p></div>`;
   };
   // Traffic: visitors a day for the last 30 days, the pages and profiles opened most, and which players open their
   // own page (their link). The site admin's tab on the admin page.
-  const PAGE_NAMES = { home: 'Home', ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', news: 'Round-up', rules: 'Rules', about: 'Mission', rankings: 'Behind the rankings', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages' };
+  const PAGE_NAMES = { home: 'Home', ladder: 'Ladder', fixtures: 'Fixtures', results: 'Results', stats: 'Stats', guide: 'Guide', news: 'Round-up', rules: 'Rules', about: 'Mission', rankings: 'Behind the rankings', join: 'Who can join', credits: 'Credits', feedback: 'Feedback', p: 'Player profiles', me: 'Players’ own pages', my: 'My ladder page, without the link', missing: 'A page that doesn’t exist' };
+  // What was opened inside a page (Site stats), in words: a Stats table, a Rules section, a shared result.
+  const pretty = k => { const w = String(k).replace(/-/g, ' '); return w.charAt(0).toUpperCase() + w.slice(1); };
+  function subName(page, sub) {
+    if (page === 'stats') {
+      const g = GROUPS.find(x => x.key === sub || (x.cols || []).some(c => c.key === sub));
+      const c = g && (g.cols || []).find(x => x.key === sub);
+      return g ? (c && c.label !== g.label ? `${g.label} · ${c.label}` : g.label) : pretty(sub);
+    }
+    if (page === 'rules') {
+      if (sub === 'how-it-works') return 'How it works';
+      const m = rulesDoc.html && new RegExp(`id="${sub}"[^>]*>([^<]{1,80})<`).exec(rulesDoc.html);
+      return m ? m[1].replace(/^\s*\d+\.\s*/, '').replace(/&amp;/g, '&') : pretty(sub);
+    }
+    return ({ 'results/match': 'A shared result', 'results/older': 'Older results (page 2 on)', 'fixtures/match': 'A shared match',
+      'guide/videos': 'How-to videos', 'guide/activate': 'Activate your profile', 'join/more': 'Who it’s for and what it costs',
+      'news/article': 'An article', 'news/week': 'A past Round-up', 'p/older': 'Older matches (page 2 on)' })[`${page}/${sub}`] || pretty(sub);
+  }
+  // A visit's first page (page, or page/what was opened inside it), in words.
+  const landName = k => { const [pg, sub] = k.split('/'); return sub ? `${PAGE_NAMES[pg] || pretty(pg)} · ${subName(pg, sub)}` : PAGE_NAMES[pg] || pretty(pg); };
+  // Where visits came from, in words (and a line under some).
+  const FROM_NAMES = {
+    link: ['A player’s own link', 'from the Ladder Director’s WhatsApp, or a bookmark of it'],
+    typed: ['Typed in, a bookmark or a plain link', 'also the home-screen icon, and a link sent without its preview'],
+    result: ['A shared result'], roundup: ['A shared Round-up'], profile: ['A shared profile'], match: ['A shared match'],
+    invite: ['An invite from a player', 'their Invite a friend link'], google: ['Google'], site: ['Another website'],
+  };
+  // The buttons counted, in words, and where they are.
+  const TAP_NAMES = [
+    ['share-result', 'Share a result', 'Results, Home'], ['share-profile', 'Share a profile', 'Profiles'], ['share-match', 'Share a match', 'Fixtures'],
+    ['share-roundup', 'Share the Round-up', 'News'], ['share-article', 'Share an article in WhatsApp', 'News articles'], ['invite', 'Invite a friend', 'Own profile'],
+    ['join-wa', 'WhatsApp the Ladder Director', 'Who can join'], ['join-sent', 'Join form sent', 'Who can join'], ['activate', 'Activate your profile', 'Guide, Ladder, profiles'],
+    ['ch-open', 'Opened a challenge', 'Own ladder page'], ['ch-sent', 'Sent a challenge', 'Own ladder page'], ['react', 'Reacted to an article', 'News'], ['feedback', 'Feedback sent', 'Feedback'],
+  ];
+  // The visitors chart: by day (last 30), by week (last 13) or by month (last 12).
+  let trTrend = 'days';
   // Site adoption: the steps a player takes on the site, each lit once he has done it. Drawn here, not emoji, as
   // some computers' browsers show no emoji at all.
   const AD_IC = {
@@ -2537,7 +2642,70 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // Pages, profiles and videos for the period picked (kept while the admin page is open).
     const tw = (trWho && t.byKind && t.byKind[trWho]) || t;
     const per = (tw.periods || {})[trPeriod] || { pages: tw.pages, profiles: tw.profiles, videos: {} };
-    const pages = per.pages.length ? `<table class="h2h tr-table"><thead><tr><th>Page</th><th class="num">Views</th></tr></thead><tbody>${per.pages.map(([p, n]) => `<tr><td>${esc(PAGE_NAMES[p] || p)}</td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No pages opened in this time.</p>';
+    const num = (o, k) => (o && o[k]) || 0;
+    // Counted only since visits, taps and the rest began (v2From): say so while the period picked starts before it.
+    const periodStart = { today: t.today, day: Ladder.addDays(t.today, -1), week: Ladder.addDays(t.today, -6), month: Ladder.addDays(t.today, -29) }[trPeriod];
+    const newNote = t.v2From && t.v2From > periodStart ? ` <span class="small muted">· counted since ${shortDate(t.v2From)}</span>` : '';
+    // Pages opened: views and people, with what was opened inside each page under it.
+    const subsOf = p => Object.entries(per.subs || {}).filter(([k]) => k.startsWith(`${p}/`)).sort((a, b) => b[1] - a[1]);
+    const pages = per.pages.length ? `<table class="h2h tr-table"><thead><tr><th>Page</th><th class="num">Views</th><th class="num">People</th></tr></thead><tbody>${per.pages.map(([p, n]) => `<tr><td>${esc(PAGE_NAMES[p] || p)}</td><td class="num">${n}</td><td class="num">${num(per.pp, p) || ''}</td></tr>${p === 'me' ? '' : subsOf(p).map(([k, c]) => `<tr class="tx-sub"><td>${esc(subName(p, k.split('/')[1]))}</td><td class="num">${c}</td><td class="num">${num(per.sp, k) || ''}</td></tr>`).join('')}`).join('')}</tbody></table>
+        <p class="small muted">Views: each time a page was opened. People: each person once a day. Under a page, what was opened inside it, on arriving or by switching to it.</p>` : '<p class="empty">No pages opened in this time.</p>';
+    const swList = Object.entries(per.sw || {}).sort((a, b) => b[1] - a[1]);
+    const switches = swList.length ? `<table class="h2h tr-table"><thead><tr><th>Page</th><th class="num">Switches</th><th class="num">Each person</th></tr></thead><tbody>${swList.map(([p, n]) => `<tr><td>${esc(PAGE_NAMES[p] || p)}</td><td class="num">${n}</td><td class="num">${num(per.pp, p) ? (n / per.pp[p]).toFixed(1) : ''}</td></tr>`).join('')}</tbody></table>
+        <p class="small muted">Another Stats table, Rules section or page of results opened while on the page: not counted as another page view.</p>` : `<p class="empty">No switching inside pages in this time.${newNote}</p>`;
+    // 1 · How people arrive: where visits came from (players, others, all), and their first page.
+    const sideP = ((t.byKind && t.byKind.p && t.byKind.p.periods) || {})[trPeriod] || {}, sideO = ((t.byKind && t.byKind.o && t.byKind.o.periods) || {})[trPeriod] || {};
+    const allFrom = ((t.periods || {})[trPeriod] || {}).from || {};
+    const fromRows = Object.keys(FROM_NAMES).filter(k => num(allFrom, k) || num(sideP.from, k) || num(sideO.from, k)).sort((a, b) => num(allFrom, b) - num(allFrom, a));
+    const arrivals = fromRows.length ? `<table class="h2h tr-table"><thead><tr><th>From</th><th class="num">Players</th><th class="num">Others</th><th class="num">All</th></tr></thead><tbody>${fromRows.map(k => `<tr><td class="tx-src">${esc(FROM_NAMES[k][0])}${FROM_NAMES[k][1] ? `<small>${esc(FROM_NAMES[k][1])}</small>` : ''}</td><td class="num">${num(sideP.from, k)}</td><td class="num">${num(sideO.from, k)}</td><td class="num">${num(allFrom, k)}</td></tr>`).join('')}</tbody></table>`
+      : `<p class="empty">No visits counted in this time.${newNote}</p>`;
+    const lands = Object.entries(per.land || {}).sort((a, b) => b[1] - a[1]).slice(0, 12);
+    const landing = lands.length ? `<table class="h2h tr-table"><thead><tr><th>Page</th><th class="num">Visits began</th><th class="num">Left after it</th></tr></thead><tbody>${lands.map(([k, n]) => `<tr><td>${esc(landName(k))}</td><td class="num">${n}</td><td class="num">${pct(Math.max(0, n - num(per.landOn, k)) / n)}</td></tr>`).join('')}</tbody></table>
+        <p class="small muted">Left after it: the visit opened nothing else (switching inside the page counts as going on).</p>` : `<p class="empty">No visits counted in this time.${newNote}</p>`;
+    // 2 · Where people drop off: joining, challenging, inviting.
+    const tp = per.taps || {}, ch = (t.chLog || {})[trPeriod] || { sent: 0, agreed: 0, result: 0 };
+    const funnel = (title, steps, note) => {
+      const top = Math.max(1, ...steps.filter(x => !x[2]).map(x => x[1]));
+      return `<div class="tx-fun"><h4>${title}</h4>${steps.map(([l, n, lost]) => lost ? (n ? `<div class="tx-step lost"><div class="r"><span>${l}</span><b>${n}</b></div></div>` : '')
+        : `<div class="tx-step"><div class="r"><span>${l}</span><b>${n}</b></div><i style="width:${Math.round(n / top * 100)}%"></i></div>`).join('')}<p class="small muted">${note}</p></div>`;
+    };
+    const funnels = `<div class="tx-funnels">
+        ${funnel('Joining', [['Opened Who can join', num(per.pp, 'join')], ['The form came into view', num(tp, 'join-form')], ['WhatsApped the Ladder Director', num(tp, 'join-wa')], ['Sent the form', num(tp, 'join-sent')], ['Started the form, didn’t send it', Math.max(0, num(tp, 'join-start') - num(tp, 'join-sent')), true]], 'People, each once a day. A WhatsApp can’t be followed once it opens.')}
+        ${funnel('Challenging', [['Opened a challenge', num(tp, 'ch-open')], ['Sent it', num(tp, 'ch-sent')], ['Opened it, didn’t send', Math.max(0, num(tp, 'ch-open') - num(tp, 'ch-sent')), true]], `People, each once a day. Of the ${plural(ch.sent, 'challenge')} made on the site in this time, ${ch.agreed} have a time agreed and ${ch.result} a result (everyone’s, from the challenge log).`)}
+        ${funnel('Inviting', [['Tapped Invite a friend', num(tp, 'invite')], ['Invite links opened', num(per.from, 'invite')], ['Then WhatsApped or sent the form', num(tp, 'inv-join')]], 'More can be opened than sent: one invite sent to a group can be opened by several people.')}
+      </div>`;
+    // 3 · Buttons tapped: players and others.
+    const taps = `<table class="h2h tr-table"><thead><tr><th>Button</th><th class="tx-where">Where</th><th class="num">Players</th><th class="num">Others</th></tr></thead><tbody>${TAP_NAMES.map(([k, l, w]) => `<tr><td>${esc(l)}</td><td class="muted tx-where">${esc(w)}</td><td class="num">${num(sideP.taps, k)}</td><td class="num">${num(sideO.taps, k)}</td></tr>`).join('')}</tbody></table>
+        <p class="small muted">People, each once a day for each button.</p>`;
+    // 5 · Problems: couldn't load, gave up, how quickly the site showed (phones and computers), the browsers' errors.
+    const sp = per.speed || {}, spd = (side, band) => num(sp, side + band), spAll = side => ['f', 'm', 's'].reduce((a, b) => a + spd(side, b), 0);
+    const spPct = (bands, sides = ['p', 'c']) => { const all = sides.reduce((a, x) => a + spAll(x), 0); return all ? pct(sides.reduce((a, x) => a + bands.reduce((b, y) => b + spd(x, y), 0), 0) / all) : '–'; };
+    const probs = `<div class="tiles">
+        ${tile('Couldn’t load the ladder', num(per.probs, 'load'), 'people who saw “Ladder unavailable”')}
+        ${tile('Gave up before it showed', num(per.probs, 'gaveup'), 'left before the first page appeared')}
+        ${tile('Showed in under 2 s', spPct(['f']), `phones ${spPct(['f'], ['p'])} · computers ${spPct(['f'], ['c'])}`)}
+        ${tile('Slower than 5 s', spPct(['s']), `phones ${spPct(['s'], ['p'])} · computers ${spPct(['s'], ['c'])}`)}
+      </div>`;
+    const errs = (t.errs || []).length ? `<table class="h2h tr-table tx-err"><thead><tr><th>Error</th><th>Page</th><th class="num">People</th><th class="num">Last</th></tr></thead><tbody>${t.errs.map(e => `<tr><td><code>${esc(e.msg)}</code></td><td>${esc(PAGE_NAMES[e.page] || e.page || '–')}</td><td class="num">${e.n}</td><td class="num">${shortDate(e.last)}</td></tr>`).join('')}</tbody></table>`
+      : '<p class="empty">No errors in the last 30 days.</p>';
+    // 6 · When people visit: weekday by hour, last 90 days.
+    const busy = tw.busy || [], bTop = Math.max(0, ...busy.flat());
+    const WK = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    let peak = null;
+    busy.forEach((row, d) => row.forEach((n, h) => { if (n && (!peak || n > peak.n)) peak = { d, h, n }; }));
+    const heat = bTop ? `<div class="tx-heat" role="img" aria-label="Visits by weekday and hour, last 90 days"><span></span>${Array.from({ length: 24 }, (_, h) => `<span class="hh">${h % 3 ? '' : h}</span>`).join('')}${busy.map((row, d) => `<span>${WK[d]}</span>${row.map((n, h) => `<i title="${WK[d]} ${h}:00–${h + 1}:00: ${plural(n, 'visit')}" style="opacity:${n ? (0.15 + 0.85 * n / bTop).toFixed(2) : 0.05}"></i>`).join('')}`).join('')}</div>
+        <p class="small muted">Visits by the hour they began, Cape Town time, the last 90 days${t.v2From && Ladder.addDays(t.today, -89) < t.v2From ? ` (counted since ${shortDate(t.v2From)})` : ''}. Darker is busier${peak ? `; busiest: ${['Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays', 'Sundays'][peak.d]} ${peak.h}:00–${peak.h + 1}:00` : ''}.</p>` : '<p class="empty">No visits counted by the hour yet.</p>';
+    // The visitors chart, by day, week or month.
+    const trendBars = list => { const most = Math.max(1, ...list.map(x => x.visitors)); return list.map((x, i) => `<li class="tr-bar${i === list.length - 1 ? ' now' : ''}" tabindex="0" data-tip="${esc(`${x.label}: ${plural(x.visitors, 'visitor')}, ${plural(x.views, 'page view')}`)}" aria-label="${esc(`${x.label}: ${plural(x.visitors, 'visitor')}`)}"><i style="height:${x.visitors ? Math.max(3, Math.round(x.visitors / most * 100)) : 0}%"></i>${x.tick ? `<span>${x.tick}</span>` : ''}</li>`).join(''); };
+    const MONS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const trend = trTrend === 'weeks' ? { n: 13, cap: 'last 13 weeks, Monday to Sunday', bars: trendBars((t.weeks || []).map((w, i, a) => ({ ...w, label: `Week of ${shortDate(w.from)}`, tick: i % 3 === 0 || i === a.length - 1 ? shortDate(w.from) : '' }))) }
+      : trTrend === 'months' ? { n: 12, cap: 'last 12 months', bars: trendBars((t.months || []).map((m, i, a) => ({ ...m, label: `${MONS[+m.month.slice(5) - 1]} ${m.month.slice(0, 4)}`, tick: i % 2 === 0 || i === a.length - 1 ? MONS[+m.month.slice(5) - 1] : '' }))) }
+      : null;
+    const trendTabs = `<span class="tx-tabs" role="group" aria-label="Show by">${[['days', 'Days'], ['weeks', 'Weeks'], ['months', 'Months']].map(([k, l]) => `<button type="button" data-trend="${k}"${k === trTrend ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"'}>${l}</button>`).join('')}</span>`;
+    // Visits: pages a visit, and visits that opened one page and left (everyone, players, others), last 30 days.
+    const vis = x => ((x && x.periods && x.periods.month) || {}).vis || {};
+    const perVisit = x => vis(x).n ? (vis(x).pv / vis(x).n).toFixed(1) : '–', oneAndGone = x => vis(x).n ? pct(Math.max(0, vis(x).n - (vis(x).on || 0)) / vis(x).n) : '–';
+    const v30 = t.v2From && t.v2From > Ladder.addDays(t.today, -29) ? `, since ${shortDate(t.v2From)}` : ', last 30 days';
     const profs = per.profiles.filter(([key]) => D.players[key]).slice(0, 8);
     const profList = profs.length ? `<table class="h2h tr-table"><thead><tr><th>Player</th><th class="num">Views</th></tr></thead><tbody>${profs.map(([key, n]) => `<tr><td><a href="#/p/${esc(key)}">${esc(P(key).name)}</a></td><td class="num">${n}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">No profiles opened in this time.</p>';
     const vn = (id, s) => (per.videos[id] || {})[s] || 0;
@@ -2589,20 +2757,34 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const th = (by, label, cls = '') => `<th class="${cls}"${trSort.by === by ? ` aria-sort="${trSort.desc ? 'descending' : 'ascending'}"` : ''}><button type="button" class="tr-sort${trSort.by === by ? ' on' : ''}" data-sort="${by}">${label}${trSort.by === by ? `<i>${trSort.desc ? '▼' : '▲'}</i>` : ''}</button></th>`;
     const phead = () => `<tr>${th('rank', '#', 'num')}${th('name', 'Player')}${th('done', 'Done')}${th('views', 'Page views', 'num su-viewcol')}${th('days', 'Last 30 days', 'su-lastcol')}${th('last', 'Last opened', 'su-lastcol')}</tr>`;
     box.innerHTML = `
-      <div class="tiles">
+      <div class="tiles tx-six">
         ${tile('Today', plural(t.visitors.today, 'visitor'), plural(t.views.today, 'page view') + split('today'))}
         ${tile('Last 7 days', plural(t.visitors.week, 'visitor'), plural(t.views.week, 'page view') + split('week'))}
         ${tile('Last 30 days', plural(t.visitors.month, 'visitor'), plural(t.views.month, 'page view') + split('month'))}
         ${tile('On a phone', ph, 'of visitors, last 30 days')}
+        ${tile('Pages a visit', perVisit(t), kp ? `players ${perVisit(kp)} · others ${perVisit(ko)}${v30}` : v30.slice(2))}
+        ${tile('One page and gone', oneAndGone(t), kp ? `players ${oneAndGone(kp)} · others ${oneAndGone(ko)}${v30}` : v30.slice(2))}
       </div>
-      <section class="desk-section"><h3 class="sub">Visitors a day <span class="small muted">last 30 days · busiest: ${plural(top, 'visitor')}</span></h3>
-        <ol class="tr-chart" aria-label="Visitors a day, last 30 days">${bars}</ol>
+      <section class="desk-section"><h3 class="sub">Visitors ${trendTabs} <span class="small muted">${trend ? `${trend.cap} · each counted once a day` : `a day, last 30 days · busiest: ${plural(top, 'visitor')}`}</span></h3>
+        ${trend ? `<ol class="tr-chart" style="grid-template-columns:repeat(${trend.n},minmax(0,1fr))" aria-label="Visitors, ${trend.cap}">${trend.bars}</ol>` : `<ol class="tr-chart" aria-label="Visitors a day, last 30 days">${bars}</ol>`}
       </section>
       <div class="tr-per">${picker}${trWho && t.kindsFrom && days(t.kindsFrom, t.today) < 30 ? `<p class="small muted">Players and others have been counted apart since ${fmtDate(t.kindsFrom)}; before that, only Everyone.</p>` : ''}</div>
       <div class="tr-two">
-        <section class="desk-section"><h3 class="sub">Pages opened</h3>${pages}</section>
-        <section class="desk-section"><h3 class="sub">Profiles looked at most</h3>${profList}</section>
+        <section class="desk-section"><h3 class="sub">Where visits came from${newNote}</h3>${arrivals}</section>
+        <section class="desk-section"><h3 class="sub">First page of a visit</h3>${landing}</section>
       </div>
+      <section class="desk-section"><h3 class="sub">Where people drop off${newNote}</h3>${funnels}</section>
+      <div class="tr-two">
+        <section class="desk-section"><h3 class="sub">Pages opened</h3>${pages}</section>
+        <div>
+          <section class="desk-section"><h3 class="sub">Switching inside a page</h3>${switches}</section>
+          <section class="desk-section"><h3 class="sub">Profiles looked at most</h3>${profList}</section>
+        </div>
+      </div>
+      <section class="desk-section"><h3 class="sub">Buttons tapped${newNote}</h3>${taps}</section>
+      <section class="desk-section"><h3 class="sub">Problems people hit${newNote}</h3>${probs}
+        <h3 class="sub tx-errh">Errors on people’s phones and computers <span class="small muted">last 30 days, everyone</span></h3>${errs}</section>
+      <section class="desk-section"><h3 class="sub">When people visit</h3>${heat}</section>
       <section class="desk-section"><h3 class="sub">News read <span class="small muted">people, each counted once a day</span></h3>${news}</section>
       <section class="desk-section"><h3 class="sub">How-to videos <span class="small muted">people, each counted once a day</span></h3>${vids}</section>
       <section class="desk-section"><h3 class="sub">Site adoption</h3>
@@ -2613,6 +2795,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const redraw = () => { const y = scrollY; trafficAdmin(box, k).then(() => scrollTo(0, y)); };
     box.querySelector('.tr-when').addEventListener('change', e => { trPeriod = e.target.value; redraw(); });
     box.querySelector('.tr-who').addEventListener('change', e => { trWho = e.target.value; redraw(); });
+    box.querySelectorAll('[data-trend]').forEach(b => b.addEventListener('click', () => { trTrend = b.dataset.trend; redraw(); }));
     box.querySelector('.tr-players').addEventListener('click', e => {
       const b = e.target.closest('[data-sort]');
       if (b) {
@@ -4106,7 +4289,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       kicker: 'Your ladder page', title: 'Open your personal link', cls: 'paper',
       body: `<p>Your ladder page opens from the personal link ${esc(first())} sent you on WhatsApp. Find that message and tap the link. After that, this address takes you straight to your page on this phone.</p>
         <p>Can't find it, it says it isn't valid any more, or you haven't got one yet?</p>
-        ${window.Pages.activate(D.settings, { online: D.online, action: me && P(me).rank !== undefined ? activateAction() : `<a class="btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, please could you send me my ladder link?`)}">Activate your profile</a>` })}`,
+        ${window.Pages.activate(D.settings, { online: D.online, action: me && P(me).rank !== undefined ? activateAction() : `<a class="btn" data-tap="activate" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, please could you send me my ladder link?`)}">Activate your profile</a>` })}`,
     });
   }
 
@@ -5323,6 +5506,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         const res = await fetch(`/api/me/${encodeURIComponent(code)}/${action}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
         const out = await res.json();
         if (!res.ok) throw new Error(out.error);
+        if (action === 'challenge' || action === 'whatsapp-challenge') tapped('ch-sent');
         await load(true); // the public ladder and fixtures change too: the week strip and suggestions read them
         if (meCache && meCache.code === code) { meCache.d = { ...meCache.d, play: out.play }; meCache.at = Date.now(); }
         // Nothing to say (a court booked: the card shows it): no message at the top, and the page stays put.
@@ -5395,6 +5579,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       }
       if (a === 'challenge') {
         // The times form opens in place; sending it makes the challenge.
+        tapped('ch-open');
         box.querySelectorAll('[data-pl-form="challenge"]').forEach(closeChallenge);
         b.hidden = true;
         const row = b.closest('.rec');

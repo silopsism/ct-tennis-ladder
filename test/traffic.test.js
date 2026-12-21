@@ -209,3 +209,116 @@ test('once: a player\'s views from before they were kept by day are put on their
   const again = Traffic.makeStore(file, { now: () => now });
   assert.strictEqual(again.playerViews('a', '2026-12-13').daily[28], 6);
 });
+
+test('inside a page: what was opened is listed under it; switching is not another view; people count once a day', () => {
+  const t = Traffic.makeStore('');
+  t.hit('2026-12-21', { ...phone, page: 'stats', sub: 'wins', first: true, from: 'typed' });
+  t.hit('2026-12-21', { ...phone, page: 'stats', sub: 'upsets', sw: true });
+  t.hit('2026-12-21', { ...phone, page: 'stats', sub: 'wins', sw: true });
+  t.hit('2026-12-21', { ...phone, page: 'stats', sub: 'BAD sub!', sw: true });
+  t.hit('2026-12-21', { ...laptop, page: 'stats', first: true, from: 'typed' });
+  const r = t.report('2026-12-21'), m = r.periods.month;
+  assert.deepStrictEqual(r.views, { today: 2, week: 2, month: 2 });
+  assert.deepStrictEqual(m.subs, { 'stats/wins': 2, 'stats/upsets': 1 });
+  assert.deepStrictEqual(m.sw, { stats: 3 });
+  assert.deepStrictEqual(m.pp, { stats: 2 });
+  assert.deepStrictEqual(m.sp, { 'stats/wins': 1, 'stats/upsets': 1 });
+  assert.deepStrictEqual(r.periods.day.subs, { 'stats/wins': 2, 'stats/upsets': 1 }); // by the hour too
+});
+
+test('visits: where each came from, its first page, whether it went on; a reload carries on its visit', () => {
+  const t = Traffic.makeStore('');
+  t.hit('2026-12-21', { ...phone, page: 'results', sub: 'match', first: true, from: 'result', ms: 1500 });
+  t.hit('2026-12-21', { ...phone, page: 'ladder' });
+  t.hit('2026-12-21', { ...phone, page: 'ladder', first: true, from: 'reload', ms: 900 });
+  t.hit('2026-12-21', { ...laptop, page: 'home', first: true, from: 'nonsense', ms: 6000 });
+  t.hit('2026-12-21', { ...laptop, page: 'home', first: true, from: 'google', ms: 3000 });
+  const m = t.report('2026-12-21').periods.month;
+  assert.deepStrictEqual(m.vis, { n: 3, on: 1, pv: 5 });
+  assert.deepStrictEqual(m.from, { result: 1, typed: 1, google: 1 });
+  assert.deepStrictEqual(m.land, { 'results/match': 1, home: 2 });
+  assert.deepStrictEqual(m.landOn, { 'results/match': 1 });
+  assert.deepStrictEqual(m.speed, { pf: 2, cs: 1, cm: 1 });
+});
+
+test('a device the server has no visit for today begins one, even without saying so (after midnight)', () => {
+  const t = Traffic.makeStore('');
+  t.hit('2026-12-21', { ...phone, page: 'ladder' });
+  t.hit('2026-12-21', { ...phone, page: 'fixtures', sw: true }); // a different page: not a switch it can trust
+  const m = t.report('2026-12-21').periods.month;
+  assert.deepStrictEqual(m.vis, { n: 1, on: 1, pv: 1 });
+  assert.deepStrictEqual(m.sw, { fixtures: 1 });
+});
+
+test('taps: each once a day per visitor, players and others apart; an invite that worked; problems', () => {
+  const t = Traffic.makeStore('');
+  t.hit('2026-12-21', { ...phone, page: 'join', first: true, from: 'invite' });
+  assert.strictEqual(t.tap('2026-12-21', phone, 'join-wa'), true);
+  assert.strictEqual(t.tap('2026-12-21', phone, 'join-wa'), false);
+  assert.strictEqual(t.tap('2026-12-21', phone, 'join-sent'), true);
+  assert.strictEqual(t.tap('2026-12-21', phone, 'inv-join'), false); // the server's own
+  assert.strictEqual(t.tap('2026-12-21', phone, 'made-up'), false);
+  assert.strictEqual(t.tap('2026-12-21', { ...laptop, pl: true }, 'ch-open'), true);
+  assert.strictEqual(t.tap('2026-12-21', { ...laptop, ua: 'Googlebot' }, 'ch-open'), false);
+  assert.strictEqual(t.problem('2026-12-21', laptop, 'gaveup'), true);
+  assert.strictEqual(t.problem('2026-12-21', laptop, 'gaveup'), false);
+  assert.strictEqual(t.problem('2026-12-21', laptop, 'other'), false);
+  const r = t.report('2026-12-21');
+  assert.deepStrictEqual(r.periods.month.taps, { 'join-wa': 1, 'join-sent': 1, 'inv-join': 1, 'ch-open': 1 });
+  assert.deepStrictEqual(r.byKind.p.periods.month.taps, { 'ch-open': 1 });
+  assert.deepStrictEqual(r.byKind.o.periods.month.taps, { 'join-wa': 1, 'join-sent': 1, 'inv-join': 1 });
+  assert.deepStrictEqual(r.periods.month.probs, { gaveup: 1 });
+});
+
+test('errors: one line, short, links and long codes taken out; once a day per visitor; most often first', () => {
+  const file = tmp();
+  const t = Traffic.makeStore(file, { saveAfterMs: 0 });
+  const msg = "Cannot read properties of undefined (reading 'rank') at https://x.co/app.js?code=abcdefghijklmnopqrstuvwxyz123 0821234567";
+  assert.strictEqual(t.error('2026-12-20', phone, msg, 'p'), true);
+  assert.strictEqual(t.error('2026-12-20', phone, msg, 'p'), false);
+  assert.strictEqual(t.error('2026-12-21', laptop, msg, 'p'), true);
+  assert.strictEqual(t.error('2026-12-21', laptop, 'Failed to fetch', 'nowhere'), true);
+  assert.strictEqual(t.error('2026-12-21', laptop, '   ', 'p'), false);
+  const r = t.report('2026-12-21');
+  assert.deepStrictEqual(r.errs, [
+    { page: 'p', msg: "Cannot read properties of undefined (reading 'rank') at (link) …", n: 2, last: '2026-12-21' },
+    { page: '', msg: 'Failed to fetch', n: 1, last: '2026-12-21' },
+  ]);
+  assert.strictEqual(r.byKind.p.errs, undefined);
+  t.flush();
+  const saved = fs.readFileSync(file, 'utf8');
+  assert.ok(!saved.includes('0821234567') && !saved.includes('abcdefghijklmnop') && !saved.includes('x.co'));
+});
+
+test('a device that turns out to be a player\'s takes its visit, taps and pages opened over to the players\' side', () => {
+  const t = Traffic.makeStore('');
+  t.hit('2026-12-21', { ...phone, page: 'me', first: true, from: 'link' });
+  t.tap('2026-12-21', phone, 'ch-open');
+  t.link('2026-12-21', phone, 'kyle-j');
+  const r = t.report('2026-12-21');
+  assert.deepStrictEqual(r.byKind.p.periods.month.from, { link: 1 });
+  assert.deepStrictEqual(r.byKind.p.periods.month.taps, { 'ch-open': 1 });
+  assert.deepStrictEqual(r.byKind.p.periods.day.pp, { me: 1 });
+  assert.deepStrictEqual(r.byKind.o.periods.month.from, {});
+  assert.deepStrictEqual(r.byKind.o.periods.month.taps, {});
+  assert.deepStrictEqual(r.byKind.o.periods.day.vis, {});
+});
+
+test('busy times by weekday and Cape Town hour; visitors by week and by month', () => {
+  let at = new Date('2026-12-21T17:30:00Z'); // a Monday, 19:30 in Cape Town
+  const t = Traffic.makeStore('', { now: () => at });
+  t.hit('2026-12-21', { ...phone, page: 'home', first: true, from: 'typed' });
+  at = new Date('2026-12-13T06:10:00Z'); // a Sunday, 08:10
+  t.hit('2026-12-13', { ...laptop, page: 'home', first: true, from: 'typed' });
+  t.hit('2026-11-02', { ...laptop, page: 'home', first: true, from: 'typed' });
+  const r = t.report('2026-12-21');
+  assert.strictEqual(r.busy[0][19], 1);
+  assert.strictEqual(r.busy[6][8], 1);
+  assert.strictEqual(r.busy.flat().reduce((a, b) => a + b, 0), 3);
+  assert.strictEqual(r.weeks.length, 13);
+  assert.deepStrictEqual(r.weeks[12], { from: '2026-12-21', visitors: 1, views: 1 });
+  assert.deepStrictEqual(r.weeks[11], { from: '2026-12-14', visitors: 0, views: 0 });
+  assert.deepStrictEqual(r.weeks[10], { from: '2026-12-07', visitors: 1, views: 1 });
+  assert.strictEqual(r.months.length, 12);
+  assert.deepStrictEqual(r.months.slice(-2), [{ month: '2026-11', visitors: 1, views: 1 }, { month: '2026-12', visitors: 2, views: 2 }]);
+});

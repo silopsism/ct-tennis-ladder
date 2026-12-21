@@ -2495,7 +2495,8 @@ const server = http.createServer(async (req, res) => {
       if (r.error) return send(res, 400, { error: r.error });
       return send(res, 200, { ok: true, ...r, who: rxWho(await data(), { [rm[1]]: reacts.whoOf(rm[1]) })[rm[1]] || {} });
     }
-    // A page opened, from the browser ({ page, arg, phone, pl: it has a player's link }): counted for the Traffic tab.
+    // A page opened, from the browser ({ page, arg, phone, pl: it has a player's link, sub, sw, first, from, ms }):
+    // counted for the Site stats tab. Or a button tapped ({ tap }), a problem ({ problem }) or an error ({ err, page }).
     if (url.pathname === '/api/hit' && req.method === 'POST') {
       const h = await readJSON(req, 1024).catch(() => ({}));
       const who = { ip: clientIP(req), ua: String(req.headers['user-agent'] || '') };
@@ -2503,7 +2504,10 @@ const server = http.createServer(async (req, res) => {
       if (traffic && !tooMany(`hit:${clientIP(req)}`, 600)) {
         if (h.video) traffic.video(today(), { ...who, pl: !!h.pl }, String(h.video), String(h.step || ''));
         else if (h.article) traffic.article(today(), { ...who, pl: !!h.pl }, String(h.article), String(h.step || ''));
-        else traffic.hit(today(), { page: String(h.page || ''), arg: String(h.arg || ''), phone: !!h.phone, pl: !!h.pl, ...who });
+        else if (h.tap) traffic.tap(today(), { ...who, pl: !!h.pl }, String(h.tap));
+        else if (h.problem) traffic.problem(today(), { ...who, pl: !!h.pl }, String(h.problem));
+        else if (h.err) traffic.error(today(), who, String(h.err), String(h.page || ''));
+        else traffic.hit(today(), { page: String(h.page || ''), arg: String(h.arg || ''), phone: !!h.phone, pl: !!h.pl, sub: String(h.sub || ''), sw: !!h.sw, first: !!h.first, from: String(h.from || ''), ms: Number(h.ms) || 0, ...who });
       }
       return send(res, 204, '');
     }
@@ -2532,7 +2536,21 @@ const server = http.createServer(async (req, res) => {
         return { key: p.key, name: p.name, rank: d.model.ladder.indexOf(p.id) + 1, hasLink: !!(profiles && profiles.hasLink(p.id)), first: o ? o.first : '', last: o ? o.last : '', days: o ? o.days : 0, views: o ? o.views || 0 : 0, pv: traffic.playerViews(p.id.toLowerCase(), d.day),
           did: { profile: !!live, photo: !!(live && live.photo), challenged: !!x.challenged, offered: !!x.offered, picked: !!x.picked, result: !!x.result } };
       });
-      return send(res, 200, { ...traffic.report(d.day), today: d.day, players });
+      // Challenges made on the site in each period (today, the last 24 hours, 7 and 30 days), and how many of them
+      // have since had a time agreed and a result entered: the end of the Site stats tab's "Challenging" steps.
+      const real = new Set((d.model.challenges || []).map(c => String(c.id)));
+      const ctDay = at => new Date(Date.parse(at) + 2 * 3600e3).toISOString().slice(0, 10);
+      const since = { today: d.day, week: Ladder.addDays(d.day, -6), month: Ladder.addDays(d.day, -29) };
+      const chLog = Object.fromEntries(['today', 'day', 'week', 'month'].map(k => [k, { sent: 0, agreed: 0, result: 0 }]));
+      for (const [id, it] of Object.entries(bookings ? bookings.all() : {})) {
+        if (!real.has(String(id))) continue; // a test or a voided row
+        const made = (it.log || []).find(l => /^(challenged |opened a WhatsApp challenge)/.test(l.what));
+        if (!made) continue;
+        const agreed = (it.log || []).some(l => /^agreed /.test(l.what)), result = (it.log || []).some(l => /^(entered |confirmed the result)/.test(l.what));
+        const inside = { today: ctDay(made.at) >= since.today, day: Date.now() - Date.parse(made.at) < 24 * 3600e3, week: ctDay(made.at) >= since.week, month: ctDay(made.at) >= since.month };
+        for (const k of Object.keys(chLog)) if (inside[k]) { chLog[k].sent++; if (agreed) chLog[k].agreed++; if (result) chLog[k].result++; }
+      }
+      return send(res, 200, { ...traffic.report(d.day), today: d.day, players, chLog });
     }
     // The admin page's Join requests tab, and its Done / Not for us buttons ({ row, name, status }).
     if (url.pathname === '/api/admin/join-requests' && req.method === 'GET') {

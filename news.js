@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-21', title: 'Site stats: where visitors come from and where they stop', link: ['#/admin/stats', 'Open Site stats'],
+    text: 'The Site stats tab shows much more, counted from today. Where each visit came from (a player’s own link, a shared result, profile, match or Round-up, an invite, Google, typed in) and the page it started on, with how many left straight after. The steps of joining, challenging and inviting, and where people stop. The buttons tapped most (Share, Invite a friend, WhatsApp you from Who can join). Under each page, what was opened inside it (which Stats table, which Rules section), and switching tabs no longer counts as another page view, so those totals are lower and more honest. Problems people hit (the ladder not loading, giving up before it showed, how quickly it appears) and error messages from their phones. When people visit, by weekday and hour. The visitors chart can now show weeks or months. Still no cookies, and never who did what.' },
   { date: '2026-12-21', title: 'Your reactions stay anonymous', link: ['#/news', 'Open News'],
     text: 'Your reactions to News articles (and David’s) now count only as a number: your name doesn’t show in the list of who reacted, not even as You. The reaction button still shows the one you gave, on every phone or computer with your link open.' },
   { date: '2026-12-21', title: 'One reaction per player, on every device', link: ['#/news', 'Open News'],
