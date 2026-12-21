@@ -731,7 +731,7 @@ function build(tabs, today, opts = {}) {
       if (c.status === 'cancelled' || c.status === 'declined') continue;
       const isPlacement = !placementUsed.has(c.challenger) && needsPlacement(c.challenger);
       const cx = { who: full(c.challenger), fix: `Cancel the challenge, ${ALLOW}` };
-      if (dr >= cr) warn(d, `Challenged ${full(c.defender)} (#${dr}), who isn’t above him (#${cr}).`, where, cx);
+      if (dr >= cr) warn(d, `Challenged ${full(c.defender)} (#${dr}), who isn’t above the challenger (#${cr}).`, where, cx);
       else if (isPlacement) { if (dr < 2) warn(d, 'Placement match against #1. Placements are capped at #2.', where, cx); }
       else if (dr === 1 && cr !== 2) warn(d, `Challenged #1 from #${cr}. Only #2 can, in a Title Match.`, where, cx);
       else if (dr === 1 && (titleRun.get(c.challenger) || 0) < 3) warn(d, `Challenged #1 with ${titleRun.get(c.challenger) || 0} wins in a row. A Title Shot needs 3.`, where, cx);
@@ -779,7 +779,7 @@ function build(tabs, today, opts = {}) {
           // not a climb (no ▲, Climbers, places gained or Giant-killers). The player he beat still slides one.
           m.placed = lr;
           restart.set(m.w, d);
-          movements.push({ date: d, kind: 'move', id: m.w, other: m.l, text: `placed at #${lr}, beating ${nm(m.l)} in his placement match` });
+          movements.push({ date: d, kind: 'move', id: m.w, other: m.l, text: `placed at #${lr}, beating ${nm(m.l)} in their placement match` });
         } else {
           m.moved = wr - lr;
           movements.push({ date: d, kind: 'climb', id: m.w, other: m.l, text: `beat ${nm(m.l)}: #${wr} → #${lr}` });
@@ -1078,7 +1078,7 @@ function canChallenge(state, me, them) {
   const owe = ((state.owes || {})[me] || [])[0];
   if (owe) {
     const o = r[owe.other];
-    return no(`Reply to ${o ? o.name : 'the other player'}'s ${owe.move ? 'request to move your match' : 'challenge'} first${owe.move ? ': pick a new time, or keep the one you have' : ': pick one of his times, offer others, or refuse it'}`, true);
+    return no(`Reply to ${o ? o.name : 'the other player'}'s ${owe.move ? 'request to move your match' : 'challenge'} first${owe.move ? ': pick a new time, or keep the one you have' : ': pick one of their times, offer others, or refuse it'}`, true);
   }
 
   const s = state.settings, many = s.openRequestsMax || 4;
@@ -1099,7 +1099,7 @@ function canChallenge(state, me, them) {
     const n = openWeeks(state, null, null).length;
     if (!openWeeks(state, me, null).length) return no(`One challenge you make a week: you've already got one ${span(n)}`);
     if (!openWeeks(state, null, them).length) return no(`One challenge received a week: ${b.name} already has one ${span(n)}`);
-    return no(`One challenge each way a week: there's no week you're both free (you've got one you made, ${b.name} one he received)`);
+    return no(`One challenge each way a week: there's no week you're both free (you've got one you made, ${b.name} one they received)`);
   }
   const lm = state.lastMet[[me, them].sort().join('|')];
   if (lm && daysBetween(lm, state.today) < s.rematchCooldownDays) return no(`${s.rematchCooldownDays / 7}-week rematch cooldown until ${addDays(lm, s.rematchCooldownDays)}`);
@@ -1164,8 +1164,8 @@ function bothFree(a, b) {
   const fa = timeTags(a).has('any'), fb = timeTags(b).has('any');
   if (fa && fb) return "You're both flexible";
   const sa = freeSlots(a), sb = freeSlots(b);
-  if (fb && sa.length) return "He's flexible: any time you're free";
-  if (fa && sb.length) return "You're flexible: any of his times suit you";
+  if (fb && sa.length) return "They're flexible: any time you're free";
+  if (fa && sb.length) return "You're flexible: any of their times suit you";
   for (const x of sa) for (const y of sb) {
     const day = x.days.find(d => y.days.includes(d)), time = x.hours.find(h => y.hours.includes(h));
     if (day && time) return `You're both free ${day === 'weekday' ? 'weekday' : 'weekend'} ${TIME_WORDS[time]}`;
@@ -1267,8 +1267,8 @@ function replyRating(state, k) {
   const bits = [];
   if (cd != null) { const m = Math.round(cd); bits.push(m === 0 ? 'confirms the same day, typically' : `confirms in about ${m} ${m === 1 ? 'day' : 'days'}`); }
   if (avg.played.length) bits.push(`${avg.played.filter(v => v === 1).length} of ${avg.played.length} played`);
-  if (never.length === 1) bits.push(never[0].status === 'cancelled' ? 'a challenge to him was cancelled before it was confirmed' : `a challenge to him has gone ${never[0].waited} days without being confirmed`);
-  else if (never.length) bits.push(`${never.length} challenges to him were never confirmed`);
+  if (never.length === 1) bits.push(never[0].status === 'cancelled' ? 'a challenge to them was cancelled before it was confirmed' : `a challenge to them has gone ${never[0].waited} days without being confirmed`);
+  else if (never.length) bits.push(`${never.length} challenges to them were never confirmed`);
   const line = tone === 'n' ? (involved ? 'not enough known yet: no confirm date or result so far' : 'hasn’t been in a ladder challenge yet') : bits.join(', ');
   const short = tone === 'n' ? line : bits.slice(0, 2).join(', ');
   const word = tone === 'n' ? (involved ? 'Not rated yet' : 'No challenges yet') : REPLY_WORDS[tone];

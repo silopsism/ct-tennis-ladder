@@ -249,12 +249,12 @@ const appendPlayerRow = values => appendRow('Players', values);
 function planPlayer(d, f) {
   const clean = v => String(v ?? '').replace(/\s+/g, ' ').trim();
   const first = clean(f.first), last = clean(f.last), display = clean(f.display), club = clean(f.club), phone = clean(f.phone), pass = clean(f.passUntil);
-  if (!first || !last) return { error: 'Fill in his first and last name.' };
+  if (!first || !last) return { error: 'Fill in their first and last name.' };
   const same = [...d.model.players.values()].find(p => `${p.first} ${p.last}`.replace(/\s+/g, ' ').trim().toLowerCase() === `${first} ${last}`.toLowerCase());
   if (same) return { error: `${first} ${last} is already on the Players tab (row ${same.row}).`, existing: same.id };
   const size = d.model.ladder.length;
   const at = clean(f.position) ? parseInt(f.position, 10) : 0;
-  if (clean(f.position) && !(at >= 1 && at <= size + 1)) return { error: `The place he goes in at is a number from 1 to ${size + 1}, or blank for the bottom.` };
+  if (clean(f.position) && !(at >= 1 && at <= size + 1)) return { error: `The place they go in at is a number from 1 to ${size + 1}, or blank for the bottom.` };
   if (pass && !/^\d{4}-\d{2}-\d{2}$/.test(pass)) return { error: 'Visitor pass until: a date like 2027-06-30.' };
   const launch = d.model.settings.launchDate || '';
   const joined = launch > d.day ? launch : d.day;
@@ -316,8 +316,8 @@ function playerList(d) {
 //   ladder's movements show (quietly before Placements From: quiet: true). An existing Move to for him today is changed rather than adding a second.
 function planPlace(tabs, model, p, target, opts) {
   const size = model.ladder.length, from = model.ladder.indexOf(p.id) + 1, day = model.today;
-  if (!from) return { error: `${p.name} isn't on the ladder today, so his place can't be changed here.` };
-  if (!(Number.isInteger(target) && target >= 1 && target <= size)) return { error: `His place on the ladder is a number from 1 to ${size}.` };
+  if (!from) return { error: `${p.name} isn't on the ladder today, so their place can't be changed here.` };
+  if (!(Number.isInteger(target) && target >= 1 && target <= size)) return { error: `Their place on the ladder is a number from 1 to ${size}.` };
   if (target === from) return null;
   const was = new Map(model.ladder.map((id, i) => [id, i + 1]));
   const moved = after => after.ladder.map((id, i) => ({ id, now: i + 1 })).filter(x => x.id !== p.id && was.has(x.id) && was.get(x.id) !== x.now)
@@ -353,7 +353,7 @@ function planPlace(tabs, model, p, target, opts) {
       break; // the start that puts him there changes something for someone else: move him from today instead
     }
   }
-  if (['date', 'player', 'action', 'spots'].some(k => col(k) < 0)) return { error: 'Changing where he went in would change other results, so this needs a row on the Adjustments tab, and that tab needs Date, Player, Action and Spots columns.' };
+  if (['date', 'player', 'action', 'spots'].some(k => col(k) < 0)) return { error: 'Changing where they went in would change other results, so this needs a row on the Adjustments tab, and that tab needs Date, Player, Action and Spots columns.' };
   let cells = [], append = null, t;
   if (at > 0) {
     cells = [{ tab: 'Adjustments', row: at + 1, col: col('spots'), value: target }];
@@ -364,7 +364,7 @@ function planPlace(tabs, model, p, target, opts) {
     t = { ...tabs, Adjustments: [...rows, append] };
   }
   const after = Ladder.build(t, day, opts);
-  if (after.ladder.indexOf(p.id) + 1 !== target) return { error: `Moving him to #${target} didn't come out right, so nothing was changed. Add a Move to row on the Adjustments tab by hand.` };
+  if (after.ladder.indexOf(p.id) + 1 !== target) return { error: `Moving ${p.name} to #${target} didn't come out right, so nothing was changed. Add a Move to row on the Adjustments tab by hand.` };
   return { how: 'adjust', from, to: target, cells, append, moved: moved(after), quiet: !!model.settings.placementsFrom && day < model.settings.placementsFrom || undefined };
 }
 
@@ -377,7 +377,7 @@ function planEdit(tabs, model, f, opts) {
     firstname: tidy(f.first), lastname: tidy(f.last), displayname: tidy(f.display), club: tidy(f.club),
     member: f.member ? 'Y' : 'N', phone: tidy(f.phone), visitorpassuntil: tidy(f.passUntil),
   };
-  if (!want.firstname || !want.lastname) return { error: 'Fill in his first and last name.' };
+  if (!want.firstname || !want.lastname) return { error: 'Fill in their first and last name.' };
   if (want.visitorpassuntil && !/^\d{4}-\d{2}-\d{2}$/.test(want.visitorpassuntil)) return { error: 'Visitor pass until: a date like 2027-06-30.' };
   const full = `${want.firstname} ${want.lastname}`;
   const other = [...model.players.values()].find(q => q.id !== p.id && `${tidy(q.first)} ${tidy(q.last)}`.toLowerCase() === full.toLowerCase());
@@ -463,35 +463,35 @@ function planRemove(d, f) {
   };
   const row = (tab, vals) => { const h = ((tabs[tab] || [])[0] || []).map(headKey); return h.length ? h.map(k => vals[k] ?? '') : null; };
   const open = ((model.active && model.active[p.id]) || []).length;
-  const openNote = open ? ` He has ${open === 1 ? 'a challenge' : `${open} challenges`} still open on the Fixtures tab: cancel ${open === 1 ? 'it' : 'them'} or enter the result.` : '';
+  const openNote = open ? ` They have ${open === 1 ? 'a challenge' : `${open} challenges`} still open on the Fixtures tab: cancel ${open === 1 ? 'it' : 'them'} or enter the result.` : '';
 
   if (f.remove === 'off' || f.remove === 'leave') {
-    if (!rank) return { error: `${p.name} isn't on the ladder today, so there's nothing to take him off.` };
+    if (!rank) return { error: `${p.name} isn't on the ladder today, so there's nothing to take them off.` };
     const tab = f.remove === 'off' ? 'Freezes' : 'Adjustments';
     const values = f.remove === 'off'
       ? row('Freezes', { player: full, reason: 'Off ladder', from: day, to: '', approved: true, notes: reason })
       : row('Adjustments', { date: day, player: full, action: 'Leave', spots: '', reason });
     if (!values) return { error: `The sheet has no ${tab} tab.` };
     const a = after({ ...tabs, [tab]: [...tabs[tab], values] });
-    if (a.rank) return { error: `Taking him off didn't come out right, so nothing was changed. Add the ${tab} row by hand.` };
+    if (a.rank) return { error: `Taking ${p.name} off didn't come out right, so nothing was changed. Add the ${tab} row by hand.` };
     return { what: f.remove, name: full, from: rank, moved: a.moved, append: { tab, values }, cells: [], note: openNote };
   }
   if (f.remove === 'back') {
     const fr = off && (model.freezes || []).find(x => x.approved && x.id === p.id && Ladder.FREEZES[x.reason].off && x.from <= day && (!x.to || x.to > day));
-    if (!fr) return { error: `${p.name} isn't off the ladder through a Freezes row, so there's nothing to end. If he left, put him back with a Move to row on the Adjustments tab.` };
+    if (!fr) return { error: `${p.name} isn't off the ladder through a Freezes row, so there's nothing to end. If they left, put them back with a Move to row on the Adjustments tab.` };
     const h = (tabs.Freezes[0] || []).map(headKey), col = h.indexOf('to');
     if (col < 0) return { error: 'The Freezes tab has no To column.' };
     const cells = [{ tab: 'Freezes', row: fr.row, col, value: day }];
     const t = JSON.parse(JSON.stringify(tabs)); t.Freezes[fr.row - 1][col] = day;
     const a = after(t);
-    if (!a.rank) return { error: `Bringing him back didn't come out right, so nothing was changed. Put today in the To column of Freezes row ${fr.row}.` };
+    if (!a.rank) return { error: `Bringing ${p.name} back didn't come out right, so nothing was changed. Put today in the To column of Freezes row ${fr.row}.` };
     return { what: 'back', name: full, to: a.rank, moved: a.moved, cells, append: null, note: '' };
   }
   if (f.remove === 'delete') {
     const refs = rowsNaming(tabs, p);
     if (refs.length) {
       const by = {}; for (const r of refs) by[r.tab] = (by[r.tab] || 0) + 1;
-      return { error: `${full} can't be deleted: ${Object.entries(by).map(([t, n]) => `${n} ${t} row${n === 1 ? '' : 's'}`).join(', ')} name${refs.length === 1 ? 's' : ''} him. Take him off the ladder instead.` };
+      return { error: `${full} can't be deleted: ${Object.entries(by).map(([t, n]) => `${n} ${t} row${n === 1 ? '' : 's'}`).join(', ')} name${refs.length === 1 ? 's' : ''} them. Take them off the ladder instead.` };
     }
     const t = { ...tabs, Players: tabs.Players.filter((_, i) => i !== p.row - 1) };
     const a = after(t);
@@ -533,7 +533,7 @@ function staleNotes(d) {
   const byName = new Map([...d.model.players.values()].map(p => [Bookings.fullName(p), p]));
   const cells = [];
   rows.forEach((r, i) => {
-    const m = /^Made on the site\. (.+) hadn't opened his ladder page yet$/.exec(String(r[cols.notes] || '').trim());
+    const m = /^Made on the site\. (.+) hadn't opened (?:his|their) ladder page yet$/.exec(String(r[cols.notes] || '').trim());
     const p = m && byName.get(m[1]);
     if (p && profiles.hasOpened(p.id)) cells.push({ tab: 'Fixtures', row: i + 1, col: cols.notes, value: 'Made on the site' });
   });
@@ -827,8 +827,8 @@ function followRenames(model, day) {
     playersSeen.rename(from, to);
     playersPlaced.rename(from, to);
     const was = String(from).replace(/\b\w/g, c => c.toUpperCase()); // his old ID, as typed (often all small letters)
-    playersPlaced.note(day, `${was} renamed ${to}. His link, profile and challenges went with him.`);
-    console.log(`Renamed in the sheet: ${from} → ${to}. His link, profile and bookings follow him.`);
+    playersPlaced.note(day, `${was} renamed ${to}. Their link, profile and challenges went with them.`);
+    console.log(`Renamed in the sheet: ${from} → ${to}. Their link, profile and bookings follow them.`);
   }
 }
 
@@ -1192,8 +1192,8 @@ function weekClash(d, f, slots, me, opts = {}) {
   const has = (id, side) => withEnded(d.view.fixtures || []).some(x => x.id !== opts.skip && !moving.includes(x.id) && x[side] === k(id) && Ladder.holdsWeek(x) && Ladder.weekOf(Ladder.weekDay(x)) === w);
   const you = id => id === me;
   const why = has(f.challenger, 'challenger')
-    ? `${you(f.challenger) ? 'you already have a challenge you made' : `${d.model.players.get(f.challenger).name} already has a challenge he made`} booked that week`
-    : `${you(f.defender) ? 'you already have a challenge you received' : `${d.model.players.get(f.defender).name} already has a challenge he received`} booked that week`;
+    ? `${you(f.challenger) ? 'you already have a challenge you made' : `${d.model.players.get(f.challenger).name} already has a challenge they made`} booked that week`
+    : `${you(f.defender) ? 'you already have a challenge you received' : `${d.model.players.get(f.defender).name} already has a challenge they received`} booked that week`;
   const ranges = weeks.map(x => x.from === x.to ? dayText(x.from) : `${dayText(x.from)} to ${dayText(x.to)}`).join(', or ');
   return `${dayText(bad.date)} won't work: ${why} (one challenge made and one received a week). ${weeks.length ? `Pick times from ${ranges}.` : "There's no free week left to play it in."}`;
 }
@@ -1206,7 +1206,7 @@ function heldWhy(d, f, venue, date) {
   if (!h) return null;
   const home = d.model.settings.homeClub || 'the club';
   return { why: h.why, text: h.why === 'pass'
-    ? `${h.who.name} isn't a ${home} member and ${h.who.passUntil ? `his visitor pass ends ${dayText(h.who.passUntil)}, before the match` : 'has no visitor pass in the sheet'}`
+    ? `${h.who.name} isn't a ${home} member and ${h.who.passUntil ? `their visitor pass ends ${dayText(h.who.passUntil)}, before the match` : 'has no visitor pass in the sheet'}`
     : `they're both visitors, so the Ladder Director books the court` };
 }
 
@@ -1315,7 +1315,7 @@ function playState(d, p) {
 // Admin goes straight in. a, b: the two players; v: from Bookings.checkOutside; by: who added it, for its Notes.
 // Returns its ID, or { error }.
 async function addOutside(d, a, b, v, by, approved) {
-  for (const x of [a, b]) if (!x || !d.model.ladder.includes(x.id)) return { error: x ? `${x.name} isn’t on the ladder.` : 'Pick a player from the list: he must be on the ladder.' };
+  for (const x of [a, b]) if (!x || !d.model.ladder.includes(x.id)) return { error: x ? `${x.name} isn’t on the ladder.` : 'Pick a player from the list: they must be on the ladder.' };
   if (a.id === b.id) return { error: 'Pick two different players.' };
   const twin = Bookings.sameOutside(fixturesOf(d), a.id, b.id, v.date);
   if (twin) return { twin, error: `${a.name} v ${b.name} on ${dayText(v.date)} is already there (${twin.event || Ladder.MATCH_TYPES[twin.kind].label}), so it isn’t added twice.` };
@@ -1333,7 +1333,7 @@ async function addOutside(d, a, b, v, by, approved) {
 // A ladder challenge the Ladder Director adds (one played, or agreed off the site): a, the challenger, must be the lower
 // of the two on the ladder. The site's other rules only warn him here: it's his call. Returns { id, v, ps, note } or { error }.
 async function addLadder(d, a, b, body) {
-  for (const x of [a, b]) if (!x || !d.model.ladder.includes(x.id)) return { error: x ? `${x.name} isn’t on the ladder.` : 'Pick a player from the list: he must be on the ladder.' };
+  for (const x of [a, b]) if (!x || !d.model.ladder.includes(x.id)) return { error: x ? `${x.name} isn’t on the ladder.` : 'Pick a player from the list: they must be on the ladder.' };
   if (a.id === b.id) return { error: 'Pick two different players.' };
   const v = Bookings.checkOutside({ ...body, type: 'league', event: 'Ladder' }, { today: d.day, launch: d.model.settings.launchDate });
   if (v.error) return v;
@@ -1394,7 +1394,7 @@ async function playAction(req, res, code, action) {
     if (!them || them.id === p.id) return fail('Pick who to challenge.');
     const open = list.find(f => !f.outside && OPEN.includes(f.status) && [f.challenger, f.defender].sort().join('|') === [p.id, them.id].sort().join('|'));
     if (open) return fail(`You and ${them.name} already have a challenge open (ID ${open.id}).`);
-    if (!profiles.hasLink(them.id)) return fail(`${them.name} hasn't got his ladder link yet, so he can't answer a challenge here. Ask the Ladder Director to send it, or challenge him through the Ladder Director.`);
+    if (!profiles.hasLink(them.id)) return fail(`${them.name} hasn't got their ladder link yet, so they can't answer a challenge here. Ask the Ladder Director to send it, or challenge them through the Ladder Director.`);
     const c = Ladder.canChallenge(withMoves(d), p.key, them.key);
     if (!c.ok) return fail(`You can't challenge ${them.name}: ${c.why}.`);
     const type = c.placement ? 'Placement' : 'Challenge';
@@ -1414,7 +1414,7 @@ async function playAction(req, res, code, action) {
     const put = (c, v) => { if (cols[c] >= 0) row[cols[c]] = v; };
     put('id', fid); put('opened', d.day); put('p1', Bookings.fullName(p)); put('p2', Bookings.fullName(them)); put('status', 'Finalising');
     const unopened = !profiles.hasOpened(them.id);
-    put('type', type); put('notes', unopened ? `Made on the site. ${Bookings.fullName(them)} hadn't opened his ladder page yet` : 'Made on the site');
+    put('type', type); put('notes', unopened ? `Made on the site. ${Bookings.fullName(them)} hadn't opened their ladder page yet` : 'Made on the site');
     await appendRow('Fixtures', row);
     bookings.settle(fid); // anything left from a deleted row that had the same ID
     bookings.offer(fid, p.id, r.slots, format);
@@ -1464,7 +1464,7 @@ async function playAction(req, res, code, action) {
     bookings.log(r.id, p.id, `added an outside match against ${them.id}: ${v.event}, ${v.date} ${v.time} ${v.venue}`);
     const over = nowLocal() >= Bookings.resultFrom({ matchDate: v.date, time: v.time });
     return done(directorWA(s, `Hi ${director}, I've added an external match for you to approve: ${p.name} v ${them.name}, ${v.event}, ${outsideWhen(v)}.${v.balls ? ` Balls: ${v.balls}.` : ''}\n${siteURL(req)}/#/admin/approvals`),
-      `Sent to the Ladder Director to approve. Once he has, ${over ? 'you can enter the score here' : 'it goes on Fixtures'}.`, director);
+      `Sent to the Ladder Director to approve. Once approved, ${over ? 'you can enter the score here' : 'it goes on Fixtures'}.`, director);
   }
 
   const sh = Bookings.shown(list, md, p.id).find(x => x.f.id === String(body.id || ''));
@@ -1490,7 +1490,7 @@ async function playAction(req, res, code, action) {
     const said = Bookings.cancelWhy(bookings.get(f.id).cancel), because = said ? ` (${said})` : '';
     bookings.log(f.id, p.id, `cancelled ${f.matchDate} ${f.time}${because}, for ${director} to rule on`);
     return done(waTo(otherP, `Hi ${firstOf(other)}, sorry, I have to cancel our ladder match on ${whenWas}${because}. ${director} will rule on it: normally that's a forfeit by me.`),
-      `Cancelled, and sent to the Ladder Director to rule on. Expect it to be a forfeit. Let ${nm(other)} know, so he doesn't go to the court.`, nm(other),
+      `Cancelled, and sent to the Ladder Director to rule on. Expect it to be a forfeit. Let ${nm(other)} know, so they don't go to the court.`, nm(other),
       { whatsapp: directorWA(s, `Hi ${director}, I've cancelled my ladder match: ${nm(f.challenger)} v ${nm(f.defender)}, ${whenWas}${f.venue ? `, ${f.venue}` : ''}${because}. Please rule on it on the admin page:\n${siteURL(req)}/#/admin/approvals`), to: director });
   }
   // The challenger has let the other player know about a new challenge (wa: on WhatsApp himself; findone: the
@@ -1510,7 +1510,7 @@ async function playAction(req, res, code, action) {
     bookings.log(f.id, p.id, 'can play after all: took back the cancellation');
     return done(waTo(otherP, `Hi ${firstOf(other)}, I can play our ladder match on ${whenWas} after all, so it's still on.`), `It's still on: ${whenWas}.`, nm(other));
   }
-  if (it.cancel && ['confirmed', 'approval'].includes(f.status)) return fail('This match has been cancelled, and is with the Ladder Director to clear. Ask him if that’s wrong.');
+  if (it.cancel && ['confirmed', 'approval'].includes(f.status)) return fail('This match has been cancelled, and is with the Ladder Director to clear. Ask them if that’s wrong.');
 
   // A time agreed (picked on the site, or agreed on WhatsApp and put in here): Confirmed straight away, for the
   // Director to check when he likes, unless he's needed first (heldWhy): then "Awaiting approval" until he approves
@@ -1520,7 +1520,7 @@ async function playAction(req, res, code, action) {
     const held = f.outside ? null : heldWhy(d, f, slot.venue, slot.date);
     const dropped = f.outside ? [] : list.filter(x => !x.outside && x.id !== f.id && x.challenger === f.challenger && ['requested', 'finalising'].includes(x.status));
     const full = id => Bookings.fullName(d.model.players.get(id));
-    const dropNote = x => `${x.notes ? `${x.notes}. ` : ''}Cancelled by the site: ${full(f.challenger)} booked his challenge against ${full(f.defender)} (${f.id})`;
+    const dropNote = x => `${x.notes ? `${x.notes}. ` : ''}Cancelled by the site: ${full(f.challenger)} booked their challenge against ${full(f.defender)} (${f.id})`;
     await writeCells([
       ...cellsFor(f, { status: held ? 'Awaiting approval' : 'Confirmed', date: slot.date, time: slot.time, venue: slot.venue, format, confirmed: d.day }),
       ...dropped.flatMap(x => cellsFor(x, { status: 'Cancelled', notes: dropNote(x) })),
@@ -1580,7 +1580,7 @@ async function playAction(req, res, code, action) {
   // for a match played before it was put in, so its result can go in next.
   if (action === 'put-time') {
     if (f.outside || !['requested', 'finalising', 'rain'].includes(f.status)) return fail('Only a challenge still being arranged can be put in here.');
-    if (profiles.hasLink(other)) return fail(`${nm(other)} is on the site, so offer him times and he picks one.`);
+    if (profiles.hasLink(other)) return fail(`${nm(other)} is on the site, so offer them times and they pick one.`);
     const sl = body.slot || {};
     const slot = { date: tidy(sl.date), time: tidy(sl.time), venue: tidy(sl.venue).slice(0, 60) };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(slot.date) || !Ladder.parseDate(slot.date)) return fail('Pick the day.');
@@ -1597,7 +1597,7 @@ async function playAction(req, res, code, action) {
       if (clash) return fail(clash.replace(/ Pick times from .*| There's no free .*/, ''));
     }
     const r = await book(slot, format, 'whatsapp');
-    await writeCells(cellsFor(f, { notes: `${f.notes ? `${f.notes}. ` : ''}Put in by ${Bookings.fullName(p)}, who says ${Bookings.fullName(otherP)} agreed it on WhatsApp${r.held ? '' : `: for ${director} to confirm with him`}` }));
+    await writeCells(cellsFor(f, { notes: `${f.notes ? `${f.notes}. ` : ''}Put in by ${Bookings.fullName(p)}, who says ${Bookings.fullName(otherP)} agreed it on WhatsApp${r.held ? '' : `: for ${director} to confirm with them`}` }));
     const mineGone = r.gone && p.id === f.challenger ? ` Your other ${r.gone}` : '';
     if (r.held) {
       return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} agreed their ladder match on WhatsApp: ${r.when} (3rd set: ${format}). It needs you first: ${r.held.text}. Please approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
@@ -1606,7 +1606,7 @@ async function playAction(req, res, code, action) {
     const c = r.court;
     return done(waTo(otherP, `Hi ${firstOf(other)}, I've put our ladder match on the site: ${r.when} (3rd set: ${format}).${c ? ` ${c.msg}` : ''}`),
       `Booked: ${r.when}. The Ladder Director confirms it with ${firstOf(other)}. ${slot.date <= d.day ? 'Enter the result once you’ve played. ' : ''}${c ? c.mine : ''}${mineGone}`.trim(), nm(other),
-      { whatsapp: directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} agreed their ladder match on WhatsApp and I've put it on the site: ${r.when} (3rd set: ${format}). ${nm(other)} isn't on the site, so please confirm it with him:\n${siteURL(req)}/#/admin/approvals${c ? `\n${c.fin.trim()}` : ''}`), to: director });
+      { whatsapp: directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} agreed their ladder match on WhatsApp and I've put it on the site: ${r.when} (3rd set: ${format}). ${nm(other)} isn't on the site, so please confirm it with them:\n${siteURL(req)}/#/admin/approvals${c ? `\n${c.fin.trim()}` : ''}`), to: director });
   }
 
   // Moving a booked match (Confirmed, or agreed and waiting for the Director): either player offers new times, up
@@ -1616,7 +1616,7 @@ async function playAction(req, res, code, action) {
     if (!['confirmed', 'approval'].includes(f.status) || f.outside) return fail('Only a booked ladder match can be moved here. Ask the Ladder Director.');
     if (it.report) return fail('A result has been entered for this match, so it can’t be moved.');
     const mv = it.move;
-    if (mv && mv.agreed) return fail(`The new time is with ${director} to approve. Ask him if it needs to change again.`);
+    if (mv && mv.agreed) return fail(`The new time is with ${director} to approve. Ask them if it needs to change again.`);
     const was = `${dayText(f.matchDate)}${f.time ? ` at ${f.time}` : ''}`;
     const why = mv ? Bookings.MOVE_WHY[mv.why] : '';
 
@@ -1769,9 +1769,9 @@ async function playAction(req, res, code, action) {
     if (!profiles.hasLink(other)) {
       bookings.log(f.id, p.id, `${other} isn't on the site: in the sheet straight away, for ${director} to check`);
       await putResult(d, f, bookings.get(f.id).report, { by: p.id, solo: true });
-      return done(waTo(otherP, `Hi ${firstOf(other)}, I've put our ladder result on the site: ${res} (${dayText(date)}). ${director} will confirm it with you. If it's not right, please tell him.`),
+      return done(waTo(otherP, `Hi ${firstOf(other)}, I've put our ladder result on the site: ${res} (${dayText(date)}). ${director} will confirm it with you. If it's not right, please tell them.`),
         `Result in: ${res}. ${none ? 'It goes into the stats; nobody moves.' : 'The ladder is updated.'} The Ladder Director confirms it with ${firstOf(other)}.`, nm(other),
-        { whatsapp: directorWA(s, `Hi ${director}, ladder result: ${nm(f.challenger)} v ${nm(f.defender)}: ${res} (${dayText(date)}). ${nm(other)} isn't on the site, so please confirm it with him:\n${siteURL(req)}/#/admin/approvals`), to: director });
+        { whatsapp: directorWA(s, `Hi ${director}, ladder result: ${nm(f.challenger)} v ${nm(f.defender)}: ${res} (${dayText(date)}). ${nm(other)} isn't on the site, so please confirm it with them:\n${siteURL(req)}/#/admin/approvals`), to: director });
     }
     return done(waTo(otherP, `Hi ${firstOf(other)}, I've entered our ladder result: ${res}. Please confirm it on your ladder page:\n${myPageURL}`), `Result sent to ${nm(other)} to confirm.`, nm(other));
   }
@@ -1794,7 +1794,7 @@ async function playAction(req, res, code, action) {
     bookings.dispute(f.id, p.id, why);
     bookings.log(f.id, p.id, `disputed the result${why ? `: ${why}` : ''}`);
     const dirP = { phone: s.directorWhatsApp };
-    return done(waTo(dirP, `Hi ${director}, ${nm(it.report.by)} entered our ladder result (${nm(f.challenger)} v ${nm(f.defender)}) as ${resText(it.report)}, but that's not right${why ? `: ${why}` : ''}.`), `The Ladder Director will sort it out. Send him a message to explain.`, director);
+    return done(waTo(dirP, `Hi ${director}, ${nm(it.report.by)} entered our ladder result (${nm(f.challenger)} v ${nm(f.defender)}) as ${resText(it.report)}, but that's not right${why ? `: ${why}` : ''}.`), `The Ladder Director will sort it out. Send them a message to explain.`, director);
   }
 
   return send(res, 404, { error: 'Not found' });
@@ -1995,7 +1995,7 @@ function planChallenge(d, b) {
     want.type = 'Void';
     addNote(`Voided by the Ladder Director${because}`);
     note = !done ? 'It comes off Fixtures and counts for nothing: no week used, nothing on either player’s record.'
-      : m && (m.moved || m.placed) && W && L ? `The result comes off and the ladder is worked out again without it: ${W.name} loses the places he took by beating ${L.name}.`.replace(/\.\.$/, '.')
+      : m && (m.moved || m.placed) && W && L ? `The result comes off and the ladder is worked out again without it: ${W.name} loses the places they took by beating ${L.name}.`.replace(/\.\.$/, '.')
       : 'The result comes off. Nobody moved for it, so the ladder stays as it is.';
     said = `${ps[0].name} v ${ps[1].name} is void: it’s off the ladder site.`;
     text = o => `your ${f.outside ? `${f.event || Ladder.MATCH_TYPES[f.kind].label} match` : 'ladder challenge'} against ${o} was entered by mistake, so it’s off the ladder site${because}. It counts for nothing.`;
@@ -2075,7 +2075,7 @@ function planChallenge(d, b) {
     const wk = Ladder.weekOf(date), moving = movingIds() || [];
     const busy = (p, side) => withEnded(d.view.fixtures || []).find(x => x.id !== f.id && !moving.includes(x.id) && x[side] === p.key && Ladder.holdsWeek(x) && Ladder.weekOf(Ladder.weekDay(x)) === wk);
     const o = busy(ps[0], 'challenger'), o2 = busy(ps[1], 'defender');
-    if (o || o2) note = `${o ? `${ps[0].name} already has a challenge he made` : `${ps[1].name} already has a challenge he received`} booked that week (#${(o || o2).id}).`;
+    if (o || o2) note = `${o ? `${ps[0].name} already has a challenge they made` : `${ps[1].name} already has a challenge they received`} booked that week (#${(o || o2).id}).`;
     const when = `${dayText(date)} at ${time}, ${venue}`;
     said = `${ps[0].name} v ${ps[1].name} is now ${when}.`;
     text = o => `your ladder match against ${o} is now ${when}${format && format !== f.format ? ` (3rd set: ${format})` : ''}. Good luck!`;
@@ -2160,7 +2160,7 @@ async function approve(d, a, ok, why, how) {
       said = `Still on: ${a.challenger} v ${a.defender}, ${when}.`;
       text = (p, o) => `your ladder match against ${o} is still on: ${when}${because}.`;
     } else {
-      const reason = how === 'forfeit' ? [`he cancelled it${a.why ? ` (${a.why})` : ''}`, why].filter(Boolean).join('. ') : why;
+      const reason = how === 'forfeit' ? [`they cancelled it${a.why ? ` (${a.why})` : ''}`, why].filter(Boolean).join('. ') : why;
       const plan = planChallenge(d, { id: f.id, kind: 'close', how: how === 'forfeit' ? (cx.by === f.challenger ? 'forfeit-c' : 'forfeit-d') : 'cancelled', why: reason });
       if (plan.error) throw Object.assign(new Error(plan.error), { status: 400 });
       await writeCells(plan.cells);

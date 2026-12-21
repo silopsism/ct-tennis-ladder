@@ -243,7 +243,7 @@ test('responsiveness: mostly the days to confirm, then whether it was played, a 
   assert.deepStrictEqual([r('michal').score, r('michal').word], [7.8, 'Responsive']);
   // Rob: one confirmed in 3 days and played, one to him with no date after 8 days.
   assert.strictEqual(r('rob').word, 'Slow to reply');
-  assert.match(r('rob').line, /a challenge to him has gone 8 days without being confirmed/);
+  assert.match(r('rob').line, /a challenge to them has gone 8 days without being confirmed/);
   assert.deepStrictEqual([r('fin').word, r('fin').score], ['Slow to reply', 4.2]); // 8 days to confirm, then cancelled (half); his own stalled one doesn't count
   assert.strictEqual(r('fin').never, 0);
   assert.deepStrictEqual([r('steven').word, r('steven').score], ['Try phoning', 3.5]);
@@ -292,9 +292,9 @@ test('"Flexible" or "any time" is free whenever the other player is', () => {
   const set = (a, b) => { view.players[me] = { ...view.players[me], profile: { times: a } }; view.players[them] = { ...view.players[them], profile: { times: b } }; };
   const why = () => L.suggest(view, me, { limit: 9 }).find(x => x.key === them).why;
   set('Weekday evenings', 'Flexible');
-  assert.ok(why().includes("He's flexible: any time you're free"), why().join('; '));
+  assert.ok(why().includes("They're flexible: any time you're free"), why().join('; '));
   set('Flexible', 'Weekday evenings');
-  assert.ok(why().includes("You're flexible: any of his times suit you"), why().join('; '));
+  assert.ok(why().includes("You're flexible: any of their times suit you"), why().join('; '));
   // "Any time" with a day is that day only, and a day and a time pair only when said together.
   set('Weekdays after 5pm, Sunday any time', 'Weekday mornings');
   assert.ok(!why().some(w => /free|flexible/.test(w)), why().join('; '));

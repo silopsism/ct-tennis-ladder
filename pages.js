@@ -158,7 +158,7 @@ window.Pages = (() => {
 
       <h3 id="scheduling">5. Scheduling</h3>
       <ul>
-        <li><b>${s.matchWindowDays}-day window:</b> play within ${s.matchWindowDays} days of the challenge. Confirm the date and time with the Ladder Director beforehand and send him the score afterwards.</li>
+        <li><b>${s.matchWindowDays}-day window:</b> play within ${s.matchWindowDays} days of the challenge. Confirm the date and time with the Ladder Director beforehand and send the score afterwards.</li>
         <li><b>Proposals:</b> the challenger offers 2 or 3 reasonable times in the window (weekday evenings, weekends). If none work, the defender offers at least 2 more. The Director rules on any dispute about what's reasonable.</li>
         <li>Saturday mornings (up to 1pm) and Sundays are recommended. Ladder matches carry on during the Mixed and Doubles leagues and <b>pause during the Singles League</b>.</li>
         <li><b>No forfeits for busy calendars:</b> if you both act in good faith but can't find a slot, the challenge is cancelled with no penalty. Make it a priority in the next window. Meanwhile, whoever had time free may issue or accept another challenge.</li>
@@ -171,7 +171,7 @@ window.Pages = (() => {
         <li>Once you've both agreed a date and time, you can <b>reschedule</b> or <b>cancel</b> on your ladder page. If you reschedule, the other player picks a new time, or keeps the old one.</li>
         <li><b>If you cancel, or don't turn up, expect to forfeit.</b> The Ladder Director rules on every forfeit, but that's the normal outcome, including for injury, illness and personal emergencies. The other player wins and takes your place if you were above them.</li>
         <li>A forfeit counts on the ladder as if the match had been played, but not in either player's win/loss stats.</li>
-        <li><b>If you both agree the match can't be played</b> (rain, a closed court, something that affects everyone), either of you can ask the Ladder Director for a ruling on WhatsApp. The match stays as it is until he rules.</li>
+        <li><b>If you both agree the match can't be played</b> (rain, a closed court, something that affects everyone), either of you can ask the Ladder Director for a ruling on WhatsApp. The match stays as it is until the ruling.</li>
         <li><b>Three forfeits in a row:</b> the normal drops plus a further <b>5 places</b>. Completing any match resets the count.</li>
       </ul>
 
@@ -182,7 +182,7 @@ window.Pages = (() => {
       </ul>
 
       <h3 id="freezes">8. Freezes</h3>
-      <p>Whatever the reason, a frozen player shows on the site as <b>Unavailable</b> only while he's away for <b>7 days or more</b> (or with no end date): he can't challenge or be challenged. Away for less than a week, he can challenge and be challenged as usual, but matches can't be booked on the days he's away. So a long freeze stops showing as Unavailable once he's back within 6 days.</p>
+      <p>Whatever the reason, a frozen player shows on the site as <b>Unavailable</b> only while they're away for <b>7 days or more</b> (or with no end date): they can't challenge or be challenged. Away for less than a week, they can challenge and be challenged as usual, but matches can't be booked on the days they're away. So a long freeze stops showing as Unavailable once they're back within 6 days.</p>
       <ul>
         <li><b>Event freezes</b> (no drop): official CT Singles League fixtures, TSA tournaments, and club champs at any Cape Town club. A short event doesn't make you unavailable; the event's own matches against other ladder players still count (see below). Others can still pass you by beating someone above you.</li>
         <li><b>Injury:</b> tell the Ladder Director before accepting or confirming a match. Injured players can't play while they're injured. Nothing changes for the first 2 weeks. Then you drop 2 places at 4 weeks, 2 more at 6, 8 and 10 weeks (8 in all), then 1 more every 2 weeks until you're fit.</li>
@@ -428,7 +428,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
         <li>Each match: one new tin of approved balls (the winner keeps the spare).</li>
       </ul>
       <h3>How to join</h3>
-      <p>Send ${first(s)} a WhatsApp with your name, club, and your recent league or tournament results. He'll place you on the ladder and set up your placement match.</p>
+      <p>Send ${first(s)} a WhatsApp with your name, club, and your recent league or tournament results, to be placed on the ladder and get your placement match set up.</p>
       <p class="cta-row"><a class="btn" href="${wa(s, `Hi ${first(s)}, I'd like to join the Cape Town Challengers Ladder.\nName: \nClub: \nLeague / tournament level: `)}" target="_blank" rel="noopener">WhatsApp ${first(s)} to join</a></p>
       <h3>Your details</h3>
       <p class="muted">Only your first name and surname initial are shown on the site, with your club and results. Your full name and contact details stay with the Ladder Director and are only used to run the ladder.</p>
@@ -461,7 +461,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
         <div>
           <ol class="g-steps">
             <li><span><b>Tap “Activate your profile”.</b> WhatsApp opens with a message to the Ladder Director, ${fin}.</span></li>
-            <li><span><b>He sends you your personal link.</b></span></li>
+            <li><span><b>${fin} sends you your personal link.</b></span></li>
             <li><span><b>Open it once on your phone.</b> That's it: the button on the ladder becomes “Your ladder page”.</span></li>
           </ol>
           <p class="g-act-video"><a href="#/guide/videos/activate">▶ Watch how it's done (1 min)</a></p>
@@ -490,7 +490,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
       <a class="g-card" href="#/rules/how-it-works">
         <span class="g-icon" aria-hidden="true">${ICONS.climb}</span>
         <span class="g-title">How it works</span>
-        <span class="g-desc">Challenge up to ${range(s)} places above, take his place, defend yours. Every step from challenge to result, in pictures.</span>
+        <span class="g-desc">Challenge up to ${range(s)} places above, take their place, defend yours. Every step from challenge to result, in pictures.</span>
         <span class="g-go">The ladder basics</span>
       </a>
       <a class="g-card" href="#/rules">
@@ -558,11 +558,11 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
     const caps = [
       [ICONS.climb, `Challenge anyone up to <b>${range(s)} places</b> above you.`],
       [ICONS.cal, `Challenge and be challenged, <b>once a week</b> each.`],
-      [ICONS.score, `A <b>full match</b>, best of three. You choose the 3rd-set format.`],
-      [ICONS.pin, `<b>${home}</b> is home, but you can agree on another venue.`],
+      [ICONS.score, `A <b>full match</b>, best of three. Agree on the 3rd-set format before the start.`],
+      [ICONS.pin, `<b>${home}</b> is home, or agree on another venue.`],
       [ICONS.ball, `Each bring a <b>new tin</b>. The winner takes the unopened one.`],
       [ICONS.crown, `<b>League, TSA</b> and official club events count too.`],
-      [ICONS.no, `Lost? You can challenge him again after <b>${wk} weeks</b>.`],
+      [ICONS.no, `Lost? You can challenge them again after <b>${wk} weeks</b>.`],
     ];
     const step = (i, t, d) => `<li><span class="tl-i">${i}</span><b>${t}</b><span>${d}</span></li>`;
     return `
@@ -583,7 +583,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
     <section class="hw">
       <h3 class="g-h">Activate your personal page</h3>
       <ol class="tl">
-        ${step(ICONS.racket, 'Join the ladder', `R250 for 6 months covers your visitor fees at ${home}. Members pay nothing.`)}
+        ${step(ICONS.racket, 'Join the ladder', `R250 for 6 months covers your visitor fees at ${home}.`)}
         ${step(ICONS.msg, 'Get your private link', `The Ladder Director sends it to you. <a href="#/guide/activate">Ask for it</a>.`)}
         ${step(ICONS.phone, 'Open it on each device', 'Your phone or PC remembers it once used.')}
         ${step(ICONS.check, 'My ladder page', 'It appears at the top of the site. All your challenges are tracked there.')}
@@ -595,15 +595,15 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
       <ol class="tl">
         ${step(ICONS.ball, 'Tap a ball on the ladder', 'Or go straight to My ladder page.')}
         ${step(ICONS.podium, 'Review opponents', 'Everyone you can challenge is listed. Check their record and choose.')}
-        ${step(ICONS.cal, 'Offer up to 3 times', 'With the 3rd set and venue. Then send him a WhatsApp.')}
-        ${step(ICONS.check, 'Confirm', 'Agree on WhatsApp to save time, then he picks the time on his page.')}
+        ${step(ICONS.cal, 'Offer up to 3 times', 'With the 3rd set and venue. Then send them a WhatsApp.')}
+        ${step(ICONS.check, 'Confirm', 'You can use the site or WhatsApp to suggest different times, then confirm on the site.')}
       </ol>
     </section>
 
     <section class="hw">
       <h3 class="g-h">When you're challenged</h3>
       <ol class="tl tl3">
-        ${step(ICONS.msg, 'Notification', "It's on My ladder page, and he should WhatsApp you too.")}
+        ${step(ICONS.msg, 'Notification', "It's on My ladder page, and they should WhatsApp you too.")}
         ${step(ICONS.cal, 'Pick a time', 'Or offer up to 3 of your own.')}
         ${step(ICONS.no, 'Or decline', 'Then you wait 2 weeks to play a challenge of your own.')}
       </ol>
@@ -612,10 +612,10 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
     <section class="hw">
       <h3 class="g-h">Booking the venue</h3>
       <div class="bk bk4">
-        <div class="bk-c"><span class="bk-ps">${person('v')}${person('v')}</span><b>Two visitors</b><span>Ask the Ladder Director to book a court for you. It's free.</span></div>
-        <div class="bk-c"><span class="bk-ps">${person('m')}${person('v')}</span><b>A member and a visitor</b><span>The member books the court. Put the court on your ladder page.</span></div>
-        <div class="bk-c"><span class="bk-ps">${person('m')}${person('m')}</span><b>Two members</b><span>One of you books the court and puts its number in on your ladder page.</span></div>
-        <div class="bk-c"><span class="bk-ps"><span class="bk-pin">${ICONS.pin}</span></span><b>Another venue</b><span>If you both prefer, play anywhere. You may pay that club's visitor fees.</span></div>
+        <div class="bk-c"><span class="bk-ps">${person('v')}${person('v')}</span><b>Two visitors</b><span>Ask the Ladder Director to book a court for you.</span></div>
+        <div class="bk-c"><span class="bk-ps">${person('m')}${person('v')}</span><b>A member and a visitor</b><span>The member books the court. Then enter the court # on the fixture details.</span></div>
+        <div class="bk-c"><span class="bk-ps">${person('m')}${person('m')}</span><b>Two members</b><span>One of you books the court. Then enter the court # on the fixture details.</span></div>
+        <div class="bk-c"><span class="bk-ps"><span class="bk-pin">${ICONS.pin}</span></span><b>Another venue</b><span>If you both prefer, play anywhere. You may need to pay that club's visitor fees.</span></div>
       </div>
       <p class="bk-key"><span class="bk-p m"></span> member <span class="bk-p v"></span> visitor</p>
     </section>
@@ -624,9 +624,9 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
       <h3 class="g-h">Reporting the result</h3>
       <ol class="tl">
         ${step(ICONS.score, 'Enter the score yourself', 'No need for the Ladder Director. Either of you enters it on your ladder page.')}
-        ${step(ICONS.msg, 'Tell your opponent', 'Not confirmed at the courts? WhatsApp it to him from your page.')}
-        ${step(ICONS.check, 'He confirms', 'He taps <strong>Yes</strong> on his ladder page, or <strong>No</strong> if it\'s wrong.')}
-        ${step(ICONS.climb, 'The ladder moves', 'As soon as he confirms.')}
+        ${step(ICONS.msg, 'Tell your opponent', 'If necessary, WhatsApp to remind them to confirm the result you\'ve entered.')}
+        ${step(ICONS.check, 'They confirm', 'They tap <strong>Yes</strong> on their ladder page, or <strong>No</strong> if it\'s wrong.')}
+        ${step(ICONS.climb, 'The ladder moves', 'As soon as they confirm.')}
       </ol>
       <p class="hw-note"><a href="#/guide/videos/result">▶ Watch how to enter a result (1 min)</a></p>
     </section>
@@ -637,7 +637,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
         <li><span class="tl-i">${ICONS.cal}</span><b>Can't make it?</b><span>Check the <a href="#/rules">full rules</a> for how different situations are dealt with.</span></li>
         <li><span class="tl-i">${ICONS.msg}</span><b>Quick rules answer?</b><span>An AI assistant is ready to take your questions, at the top of the <a href="#/rules">Rules</a> page.</span></li>
         <li><span class="tl-i">${ICONS.live}</span><b>Live scoring</b><span>Anyone at the venue can keep a live score on the site, for everyone else to follow along.</span></li>
-        <li><span class="tl-i">${ICONS.news}</span><b>Match report</b><span>Send photos and quotes, or have a chat with the Ladder Director, and he can publish a report on your match for everyone to enjoy.</span></li>
+        <li><span class="tl-i">${ICONS.news}</span><b>Match report</b><span>Send photos and quotes, or have a chat with the Ladder Director, who can publish a report on your match for everyone to enjoy.</span></li>
         <li><span class="tl-i">${ICONS.crown}</span><b>The Title Match</b><span>Only #2 can challenge #1, after winning 3 ladder matches in a row.</span></li>
       </ul>
     </section>

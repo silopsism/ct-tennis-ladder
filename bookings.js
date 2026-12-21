@@ -332,7 +332,7 @@ function confirmChecks(list, nm, today, hasColumn) {
   return [{
     date: today, who: 'Confirmed On',
     text: `${miss.length === 1 ? 'A ladder challenge has' : `${miss.length} ladder challenges have`} a match date but no Confirmed On (the day the two players agreed the day and time): ${miss.slice(0, 10).map(one).join('; ')}${miss.length > 10 ? `; and ${miss.length - 10} more` : ''}.`,
-    fix: `${hasColumn ? 'Fill' : 'Add a Confirmed On column to the Fixtures tab, then fill'} in roughly when each was agreed, if you can. It’s the main part of a player’s reliability on his profile. New ones fill themselves in.`,
+    fix: `${hasColumn ? 'Fill' : 'Add a Confirmed On column to the Fixtures tab, then fill'} in roughly when each was agreed, if you can. It’s the main part of a player’s reliability on their profile. New ones fill themselves in.`,
     where: `Fixtures row ${miss[0].row}`,
   }];
 }
@@ -400,7 +400,7 @@ function board(f, it, nm, o) {
   if (it.dispute && it.report) return row('you', 'Result disputed.', `${nm(it.dispute.by)} says ${won(it.report)} is wrong${it.dispute.why ? `: “${it.dispute.why}”` : ''}.`, { kind: 'approvals', label: 'Sort it out' }, { urgent: 0 });
   if (it.report && !it.report.agreed) {
     const w = other(it.report.by), n = ago(it.report.at);
-    if (n >= BOARD.wait) return row('you', `Result not confirmed for ${n} days.`, `${nm(it.report.by)} entered “${won(it.report)}”; ${nm(w)} hasn’t confirmed it. Check it with him, then finalise it.`, { kind: 'approvals', label: 'Finalise' }, { urgent: 2 });
+    if (n >= BOARD.wait) return row('you', `Result not confirmed for ${n} days.`, `${nm(it.report.by)} entered “${won(it.report)}”; ${nm(w)} hasn’t confirmed it. Check it with them, then finalise it.`, { kind: 'approvals', label: 'Finalise' }, { urgent: 2 });
     return row('player', to(w, 'confirm the result'), `${nm(it.report.by)} entered “${won(it.report)}”${n ? `, ${n === 1 ? 'yesterday' : `${n} days ago`}` : ' today'}.`, w === me ? null : { kind: 'wa', to: w, label: 'Remind' }, { since: n });
   }
   if (f.status === 'approval') {
@@ -447,13 +447,13 @@ function board(f, it, nm, o) {
     b = 'No time agreed yet.'; t = 'Neither is on the site, so it’s arranged on WhatsApp.'; since = ago(f.opened);
   } else if (onSite(f.challenger) !== onSite(f.defender)) {
     w = onSite(f.challenger) ? f.challenger : f.defender; since = ago(f.opened);
-    b = to(w, `agree a time with ${first(other(w))} on WhatsApp`); t = `Then put it in on ${w === me ? 'your' : 'his'} ladder page; ${first(other(w))} isn’t on the site.`;
+    b = to(w, `agree a time with ${first(other(w))} on WhatsApp`); t = `Then put it in on ${w === me ? 'your' : 'their'} ladder page; ${first(other(w))} isn’t on the site.`;
   } else {
     w = f.defender; since = ago(f.opened);
     b = to(w, 'offer times');
   }
   const unopened = w && w !== me && onSite(w) && !opened(w);
-  if (unopened) { tags.push({ t: 'Hasn’t opened his page', k: 'due' }); t = t || 'He hasn’t opened his ladder page yet.'; }
+  if (unopened) { tags.push({ t: 'Hasn’t opened their page', k: 'due' }); t = t || `${first(w)} hasn’t opened their ladder page yet.`; }
   const ending = left !== null && left <= BOARD.ending;
   if (ending) tags.push({ t: left < 0 ? 'Overdue' : `Ends ${dm(deadline)}`, k: 'due' });
   [b, t] = overdue(b, t);
