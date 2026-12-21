@@ -50,3 +50,16 @@ test('reactions: a tap from a phone with a personal link keeps the player, shown
   assert.deepStrictEqual(rx.set('x', '👏', A, false), { counts: { '🔥': 1, '👏': 1 }, mine: [] });
   assert.deepStrictEqual(rx.whoOf('x'), { '👏': { ids: ['sipho d'], more: 0 } });
 });
+
+test('reactions: a player with the link open on two devices has one reaction, seen as theirs on both', () => {
+  const rx = Reactions.makeStore(null), C = 'c'.repeat(32);
+  rx.set('art', '🔥', A, true, 'fin-m'); // the phone
+  // The computer, same link: the phone's reaction is its own too.
+  assert.deepStrictEqual(rx.set('art', '🔥', B, true, 'fin-m'), { counts: { '🔥': 1 }, mine: ['🔥'] });
+  // Picking another on the computer moves it: still one.
+  assert.deepStrictEqual(rx.set('art', '🏆', B, true, 'fin-m'), { counts: { '🏆': 1 }, mine: ['🏆'] });
+  // Someone else's browser isn't affected, and one with no link stays its own.
+  rx.set('art', '🏆', C, true);
+  assert.deepStrictEqual(rx.set('art', '🏆', A, false, 'fin-m'), { counts: { '🏆': 1 }, mine: [] });
+  assert.deepStrictEqual(rx.whoOf('art'), {});
+});

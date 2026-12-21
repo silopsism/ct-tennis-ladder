@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-21', title: 'One reaction per player, on every device', link: ['#/news', 'Open News'],
+    text: 'A player with their personal link open on a phone and a computer now has one reaction on each article, not one per device. Their reaction shows as theirs on both, picking another on either moves it, and tapping it off on either takes it back.' },
   { date: '2026-12-21', title: 'Site wording works for everyone', link: ['#/rules/how-it-works', 'Open How it works'],
     text: 'Everywhere the site talks about a player (pages, messages, admin tabs and these notes), he and him are now they and them, so it reads right for women as well as men. Your own rules and match reports are as you wrote them. How it works also has your latest wording: agree the 3rd-set format before the start, play at Claremont or agree on another venue, the Join step no longer says members pay nothing, Confirm explains suggesting times on the site or WhatsApp, the booking boxes say to enter the court # on the fixture details, and Tell your opponent says to WhatsApp a reminder if needed.' },
   { date: '2026-12-20', title: 'Your own reactions show as You', link: ['#/news', 'Open News'],

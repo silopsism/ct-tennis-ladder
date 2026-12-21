@@ -1,7 +1,8 @@
 // Reactions on News articles: a fixed set of emoji, anyone can give one per article (picking another moves it), and
 // each count is how many phones or browsers gave it. Each browser has its own random ID (kept in its localStorage); only a short hash of it is
 // kept, in reactions.json next to the profiles: { articleId: { emoji: [hash, ...] } }. A tap from a phone that has
-// opened a player's personal link also keeps who he is, as "hash|playerId", so his name can show with it.
+// opened a player's personal link also keeps whose it is, as "hash|playerId", so the name can show with it, and the
+// player has one reaction an article whichever of their phones or computers they tap from.
 'use strict';
 const fs = require('fs');
 const crypto = require('crypto');
@@ -59,24 +60,30 @@ function makeStore(file) {
       if (!EMOJI.includes(emoji)) return { error: 'That reaction isn’t one of the choices.' };
       if (!DEVICE.test(String(device || ''))) return { error: 'Couldn’t tell which browser this is.' };
       const h = hashOf(device), a = st[id] = st[id] || {}, list = a[emoji] = a[emoji] || [];
-      const i = list.findIndex(x => hashPart(x) === h), entry = player ? `${h}|${String(player).replace(/\|/g, '')}` : h;
-      // One reaction each: giving one takes this browser's others on the article away (ones given before reactions
-      // were one each stay until then).
+      const pid = player ? String(player).replace(/\|/g, '') : '', entry = pid ? `${h}|${pid}` : h;
+      // Yours: given from this browser, or from any phone or computer with the same player's link open.
+      const isMe = x => hashPart(x) === h || (!!pid && x.includes('|') && x.slice(x.indexOf('|') + 1) === pid);
+      const i = list.findIndex(isMe);
+      // One reaction each: giving one takes your others on the article away (ones given before reactions were one
+      // each stay until then).
       if (on && (i >= 0 || list.length < MAX_PER)) {
         for (const e of EMOJI) {
-          if (e === emoji || !a[e] || !a[e].some(x => hashPart(x) === h)) continue;
-          a[e] = a[e].filter(x => hashPart(x) !== h);
+          if (e === emoji || !a[e] || !a[e].some(isMe)) continue;
+          a[e] = a[e].filter(x => !isMe(x));
           if (!a[e].length) delete a[e];
           save();
         }
       }
       if (on && i < 0 && list.length < MAX_PER) { list.push(entry); save(); }
-      if (on && i >= 0 && player && list[i] !== entry) { list[i] = entry; save(); } // tapped before he opened his link
-      if (!on && i >= 0) list.splice(i, 1);
+      if (on && i >= 0) { // keep one, from this browser (it may have been tapped before the link was opened, or on another device)
+        const next = [...list.slice(0, i), entry, ...list.slice(i + 1).filter(x => !isMe(x))];
+        if (next.length !== list.length || list[i] !== entry) { list.splice(0, list.length, ...next); save(); }
+      }
+      if (!on && i >= 0) { const keep = list.filter(x => !isMe(x)); list.splice(0, list.length, ...keep); }
       if (!list.length) delete a[emoji];
       if (!Object.keys(a).length) delete st[id];
       if (!on && i >= 0) save();
-      return { counts: countsOf(id), mine: EMOJI.filter(e => (st[id] && st[id][e] || []).some(x => hashPart(x) === h)) };
+      return { counts: countsOf(id), mine: EMOJI.filter(e => (st[id] && st[id][e] || []).some(isMe)) };
     },
     // Clear an article's reactions (Admin → News), or when it's deleted.
     clear(id) { if (!st[id]) return false; delete st[id]; save(); return true; },

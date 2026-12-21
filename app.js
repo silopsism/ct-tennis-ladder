@@ -1893,7 +1893,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const rxCounts = id => (D.reactions || {})[id] || {};
   // This browser's reaction on an article, if it's still counted (an admin may have cleared them since). One given
   // before reactions were one each may have several: the first.
-  const rxMineOf = id => (rxMine()[id] || []).find(e => (rxCounts(id)[e] || 0) > 0) || null;
+  // With a player's link open, the one given from any of that player's phones or computers counts as this one's too.
+  const rxLinked = id => { const l = myLink(), w = (D.reactors || {})[id] || {}; return (l && RX.find(e => w[e] && (w[e].keys || []).includes(l.key))) || null; };
+  const rxMineOf = id => (rxMine()[id] || []).find(e => (rxCounts(id)[e] || 0) > 0) || rxLinked(id);
   const rxTop = c => RX.filter(e => c[e]).sort((x, y) => c[y] - c[x]);
   const rxTotal = c => Object.values(c).reduce((n, x) => n + x, 0);
   const RX_SMILE = '<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9 10h.01M15 10h.01"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/></svg>';
@@ -1945,7 +1947,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     }
     const emoji = t.dataset.rxE, device = rxDevice();
     if (rxBusy.has(id) || !device) return;
-    const was = (rxMine()[id] || []).filter(x => rxCounts(id)[x]), on = rxMineOf(id) !== emoji;
+    const was = [...new Set([...(rxMine()[id] || []), rxLinked(id)])].filter(x => x && rxCounts(id)[x]), on = rxMineOf(id) !== emoji;
     const keep = (counts, mine, who) => {
       D.reactions = { ...(D.reactions || {}), [id]: counts };
       if (who) D.reactors = { ...(D.reactors || {}), [id]: who };
