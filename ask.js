@@ -3,8 +3,12 @@
 //
 // The model gets the rules as plain text, each section tagged with its anchor ([#freezes]…), and is told to
 // answer only from them, say which sections it used, and say plainly when the rules don't cover a question,
-// so the page can offer to ask the Ladder Director instead. Nothing is stored; the same question asked
-// again the same day is answered from memory, to spare the free quota.
+// so the page can offer to ask the Ladder Director instead. The same question asked again the same day is
+// answered from memory, to spare the free quota. The model has no tools and is sent nothing private, so a trick
+// question can only spoil its own answer. The questions, their answers and whether each helped are kept by
+// makeLog (below) for the admin page's Site stats tab, never who asked.
+const fs = require('fs');
+const crypto = require('crypto');
 const API = process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com/v1beta'; // the base can be pointed at a stand-in for testing
 
 // The rules page's HTML as plain text the model can follow: headings keep their anchors, lists keep dashes.
@@ -27,7 +31,7 @@ function rulesText(html) {
 const sectionsOf = html => [...String(html).matchAll(/<h3 id="([^"]+)">([\s\S]*?)<\/h3>/g)]
   .map(m => ({ id: m[1], title: m[2].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').trim() }));
 
-function makeAsker({ key, model: fixedModel, dailyLimit = 300 }) {
+function makeAsker({ key, model: fixedModel, dailyLimit = 300, pause = 800, timeout = 15000 }) {
   let model = fixedModel || '';
   const cache = new Map(); // question → answer, for today
   let day = '', used = 0;
@@ -75,7 +79,7 @@ function makeAsker({ key, model: fixedModel, dailyLimit = 300 }) {
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: 'user', parts: [{ text: q }] }],
       generationConfig: {
-        temperature: 0.2, maxOutputTokens: 1024, responseMimeType: 'application/json',
+        temperature: 0.2, maxOutputTokens: 2048, responseMimeType: 'application/json',
         // Two parts, so the model has to look past the headline rule: the answer, then what happens otherwise.
         responseSchema: { type: 'OBJECT', properties: {
           answer: { type: 'STRING', description: 'The direct answer, in one short sentence.' },
@@ -85,23 +89,40 @@ function makeAsker({ key, model: fixedModel, dailyLimit = 300 }) {
       },
     };
     const call = async m => fetch(`${API}/models/${m}:generateContent`, {
-      method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30000),
+      method: 'POST', headers: { 'x-goog-api-key': key, 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeout),
     });
-    let res = await call(await pickModel());
-    if (res.status === 404 && !fixedModel) { model = ''; res = await call(await pickModel()); } // the model was retired: pick again
-    const out = await res.json().catch(() => ({}));
-    if (res.status === 429) throw Object.assign(new Error(`The rules assistant is busy just now. Try again in a minute, or ask ${first}.`), { status: 429 });
-    if (!res.ok) throw new Error((out.error && out.error.message) || `Google said ${res.status}`);
-    const text = (((out.candidates || [])[0] || {}).content || {}).parts?.map(p => p.text || '').join('') || '';
+    // One go at it. An error marked again is worth another try: Google busy or down, no reply in time, or a reply
+    // that's empty or cut short.
+    const again = m => Object.assign(new Error(m), { again: true });
+    const attempt = async () => {
+      const m = await pickModel();
+      let res;
+      try {
+        res = await call(m);
+        if (res.status === 404 && !fixedModel) { model = ''; res = await call(await pickModel()); } // the model was retired: pick again
+      } catch (e) { throw again(e.name === 'TimeoutError' ? 'Google took too long' : e.message); }
+      const out = await res.json().catch(() => ({}));
+      if (res.status === 429) throw Object.assign(new Error(`The rules assistant is busy just now. Try again in a minute, or ask ${first}.`), { status: 429, busy: true });
+      if (!res.ok) { const m = (out.error && out.error.message) || `Google said ${res.status}`; throw res.status >= 500 ? again(m) : new Error(m); }
+      const text = (((out.candidates || [])[0] || {}).content || {}).parts?.map(p => p.text || '').join('') || '';
+      let a;
+      try { a = JSON.parse(text); } catch { throw again('the answer couldn\'t be read'); }
+      if (!a || ![a.answer, a.butIf].some(x => String(x || '').trim())) throw again('the answer came back empty');
+      return a;
+    };
     let a;
-    try { a = JSON.parse(text); } catch { throw new Error('the answer couldn\'t be read'); }
+    for (let go = 1; ; go++) {
+      try { a = await attempt(); break; } catch (e) {
+        if (!e.again || go === 3) throw e;
+        await new Promise(r => setTimeout(r, pause * go));
+      }
+    }
     const known = new Map(sections.map(s => [s.id, s.title]));
     const result = {
       answer: [a.answer, a.butIf].map(x => String(x || '').trim()).filter(Boolean).join(' '),
       covered: a.covered !== false,
       sections: [...new Set((a.sections || []).map(s => String(s).replace(/^#|\[|\]/g, '').trim()))].filter(id => known.has(id)).slice(0, 3).map(id => ({ id, title: known.get(id) })),
     };
-    if (!result.answer) throw new Error('the answer came back empty');
     cache.set(q.toLowerCase(), result);
     if (cache.size > 300) cache.delete(cache.keys().next().value);
     return result;
@@ -109,4 +130,52 @@ function makeAsker({ key, model: fixedModel, dailyLimit = 300 }) {
   return { ask, model: () => model };
 }
 
-module.exports = { makeAsker, rulesText, sectionsOf };
+// The questions asked, for the Site stats tab: { id, at, q, a, covered, sections } or, with no answer, { id, at, q,
+// err }; then help ('yes', 'part', 'no'), why (WHYS) and wa (went on to WhatsApp the Director) as the asker says so,
+// and done once the Director has dealt with it. Who asked isn't kept. Each stays a year. id: a long random one, known only
+// to the page that asked, so nobody else can say whether its answer helped.
+const HELP = ['yes', 'part', 'no'];
+const WHYS = ['missed', 'unclear', 'wrong']; // didn't answer my question, hard to follow, looks wrong
+const KEEP_MS = 365 * 864e5, MOST = 5000, MOST_A_DAY = 500;
+function makeLog(file, { now = () => new Date() } = {}) {
+  let items = [];
+  try { if (file) items = JSON.parse(fs.readFileSync(file, 'utf8')).items || []; } catch (e) { if (e.code !== 'ENOENT') console.error('Rules questions:', e.message); }
+  const save = () => {
+    if (!file) return;
+    const tmp = `${file}.${process.pid}.tmp`;
+    try { fs.writeFileSync(tmp, JSON.stringify({ items })); fs.renameSync(tmp, file); } catch (e) { console.error('Rules questions:', e.message); }
+  };
+  return {
+    // Returns the id, or '' when it isn't kept (a flood).
+    add({ question, answer, covered, sections, err }) {
+      const at = now().toISOString();
+      if (items.filter(x => x.at.slice(0, 10) === at.slice(0, 10)).length >= MOST_A_DAY) return '';
+      const q = String(question || '').replace(/\s+/g, ' ').trim().slice(0, 300), id = crypto.randomBytes(12).toString('hex');
+      items.push(err ? { id, at, q, err: String(err).replace(/\s+/g, ' ').slice(0, 160) } : { id, at, q, a: answer, covered: !!covered, sections: sections || [] });
+      const from = new Date(now().getTime() - KEEP_MS).toISOString();
+      items = items.filter(x => x.at >= from).slice(-MOST);
+      save();
+      return id;
+    },
+    // What the asker says of the answer: { help, why, wa }, any of them, within a day of asking.
+    feedback(id, { help, why, wa } = {}) {
+      const x = items.find(i => i.id === id);
+      if (!x || now() - new Date(x.at) > 864e5) return false;
+      if (HELP.includes(help)) { x.help = help; if (help === 'yes') delete x.why; }
+      if (WHYS.includes(why) && x.help !== 'yes') x.why = why;
+      if (wa) x.wa = true;
+      save();
+      return true;
+    },
+    done(ids, on) {
+      const set = new Set(ids);
+      let n = 0;
+      for (const x of items) if (set.has(x.id)) { if (on) x.done = true; else delete x.done; n++; }
+      if (n) save();
+      return n;
+    },
+    all: () => items,
+  };
+}
+
+module.exports = { makeAsker, makeLog, rulesText, sectionsOf };

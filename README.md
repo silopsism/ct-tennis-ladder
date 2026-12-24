@@ -99,11 +99,15 @@ With no copy of the doc at all, the site shows its built-in copy in pages.js. To
 
 ## Ask about the rules
 
-The Rules and How it works pages have an **Ask about the rules** box. The server (ask.js) sends the question with the full rules, as plain text with each section tagged, to Google's Gemini API and asks for a short answer from those rules only, plus the sections it used (shown as links). When the rules don't cover a question, the answer says so and offers the Director on WhatsApp. Nothing is stored.
+The Rules and How it works pages have an **Ask about the rules** box. The server (ask.js) sends the question with the full rules, as plain text with each section tagged, to Google's Gemini API and asks for a short answer from those rules only, plus the sections it used (shown as links). When the rules don't cover a question, the answer says so and offers the Director on WhatsApp.
+
+Each question is kept for a year in `PROFILE_DIR/ask-log.json` with its answer (or why there was none), never who asked. Under the answer, **Did this answer help?** takes Yes, Partly or No, and for the last two an optional reason (`/api/ask/feedback`, by the answer's random id, within a day). The admin page's **Site stats** tab shows them under Rules questions: the totals, Needs a look (not in the rules, or helped only partly or not at all) with Done, and by rules section. At most 500 a day and 5,000 in all are kept.
+
+The assistant has no tools and is sent only the question, its instructions and the public rules (no bank details), and its answers and the questions are always shown as plain text, so a trick question can only spoil its own answer. Keep it that way: never give it private data, and always escape what it or a player wrote.
 
 - `GEMINI_API_KEY` (Coolify, runtime only) switches it on; without it the box doesn't appear. Make the key in Google AI Studio on a project **without billing**, so it stays on the free tier.
 - The model is the newest Flash-Lite the key can use (it has by far the most free requests a day); `GEMINI_MODEL` picks another.
-- Limits: 300 characters a question, 8 questions an hour from one address, `ASK_DAILY_LIMIT` a day for the whole site (default 300). The same question the same day is answered from memory.
+- Limits: 300 characters a question, 8 questions an hour from one address, `ASK_DAILY_LIMIT` a day for the whole site (default 300). The same question the same day is answered from memory. When Google is busy, slow or cuts the answer short, it's tried again, three goes at most.
 - On the free tier Google may use the questions to improve its models, so the box asks people not to include personal details.
 - `GEMINI_API_BASE` points it at a stand-in for testing.
 

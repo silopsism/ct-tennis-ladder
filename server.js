@@ -968,6 +968,8 @@ function rulesHTML(settings) {
 const asker = process.env.GEMINI_API_KEY
   ? Ask.makeAsker({ key: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || '', dailyLimit: +process.env.ASK_DAILY_LIMIT || 300 })
   : null;
+// The questions asked and whether the answers helped, for the Site stats tab (never who asked).
+const askLog = PROFILE_DIR ? Ask.makeLog(path.join(PROFILE_DIR, 'ask-log.json')) : null;
 
 const rulesStatus = () => ({ at: rulesDoc ? rulesDoc.at : null, sections: rulesDoc ? rulesDoc.sections : 0, error: rulesError || undefined });
 
@@ -2382,12 +2384,33 @@ const server = http.createServer(async (req, res) => {
       const { question } = await readJSON(req, 4096);
       const d = await data();
       try {
-        return send(res, 200, await asker.ask({ question, rulesHTML: rulesHTML(d.model.settings), settings: d.model.settings, today: today() }));
+        const a = await asker.ask({ question, rulesHTML: rulesHTML(d.model.settings), settings: d.model.settings, today: today() });
+        // id: for "Did this answer help?".
+        return send(res, 200, { ...a, id: (askLog && askLog.add({ question, ...a })) || undefined });
       } catch (e) {
+        if (askLog && e.status !== 400) askLog.add({ question, err: e.busy ? 'Google’s limit for the minute or the day' : e.status === 429 ? 'the site’s questions for the day were used up' : e.message });
         if (e.status) return send(res, e.status, { error: e.message });
         console.error('Rules assistant:', e.message);
-        return send(res, 502, { error: "The rules assistant couldn't answer just now. Try again in a minute, or ask the Ladder Director." });
+        // 503, not 502: Cloudflare puts its own page in place of a 502's.
+        return send(res, 503, { error: "The rules assistant couldn't answer just now. Try again in a minute, or ask the Ladder Director." });
       }
+    }
+    // Did the answer help? { id, help: yes|part|no, why: missed|unclear|wrong, wa: went on to WhatsApp the Director }.
+    if (url.pathname === '/api/ask/feedback' && req.method === 'POST') {
+      if (tooMany(`askfb:${clientIP(req)}`, 60)) return send(res, 429, { error: 'That’s a lot of taps: try again later.' });
+      const b = await readJSON(req, 1024);
+      return askLog && askLog.feedback(String(b.id || ''), b) ? send(res, 200, { ok: true }) : send(res, 404, { error: 'That answer isn’t kept any more.' });
+    }
+    // The questions, for the Site stats tab, on either key; and Done (or Undo) on some of them: { ids, done }.
+    if (url.pathname === '/api/admin/questions' && req.method === 'GET') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      return send(res, 200, { on: !!asker, items: askLog ? askLog.all() : [] });
+    }
+    if (url.pathname === '/api/admin/questions/done' && req.method === 'POST') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      const b = await readJSON(req);
+      if (!askLog || !askLog.done((Array.isArray(b.ids) ? b.ids : []).map(String), !!b.done)) return send(res, 404, { error: 'Those questions aren’t kept any more.' });
+      return send(res, 200, { ok: true });
     }
     // The Join page's form. A hidden "website" box catches bots: they fill it in, people never see it.
     if (url.pathname === '/api/join' && req.method === 'POST') {

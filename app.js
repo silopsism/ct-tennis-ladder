@@ -2477,7 +2477,42 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // A question box at the top of the Rules page, answered on the server from the official
   // rules (by Google's Gemini, when the site has a key for it). The answer says which sections it comes from;
   // when the rules don't cover the question, the player is offered the Director on WhatsApp instead.
-  let lastAsk = null; // { q, html }: the last answer, kept while moving between pages
+  // Under each answer: did it help? Yes, Partly or No, and for the last two what was wrong. It goes with the question
+  // to the Site stats tab, never who asked. Drawn here, not emoji, as some computers' browsers show none.
+  let lastAsk = null; // the last question { q } with its answer or err, and what they said of it (help, why): kept while moving between pages
+  const HELP_IC = {
+    yes: '<svg class="qx-i qx-yes" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="8"/><path d="M6.3 10.3l2.5 2.5 4.9-5.2"/></svg>',
+    part: '<svg class="qx-i qx-part" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="8"/><path d="M10 2a8 8 0 0 0 0 16z" fill="currentColor" stroke="none"/></svg>',
+    no: '<svg class="qx-i qx-no" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="8"/><path d="M7.2 7.2l5.6 5.6M12.8 7.2l-5.6 5.6"/></svg>',
+    none: '<svg class="qx-i qx-none" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3"><circle cx="10" cy="10" r="8"/></svg>',
+  };
+  const HELP_L = { yes: 'Yes', part: 'Partly', no: 'No' };
+  const WHY_L = { missed: 'Didn’t answer my question', unclear: 'Hard to follow', wrong: 'Looks wrong' };
+  function askHtml(x) {
+    const toFin = `<a class="btn ghost small-btn" data-ask-wa target="_blank" rel="noopener" href="${wa(`Hi ${first()}, a question about the ladder rules: ${x.q}`)}">Ask ${esc(first())} on WhatsApp</a>`;
+    if (x.err) return `<div class="ask-a"><p class="ask-err">${esc(x.err)}</p><p>${toFin}</p></div>`;
+    const from = x.sections && x.sections.length ? `<p class="ask-from">From the rules: ${x.sections.map(s => `<a href="#/rules/${esc(s.id)}">${esc(s.title)}</a>`).join(' · ')}</p>` : '';
+    const unsure = x.help === 'part' || x.help === 'no';
+    const help = !x.id ? '' : `<div class="qx-help" role="group" aria-label="Did this answer help?"><span>Did this answer help?</span>${Object.entries(HELP_L).map(([k, l]) => `<button type="button" class="qx-b ${k}" data-help="${k}" aria-pressed="${x.help === k}">${HELP_IC[k]}${l}</button>`).join('')}</div>
+      <div class="qx-next" aria-live="polite">${x.lost ? '<p class="ask-err">That didn’t go through. Check your connection and tap again.</p>' : x.help === 'yes' ? '<p>Thanks, good to know.</p>'
+        : unsure ? `<p>Thanks. ${x.why ? 'That helps us fix it.' : 'What was the problem? <span class="muted">(optional)</span>'}</p><div class="qx-why">${Object.entries(WHY_L).map(([k, l]) => `<button type="button" data-why="${k}" aria-pressed="${x.why === k}">${l}</button>`).join('')}</div>` : ''}</div>`;
+    // The Director on WhatsApp: when the rules don't cover it, or it didn't fully help.
+    return `<div class="ask-a"><p>${esc(x.answer)}</p>${from}${x.covered ? '' : `<p>${toFin}</p>`}${help}${x.covered && (unsure || !x.id) ? `<p class="qx-fin">${toFin}</p>` : ''}</div>`;
+  }
+  const askSay = body => fetch('/api/ask/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true });
+  document.addEventListener('click', async e => {
+    const x = lastAsk, el = e.target.closest && e.target.closest('#ask-out [data-help], #ask-out [data-why], #ask-out [data-ask-wa]');
+    if (!el || !x || !x.id) return;
+    if ('askWa' in el.dataset) { askSay({ id: x.id, wa: true }).catch(() => {}); return; }
+    const was = { help: x.help, why: x.why }, key = el.dataset.help ? 'help' : 'why', val = el.dataset[key];
+    if (x[key] === val && !x.lost) return;
+    x[key] = val; x.lost = false;
+    if (x.help === 'yes') x.why = '';
+    const draw = focus => { const out = $('#ask-out'); if (!out || lastAsk !== x) return; out.innerHTML = askHtml(x); if (focus) out.querySelector(`[data-${key}="${val}"]`)?.focus({ preventScroll: true }); };
+    draw(true);
+    const ok = await askSay({ id: x.id, help: x.help, why: x.why }).then(r => r.ok).catch(() => false);
+    if (!ok && x[key] === val) { Object.assign(x, was, { lost: true }); draw(); }
+  });
   function addAskBox() {
     if (!D.ask) return;
     const art = main.querySelector('article');
@@ -2486,8 +2521,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     (at || art).insertAdjacentHTML(at ? 'afterend' : 'afterbegin', `<form class="ask" id="ask-form">
       <label class="ask-label" for="ask-q">Ask about the rules</label>
       <div class="ask-row"><input id="ask-q" maxlength="300" autocomplete="off" placeholder="e.g. How long do I have to play a challenge?" value="${esc(lastAsk ? lastAsk.q : '')}"><button class="btn" type="submit">Ask</button></div>
-      <div class="ask-out" id="ask-out" aria-live="polite">${lastAsk ? lastAsk.html : ''}</div>
-      <p class="ask-note">Answered from the official rules by an AI assistant (Google Gemini). It can get things wrong: the rules and the Ladder Director have the final say. Please don't include personal details.</p>
+      <div class="ask-out" id="ask-out" aria-live="polite">${lastAsk ? askHtml(lastAsk) : ''}</div>
+      <p class="ask-note">Answered from the official rules by an AI assistant (Google Gemini). It can get things wrong: the rules and the Ladder Director have the final say. Questions are saved without your name, to help improve the rules. Please don't include personal details.</p>
     </form>`);
   }
   document.addEventListener('submit', async e => {
@@ -2497,18 +2532,18 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const q = input.value.trim();
     if (q.length < 4) { out.innerHTML = '<p class="ask-err">Type a question first.</p>'; input.focus(); return; }
     btn.disabled = true; btn.textContent = 'Thinking…'; out.innerHTML = '';
-    const toFin = `<a class="btn ghost small-btn" target="_blank" rel="noopener" href="${wa(`Hi ${first()}, a question about the ladder rules: ${q}`)}">Ask ${esc(first())} on WhatsApp</a>`;
+    let x;
     try {
       const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q }) });
       const a = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(a.error || "The rules assistant couldn't answer just now.");
-      const from = a.sections && a.sections.length ? `<p class="ask-from">From the rules: ${a.sections.map(s => `<a href="#/rules/${esc(s.id)}">${esc(s.title)}</a>`).join(' · ')}</p>` : '';
-      const html = `<div class="ask-a"><p>${esc(a.answer)}</p>${from}${a.covered ? `<p class="ask-from">Not what you meant? ${toFin.replace('btn ghost small-btn', 'linkish')}</p>` : `<p>${toFin}</p>`}</div>`;
-      out.innerHTML = html;
-      lastAsk = { q, html };
+      if (!res.ok || !a.answer) throw new Error(a.error || "The rules assistant couldn't answer just now.");
+      x = { q, ...a };
     } catch (err) {
-      out.innerHTML = `<div class="ask-a"><p class="ask-err">${esc(err.message === 'Failed to fetch' ? 'No connection just now. Try again in a moment.' : err.message)}</p><p>${toFin}</p></div>`;
+      x = { q, err: err instanceof TypeError ? 'No connection just now. Try again in a moment.' : err.message };
     }
+    lastAsk = x;
+    // They may have gone to another part of the rules meanwhile: the box there gets it.
+    if ($('#ask-out')) $('#ask-out').innerHTML = askHtml(x);
     btn.disabled = false; btn.textContent = 'Ask';
   });
   // The rules as the server last read them from the Director's doc: the HTML, null when there's none (so the
@@ -2619,8 +2654,62 @@ To: `)}">Mark me unavailable</a></p></div>`;
   let trWho = '';
   // The Site adoption table's order: a column, and which way (each column starts its own natural way).
   let trSort = { by: 'rank', desc: false };
+  // Rules questions (Site stats): the questions asked of the rules assistant, the same question together. Needs a look:
+  // not in the rules, or it helped only partly or not at all, until marked Done (asked again later, it's back).
+  let rqAll = false; // the whole Needs a look list, not just the first few
+  function rulesQuestions(box, k, items, from, tile) {
+    const norm = q => q.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+    const asked = x => !x.err, open = x => asked(x) && !x.done && (!x.covered || x.help === 'part' || x.help === 'no');
+    const together = list => {
+      const by = new Map();
+      for (const x of list) { const n = norm(x.q) || x.id; (by.get(n) || by.set(n, []).get(n)).push(x); }
+      return [...by.values()].map(g => { const last = g[g.length - 1]; return { g, last, worst: ['no', 'part', 'yes'].find(h => g.some(x => x.help === h)) || 'none' }; }).sort((a, b) => (a.last.at < b.last.at ? 1 : -1));
+    };
+    const secOf = x => !asked(x) ? 'No answer' : !x.covered ? 'Not in the rules' : (x.sections[0] || {}).title || 'No section named';
+    const row = ({ g, last, worst }, done) => {
+      const why = [...new Set(g.map(x => x.why).filter(Boolean))].map(w => `“${WHY_L[w]}”`).join(', ');
+      const when = shortDate(ctDay(last.at));
+      const bits = [asked(last) && last.covered ? esc(secOf(last)) : `<b>${secOf(last)}</b>`, asked(last) ? `Helped? <b>${HELP_L[worst] || 'Didn’t say'}</b>` : '', why, g.some(x => x.wa) ? `then asked ${esc(first())} on WhatsApp` : '', `${g.length > 1 ? `asked ${g.length} times, last ` : ''}${when}`].filter(Boolean);
+      return `<li>${HELP_IC[worst]}<div><div class="qx-q">${esc(last.q)}</div><div class="qx-m">${bits.join(' · ')}</div>${asked(last) ? `<details><summary>The answer they got</summary><p>${esc(last.a)}</p></details>` : `<div class="qx-m">${esc(last.err)}</div>`}</div>${done ? `<button type="button" class="qx-done" data-ids="${esc(g.map(x => x.id).join(' '))}">Done</button>` : ''}</li>`;
+    };
+    const ctDay = at => new Date(Date.parse(at) + 2 * 3600e3).toISOString().slice(0, 10);
+    const draw = () => {
+      const now = items.filter(from), ok = now.filter(asked), said = ok.filter(x => x.help), n = h => said.filter(x => x.help === h).length, failed = now.length - ok.length;
+      const look = together(items.filter(open)), show = rqAll ? look : look.slice(0, 5);
+      const secs = new Map();
+      for (const x of ok) { const t = secOf(x), id = x.covered && x.sections[0] ? x.sections[0].id : t, e = secs.get(id) || secs.set(id, { n: 0, yes: 0, part: 0, no: 0 }).get(id); e.t = t; e.n++; if (x.help) e[x.help]++; }
+      const bar = e => { const u = e.n - e.yes - e.part - e.no, l = `${e.yes} Yes, ${e.part} Partly, ${e.no} No, ${u} didn’t say`; return `<span class="qx-bar" role="img" aria-label="${l}" title="${l}">${[['y', e.yes], ['p', e.part], ['n', e.no], ['u', u]].filter(x => x[1]).map(([c, v]) => `<i class="${c}" style="flex:${v}"></i>`).join('')}</span>`; };
+      box.innerHTML = !items.length ? '<p class="empty">No questions yet. They’re kept from 24 December 2026.</p>' : `<div class="tiles">
+          ${tile('Asked', now.length, `${said.length} said whether it helped${failed ? ` · ${failed} got no answer` : ''}`)}
+          ${tile('Helped', said.length ? pct(n('yes') / said.length) : '–', said.length ? `${n('yes')} of the ${said.length} said Yes` : 'nobody has said yet')}
+          ${tile('Partly or No', n('part') + n('no'), `${n('part')} Partly, ${n('no')} No`)}
+          ${tile('Not in the rules', ok.filter(x => !x.covered).length, 'the assistant found no rule for it')}
+        </div>
+        <h4 class="qx-h">Needs a look <span class="small muted">${look.length ? `${look.length} to go: not in the rules, or it didn’t fully help (from any time)` : ''}</span></h4>
+        ${look.length ? `<ul class="qx-list">${show.map(x => row(x, true)).join('')}</ul>${look.length > show.length ? `<p class="qx-foot"><button type="button" class="qx-done" data-rq-all>Show the other ${look.length - show.length}</button></p>` : ''}` : '<p class="empty">Nothing to look at.</p>'}
+        ${secs.size ? `<h4 class="qx-h">By rules section <span class="small muted">where the wording works, and where it doesn’t</span></h4>
+        <table class="h2h tr-table"><thead><tr><th>Section</th><th class="num">Asked</th><th>Did it help?</th></tr></thead><tbody>${[...secs.values()].sort((a, b) => b.n - a.n).map(e => `<tr><td>${esc(e.t)}</td><td class="num">${e.n}</td><td>${bar(e)}</td></tr>`).join('')}</tbody></table>
+        <p class="qx-key"><span>${HELP_IC.yes}Yes</span><span>${HELP_IC.part}Partly</span><span>${HELP_IC.no}No</span><span><em></em>Didn’t say</span></p>` : ''}
+        ${now.length ? `<details class="qx-every"><summary>Every question in this time (${now.length})</summary><ul class="qx-list">${together(now).map(x => row(x)).join('')}</ul></details>` : ''}
+        <p class="small muted qx-foot">Kept for 12 months, without who asked. Questions from your own phone and computer count here too.</p>`;
+    };
+    draw();
+    box.onclick = async e => {
+      const b = e.target.closest('.qx-done');
+      if (!b) return;
+      if ('rqAll' in b.dataset) { rqAll = true; draw(); return; }
+      const ids = b.dataset.ids.split(' '), li = b.closest('li'), undo = li.classList.contains('done');
+      b.disabled = true;
+      const res = await fetch('/api/admin/questions/done', { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, done: !undo }) }).catch(() => null);
+      b.disabled = false;
+      if (!res || !res.ok) { b.textContent = 'Didn’t save: try again'; return; }
+      for (const x of items) if (ids.includes(x.id)) x.done = !undo;
+      li.classList.toggle('done', !undo); b.textContent = undo ? 'Done' : 'Undo'; // it stays put, to undo, until the tab is next opened
+    };
+  }
   async function trafficAdmin(box, k) {
     box.innerHTML = '<p class="empty">Loading…</p>';
+    const asks = fetch('/api/admin/questions', { headers: { 'x-admin-key': k } }).then(r => r.ok ? r.json() : null).catch(() => null);
     const res = await fetch('/api/traffic', { headers: { 'x-admin-key': k } });
     const t = await res.json().catch(() => ({}));
     if (!res.ok) { box.innerHTML = `<p class="pf-error">${esc(t.error || 'The visitor counts couldn’t be loaded.')}</p>`; return; }
@@ -2785,6 +2874,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <section class="desk-section"><h3 class="sub">Problems people hit${newNote}</h3>${probs}
         <h3 class="sub tx-errh">Errors on people’s phones and computers <span class="small muted">last 30 days, everyone</span></h3>${errs}</section>
       <section class="desk-section"><h3 class="sub">When people visit</h3>${heat}</section>
+      <section class="desk-section"><h3 class="sub">Rules questions <span class="small muted">asked of the rules assistant, everyone’s</span></h3><div class="qx-admin" id="rq-box"><p class="empty">Loading…</p></div></section>
       <section class="desk-section"><h3 class="sub">News read <span class="small muted">people, each counted once a day</span></h3>${news}</section>
       <section class="desk-section"><h3 class="sub">How-to videos <span class="small muted">people, each counted once a day</span></h3>${vids}</section>
       <section class="desk-section"><h3 class="sub">Site adoption</h3>
@@ -2792,6 +2882,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <table class="h2h tr-table tr-players"><thead>${phead()}</thead><tbody>${sorted().map(prow).join('')}</tbody></table>
         <p class="small muted">Page views: the pages a player opened in the time picked above (${esc((TR_PERIODS.find(x => x[0] === trPeriod) || [, ''])[1].toLowerCase())}), on a phone or computer with their link. Last 30 days: a bar for each day they were on the site, taller the more pages they opened; the number is how many days. Last opened: the last day they opened their own page. Page views are counted from ${fmtDate(t.kindsFrom || t.today)}; the days before that show the days they opened their own page (a short bar). Tap a column to sort by it.</p>
       </section>`;
+    const rq = box.querySelector('#rq-box'), qs = await asks;
+    if (!qs) rq.innerHTML = '<p class="pf-error">The questions couldn’t be loaded.</p>';
+    else rulesQuestions(rq, k, qs.items, trPeriod === 'day' ? x => Date.now() - Date.parse(x.at) < 24 * 3600e3 : x => new Date(Date.parse(x.at) + 2 * 3600e3).toISOString().slice(0, 10) >= periodStart, tile);
     const redraw = () => { const y = scrollY; trafficAdmin(box, k).then(() => scrollTo(0, y)); };
     box.querySelector('.tr-when').addEventListener('change', e => { trPeriod = e.target.value; redraw(); });
     box.querySelector('.tr-who').addEventListener('change', e => { trWho = e.target.value; redraw(); });

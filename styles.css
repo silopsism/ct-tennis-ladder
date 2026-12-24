@@ -966,6 +966,46 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .ask-from a { color: var(--accent); }
 .ask-err { color: #a1301b; font-weight: 600; }
 .ask-note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+/* Did this answer help? Under each answer, and its icons on the Site stats tab's Rules questions. */
+.panel.paper { --yes: #2f6b3a; --part: #8a6a1f; --no: #a1301b; }
+.qx-admin { --yes: #a9d18e; --part: #d4b469; --no: #eba287; }
+.qx-i { width: 20px; height: 20px; flex: none; }
+.qx-yes { color: var(--yes); } .qx-part { color: var(--part); } .qx-no { color: var(--no); } .qx-none { color: var(--muted); }
+.qx-help { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.qx-help > span { flex: 0 0 100%; font-weight: 600; font-size: 14px; }
+.qx-b { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px 0 10px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--ink); font: 600 14px/1 var(--font); cursor: pointer; }
+.qx-b[aria-pressed="true"] { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+.qx-b.yes[aria-pressed="true"] { color: var(--yes); } .qx-b.part[aria-pressed="true"] { color: var(--part); } .qx-b.no[aria-pressed="true"] { color: var(--no); }
+.qx-next { margin-top: 10px; font-size: 14px; }
+.qx-next:empty { display: none; }
+.qx-why { display: flex; flex-wrap: wrap; gap: 6px; }
+.qx-why button { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--ink); font: 500 13.5px/1.2 var(--font); cursor: pointer; }
+.qx-why button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.ask-a p.qx-fin { margin-top: 12px; }
+.qx-h { margin: 22px 0 0; font: 600 15px/1.4 var(--font); }
+.qx-list { list-style: none; margin: 4px 0 0; padding: 0; }
+.qx-list li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px 0; border-bottom: 1px solid var(--line); align-items: start; }
+.qx-list li.done > :not(.qx-done) { opacity: .5; }
+.qx-list .qx-i { width: 22px; height: 22px; margin-top: 1px; }
+.qx-q { font-weight: 600; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.qx-m { margin-top: 3px; font-size: 13px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
+.qx-m b { color: var(--ink); font-weight: 600; }
+.qx-list details { margin-top: 6px; font-size: 14px; }
+.qx-list summary, .qx-every > summary { cursor: pointer; font-size: 13px; color: var(--gold); }
+.qx-list details p { margin: 6px 0 0; line-height: 1.5; }
+.qx-every { margin-top: 18px; }
+.qx-every > summary { font-size: 14px; font-weight: 600; }
+.qx-done { min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--ink); font: 600 13px var(--font); cursor: pointer; }
+.qx-bar { display: flex; gap: 2px; height: 12px; min-width: 110px; border-radius: 3px; overflow: hidden; }
+.qx-bar .y { background: var(--yes); } .qx-bar .p { background: var(--part); } .qx-bar .n { background: var(--no); } .qx-bar .u { background: var(--line); }
+.qx-key { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.qx-key span { display: inline-flex; align-items: center; gap: 6px; }
+.qx-key .qx-i { width: 16px; height: 16px; }
+.qx-key em { width: 14px; height: 10px; border-radius: 2px; background: var(--line); }
+.qx-foot { margin-top: 12px; }
+@media (hover: hover) { .qx-b:hover, .qx-why button:hover:not([aria-pressed="true"]), .qx-done:hover { background: var(--hover); } }
+@media (max-width: 760px) { .qx-list li { grid-template-columns: 24px minmax(0, 1fr); } .qx-list li > .qx-done { grid-column: 2; justify-self: start; margin-top: 6px; } .qx-bar { min-width: 70px; } }
+@media (max-width: 480px) { .qx-help { gap: 8px 6px; } .qx-b { padding: 0 11px 0 8px; gap: 5px; } }
 
 /* Achievement badges: a shelf of medals on the profile, tap one for what it was for */
 .medals { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 4px; }
