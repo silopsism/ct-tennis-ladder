@@ -114,6 +114,9 @@ test('questions kept: whether each helped, only by its id and within a day; Done
   assert.strictEqual(log.all()[0].done, true);
   log.done([id], false);
   assert.strictEqual(log.all()[0].done, undefined);
+  assert.strictEqual(log.remove(['nope']), 0);
+  assert.strictEqual(log.remove([bad]), 1);
+  assert.deepStrictEqual(makeLog(file, { now: () => at }).all().map(i => i.id), [id]);
   at = new Date('2026-12-25T10:00:01Z');
   assert.strictEqual(log.feedback(id, { help: 'no' }), false);
   at = new Date('2027-12-25T10:00:00Z');

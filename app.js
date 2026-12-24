@@ -2497,19 +2497,20 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <div class="qx-next" aria-live="polite">${x.lost ? '<p class="ask-err">That didn’t go through. Check your connection and tap again.</p>' : x.help === 'yes' ? '<p>Thanks, good to know.</p>'
         : unsure ? `<p>Thanks. ${x.why ? 'That helps us fix it.' : 'What was the problem? <span class="muted">(optional)</span>'}</p><div class="qx-why">${Object.entries(WHY_L).map(([k, l]) => `<button type="button" data-why="${k}" aria-pressed="${x.why === k}">${l}</button>`).join('')}</div>` : ''}</div>`;
     // The Director on WhatsApp: when the rules don't cover it, or it didn't fully help.
-    return `<div class="ask-a"><p>${esc(x.answer)}</p>${from}${x.covered ? '' : `<p>${toFin}</p>`}${help}${x.covered && (unsure || !x.id) ? `<p class="qx-fin">${toFin}</p>` : ''}</div>`;
+    return `<div class="ask-a"><p>${esc(x.answer)}</p>${from}${x.covered ? '' : `<p>${toFin}</p>`}${help}${x.covered && (unsure || !x.id) ? `<p class="qx-fin">${toFin}</p>` : ''}${x.own ? '<p class="ask-from">This browser has had the admin page open, so your questions and taps aren’t saved.</p>' : ''}</div>`;
   }
   const askSay = body => fetch('/api/ask/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true });
   document.addEventListener('click', async e => {
     const x = lastAsk, el = e.target.closest && e.target.closest('#ask-out [data-help], #ask-out [data-why], #ask-out [data-ask-wa]');
     if (!el || !x || !x.id) return;
-    if ('askWa' in el.dataset) { askSay({ id: x.id, wa: true }).catch(() => {}); return; }
+    if ('askWa' in el.dataset) { if (!x.own) askSay({ id: x.id, wa: true }).catch(() => {}); return; }
     const was = { help: x.help, why: x.why }, key = el.dataset.help ? 'help' : 'why', val = el.dataset[key];
     if (x[key] === val && !x.lost) return;
     x[key] = val; x.lost = false;
     if (x.help === 'yes') x.why = '';
     const draw = focus => { const out = $('#ask-out'); if (!out || lastAsk !== x) return; out.innerHTML = askHtml(x); if (focus) out.querySelector(`[data-${key}="${val}"]`)?.focus({ preventScroll: true }); };
     draw(true);
+    if (x.own) return;
     const ok = await askSay({ id: x.id, help: x.help, why: x.why }).then(r => r.ok).catch(() => false);
     if (!ok && x[key] === val) { Object.assign(x, was, { lost: true }); draw(); }
   });
@@ -2534,10 +2535,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
     btn.disabled = true; btn.textContent = 'Thinking…'; out.innerHTML = '';
     let x;
     try {
-      const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q }) });
+      const res = await fetch('/api/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question: q, own: !!store.get('ladder-staff') }) });
       const a = await res.json().catch(() => ({}));
       if (!res.ok || !a.answer) throw new Error(a.error || "The rules assistant couldn't answer just now.");
       x = { q, ...a };
+      if (store.get('ladder-staff')) Object.assign(x, { id: 'own', own: true }); // the Director's and the site admin's own try-outs: the buttons work, nothing is kept
     } catch (err) {
       x = { q, err: err instanceof TypeError ? 'No connection just now. Try again in a moment.' : err.message };
     }
@@ -2670,7 +2672,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const why = [...new Set(g.map(x => x.why).filter(Boolean))].map(w => `“${WHY_L[w]}”`).join(', ');
       const when = shortDate(ctDay(last.at));
       const bits = [asked(last) && last.covered ? esc(secOf(last)) : `<b>${secOf(last)}</b>`, asked(last) ? `Helped? <b>${HELP_L[worst] || 'Didn’t say'}</b>` : '', why, g.some(x => x.wa) ? `then asked ${esc(first())} on WhatsApp` : '', `${g.length > 1 ? `asked ${g.length} times, last ` : ''}${when}`].filter(Boolean);
-      return `<li>${HELP_IC[worst]}<div><div class="qx-q">${esc(last.q)}</div><div class="qx-m">${bits.join(' · ')}</div>${asked(last) ? `<details><summary>The answer they got</summary><p>${esc(last.a)}</p></details>` : `<div class="qx-m">${esc(last.err)}</div>`}</div>${done ? `<button type="button" class="qx-done" data-ids="${esc(g.map(x => x.id).join(' '))}">Done</button>` : ''}</li>`;
+      return `<li>${HELP_IC[worst]}<div><div class="qx-q">${esc(last.q)}</div><div class="qx-m">${bits.join(' · ')}</div>${asked(last) ? `<details><summary>The answer they got</summary><p>${esc(last.a)}</p></details>` : `<div class="qx-m">${esc(last.err)}</div>`}</div><div class="qx-acts" data-ids="${esc(g.map(x => x.id).join(' '))}">${done ? '<button type="button" class="qx-done">Done</button>' : ''}<button type="button" class="qx-done" data-rq-remove>Remove</button></div></li>`;
     };
     const ctDay = at => new Date(Date.parse(at) + 2 * 3600e3).toISOString().slice(0, 10);
     const draw = () => {
@@ -2691,14 +2693,27 @@ To: `)}">Mark me unavailable</a></p></div>`;
         <table class="h2h tr-table"><thead><tr><th>Section</th><th class="num">Asked</th><th>Did it help?</th></tr></thead><tbody>${[...secs.values()].sort((a, b) => b.n - a.n).map(e => `<tr><td>${esc(e.t)}</td><td class="num">${e.n}</td><td>${bar(e)}</td></tr>`).join('')}</tbody></table>
         <p class="qx-key"><span>${HELP_IC.yes}Yes</span><span>${HELP_IC.part}Partly</span><span>${HELP_IC.no}No</span><span><em></em>Didn’t say</span></p>` : ''}
         ${now.length ? `<details class="qx-every"><summary>Every question in this time (${now.length})</summary><ul class="qx-list">${together(now).map(x => row(x)).join('')}</ul></details>` : ''}
-        <p class="small muted qx-foot">Kept for 12 months, without who asked. Questions from your own phone and computer count here too.</p>`;
+        <p class="small muted qx-foot">Kept for 12 months, without who asked. Questions from a browser that has had this admin page open aren’t kept.</p>`;
     };
     draw();
     box.onclick = async e => {
       const b = e.target.closest('.qx-done');
       if (!b) return;
       if ('rqAll' in b.dataset) { rqAll = true; draw(); return; }
-      const ids = b.dataset.ids.split(' '), li = b.closest('li'), undo = li.classList.contains('done');
+      const ids = b.parentElement.dataset.ids.split(' ');
+      if ('rqRemove' in b.dataset) {
+        if (!confirm(`Remove “${b.closest('li').querySelector('.qx-q').textContent}”${ids.length > 1 ? `, all ${ids.length} times it was asked` : ''}? This can’t be undone.`)) return;
+        b.disabled = true;
+        const res = await fetch('/api/admin/questions/remove', { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) }).catch(() => null);
+        b.disabled = false;
+        if (!res || !res.ok) { b.textContent = 'Didn’t remove: try again'; return; }
+        items = items.filter(x => !ids.includes(x.id));
+        const every = box.querySelector('.qx-every')?.open;
+        draw();
+        if (every && box.querySelector('.qx-every')) box.querySelector('.qx-every').open = true;
+        return;
+      }
+      const li = b.closest('li'), undo = li.classList.contains('done');
       b.disabled = true;
       const res = await fetch('/api/admin/questions/done', { method: 'POST', headers: { 'x-admin-key': k, 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, done: !undo }) }).catch(() => null);
       b.disabled = false;

@@ -174,6 +174,12 @@ function makeLog(file, { now = () => new Date() } = {}) {
       if (n) save();
       return n;
     },
+    remove(ids) {
+      const set = new Set(ids), n = items.length;
+      items = items.filter(x => !set.has(x.id));
+      if (items.length < n) save();
+      return n - items.length;
+    },
     all: () => items,
   };
 }

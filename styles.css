@@ -985,7 +985,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .qx-h { margin: 22px 0 0; font: 600 15px/1.4 var(--font); }
 .qx-list { list-style: none; margin: 4px 0 0; padding: 0; }
 .qx-list li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px 0; border-bottom: 1px solid var(--line); align-items: start; }
-.qx-list li.done > :not(.qx-done) { opacity: .5; }
+.qx-list li.done > :not(.qx-acts) { opacity: .5; }
+.qx-acts { display: flex; gap: 6px; }
 .qx-list .qx-i { width: 22px; height: 22px; margin-top: 1px; }
 .qx-q { font-weight: 600; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .qx-m { margin-top: 3px; font-size: 13px; line-height: 1.5; color: var(--muted); overflow-wrap: anywhere; }
@@ -1004,7 +1005,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .qx-key em { width: 14px; height: 10px; border-radius: 2px; background: var(--line); }
 .qx-foot { margin-top: 12px; }
 @media (hover: hover) { .qx-b:hover, .qx-why button:hover:not([aria-pressed="true"]), .qx-done:hover { background: var(--hover); } }
-@media (max-width: 760px) { .qx-list li { grid-template-columns: 24px minmax(0, 1fr); } .qx-list li > .qx-done { grid-column: 2; justify-self: start; margin-top: 6px; } .qx-bar { min-width: 70px; } }
+@media (max-width: 760px) { .qx-list li { grid-template-columns: 24px minmax(0, 1fr); } .qx-acts { grid-column: 2; margin-top: 6px; } .qx-bar { min-width: 70px; } }
 @media (max-width: 480px) { .qx-help { gap: 8px 6px; } .qx-b { padding: 0 11px 0 8px; gap: 5px; } }
 
 /* Achievement badges: a shelf of medals on the profile, tap one for what it was for */

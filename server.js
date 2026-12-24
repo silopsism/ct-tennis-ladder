@@ -2381,14 +2381,14 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === '/api/ask' && req.method === 'POST') {
       if (!asker) return send(res, 404, { error: 'The rules assistant is not switched on.' });
       if (tooMany(`ask:${clientIP(req)}`, 8)) return send(res, 429, { error: "That's a lot of questions for one hour. Try again later, or ask the Ladder Director." });
-      const { question } = await readJSON(req, 4096);
+      const { question, own } = await readJSON(req, 4096); // own: from a browser that has had the admin page open, so a try-out: not kept
       const d = await data();
       try {
         const a = await asker.ask({ question, rulesHTML: rulesHTML(d.model.settings), settings: d.model.settings, today: today() });
         // id: for "Did this answer help?".
-        return send(res, 200, { ...a, id: (askLog && askLog.add({ question, ...a })) || undefined });
+        return send(res, 200, { ...a, id: (askLog && !own && askLog.add({ question, ...a })) || undefined });
       } catch (e) {
-        if (askLog && e.status !== 400) askLog.add({ question, err: e.busy ? 'Google’s limit for the minute or the day' : e.status === 429 ? 'the site’s questions for the day were used up' : e.message });
+        if (askLog && !own && e.status !== 400) askLog.add({ question, err: e.busy ? 'Google’s limit for the minute or the day' : e.status === 429 ? 'the site’s questions for the day were used up' : e.message });
         if (e.status) return send(res, e.status, { error: e.message });
         console.error('Rules assistant:', e.message);
         // 503, not 502: Cloudflare puts its own page in place of a 502's.
@@ -2410,6 +2410,12 @@ const server = http.createServer(async (req, res) => {
       if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
       const b = await readJSON(req);
       if (!askLog || !askLog.done((Array.isArray(b.ids) ? b.ids : []).map(String), !!b.done)) return send(res, 404, { error: 'Those questions aren’t kept any more.' });
+      return send(res, 200, { ok: true });
+    }
+    if (url.pathname === '/api/admin/questions/remove' && req.method === 'POST') {
+      if (!isAdmin(req)) return send(res, 403, { error: 'Wrong key' });
+      const b = await readJSON(req);
+      if (!askLog || !askLog.remove((Array.isArray(b.ids) ? b.ids : []).map(String))) return send(res, 404, { error: 'Those questions aren’t kept any more.' });
       return send(res, 200, { ok: true });
     }
     // The Join page's form. A hidden "website" box catches bots: they fill it in, people never see it.
