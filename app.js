@@ -795,7 +795,7 @@
   };
   // In an article's words, the mark goes after the first mention of a player in its match who's on court. Takes and
   // gives escaped text. done: the players already marked.
-  const artPlayers = a => String(a.match || '').split('~').slice(1).filter(k => D.players[k]);
+  const artPlayers = a => a.kind === 'Feature' && D.players[a.player] ? [a.player] : String(a.match || '').split('~').slice(1).filter(k => D.players[k]);
   const markNames = (html, a, done = new Set()) => {
     for (const k of artPlayers(a)) {
       if (done.has(k) || !onCourt(k)) continue;
@@ -1949,9 +1949,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
   // With a photo, a small square of it on the left of the summary; the headline keeps the full width.
   function artCard(a, cls = '') {
     const done = new Set(); // players marked as on court already
-    const sum = `${a.line ? `<p class="hm-line">${markNames(esc(a.line), a, done)}</p>` : ''}${a.body && a.body[0] ? `<p class="hm-ex">${markNames(esc(a.body[0]), a, done)}</p>` : ''}`;
+    const sum = `${a.line ? `<p class="hm-line">${markNames(esc(a.line), a, done)}</p>` : ''}${artLead(a) ? `<p class="hm-ex">${markNames(esc(artLead(a)), a, done)}</p>` : ''}`;
+    const ph = artPhoto(a);
     return `<a class="hm-art${cls}" href="${artHref(a)}"><span class="hm-k">${a.pinned ? '📌 ' : ''}${esc(a.kind || 'News')} · ${ruDay(a.date)}</span>
-      <h3>${esc(a.title)}</h3>${a.photo ? `<span class="art-ph"><img class="art-th${a.photoShape === 'tall' ? ' tall' : ''}" src="${esc(a.photo)}" alt="" loading="lazy"><span class="art-tx">${sum}</span></span>` : sum}${rxSum(a)}</a>`;
+      <h3>${esc(a.title)}</h3>${ph ? `<span class="art-ph"><img class="art-th${ph.tall ? ' tall' : ''}" src="${esc(ph.src)}" alt="" loading="lazy"><span class="art-tx">${sum}</span></span>` : sum}${rxSum(a)}</a>`;
   }
   // Reactions on an article: a fixed set of emoji (the server's reactions.js has the same). Anyone gives one per
   // article: picking another moves it, picking theirs again takes it back. Counted once per browser; this browser's
@@ -2051,8 +2052,108 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (r.ok) keep(j.counts || {}, j.mine || [], j.who); else keep(before, was);
     } catch { keep(before, was); } finally { rxBusy.delete(id); }
   });
+  // A feature article: a Q&A with one player, their stats set in between the answers. The stats were kept with it
+  // when it was published (features.js); a draft's preview works them out now.
+  const Features = window.Features;
+  const artFeature = a => a.kind === 'Feature' && !!a.player;
+  // The first words of an article, for its card: not a feature's questions or stats.
+  const artLead = a => (a.body || []).find(t => !artFeature(a) || Features.part(t).text) || '';
+  const artPhoto = a => a.photo ? { src: a.photo, tall: a.photoShape === 'tall' }
+    : artFeature(a) && D.players[a.player] && P(a.player).profile && P(a.player).profile.photo ? { src: P(a.player).profile.photo, tall: true } : null;
+  const ftName = k => D.players[k] ? P(k).name : 'a former player';
+  const ftFirst = k => { const w = ftName(k).split(/\s+/); return D.players[k] ? w.find(x => x.length > 1) || w[0] : w.join(' '); }; // "I Fin M" is Fin
+  const ftDate = iso => `${dt(iso).getUTCDate()} ${RU_MONTHS[dt(iso).getUTCMonth()]}`;
+  const ftHead = (own, auto) => `<h3>${esc(own || auto)}</h3>`;
+  const ftPhone = () => innerWidth <= 640;
+  function ftClimb(c, head) {
+    const W = ftPhone() ? 330 : 640, H = 230, l = 42, r = 16, t = 34, b = 30, h = c.h;
+    const t0 = dt(h[0][0]).getTime(), t1 = Math.max(dt(h[h.length - 1][0]).getTime(), t0 + 864e5), span = Math.max(c.low - c.best, 1);
+    const x = d => l + (dt(d).getTime() - t0) / (t1 - t0) * (W - l - r), y = k => t + (k - c.best) / span * (H - t - b - 26);
+    const now = h[h.length - 1][1];
+    let p = `M${x(h[0][0]).toFixed(1)} ${y(h[0][1]).toFixed(1)}`;
+    for (const [d, k] of h.slice(1)) p += ` H${x(d).toFixed(1)} V${y(k).toFixed(1)}`;
+    // The best and lowest places, and today's when it's clear of both.
+    const ticks = [c.best, c.low, now].filter((k, i, all) => all.indexOf(k) === i && (i < 2 || all.slice(0, 2).every(v => Math.abs(y(v) - y(k)) > 15)));
+    // Each win is a dot; its name goes above or below it, wherever it's clear of the others (else it's only a dot).
+    const taken = [], line = [];
+    for (let i = 1; i < h.length; i++) { const [a, b, u, v] = [x(h[i - 1][0]), x(h[i][0]), y(h[i - 1][1]), y(h[i][1])]; line.push([a, b, u - 2, u + 2], [b - 2, b + 2, Math.min(u, v), Math.max(u, v)]); }
+    const hits = (box, all) => all.some(v => box[0] < v[1] && box[1] > v[0] && box[2] < v[3] && box[3] > v[2]);
+    const names = c.wins.slice().reverse().map(w => {
+      const s = `beat ${ftFirst(w.o)}`, half = s.length * 3.6;
+      const dots = c.wins.filter(v => v !== w).map(v => [x(v.d) - 8, x(v.d) + 8, y(v.r) - 8, y(v.r) + 8]);
+      // Above or below the ball, in the middle or to one side.
+      const at = [0, 8 - half, half - 8].flatMap(dx => [y(w.r) - 14, y(w.r) + 25].map(cy => {
+        const cx = Math.min(Math.max(x(w.d) + dx, l + half), W - r - half);
+        return { cx, cy, box: [cx - half, cx + half, cy - 12, cy + 3] };
+      })).filter(v => !hits(v.box, [...taken, ...dots]));
+      // Clear of the line too, if it can be.
+      const best = at.find(v => !hits(v.box, line)) || at[0];
+      if (!best) return '';
+      taken.push(best.box);
+      return `<text class="nm" x="${best.cx.toFixed(1)}" y="${best.cy.toFixed(1)}" text-anchor="middle">${esc(s)}</text>`;
+    }).join('');
+    return `<section class="ft-st">${ftHead(head, `From #${h[0][1]} to #${now}`)}<p class="ft-sub">Best place #${c.best}, lowest #${c.low}.${c.wins.length ? ' Each ball is a win.' : ''}</p>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Ladder position from #${h[0][1]} on ${ftDate(h[0][0])} to #${now}; best #${c.best}, lowest #${c.low}">
+        ${ticks.map(k => `<line class="gr" x1="${l}" x2="${W - r}" y1="${y(k)}" y2="${y(k)}"/><text x="${l - 8}" y="${y(k) + 4}" text-anchor="end">#${k}</text>`).join('')}
+        <path class="ln" d="${p}"/>${c.wins.map(w => `<circle class="wn" cx="${x(w.d).toFixed(1)}" cy="${y(w.r).toFixed(1)}" r="7"/>`).join('')}${names}
+        <text x="${l}" y="${H - 6}">${shortDate(h[0][0])}</text><text x="${W - r}" y="${H - 6}" text-anchor="end">${shortDate(h[h.length - 1][0])}</text></svg></section>`;
+  }
+  function ftPressure(c, head) {
+    const dots = n => `<span>${'<i></i>'.repeat(Math.min(n, 20))}</span>`;
+    const more = c.won + c.lost - c.list.length;
+    const subs = [more > 0 ? `The latest ${c.list.length} of ${c.won + c.lost}.` : '', c.back ? `Won ${c.back === 1 ? 'once' : c.back === 2 ? 'twice' : `${c.back} times`} after losing the first set.` : '', c.tbW + c.tbL ? `Tie-breaks in sets: ${c.tbW}–${c.tbL}.` : ''].filter(Boolean).join(' ');
+    return `<section class="ft-st">${ftHead(head, `${c.won}–${c.lost} in deciding ${c.allTb ? 'tie-breaks' : 'sets'}`)}${subs ? `<p class="ft-sub">${subs}</p>` : ''}
+      <ul class="ft-tb">${c.list.map(x => `<li><span class="o">v ${esc(ftName(x.o))}<small>${ftDate(x.d)}</small></span><span class="ft-dots" aria-hidden="true">${dots(x.us)}${dots(x.them)}</span><span class="s">${x.us}–${x.them}<small>${x.won ? 'won' : 'lost'}</small></span></li>`).join('')}</ul></section>`;
+  }
+  function ftWin(c, head, of) {
+    const W = ftPhone() ? 330 : 640, y = 62, n = Math.max(of, c.from, c.to, 2), x = k => 20 + (W - 40) * (k - 1) / (n - 1), a = x(c.from), b = x(c.to);
+    // The ladder's ends and tens, less any that would run into the two places that matter.
+    const near = k => [c.from, c.to].some(v => Math.abs(x(v) - x(k)) < 44);
+    const ticks = [1, ...[10, 20, 30, 40, 50, 60, 70, 80, 90].filter(k => k < n && x(n) - x(k) > 34), n].filter(k => !near(k));
+    const jump = c.up > 0 ? `<svg viewBox="0 0 ${W} 92" role="img" aria-label="From #${c.from} to #${c.to}"><line class="rl" x1="20" x2="${W - 20}" y1="${y}" y2="${y}"/>
+      ${ticks.map(k => `<text x="${x(k)}" y="${y + 24}" text-anchor="middle">#${k}</text>`).join('')}
+      <text class="to" x="${b + 6}" y="${y + 24}" text-anchor="end">#${c.to}</text><text x="${a - 6}" y="${y + 24}" text-anchor="start">#${c.from}</text>
+      <path class="jp" d="M${a} ${y} C${a} 12 ${b} 12 ${b} ${y}"/><circle class="fr" cx="${a}" cy="${y}" r="6"/><circle class="tt" cx="${b}" cy="${y}" r="8"/></svg>` : '';
+    return `<section class="ft-st"><div class="ft-win"><div>${ftHead(head, 'Biggest win')}<div class="v">Beat ${esc(ftName(c.o))}</div><p>${[c.score && `<span class="nb">${esc(c.score)}</span>`, c.venue && `at ${esc(c.venue)}`].filter(Boolean).join(' ')}${c.score || c.venue ? ', ' : ''}<span class="nb">${ftDate(c.d)}</span></p></div>
+      ${c.up > 0 ? `<div class="j">+${c.up}<small>${c.up === 1 ? 'place' : 'places'} in one match</small></div>` : c.to ? `<div class="j">#${c.to}<small>their place that day</small></div>` : ''}${jump}</div></section>`;
+  }
+  const ftOrd = n => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
+  const ftStanding = (c, head, st) => `<section class="ft-st">${ftHead(head, `Where ${ftFirst(st.player)} stands on the ladder`)}<p class="ft-sub">Out of ${st.of} players.</p>
+      <ul class="ft-pl">${c.map(x => `<li><span class="p">${ftOrd(x.pos)}${x.tied ? '=' : ''}</span><span class="n">${esc(x.label)}</span><small>${esc(x.v)}</small></li>`).join('')}</ul></section>`;
+  function ftStat(key, head, st) {
+    const c = st && st[key];
+    if (!c) return '';
+    if (key === 'climb') return ftClimb(c, head);
+    if (key === 'pressure') return ftPressure(c, head);
+    if (key === 'win') return ftWin(c, head, st.of);
+    if (key === 'standing') return ftStanding(c, head, st);
+    return `<aside class="ft-big"><b>${esc(c)}</b><span>${esc(head || Features.NUMBERS.find(x => x.key === key).cap)}</span></aside>`;
+  }
+  // What a stat says in a few words, for the editor's list; '' when there isn't enough for it yet.
+  function ftBrief(key, st) {
+    const c = st && st[key];
+    if (!c) return '';
+    if (key === 'climb') return `#${c.h[0][1]} at the start, #${c.h[c.h.length - 1][1]} now, best #${c.best}`;
+    if (key === 'pressure') return `${c.won}–${c.lost} in deciding ${c.allTb ? 'tie-breaks' : 'sets'}`;
+    if (key === 'win') return `${ftName(c.o)}${c.up ? `, up ${plural(c.up, 'place')}` : c.to ? ` (#${c.to})` : ''}`;
+    if (key === 'standing') return c.slice(0, 2).map(x => `${ftOrd(x.pos)}${x.tied ? '=' : ''} for ${x.label.charAt(0).toLowerCase()}${x.label.slice(1)}`).join(', ');
+    return c;
+  }
+  const FT_WHY = { climb: 'They haven’t moved on the ladder yet', pressure: 'No match has gone to a deciding set yet', win: 'No win yet', standing: 'Not in the top ten for anything yet' };
+  function featureHtml(a) {
+    const k = a.player, p = D.players[k], st = a.stats || Features.stats(D, k), ph = artPhoto(a), done = new Set();
+    const pf = p && p.profile || {};
+    const parts = (a.body || []).map(Features.part);
+    const facts = p ? [`<b>${link(k)}</b>`, st && st.rank ? `#${st.rank}` : '', esc(p.club || ''), esc([pf.hand, pf.backhand && `${pf.backhand.toLowerCase()} backhand`].filter(Boolean).join(', '))].filter(Boolean).join(' · ') : '';
+    const used = st && parts.some(x => x.stat && st[x.stat]);
+    return `<article class="story story-ft"><header class="ft-top${ph ? '' : ' nophoto'}">${ph ? `<figure class="${ph.tall ? 'tall' : 'wide'}"><img src="${esc(ph.src)}" alt="${esc((a.photo && a.photoCap) || (p ? p.name : ''))}">${a.photo && a.photoCap ? `<figcaption>${esc(a.photoCap)}</figcaption>` : ''}</figure>` : ''}
+      <div><span class="hm-k">Feature · ${ruDay(a.date)}</span><h1 class="story-h">${esc(a.title)}</h1>${a.line ? `<p class="ft-stand">${esc(a.line)}</p>` : ''}${facts ? `<p class="ft-who">${facts}</p>` : ''}</div></header>
+      ${p && onCourt(k) ? courtBar(k) : ''}<div class="ft-body">${parts.map(x => x.q ? `<h2 class="ft-q">${esc(x.q)}</h2>` : x.stat ? ftStat(x.stat, x.head, st) : `<p>${markNames(esc(x.text), a, done)}</p>`).join('')}</div>
+      ${used ? `<p class="ft-asof">Stats as of ${ftDate(st.at)} ${st.at.slice(0, 4)}.</p>` : ''}</article>`;
+  }
   // The whole article, on its own page (and the admin's preview).
   function articleHtml(a) {
+    if (artFeature(a)) return featureHtml(a);
     const done = new Set(), words = t => markNames(esc(t), a, done);
     const line = a.match ? `<a href="#/results/m/${encodeURIComponent(a.match)}">${markNames(esc(a.line || ''), a)}</a>` : esc(a.line || '');
     const live = artPlayers(a).filter(onCourt).map(courtBar).join('');
@@ -2272,7 +2373,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   }
   // The weeks of the News page: "This week", "Last week", else the dates (Monday to Sunday).
   const newsWeek = mon => mon === Ladder.weekOf(D.today) ? 'This week' : mon === Ladder.addDays(Ladder.weekOf(D.today), -7) ? 'Last week' : ruRange(mon, Ladder.addDays(mon, 6));
-  const NEWS_KINDS = [['', 'All'], ['Match report', 'Match reports'], ['News', 'News'], ['Announcement', 'Announcements']];
+  const NEWS_KINDS = [['', 'All'], ['Match report', 'Match reports'], ['Feature', 'Features'], ['News', 'News'], ['Announcement', 'Announcements']];
   let newsKind = '';
   function newsPage() {
     const all = allArticles().slice().sort((a, b) => b.date.localeCompare(a.date));
@@ -2325,7 +2426,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     let more = all.filter(x => x !== a && Ladder.weekOf(x.date) === mon), moreH = newsWeek(mon) === 'This week' ? 'Also this week' : 'Also that week';
     if (!more.length) { more = all.filter(x => x !== a).sort((x, y) => y.date.localeCompare(x.date)); moreH = 'More news'; }
     const body = `<div class="story-page"><a class="story-back" href="#/news">← News</a>${articleHtml(a)}
-      ${rxRow(a)}<div class="story-tools"><a class="btn ghost" data-tap="share-article" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>${a.match ? `<a class="btn ghost" href="#/results/m/${encodeURIComponent(a.match)}">The match →</a>` : ''}</div>
+      ${rxRow(a)}<div class="story-tools"><a class="btn ghost" data-tap="share-article" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(share)}">Share in WhatsApp</a>${a.match ? `<a class="btn ghost" href="#/results/m/${encodeURIComponent(a.match)}">The match →</a>` : ''}${artFeature(a) && D.players[a.player] ? `<a class="btn ghost" href="#/p/${esc(encodeURIComponent(a.player))}">${esc(ftFirst(a.player))}’s profile →</a>` : ''}</div>
 <i class="read-end" aria-hidden="true"></i>
       ${more.length ? `<section class="story-more"><h3>${moreH}</h3>${more.slice(0, 3).map(x => artCard(x)).join('')}</section>` : ''}</div>`;
     main.innerHTML = panel({ title: 'News', big: 'News', quiet: true, body });
@@ -3685,7 +3786,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       return `<li class="jr nw-it nw-${a.status}${a.status === 'showing' && a.offHome ? ' nw-offhome' : ''}"><div class="jr-top"><span class="nw-k">${a.pinned ? '📌 ' : ''}${esc(a.kind)} · ${ruDay(a.date)}</span><span class="chip nw-st">${chip(a)}</span></div>
         <p class="nw-t">${esc(a.title)}</p>${a.line ? `<p class="jr-phone">${esc(a.line)}${note}</p>` : note ? `<p class="jr-phone">${note}</p>` : ''}${rxSum(a)}<div class="btns">${acts}</div></li>`;
     };
-    const val = f => { const v = new FormData(f); return { id: editing && editing.id || '', kind: v.get('kind'), date: v.get('date'), match: v.get('match') || '', line: String(v.get('line') || '').trim(), title: String(v.get('title') || '').trim(), body: String(v.get('body') || ''), photoShape: v.get('photoShape') || 'wide', photoCap: String(v.get('photoCap') || '').trim() }; };
+    const val = f => { const v = new FormData(f); return { id: editing && editing.id || '', kind: v.get('kind'), date: v.get('date'), match: v.get('match') || '', player: v.get('player') || '', line: String(v.get('line') || '').trim(), title: String(v.get('title') || '').trim(), body: String(v.get('body') || ''), photoShape: v.get('photoShape') || 'wide', photoCap: String(v.get('photoCap') || '').trim() }; };
     // The photo being written: a new one cropped here (crop), the one it had (kept unless off), and the cropped
     // picture the preview shows (made when a move or zoom settles, not on every drag).
     const FRAME = { wide: [300, 200, 1500], tall: [216, 270, 1080] };
@@ -3704,18 +3805,49 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const preview = f => {
       const a = val(f), el = box.querySelector('#nw-preview');
       const photo = photoNow(), photoShape = cropping() ? a.photoShape : editing.photoShape;
-      el.innerHTML = a.title || a.body.trim() ? articleHtml({ ...a, title: a.title || 'Your title', body: paras(a.body), photo, photoShape }) : '<p class="empty">–</p>';
+      const stats = keptStats(a);
+      el.innerHTML = a.title || a.body.trim() ? articleHtml({ ...a, title: a.title || 'Your title', body: paras(a.body), photo, photoShape, stats }) : '<p class="empty">–</p>';
+    };
+    // A Feature: its player instead of a match, and their stats to put in the text. One already on the site keeps
+    // the stats it was published with, until the Director asks for today's.
+    let newStats = false, caret = false;
+    const keptStats = a => !newStats && a.kind === 'Feature' && editing.stats && editing.stats.player === a.player ? editing.stats : undefined;
+    const featureUi = f => {
+      const a = val(f), on = a.kind === 'Feature', pick = f.querySelector('#nw-stats');
+      f.querySelector('#nw-match').hidden = on; f.querySelector('#nw-player').hidden = !on; pick.hidden = !on;
+      f.querySelector('#nw-write').classList.toggle('two', on);
+      f.querySelector('#nw-line-l').textContent = on ? 'Introduction under the title' : 'Line under the title';
+      if (!on) return;
+      if (!a.player) { pick.innerHTML = '<h4>Insert a stat</h4><p>Pick the player first.</p>'; return; }
+      const kept = keptStats(a), st = kept || window.Features.stats(D, a.player);
+      const btn = b => { const s = ftBrief(b.key, st); return `<button type="button" data-nw="stat" data-stat="${b.key}"${s ? '' : ' disabled'}>${b.label}<small>${esc(s || FT_WHY[b.key])}</small></button>`; };
+      const nums = window.Features.NUMBERS.filter(b => st && st[b.key]);
+      pick.innerHTML = `<h4>Insert a stat</h4><p>It goes in where the cursor is.</p>${window.Features.BLOCKS.map(btn).join('')}
+        <h4>One big number</h4>${nums.length ? `<div class="nw-nums">${nums.map(btn).join('')}</div>` : '<p>No results yet.</p>'}
+        <p>For your own heading, add it after a line: <code>[stat: climb | Always climbing]</code></p>
+        ${kept ? `<p>These are the stats from ${shortDate(kept.at)}, when it was published or last updated. <button type="button" class="linkish" data-nw="newstats">Use today’s stats</button></p>`
+          : newStats ? '<p><b>Today’s stats</b> go on the site when you save.</p>' : '<p>The stats are fixed on the day you publish.</p>'}`;
+    };
+    const putStat = (f, key) => {
+      const t = f.body, at = caret ? t.selectionStart : t.value.length, m = `[stat: ${key}]`;
+      const pre = t.value.slice(0, at).replace(/\s+$/, ''), post = t.value.slice(caret ? t.selectionEnd : at).replace(/^\s+/, '');
+      t.value = [pre, m, post].filter(Boolean).join('\n\n');
+      t.focus(); t.selectionStart = t.selectionEnd = (pre ? pre.length + 2 : 0) + m.length;
+      preview(f);
     };
     const form = a => `<form class="desk-form nw-form" id="nw-form">
         <h3>${a.id ? 'Edit the article' : 'New article'}</h3>
         <div class="nw-two"><label class="pf-field"><span>Kind</span><select name="kind">${kinds.map(x => `<option${x === a.kind ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></label>
           <label class="pf-field"><span>Date</span><input type="date" name="date" value="${esc(a.date || D.today)}"></label></div>
-        <label class="pf-field"><span>Match</span><select name="match"><option value="">None</option>
+        <label class="pf-field" id="nw-player" hidden><span>Player</span><select name="player"><option value="">Pick the player</option>
+          ${Object.keys(D.players).sort((x, y) => P(x).name.localeCompare(P(y).name)).map(x => `<option value="${esc(x)}"${x === a.player ? ' selected' : ''}>${esc(P(x).name)}${P(x).rank ? ` (#${P(x).rank})` : ''}</option>`).join('')}</select></label>
+        <label class="pf-field" id="nw-match"><span>Match</span><select name="match"><option value="">None</option>
           ${results.map(m => `<option value="${esc(mkey(m))}"${mkey(m) === a.match ? ' selected' : ''}>${ruDay(m.date)} · ${esc(P(m.w).name)} beat ${esc(P(m.l).name)} ${esc(m.type === 'forfeit' ? 'by walkover' : m.score || '')}</option>`).join('')}
           ${a.match && !results.some(m => mkey(m) === a.match) ? `<option value="${esc(a.match)}" selected>${esc(a.match)}</option>` : ''}</select></label>
-        <label class="pf-field"><span>Line under the title</span><input name="line" maxlength="220" value="${esc(a.line || '')}"></label>
+        <label class="pf-field"><span id="nw-line-l">Line under the title</span><input name="line" maxlength="220" value="${esc(a.line || '')}"></label>
         <label class="pf-field"><span>Title</span><input name="title" maxlength="140" value="${esc(a.title || '')}" required></label>
-        <label class="pf-field"><span>Article</span><textarea name="body" rows="14">${esc((a.body || []).join('\n\n'))}</textarea></label>
+        <div id="nw-write"><label class="pf-field"><span>Article</span><textarea name="body" rows="14">${esc((a.body || []).join('\n\n'))}</textarea></label>
+          <div class="nw-stats" id="nw-stats" hidden></div></div>
         <div class="pf-field nw-photo"><span>Photo (optional)</span>
           <div class="nw-ph-now" id="nw-ph-now" hidden>${a.photo ? `<img src="${esc(a.photo)}" alt="">` : ''}</div>
           <div class="nw-shape" id="nw-shape" hidden>
@@ -3743,9 +3875,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (f) {
         const [w, h, out] = FRAME[editing.photoShape || 'wide'];
         ph.crop = cropper(f.querySelector('#nw-crop'), { w, h, out, max: 1150000, onChange: () => { ph.shot = cropping() ? ph.crop.result() : ''; preview(f); } });
-        photoUi(f); preview(f);
+        newStats = false; caret = false;
+        photoUi(f); featureUi(f); preview(f);
       }
     };
+    box.addEventListener('focusin', e => { if (e.target.name === 'body') caret = true; });
     box.addEventListener('input', e => { const f = e.target.closest('#nw-form'); if (f) preview(f); });
     box.addEventListener('change', e => {
       const f = e.target.closest('#nw-form');
@@ -3757,6 +3891,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         return;
       }
       if (f && e.target.name === 'photoShape') { ph.crop.shape(...FRAME[e.target.value]); return; }
+      if (f && (e.target.name === 'kind' || e.target.name === 'player')) { featureUi(f); preview(f); return; }
       if (!f || e.target.name !== 'match') return;
       const m = results.find(x => mkey(x) === e.target.value);
       if (m) { f.line.value = lineFor(m); if (!f.date.value || f.date.value === D.today) f.date.value = m.date; f.kind.value = 'Match report'; }
@@ -3766,12 +3901,13 @@ To: `)}">Mark me unavailable</a></p></div>`;
       e.preventDefault();
       const f = e.target, btn = e.submitter, a = val(f);
       if (!a.title) { box.querySelector('#nw-err').textContent = 'Give it a title.'; return; }
+      if (a.kind === 'Feature' && !a.player) { box.querySelector('#nw-err').textContent = 'Pick the player it’s about.'; return; }
       if (!paras(a.body).length) { box.querySelector('#nw-err').textContent = 'Write the article first.'; return; }
       btn.disabled = true;
       try {
         const photo = cropping() ? ph.crop.result() : ph.off ? '' : 'keep';
         if (photo === 'keep' && editing.photoShape) a.photoShape = editing.photoShape;
-        const r = await api('/api/admin/articles', { ...a, photo, status: btn.dataset.status });
+        const r = await api('/api/admin/articles', { ...a, photo, status: btn.dataset.status, ...(newStats ? { newStats } : {}) });
         list = r.articles; editing = null;
         flash = btn.dataset.status === 'showing' ? `Saved: “${esc(a.title)}” is ${r.article && r.article.offHome ? 'on the News page (not the homepage)' : 'on the homepage and the News page'}.` : `Saved: “${esc(a.title)}” as ${btn.dataset.status === 'draft' ? 'a draft' : 'hidden'}.`;
         draw(); toHome();
@@ -3783,6 +3919,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const what = b.dataset.nw, a = list.find(x => x.id === b.dataset.id);
       if (what === 'new') { editing = { kind: 'Match report', date: D.today, status: 'draft', body: [] }; flash = ''; draw(); box.querySelector('[name=match]').focus(); return; }
       if (what === 'cancel') { editing = null; draw(); return; }
+      if (what === 'stat') { putStat(b.closest('#nw-form'), b.dataset.stat); return; }
+      if (what === 'newstats') { const f = b.closest('#nw-form'); newStats = true; featureUi(f); preview(f); return; }
       if (what === 'phoff') { const f = b.closest('#nw-form'); ph.crop.clear(); ph.shot = ''; ph.off = true; photoUi(f); preview(f); return; }
       if (what === 'edit' && a) { editing = { ...a }; flash = ''; draw(); return; }
       if (!a) return;

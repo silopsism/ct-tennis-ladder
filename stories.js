@@ -2,7 +2,7 @@
 // homepage's News box. Kept in articles.json next to the profiles. Each one:
 //   id       a short name, unique (made from the date and title)
 //   date     the day it's about (YYYY-MM-DD)
-//   kind     the small label above the headline: Match report, News or Announcement
+//   kind     the small label above the headline: Match report, News, Announcement or Feature
 //   title    the headline
 //   line     the line under the headline (the score, who moved); optional
 //   match    optional: 'date~winner~loser', so the line links to that result
@@ -13,13 +13,15 @@
 //   photo    optional: '/news-photos/<random>.jpg', cropped in the Director's browser (Admin → News)
 //   photoShape  'wide' (3:2) or 'tall' (4:5), as it was cropped
 //   photoCap the line under the photo; optional
+//   player   a Feature's player (a Q&A: its questions and stats are marked in the body, see features.js)
+//   stats    a Feature's stats (features.js), kept as they were the day it was published or last brought up to date
 // The first time (no file yet) it starts with the articles in articles.js, all showing.
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const KINDS = ['Match report', 'News', 'Announcement'];
+const KINDS = ['Match report', 'News', 'Announcement', 'Feature'];
 const STATUSES = ['showing', 'draft', 'hidden'];
 const LIMITS = { title: 140, line: 220, para: 4000, paras: 60, cap: 160 };
 const PHOTO_MAX_BYTES = 900 * 1024; // a 1500-wide JPEG from the cropper is about 200–400 KB
@@ -50,15 +52,18 @@ function clean(f) {
   const raw = Array.isArray(f.body) ? f.body.join('\n\n') : String(f.body || '');
   const body = raw.replace(/\r/g, '').split(/\n\s*\n/).map(p => tidy(p, LIMITS.para)).filter(Boolean).slice(0, LIMITS.paras);
   if (!body.length) return { error: 'Write the article first.' };
-  const match = /^\d{4}-\d\d-\d\d~[a-z0-9-]+~[a-z0-9-]+$/.test(String(f.match || '')) ? String(f.match) : '';
-  return { kind, date, title, line: tidy(f.line, LIMITS.line), match, body, photoShape: SHAPES.includes(f.photoShape) ? f.photoShape : 'wide', photoCap: tidy(f.photoCap, LIMITS.cap) };
+  const player = kind === 'Feature' && /^[a-z0-9-]{1,80}$/i.test(String(f.player || '')) ? String(f.player) : '';
+  if (kind === 'Feature' && !player) return { error: 'Pick the player it’s about.' };
+  const match = kind !== 'Feature' && /^\d{4}-\d\d-\d\d~[a-z0-9-]+~[a-z0-9-]+$/.test(String(f.match || '')) ? String(f.match) : '';
+  return { kind, date, title, line: tidy(f.line, LIMITS.line), match, player, body, photoShape: SHAPES.includes(f.photoShape) ? f.photoShape : 'wide', photoCap: tidy(f.photoCap, LIMITS.cap) };
 }
 
 // Pinned first, then newest first (by date, then the latest written).
 const order = (a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || b.date.localeCompare(a.date) || String(b.made || '').localeCompare(String(a.made || ''));
 
 // photoDir: where the articles' photos are kept (none: articles can't have photos).
-function makeStore(file, seed = [], photoDir = '') {
+// statsOf(player): a player's stats today, for a Feature (null: no such player, or the ladder isn't read yet).
+function makeStore(file, seed = [], photoDir = '', statsOf = () => null) {
   let list = null;
   try { if (file) list = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { /* none yet */ }
   if (!Array.isArray(list)) list = seed.map(a => ({ ...a, body: [...(a.body || [])], status: 'showing', pinned: false, made: '' }));
@@ -82,12 +87,20 @@ function makeStore(file, seed = [], photoDir = '') {
     if (a.photo) { a.photoShape = c.photoShape; a.photoCap = c.photoCap; } else { delete a.photoShape; delete a.photoCap; }
     if (old && old !== a.photo) dropPhoto(old);
   };
+  // A Feature on the site has its stats kept with it: worked out when it's first published, when its player
+  // changes, or when asked (again). A draft has none: its preview works them out as they are that day.
+  const setStats = (a, again) => {
+    if (a.kind !== 'Feature') { delete a.player; delete a.stats; return; }
+    if (a.status === 'draft' || (a.stats && a.stats.player !== a.player)) delete a.stats;
+    if (a.status === 'showing' && (again || !a.stats)) a.stats = statsOf(a.player) || a.stats;
+    if (!a.stats) delete a.stats;
+  };
   return {
     // Every article, for the admin: pinned first, then newest first.
     all: () => list.slice().sort(order),
     // The News page's: every showing one, pinned first, then newest (the homepage shows the first six).
     showing: () => list.filter(a => a.status === 'showing').sort(order)
-      .map(({ id, date, kind, title, line, match, body, pinned, offHome, photo, photoShape, photoCap }) => ({ id, date, kind, title, line, match, body, ...(pinned ? { pinned } : {}), ...(offHome ? { offHome } : {}), ...(photo ? { photo, photoShape, ...(photoCap ? { photoCap } : {}) } : {}) })),
+      .map(({ id, date, kind, title, line, match, body, pinned, offHome, photo, photoShape, photoCap, player, stats }) => ({ id, date, kind, title, line, match, body, ...(player ? { player } : {}), ...(stats ? { stats } : {}), ...(pinned ? { pinned } : {}), ...(offHome ? { offHome } : {}), ...(photo ? { photo, photoShape, ...(photoCap ? { photoCap } : {}) } : {}) })),
     // The homepage's: the first six of those that aren't off Home.
     shown() { return this.showing().filter(a => !a.offHome).slice(0, SHOWN); },
     // A new article ({ ..., status }), or a change to one (id): the saved article, or { error }.
@@ -109,6 +122,7 @@ function makeStore(file, seed = [], photoDir = '') {
         if (!a) return { error: 'That article isn’t there any more. Reload the page.' };
         Object.assign(a, c, { status, edited: now });
         setPhoto(a, f, ph, bytes);
+        setStats(a, !!f.newStats);
         save();
         return a;
       }
@@ -116,6 +130,7 @@ function makeStore(file, seed = [], photoDir = '') {
       for (let n = 2; find(id); n++) id = `${c.date}-${slug(c.title)}-${n}`;
       const a = { id, ...c, status, pinned: false, made: now };
       setPhoto(a, f, ph, bytes);
+      setStats(a);
       list.push(a);
       save();
       return a;
@@ -129,6 +144,7 @@ function makeStore(file, seed = [], photoDir = '') {
         if (!STATUSES.includes(status)) return { error: 'Unknown status' };
         a.status = status;
         if (status !== 'showing') a.pinned = false;
+        setStats(a);
       }
       if (pinned !== undefined) {
         if (pinned) { for (const x of list) x.pinned = false; a.status = 'showing'; delete a.offHome; }

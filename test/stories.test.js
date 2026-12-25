@@ -129,3 +129,26 @@ test('a corrected result: the score in a who-beat-whom line follows it; any othe
   assert.equal(line('d'), 'Francios beat Fin 6-3 6-7 7-6 7-6'); // not the same number of sets: not a correction
   assert.equal(s.fixScores(want), 0); // already right
 });
+
+test('a Feature keeps its player’s stats from the day it’s published', () => {
+  let n = 0;
+  const s = Stories.makeStore(tmp(), [], '', k => k === 'lev-p' || k === 'noah-s' ? { player: k, at: `day ${++n}` } : null);
+  const f = { kind: 'Feature', title: 'Lev', date: '2026-12-25', body: 'Q: Why?\n\nWhy not.\n\n[stat: climb]', match: '2026-12-08~noah-s~julien-g' };
+  assert.match(s.save(f).error, /Pick the player/);
+  const a = s.save({ ...f, player: 'lev-p' });
+  assert.equal(a.stats, undefined, 'a draft has none yet');
+  assert.equal(a.match, '', 'a player instead of a match');
+  s.set(a.id, { status: 'showing' });
+  assert.equal(s.showing()[0].stats.at, 'day 1');
+  // Editing, hiding and showing again leave them be; asking brings them up to date.
+  s.save({ ...f, id: a.id, player: 'lev-p', title: 'Lev P', status: 'showing' });
+  s.set(a.id, { status: 'hidden' }); s.set(a.id, { status: 'showing' });
+  assert.equal(s.showing()[0].stats.at, 'day 1');
+  s.save({ ...f, id: a.id, player: 'lev-p', status: 'showing', newStats: true });
+  assert.equal(s.showing()[0].stats.at, 'day 2');
+  // Another player, another set of stats; no longer a Feature, none.
+  s.save({ ...f, id: a.id, player: 'noah-s', status: 'showing' });
+  assert.deepEqual(s.showing()[0].stats, { player: 'noah-s', at: 'day 3' });
+  s.save({ ...f, id: a.id, player: 'noah-s', kind: 'News', status: 'showing' });
+  assert.ok(!('stats' in s.showing()[0]) && !('player' in s.showing()[0]));
+});

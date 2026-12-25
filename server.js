@@ -16,6 +16,7 @@ const Traffic = require('./traffic.js');
 const Commentary = require('./commentary.js');
 const Reactions = require('./reactions.js');
 const Stories = require('./stories.js');
+const Features = require('./features.js');
 const Share = require('./share.js');
 const vm = require('vm');
 
@@ -983,6 +984,7 @@ const FILES = {
   '/news.js': 'text/javascript; charset=utf-8',
   '/ladder.js': 'text/javascript; charset=utf-8',
   '/roundup.js': 'text/javascript; charset=utf-8',
+  '/features.js': 'text/javascript; charset=utf-8',
   '/articles.js': 'text/javascript; charset=utf-8',
   '/favicon.svg': 'image/svg+xml',
   '/logo.webp': 'image/webp',
@@ -1064,12 +1066,12 @@ function pruneCards() {
 const cardPath = () => `/card.jpg?v=${fingerprint('card.jpg')}`;
 // Which version of the site is live: changes whenever the page or any of its code does. An open tab asks for it
 // (/api/version) when it comes back into view, and reloads if it's out of date.
-const PAGE_FILES = ['index.html', 'styles.css', 'app.js', 'pages.js', 'medal.js', 'news.js', 'ladder.js', 'roundup.js', 'articles.js'];
+const PAGE_FILES = ['index.html', 'styles.css', 'app.js', 'pages.js', 'medal.js', 'news.js', 'ladder.js', 'roundup.js', 'features.js', 'articles.js'];
 const buildId = () => crypto.createHash('sha1').update(PAGE_FILES.map(fingerprint).join()).digest('hex').slice(0, 10);
 function indexHTML(req) {
   return fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
     .replace(/\{\{site\}\}/g, siteURL(req)).replace(/\{\{card\}\}/g, cardPath()).replace(/\{\{build\}\}/g, buildId())
-    .replace(/(href|src)="(styles\.css|app\.js|pages\.js|medal\.js|news\.js|ladder\.js|roundup\.js|articles\.js|favicon\.svg|logo\.webp|hero-player\.webp)"/g, (m, attr, f) => `${attr}="${f}?v=${fingerprint(f)}"`);
+    .replace(/(href|src)="(styles\.css|app\.js|pages\.js|medal\.js|news\.js|ladder\.js|roundup\.js|features\.js|articles\.js|favicon\.svg|logo\.webp|hero-player\.webp)"/g, (m, attr, f) => `${attr}="${f}?v=${fingerprint(f)}"`);
 }
 
 function send(res, status, body, type = 'application/json; charset=utf-8', headers = {}) {
@@ -1137,7 +1139,8 @@ const seedArticles = () => {
   catch (e) { console.error('Articles seed:', e.message); return []; }
 };
 // Their photos are in news-photos/ beside it.
-const stories = PROFILE_DIR ? Stories.makeStore(path.join(PROFILE_DIR, 'articles.json'), seedArticles(), path.join(PROFILE_DIR, 'news-photos')) : null;
+const stories = PROFILE_DIR ? Stories.makeStore(path.join(PROFILE_DIR, 'articles.json'), seedArticles(), path.join(PROFILE_DIR, 'news-photos'),
+  k => cache ? Features.stats(cache.view, k) : null) : null; // a feature article's stats, kept as they are when it's published
 // Reactions on the articles (reactions.js): anyone taps an emoji, counted once per browser.
 const reacts = PROFILE_DIR ? Reactions.makeStore(path.join(PROFILE_DIR, 'reactions.json')) : null;
 let VENUES = {};
