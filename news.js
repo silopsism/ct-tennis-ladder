@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-29', title: 'Easier to find on Google, and one address',
+    text: 'The site now tells Google what it is: a men\'s singles tennis ladder in Cape Town, at Claremont. It looks the same; only the wording on the browser tab is longer. The old salwood and www addresses now open challengersladder.co.za. Old links still work, but anyone who always used one of those addresses may need to open their personal link once more, and you may need to enter your admin key again.' },
   { date: '2026-12-25', title: 'Feature articles: a Q&A with a player, with their stats', link: ['#/admin/news', 'Open News in Admin'],
     text: 'Admin → News has a new kind of article: Feature. Pick the player, then write it as a Q&A: start each question with Q: and leave a blank line between paragraphs. Insert a stat lists that player’s stats beside the text (their ladder position, deciding sets and tie-breaks, biggest win, where they stand on the ladder, or one big number); tap one and it goes in where your cursor is. To give a stat your own heading, add it after a line, like [stat: climb | Always climbing]. Any there aren’t enough results for yet are greyed out. The player’s profile photo goes at the top unless you choose another. The stats stay as they were the day you publish; to bring them up to date, edit the article, tap Use today’s stats, then Save.' },
   { date: '2026-12-24', title: 'See what players ask about the rules, and whether the answer helped', link: ['#/admin/stats', 'Open Site stats'],

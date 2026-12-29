@@ -1070,7 +1070,7 @@ const PAGE_FILES = ['index.html', 'styles.css', 'app.js', 'pages.js', 'medal.js'
 const buildId = () => crypto.createHash('sha1').update(PAGE_FILES.map(fingerprint).join()).digest('hex').slice(0, 10);
 function indexHTML(req) {
   return fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
-    .replace(/\{\{site\}\}/g, siteURL(req)).replace(/\{\{card\}\}/g, cardPath()).replace(/\{\{build\}\}/g, buildId())
+    .replace(/\{\{main\}\}/g, Share.MAIN).replace(/\{\{site\}\}/g, siteURL(req)).replace(/\{\{card\}\}/g, cardPath()).replace(/\{\{build\}\}/g, buildId())
     .replace(/(href|src)="(styles\.css|app\.js|pages\.js|medal\.js|news\.js|ladder\.js|roundup\.js|features\.js|articles\.js|favicon\.svg|logo\.webp|hero-player\.webp)"/g, (m, attr, f) => `${attr}="${f}?v=${fingerprint(f)}"`);
 }
 
@@ -2381,6 +2381,9 @@ const joinStatusCol = async () => { const rows = await readJoinTab(); return row
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   try {
+    // One address for the site: the old one, www and plain http send people on to it.
+    const moved = Share.moveTo(req.method, req.headers, url);
+    if (moved) { res.writeHead(301, { Location: moved, 'Cache-Control': 'public, max-age=3600' }); return res.end(); }
     if (url.pathname === '/api/ask' && req.method === 'POST') {
       if (!asker) return send(res, 404, { error: 'The rules assistant is not switched on.' });
       if (tooMany(`ask:${clientIP(req)}`, 8)) return send(res, 429, { error: "That's a lot of questions for one hour. Try again later, or ask the Ladder Director." });
@@ -2881,6 +2884,10 @@ const server = http.createServer(async (req, res) => {
       }
     }
     if (url.pathname === '/health') return send(res, 200, { ok: true });
+    // For search engines. The site is one page to them (everything after # is the same address), so the map has one
+    // entry. Cloudflare puts its own rules for AI crawlers in front of this robots.txt.
+    if (url.pathname === '/robots.txt') return send(res, 200, `User-agent: *\nAllow: /\n\nSitemap: ${Share.MAIN}/sitemap.xml\n`, 'text/plain; charset=utf-8', { 'Cache-Control': 'public, max-age=3600' });
+    if (url.pathname === '/sitemap.xml') return send(res, 200, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n  <url><loc>${Share.MAIN}/</loc></url>\n</urlset>\n`, 'application/xml; charset=utf-8', { 'Cache-Control': 'public, max-age=3600' });
     if (url.pathname === '/api/version') return send(res, 200, { build: buildId() });
     if (url.pathname === '/' || url.pathname === '/index.html') return send(res, 200, indexHTML(req), 'text/html; charset=utf-8');
     // A share link: a page of preview tags for WhatsApp and the like, which sends people on to the site.

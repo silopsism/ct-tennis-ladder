@@ -7,6 +7,9 @@ const Roundup = require('./roundup.js');
 // preview don't run scripts, so they stay and read the tags.
 
 const SITE = 'Cape Town Challengers Ladder';
+// The site's one address. It also answers at the others, which send people (and search engines) here.
+const MAIN = 'https://challengersladder.co.za';
+const OTHERS = new Set(['www.challengersladder.co.za', 'ladder.salwood.co.za']);
 const DEFAULT_LINE = "Year-round men's singles. Players from every club welcome.";
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -160,6 +163,18 @@ function result(m, P) {
   };
 }
 
+// Where a page asked for at another of the site's addresses (or over plain http) should be opened instead, or ''.
+// Pages only: files and /api/ still answer everywhere, so a tab already open at an old address keeps working.
+// Browsers carry the part after # across by themselves, so old links to #/me/… and the rest still land.
+// cf-visitor is Cloudflare's note of what the visitor used; the proxies behind it always say http.
+function moveTo(method, headers, url) {
+  if (!['GET', 'HEAD'].includes(method) || !(url.pathname === '/' || url.pathname === '/index.html' || url.pathname.startsWith('/s/'))) return '';
+  const host = String(headers.host || '').toLowerCase().replace(/:\d+$/, '');
+  const plain = host === new URL(MAIN).host && /"scheme":\s*"http"/.test(String(headers['cf-visitor'] || ''));
+  if (!OTHERS.has(host) && !plain) return '';
+  return `${MAIN}${url.pathname === '/index.html' ? '/' : url.pathname}${url.search}`;
+}
+
 // The page for a share link. site: "https://challengersladder.co.za"; picture: the site's own card's path.
 // drawn: the address of the card's own drawn picture, when the server can draw it.
 function page(c, site, self, picture, drawn) {
@@ -175,6 +190,7 @@ function page(c, site, self, picture, drawn) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(c.title)}</title>
+<meta name="robots" content="noindex">
 <meta name="description" content="${esc(c.line)}">
 <meta property="og:site_name" content="${SITE}">
 <meta property="og:type" content="website">
@@ -190,4 +206,4 @@ ${big ? '<meta property="og:image:width" content="1200">\n<meta property="og:ima
 </head><body><p><a href="${esc(to)}">Open the ${SITE}</a></p></body></html>`;
 }
 
-module.exports = { card, page, SITE, DEFAULT_LINE, time, day };
+module.exports = { card, page, moveTo, SITE, MAIN, DEFAULT_LINE, time, day };

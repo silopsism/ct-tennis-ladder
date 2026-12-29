@@ -187,7 +187,6 @@
       const mine = myLink();
       if (mine && me !== mine.key) { me = mine.key; store.set('ladder-me', me); }
       $('#ladder-name').alt = D.settings.ladderName; // the logo is the heading
-      document.title = D.settings.ladderName;
       status();
       render(false, !fresh);
     } catch (e) {

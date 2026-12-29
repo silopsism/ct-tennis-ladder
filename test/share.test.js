@@ -76,3 +76,20 @@ test('an external match between the best-ranked pair is the feature, never the T
   assert.equal(c.title, '★ Feature match: #3 Ann A. v #1 Ben B.');
   assert.match(c.line, /^Eden Masters · Sun 13 Dec/);
 });
+
+test('one address: pages at the others move to it, with their path; files, the API and local copies stay', () => {
+  const to = (host, p, h = {}, method = 'GET') => Share.moveTo(method, { host, ...h }, new URL(p, 'http://x'));
+  assert.equal(to('ladder.salwood.co.za', '/'), 'https://challengersladder.co.za/');
+  assert.equal(to('www.challengersladder.co.za', '/s/p/ann-a?x=1'), 'https://challengersladder.co.za/s/p/ann-a?x=1');
+  assert.equal(to('challengersladder.co.za', '/', { 'cf-visitor': '{"scheme":"http"}' }), 'https://challengersladder.co.za/');
+  assert.equal(to('challengersladder.co.za', '/', { 'cf-visitor': '{"scheme":"https"}' }), '');
+  assert.equal(to('challengersladder.co.za', '/', { 'x-forwarded-proto': 'http' }), ''); // the proxies' own http: never a loop
+  assert.equal(to('ladder.salwood.co.za', '/api/ladder'), '');
+  assert.equal(to('ladder.salwood.co.za', '/', {}, 'POST'), '');
+  assert.equal(to('ladder.salwood.co.za', '//evil.example/'), 'https://challengersladder.co.za/'); // never off the site
+  assert.equal(to('localhost:8419', '/'), '');
+});
+
+test('share pages stay out of search results', () => {
+  assert.match(Share.page(null, 'https://s', '/s/x', '/card.jpg'), /name="robots" content="noindex"/);
+});
