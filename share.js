@@ -118,7 +118,7 @@ function card(parts, view, moving) {
   }
   if (kind === 'n') {
     // The News page's weekly Round-up: its headline on a newspaper front page.
-    const wk = Roundup.week(view, a), t = wk.top, dates = Roundup.range(wk.from, wk.end);
+    const wk = Roundup.week(view, a), t = wk.top, q = t ? null : Roundup.quiet(view, wk), dates = Roundup.range(wk.from, wk.end);
     const n = wk.res.length;
     const foot = !n ? '' : [`${n} ${n === 1 ? 'match' : 'matches'}`, wk.climbed ? `${plural(wk.climbed, 'place')} climbed` : '', wk.fresh.length ? plural(wk.fresh.length, 'new player') : ''].filter(Boolean).join(' · ');
     return {
@@ -126,7 +126,7 @@ function card(parts, view, moving) {
       line: [dates, foot, SITE].filter(Boolean).join(' · '),
       to: `#/news/${wk.end}`,
       pic: { kind: 'news', masthead: 'The Challengers Ladder News', kicker: "The week's round-up", dates,
-        words: t ? t.words : ['A quiet week', 'on court'], sub: t ? Roundup.sub(t, x => plural(x, 'place')) : 'No ladder results that week.', foot },
+        words: t ? t.words : q ? q.words : ['A quiet week', 'on court'], sub: t ? Roundup.sub(t, x => plural(x, 'place')) : q ? q.sub : 'No ladder results that week.', foot },
     };
   }
   if (kind === 'r') {

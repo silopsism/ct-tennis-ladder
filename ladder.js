@@ -1356,6 +1356,7 @@ function publicView(model, extra = {}) {
       ladderName: settings.ladderName, director: settings.director, directorWhatsApp: settings.directorWhatsApp,
       challengeRange: settings.challengeRange, matchWindowDays: settings.matchWindowDays, rematchCooldownDays: settings.rematchCooldownDays,
       openRequestsMax: settings.openRequestsMax, launchDate: settings.launchDate, homeClub: settings.homeClub,
+      festiveFrom: settings.festiveFrom, festiveTo: settings.festiveTo,
     },
     ladder: ladder.map(k),
     players: {},

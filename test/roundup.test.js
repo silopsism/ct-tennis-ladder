@@ -104,3 +104,38 @@ test('no welcome for someone who left the ladder before playing a match', () => 
   const played = { ...view, players: { ...view.players, di: { ...view.players.di, rank: 0, stats: { played: 1 } } } };
   assert.deepEqual(Roundup.week(played, '2026-12-03').fresh, ['di'], 'he played before leaving: he did join');
 });
+
+test('days without a result: the festive break looks back at its month, then the new year until its first result', () => {
+  const p = (joined, club) => ({ name: 'X', joined, club, history: [] });
+  const m = (date, w, l, type = 'challenge') => ({ date, w, l, wRank: 1, lRank: 2, moved: 0, counts: true, type, score: '6-4 6-4' });
+  const v = {
+    today: '2026-12-31', settings: { festiveFrom: '2026-12-19', festiveTo: '2027-01-03', launchDate: '2026-11-29' },
+    ladder: ['a', 'b', 'c', 'd'], players: { a: p('2026-11-29', 'Claremont'), b: p('2026-11-29', 'claremont '), c: p('2026-12-02', 'Fish Hoek'), d: p('2026-12-31', '') },
+    matches: [m('2026-12-03', 'c', 'a'), m('2026-12-05', 'c', 'b'), m('2026-12-08', 'c', 'a'), m('2026-12-09', 'a', 'd', 'forfeit')],
+  };
+  const home = x => Roundup.quiet(x, Roundup.recent(x), true);
+  // d lost, if only by forfeit: the newcomers aren't unbeaten.
+  assert.deepEqual(home(v).tiles, [[3, 'played a match'], [1, 'won a match'], [2, 'clubs'], [3, 'matches']]);
+  const w = { ...v, matches: v.matches.slice(0, 3) }, q = home(w);
+  assert.deepEqual(q.words, ['Enjoying the', 'festive break']);
+  assert.equal(q.kick, 'Festive break · 19 Dec – 3 Jan');
+  assert.equal(q.label, 'December');
+  assert.equal(q.sub, '4 players after our first full month, and December’s newcomers haven’t lost yet.');
+  assert.deepEqual(q.tiles[3], ['3/3', 'newcomer wins']);
+  // On the last day of the break, and the day after.
+  assert.equal(home({ ...w, today: '2027-01-03' }).label, 'December');
+  const jan = home({ ...w, today: '2027-01-04' });
+  assert.deepEqual(jan.words, ['New year,', 'new climbs']);
+  assert.equal(jan.tiles, undefined);
+  assert.equal(jan.sub, 'The festive break is over. The first results of 2027 will show here.');
+  // A result takes over, and the new year's words don't come back after it, nor run on for ever.
+  assert.equal(home({ ...w, matches: [...w.matches, m('2026-12-30', 'a', 'b')] }), null);
+  assert.equal(home({ ...w, today: '2027-01-20', matches: [...w.matches, m('2027-01-05', 'a', 'b')] }), null);
+  assert.equal(home({ ...w, today: '2027-02-15' }), null);
+  assert.equal(home({ ...w, today: '2026-12-18' }), null);
+  // The weekly Round-ups: a week in the break says so, the one after doesn't; no dates set, no break.
+  const wk = end => Roundup.quiet({ ...w, today: '2027-01-20' }, Roundup.week({ ...w, today: '2027-01-20' }, end));
+  assert.deepEqual(wk('2027-01-03').words, ['Enjoying the', 'festive break']);
+  assert.equal(wk('2027-01-10'), null);
+  assert.equal(home({ ...w, settings: {} }), null);
+});

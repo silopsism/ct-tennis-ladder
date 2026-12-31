@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-31', title: 'The festive break on the homepage', link: ['#/', 'Open the homepage'],
+    text: 'With no results over the break, Latest on the ladder used to say "Quiet days on court". Until 3 January it says "Enjoying the festive break" and looks back at December: how many players got on court, how many won, how many clubs they come from, and how the month\'s newcomers have done. From 4 January it says "New year, new climbs" until the first result comes in. A result in the last 7 days always takes over. The weekly Round-up for a week without results says it\'s the break too. The dates are Festive From and Festive To in the sheet\'s Settings.' },
   { date: '2026-12-29', title: 'Easier to find on Google, and one address',
     text: 'The site now tells Google what it is: a men\'s singles tennis ladder in Cape Town, at Claremont. It looks the same; only the wording on the browser tab is longer. The old salwood and www addresses now open challengersladder.co.za. Old links still work, but anyone who always used one of those addresses may need to open their personal link once more, and you may need to enter your admin key again.' },
   { date: '2026-12-25', title: 'Feature articles: a Q&A with a player, with their stats', link: ['#/admin/news', 'Open News in Admin'],

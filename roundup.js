@@ -124,6 +124,51 @@ function sub(top, places) {
   return `Saw off #${m.lRank} ${top.loser} ${score}.`;
 }
 
-const api = { week, recent, sub, how, rankOn, day, range, latestEnd, sundayOf };
+// The month the festive break starts in, told by who has been playing (the weekly Round-ups tell the climbs and
+// upsets): { n: the ladder's players, first: it was the ladder's first full month, unbeaten, tiles: [[number, label]] }.
+// Null when nobody played.
+function monthOf(view, iso) {
+  const month = iso.slice(0, 7), P = k => view.players[k] || {}, plural = (n, a, b) => n === 1 ? a : b;
+  const ladder = view.ladder || [];
+  const played = view.matches.filter(m => m.counts && m.type !== 'forfeit' && m.date.slice(0, 7) === month);
+  if (!played.length) return null;
+  const on = new Set(played.flatMap(m => [m.w, m.l])), won = new Set(played.map(m => m.w));
+  const clubs = new Set(ladder.map(k => String(P(k).club || '').trim().toLowerCase()).filter(Boolean));
+  // Those who joined that month: worth a line while none of them has lost, that month or since.
+  const isNew = k => String(P(k).joined || '').slice(0, 7) === month;
+  const newWins = played.filter(m => isNew(m.w)).length;
+  const unbeaten = newWins >= 3 && !view.matches.some(m => m.counts && isNew(m.l));
+  const launch = (view.settings || {}).launchDate || '';
+  // The day before the month began falls in the launch month (or it launched on the 1st).
+  const first = !!launch && (launch === `${month}-01` || Ladder.addDays(`${month}-01`, -1).slice(0, 7) === launch.slice(0, 7) && launch.slice(8) !== '01');
+  return { n: ladder.length, first, unbeaten, tiles: [
+    [on.size, 'played a match'], [won.size, 'won a match'], [clubs.size, plural(clubs.size, 'club', 'clubs')],
+    unbeaten ? [`${newWins}/${newWins}`, 'newcomer wins'] : [played.length, plural(played.length, 'match', 'matches')],
+  ] };
+}
+
+// What to say of days without a result: null for the usual quiet-week words. In the festive break (Settings:
+// Festive From / To) it's the break, and on the homepage (rolling) a look back at its month; then, on the homepage,
+// the new year, until its first result (four weeks at most).
+// { kick, words: [plain, yellow], sub, label: the box's label, tiles }
+function quiet(view, wk, rolling = false) {
+  const { festiveFrom: a, festiveTo: b } = view.settings || {};
+  if (!a || !b || wk.res.length) return null;
+  const kick = `Festive break · ${day(a).slice(4)} – ${day(b).slice(4)}`, words = ['Enjoying the', 'festive break'];
+  if (!rolling) return wk.from <= b && wk.end >= a ? { kick, words, sub: 'No ladder results that week: many players were taking time off.' } : null;
+  const t = view.today;
+  if (t >= a && t <= b) {
+    const m = monthOf(view, a), month = MONTHS[dt(a).getUTCMonth()];
+    if (!m) return { kick, words, sub: 'Many players are taking time off. Any matches played will show here.' };
+    const sub = `${m.n} players ${m.first ? 'after our first full month' : 'on the ladder'}${m.unbeaten ? `, and ${month}’s newcomers haven’t lost yet` : ''}.`;
+    return { kick, words, sub, label: month, tiles: m.tiles };
+  }
+  if (t > b && t <= Ladder.addDays(b, 28) && !wk.all.some(m => m.date > b)) {
+    return { kick: 'Back from the break', words: ['New year,', 'new climbs'], sub: `The festive break is over. The first results of ${t.slice(0, 4)} will show here.` };
+  }
+  return null;
+}
+
+const api = { week, recent, sub, quiet, how, rankOn, day, range, latestEnd, sundayOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Roundup = api;
 })(this);

@@ -2178,7 +2178,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // A narrow ladder beside them on a wide screen (it keeps its place as the page scrolls); on a phone, the ticker.
     const lad = D.ladder.length && !tkv ? `<aside class="panel hm-lad"><div class="hm-hd"><h2>The Ladder</h2><a class="hm-full" href="#/ladder">Full →</a></div>
       <ol class="hl">${D.ladder.map(k => { const p = P(k); return `<li class="${p.frozen ? 'is-frozen' : ''}${onCourt(k) ? ' oncourt' : ''}"><a href="#/p/${k}"><span class="r">${p.rank}</span><span class="nm">${esc(p.name)}</span>${courtMark(k)}${moveTag(p.mv30)}</a></li>`; }).join('')}</ol></aside>` : '';
-    main.innerHTML = ticker(tkv) + `<div class="hm${tkn === 2 ? ' tkv' : tkn === 1 ? ' tkv1' : ''}"><div class="hm-main">${box('news', 'News', newsMeta, newsBody)}${next ? box('next', 'Playing soon', '', next) : ''}${box('ru', 'Latest on the ladder', 'Last 7 days', ruBody(ru, lastWeek >= ru.first ? `<a href="#/news/${lastWeek}">Weekly Round-ups →</a>` : ''))}</div>${lad}</div>`;
+    main.innerHTML = ticker(tkv) + `<div class="hm${tkn === 2 ? ' tkv' : tkn === 1 ? ' tkv1' : ''}"><div class="hm-main">${box('news', 'News', newsMeta, newsBody)}${next ? box('next', 'Playing soon', '', next) : ''}${box('ru', 'Latest on the ladder', ru.quiet && ru.quiet.label || 'Last 7 days', ruBody(ru, lastWeek >= ru.first ? `<a href="#/news/${lastWeek}">Weekly Round-ups →</a>` : ''))}</div>${lad}</div>`;
   }
   // A week's Round-up in News (any week), and the homepage's Latest on the ladder (the last 7 days, rolling), told
   // the same way: the headline, the numbers as blocks, the moments, the badges, the movers and the new players.
@@ -2187,7 +2187,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const inner = `<span class="hm-k">${ru.kick || (ru.rolling ? 'The last 7 days' : 'The week')}</span>
       <h3>${ru.headHtml || (ru.rolling ? 'Quiet days <em>on court</em>' : 'A quiet week <em>on court</em>')}</h3><p>${ru.subHtml || (ru.rolling ? 'No ladder results in the last 7 days.' : 'No ladder results that week.')}</p>`;
     const teaser = ru.heroHref ? `<a class="hm-ru" href="${ru.heroHref}">${inner}</a>` : `<div class="hm-ru">${inner}</div>`;
-    const nums = ru.res.length || ru.fresh.length ? `<div class="rup-nums hm-tiles">${ru.nums}</div>` : '';
+    // On a break the numbers are the break's own, if any: not "0 matches played".
+    const nums = (ru.quiet ? ru.quiet.tiles : ru.res.length || ru.fresh.length) ? `<div class="rup-nums hm-tiles">${ru.nums}</div>` : '';
     const foot = ru.fresh.length || link ? `<div class="rup-foot">${ru.fresh.length ? `<span class="rup-new">👋 Welcome ${ru.fresh.map(k => { const by = P(k).invitedBy; return by && D.players[by] ? ru.L(k).replace(/<\/a>$/, ` <small>· invited by ${esc(P(by).name)}</small></a>`) : ru.L(k); }).join('')}</span>` : ''}
       ${link ? `<span class="rup-links">${link}</span>` : ''}</div>` : '';
     return `${teaser}${nums}<div class="rup hm-rest">${ru.momentsHtml}${ru.unlocked}${ru.movers ? `<div class="rup-row one">${ru.movers}</div>` : ''}${foot}</div>`;
@@ -2225,7 +2226,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
       [res.reduce((t, m) => t + read(m).games, 0), 'games played'],
       [fresh.length, fresh.length === 1 ? 'new player' : 'new players'],
     ].filter(([n, , keep]) => n || keep).slice(0, 4); // four at most: one row of blocks
-    const nums = numList.map(([n, label]) => `<div><b>${n}</b><span>${label}</span></div>`).join('');
+    const quiet = top ? null : Roundup.quiet(D, wk, rolling);
+    if (quiet) {
+      headHtml = `${esc(quiet.words[0])} <em>${esc(quiet.words[1])}</em>`; subHtml = esc(quiet.sub); kick = esc(quiet.kick);
+    }
+    const nums = (quiet && quiet.tiles || numList).map(([n, label]) => `<div><b>${n}</b><span>${label}</span></div>`).join('');
 
     // Moments, each from a match not already told.
     const moments = [];
@@ -2306,7 +2311,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const mover = x => `<li class="${x.n > 0 ? 'up' : 'dn'}"><span class="t">${x.n > 0 ? '▲' : '▼'}${Math.abs(x.n)}</span><span class="n"><span class="bar" style="width:${Math.round(12 + 60 * Math.abs(x.n) / most)}px"></span><span>${L(x.k)} <small>#${x.rank}</small>${weekNote(x)}</span></span></li>`;
     const movers = ups.length || downs.length ? `<div class="rup-box"><h4 class="rup-h">Movers</h4><ul class="rup-mv">${ups.map(mover).join('')}${downs.map(mover).join('')}</ul></div>` : '';
 
-    return { end, from, current, rolling, res, fresh, first, heroText, heroHref: top ? `#/p/${top.m.w}` : '', headHtml, subHtml, kick, numList, nums, momentsHtml, unlocked, movers, L };
+    return { end, from, current, rolling, res, fresh, first, heroText, heroHref: top ? `#/p/${top.m.w}` : '', headHtml, subHtml, kick, quiet, numList, nums, momentsHtml, unlocked, movers, L };
   }
   // Next up, on the homepage (not part of the Round-up, which is of a week gone by): the feature match, else the
   // next dated one, with a countdown, and what else is coming.
@@ -2349,8 +2354,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const out = [], latest = Roundup.week(D, '').end;
     const all = D.matches.filter(m => m.counts), first = all.length ? all.reduce((a, m) => m.date < a ? m.date : a, all[0].date) : latest;
     for (let end = latest; (end >= first || !out.length) && out.length < 520; end = Ladder.addDays(end, -7)) {
-      const wk = Roundup.week(D, end);
-      out.push([end, ruRange(wk.from, end), wk.top ? wk.top.text : 'A quiet week on court']);
+      const wk = Roundup.week(D, end), q = wk.top ? null : Roundup.quiet(D, wk);
+      out.push([end, ruRange(wk.from, end), wk.top ? wk.top.text : q ? q.words.join(' ') : 'A quiet week on court']);
     }
     return out;
   }
