@@ -2206,7 +2206,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const sc = m => `<span class="rup-sc">${esc(m.type === 'forfeit' ? 'walkover' : m.score || '')}</span>`;
     const used = new Set();
 
-    // The headline: a new #1, else the biggest climb, else the highest place defended.
+    // The headline: a new #1, else the biggest climb, else the highest place defended, else any result.
     let headHtml = '', subHtml = '', kick = '';
     const top = wk.top, heroText = top ? top.text : '';
     if (top) {

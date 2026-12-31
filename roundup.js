@@ -65,12 +65,16 @@ function span(view, from, end, current) {
   const all = view.matches.filter(m => m.counts).sort((a, b) => a.date.localeCompare(b.date));
   const res = all.filter(m => m.date >= from && m.date <= end);
 
-  // The headline: a new #1, else the biggest climb, else the highest place defended.
+  // The headline: a new #1, else the biggest climb, else the highest place defended. Failing those, any
+  // result at all, so a week with one is never told as a quiet one: a newcomer placed, then the win by the
+  // highest-ranked player, then a walkover.
   const climbs = res.filter(m => m.moved).sort((a, b) => (a.lRank === 1 ? -1 : 0) - (b.lRank === 1 ? -1 : 0) || b.moved - a.moved || b.date.localeCompare(a.date));
-  const m = climbs[0] || res.filter(x => x.type === 'challenge' && x.wRank && !x.placed && x.wRank < x.lRank).sort((a, b) => a.wRank - b.wRank)[0];
+  const byRank = (a, b) => (a.placed || a.wRank || 999) - (b.placed || b.wRank || 999) || b.date.localeCompare(a.date);
+  const told = climbs[0] || res.filter(x => x.type === 'challenge' && x.wRank && !x.placed && x.wRank < x.lRank).sort((a, b) => a.wRank - b.wRank)[0];
+  const m = told || res.filter(x => x.placed).sort(byRank)[0] || res.filter(x => x.type !== 'forfeit').sort(byRank)[0] || res.slice().sort(byRank)[0];
   let top = null;
   if (m) {
-    const kind = m.moved && m.lRank === 1 ? 'top' : m.moved ? 'climb' : 'hold';
+    const kind = m.moved && m.lRank === 1 ? 'top' : m.moved ? 'climb' : told ? 'hold' : m.placed ? 'placed' : m.type === 'forfeit' ? 'walkover' : 'win';
     let days = 0;
     if (kind === 'top') {
       // How long the old #1 had been there.
@@ -79,8 +83,9 @@ function span(view, from, end, current) {
       days = since ? Ladder.daysBetween(since, m.date) : 0;
     }
     const w = P(m.w).name, l = P(m.l).name;
-    const words = kind === 'top' ? [`${w} is`, 'the new #1'] : kind === 'climb' ? [`${w} climbs`, `to #${m.lRank}`] : [`${w} holds`, `#${m.wRank}`];
-    top = { m, kind, days, from: kind === 'hold' ? 0 : m.wRank, to: kind === 'hold' ? m.wRank : m.lRank, words, text: words.join(' '), winner: w, loser: l };
+    const words = kind === 'top' ? [`${w} is`, 'the new #1'] : kind === 'climb' ? [`${w} climbs`, `to #${m.lRank}`] : kind === 'hold' ? [`${w} holds`, `#${m.wRank}`]
+      : kind === 'placed' ? [`${w} comes in`, `at #${m.placed}`] : kind === 'win' ? [w, `beats ${l}`] : [w, 'goes through'];
+    top = { m, kind, days, from: m.moved ? m.wRank : 0, to: m.moved ? m.lRank : m.placed || m.wRank, words, text: words.join(' '), winner: w, loser: l };
   }
 
   // Who moved, by their own matches only: a winner who climbs goes up by the places he took, and the player he
@@ -121,6 +126,14 @@ function sub(top, places) {
   const score = h.wo ? 'by walkover' : `${h.tb ? 'in a match tie-break, ' : h.decider ? 'in three sets, ' : ''}${m.score || ''}`.trim();
   if (top.kind === 'top') return `Came from #${m.wRank} to knock ${top.loser} off the top${top.days > 1 ? ` after ${top.days} days` : ''}, ${score}.`;
   if (top.kind === 'climb') return `Up ${places(m.moved)} from #${m.wRank}, beating ${top.loser} ${score}.`;
+  if (top.kind === 'placed') return h.wo ? `By walkover against ${top.loser} in their placement match.` : `Beat ${top.loser} ${score} in their placement match.`;
+  if (top.kind === 'walkover') return `By walkover against ${top.loser.replace(/\.$/, '')}.`;
+  if (top.kind === 'win') {
+    // Where: a tournament or league by its name; a ladder match needs none.
+    const ev = ['challenge', 'placement'].includes(m.type) ? '' : String(m.event || m.label || '').trim().replace(/^the\s+/i, '');
+    const line = [score, ev && `${m.type === 'tsa' ? 'at' : 'in'} the ${ev}`].filter(Boolean).join(' ') || 'No score given';
+    return `${line[0].toUpperCase()}${line.slice(1)}.`;
+  }
   return `Saw off #${m.lRank} ${top.loser} ${score}.`;
 }
 

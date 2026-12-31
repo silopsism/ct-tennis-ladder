@@ -139,3 +139,22 @@ test('days without a result: the festive break looks back at its month, then the
   assert.equal(wk('2027-01-10'), null);
   assert.equal(home({ ...w, settings: {} }), null);
 });
+
+test('any result makes the headline when nobody climbed or defended', () => {
+  const p = name => ({ name, joined: '2026-11-01', history: [] });
+  const base = { w: 'a', l: 'b', wRank: 4, lRank: 11, moved: 0, counts: true, type: 'tsa', date: '2027-01-06', score: '6-0 6-3', event: 'Eden Super 6 Masters' };
+  const say = (...ms) => {
+    const wk = Roundup.week({ today: '2027-01-12', matches: ms.map(m => ({ ...base, ...m })), players: { a: p('Al A.'), b: p('Bo B.'), c: p('Cy C.') } });
+    return [wk.top.kind, wk.top.text, Roundup.sub(wk.top, n => `${n} places`)];
+  };
+  assert.deepEqual(say({}), ['win', 'Al A. beats Bo B.', '6-0 6-3 at the Eden Super 6 Masters.']);
+  assert.deepEqual(say({ type: 'clubladder', event: '', label: 'Club ladder', score: '6-1 4-6 [10-7]' }), ['win', 'Al A. beats Bo B.', 'In a match tie-break, 6-1 4-6 [10-7] in the Club ladder.']);
+  const placed = { w: 'c', wRank: 50, lRank: 40, placed: 40, type: 'placement', event: '', score: '6-4 6-3' };
+  const wo = { type: 'forfeit', event: '', score: '', wRank: 2 };
+  assert.deepEqual(say(wo), ['walkover', 'Al A. goes through', 'By walkover against Bo B.']);
+  assert.deepEqual(say({ ...placed, type: 'forfeit', score: '' }), ['placed', 'Cy C. comes in at #40', 'By walkover against Bo B. in their placement match.']);
+  // A placement first, then the highest-ranked winner, a walkover last; a place defended still beats them all.
+  assert.deepEqual(say(wo, {}, placed), ['placed', 'Cy C. comes in at #40', 'Beat Bo B. 6-4 6-3 in their placement match.']);
+  assert.equal(say(wo, { w: 'c', wRank: 9 }, {})[1], 'Al A. beats Bo B.');
+  assert.equal(say(placed, {}, { type: 'challenge', event: '', w: 'c', wRank: 20, lRank: 22 })[1], 'Cy C. holds #20');
+});

@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2026-12-31', title: 'Every result can make the headline', link: ['#/news', 'Open News'],
+    text: 'The Round-up and Latest on the ladder pick their headline from a new #1, a climb, or a place defended. A week with only other results, like a tournament win where nobody moves, used to be called quiet. Now a newcomer who wins his placement match gets the headline ("comes in at #40"), or else the win by the highest-ranked player, or a walkover if that is all there was. A week is only called quiet when nobody played.' },
   { date: '2026-12-31', title: 'The festive break on the homepage', link: ['#/', 'Open the homepage'],
     text: 'With no results over the break, Latest on the ladder used to say "Quiet days on court". Until 3 January it says "Enjoying the festive break" and looks back at December: how many players got on court, how many won, how many clubs they come from, and how the month\'s newcomers have done. From 4 January it says "New year, new climbs" until the first result comes in. A result in the last 7 days always takes over. The weekly Round-up for a week without results says it\'s the break too. The dates are Festive From and Festive To in the sheet\'s Settings.' },
   { date: '2026-12-29', title: 'Easier to find on Google, and one address',
