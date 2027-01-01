@@ -317,6 +317,7 @@
     exampleNow = !!ex;
     const putBack = place && place();
     skipSame = !!place && DRAWN_WHOLE.includes(r.page);
+    document.body.classList.remove('in-welcome');
     try { (pages[r.page] || homePage)(r); } catch (e) {
       if (e !== SAME_PAGE) throw e;
       main.style.minHeight = '';
@@ -4474,10 +4475,54 @@ To: `)}">Mark me unavailable</a></p></div>`;
   //   Profile (#/me/<code>/profile)  the profile everyone sees from the ladder.
   //   Edit profile (…/edit)          the form; the Ladder Director approves what they send.
   // #/me/<code>/<player>, from a ball on the ladder, opens Challenges with the challenge form for that player.
+  // The first time a link is opened on a device, a welcome comes before the page: what the link is, whose it is, and
+  // Yes to be remembered here. Nothing is kept on the device, and the link doesn't count as opened, until they say yes.
+  let meYes = ''; // the link said yes to, for a browser that can't remember it (private mode)
+  const deviceWord = () => !matchMedia('(pointer: coarse)').matches ? 'computer' : matchMedia('(max-width: 700px)').matches ? 'phone' : 'device';
+  function welcomePage(w, code) {
+    const p = D.players[w.key], name = (p ? p.name : w.name).replace(/\.$/, ''), fn = esc(name.split(/\s+/)[0]), dev = deviceWord();
+    const was = myLink(); // another player's link, on this device until now
+    const photo = p && p.profile && p.profile.photo;
+    main.innerHTML = `<section class="panel welcome"><div class="panel-body">
+      <p class="wl-k">Your private link</p>
+      <div class="wl-ph">${photo ? `<img src="${esc(photo)}" alt="">` : `<span aria-hidden="true">${esc(initials(name))}</span>`}</div>
+      <h2>Are you ${esc(name)}?</h2>
+      ${p && p.rank ? `<p class="wl-rk">#${p.rank} on the ladder</p>` : ''}
+      <p class="wl-lead">This link opens your own ladder page. Tap Yes and this ${dev} will remember you. No password, nothing to install.</p>
+      <button type="button" class="btn wl-yes" id="wl-yes">Yes, I’m ${fn}</button>
+      ${was ? `<p class="wl-was">This ${dev} is set up for ${esc(P(was.key).name)} now. Yes changes it to ${fn}.</p>` : ''}
+      <div class="wl-what"><p>On your page you can</p>
+        <ul class="g-ticks">
+          ${w.online ? '<li>Challenge players and agree when to play</li>' : ''}
+          <li>Enter and confirm your match results</li>
+          <li>Add a photo and fill in your profile</li>
+        </ul></div>
+      <p class="wl-foot">Keep this link to yourself: anyone who has it can act as you.</p>
+      <p class="wl-foot"><b>Not ${fn}?</b> Don’t tap Yes. <a target="_blank" rel="noopener" href="${wa(`Hi ${first()}, please could you send me my ladder link?`)}">Ask ${esc(first())} for your own link</a> or <a href="#/ladder">see the ladder</a>.</p>
+    </div></section>`;
+    $('#wl-yes').addEventListener('click', () => {
+      meYes = code;
+      document.body.classList.remove('in-welcome');
+      window.scrollTo(0, 0);
+      mePage(route());
+    });
+  }
   let meCache = null; // { code, d, at }: switching tabs doesn't load the page again (for a minute)
   async function mePage(r) {
     const code = r.arg, base = `#/me/${encodeURIComponent(code)}`;
     let d = meCache && meCache.code === code && Date.now() - meCache.at < 60 * 1000 ? meCache.d : null;
+    const known = myLink();
+    if (!d && meYes !== code && !(known && known.code === code)) {
+      document.body.classList.add('in-welcome'); // no menu or buttons around it (render() takes this off again)
+      main.innerHTML = '<p class="empty">Loading your page…</p>';
+      const res = await fetch(`/api/me/${encodeURIComponent(code)}/who`, { cache: 'no-store' });
+      const w = await res.json();
+      const now = route();
+      if (now.page !== 'me' || now.arg !== code) return; // moved on while it loaded
+      // A new link for the player this device already remembers: nothing to ask.
+      if (res.ok && !(known && known.key === w.key)) { welcomePage(w, code); return; }
+      document.body.classList.remove('in-welcome'); // (a link that doesn't work says so below)
+    }
     if (!d) {
       main.innerHTML = panel({ kicker: 'Your ladder page', title: 'Loading…', body: '<p class="empty">Loading your page…</p>' });
       const res = await fetch(`/api/me/${encodeURIComponent(code)}`);

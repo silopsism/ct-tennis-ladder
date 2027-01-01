@@ -2262,6 +2262,9 @@ async function profileRoutes(req, res, url) {
     const id = profiles.whoseLink(parts[2]);
     const p = id && [...d.model.players.values()].find(x => x.id.toLowerCase() === id);
     if (!p) return send(res, 404, { error: 'This profile link isn\'t valid any more. Ask the Ladder Director for a new one.' });
+    // Whose link it is, for the welcome shown before it's used on a device. Not a visit: it only counts as opened
+    // once they've said yes and their page loads.
+    if (parts[3] === 'who' && req.method === 'GET') return send(res, 200, { name: p.name, key: p.key, online: !!(bookings && Bookings.allowed(onlineMode(d), p.id)) });
     if (req.method === 'GET') {
       if (traffic) traffic.opened(id, d.day); used('page', id);
       profiles.opened(id, d.day);
@@ -2308,8 +2311,8 @@ async function profileRoutes(req, res, url) {
       const link = `${siteURL(req)}/#/me/${profiles.newLink(p.id)}`;
       const online = bookings && Bookings.allowed(onlineMode(d), p.id);
       const text = online
-        ? `Hi ${p.first.trim()}, here's your private ${d.model.settings.ladderName} link. Use it to challenge players, book your matches, enter results and update your profile:\n${link}\nPlease don't share it: anyone with it can act as you. Open it once on your phone and the site will remember it there.`
-        : `Hi ${p.first.trim()}, here's your private ${d.model.settings.ladderName} link. Use it to enter your match results and set up your profile:\n${link}\nPlease don't share it: anyone with it can act as you. Open it once on your phone and the site will remember it there.`;
+        ? `Hi ${p.first.trim()}, here's your private ${d.model.settings.ladderName} link. Use it to challenge players, book your matches, enter results and update your profile:\n${link}\nPlease don't share it: anyone with it can act as you. Open it on your phone and tap Yes, and the site will remember you there.`
+        : `Hi ${p.first.trim()}, here's your private ${d.model.settings.ladderName} link. Use it to enter your match results and set up your profile:\n${link}\nPlease don't share it: anyone with it can act as you. Open it on your phone and tap Yes, and the site will remember you there.`;
       return send(res, 200, { link, whatsapp: `https://wa.me/${number}?text=${encodeURIComponent(text)}` });
     }
   }

@@ -1201,6 +1201,28 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 /* The player's own page (#/me): one board, three tabs. Challenges are Fixtures banners whose left column says
    whose move it is; Recommended is rows like Results; Edit profile is a cream sheet on the board. */
 .me-tabs { align-self: flex-end; }
+/* The welcome before it, the first time a link is opened on a device: the logo and one card, nothing else to tap. */
+.in-welcome .nav, .in-welcome .hero-side, .in-welcome .status, .in-welcome .foot, .in-welcome .hero-player { display: none; }
+.in-welcome .hero-inner { grid-template-columns: 1fr; justify-items: center; }
+.in-welcome .logo { height: clamp(84px, 24vw, 150px); }
+.in-welcome main { padding-top: 10px; }
+.in-welcome main > .empty { text-align: center; }
+.welcome { max-width: 460px; margin: 0 auto 22px; text-align: center; }
+.welcome .panel-body { padding: 20px 22px; }
+.welcome p { margin: 0; }
+.wl-k { color: var(--gold); font-size: 14px; font-weight: 600; }
+.wl-ph { width: 76px; height: 76px; margin: 12px auto 10px; border-radius: 50%; overflow: hidden; border: 2px solid var(--gold); }
+.wl-ph img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.wl-ph span { display: grid; place-items: center; width: 100%; height: 100%; background: rgb(212 180 105 / .12); color: var(--gold); font: 700 26px var(--serif); }
+.welcome h2 { font: 700 27px/1.2 var(--serif); color: var(--ink); overflow-wrap: anywhere; text-wrap: balance; }
+.welcome .wl-rk { margin-top: 4px; color: var(--muted); font-size: 14px; }
+.welcome .wl-lead { margin: 14px 0 16px; font-size: 16px; }
+.wl-yes { display: block; width: 100%; padding: 14px 16px; border-color: var(--ball); border-radius: 10px; background: var(--ball); color: #17301f; font-size: 18px; }
+.welcome .wl-was { margin-top: 10px; font-size: 14px; color: var(--new); }
+.wl-what { margin: 20px 0 14px; padding-top: 16px; border-top: 1px solid var(--line); text-align: left; }
+.welcome .wl-what > p { margin-bottom: 8px; font-weight: 700; }
+.wl-foot { font-size: 13.5px; color: var(--muted); text-align: left; }
+.welcome .wl-foot + .wl-foot { margin-top: 8px; }
 /* The player's own page: his photo (or initials) on the left, the tabs beside it, in one row; the tabs in the soft look. */
 /* His page's head: photo, name and club, his rank as one big number; the tabs under it, underlined. */
 .me-page > .panel-head { flex-wrap: wrap; align-items: stretch; gap: 0; padding: 18px 16px 0; }

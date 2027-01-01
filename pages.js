@@ -462,7 +462,7 @@ ${doc ? doc.replace(/<!--bank-->/g, bank) : builtInRules()}
           <ol class="g-steps">
             <li><span><b>Tap “Activate your profile”.</b> WhatsApp opens with a message to the Ladder Director, ${fin}.</span></li>
             <li><span><b>${fin} sends you your personal link.</b></span></li>
-            <li><span><b>Open it once on your phone.</b> That's it: the button on the ladder becomes “Your ladder page”.</span></li>
+            <li><span><b>Open it on your phone and tap Yes.</b> That's it: the phone remembers you, and the button on the ladder becomes “Your ladder page”.</span></li>
           </ol>
           <p class="g-act-video"><a href="#/guide/videos/activate">▶ Watch how it's done (1 min)</a></p>
           ${o.action ? `<div class="g-act-do">${o.action}</div>` : ''}

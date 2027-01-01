@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2027-01-01', title: 'A welcome when a player opens their private link', link: ['#/guide/activate', 'Open Activate your profile'],
+    text: 'The first time a player opens their private link on a phone or computer, they now see a welcome: “Are you …?” with their name and place on the ladder, what their page is for, and a Yes button. Tapping Yes makes that phone remember them and opens their page; after that it goes straight there. If the link isn’t theirs, it tells them to ask you for their own. Opening someone’s link to check it no longer turns your phone into theirs, and a link only counts as opened once they tap Yes. Anyone who has already opened their link sees no change. The WhatsApp message you send with a link, and the steps in the Guide, now say to tap Yes.' },
   { date: '2026-12-31', title: 'Every result can make the headline', link: ['#/news', 'Open News'],
     text: 'The Round-up and Latest on the ladder pick their headline from a new #1, a climb, or a place defended. A week with only other results, like a tournament win where nobody moves, used to be called quiet. Now a newcomer who wins his placement match gets the headline ("comes in at #40"), or else the win by the highest-ranked player, or a walkover if that is all there was. A week is only called quiet when nobody played.' },
   { date: '2026-12-31', title: 'The festive break on the homepage', link: ['#/', 'Open the homepage'],
