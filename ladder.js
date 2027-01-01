@@ -157,7 +157,7 @@ function splitFixtures(rows) {
     if (r.winner && /request|final|confirm|accept|booked|agreed|approv|rain/.test(clean(r.status).toLowerCase())) stale.push({ row: r._row, p1, p2, status: clean(r.status), date });
     if (noResult ? r.score : r.winner) {
       matches.push({ _row: r._row, id: r.id || `R${r._row}`, status: r.status || '', _sameRow: !!isChallenge, noResult, date, player1: p1, player2: p2, winner: noResult ? '' : r.winner, score: r.score || '',
-        type: r.type || '', event: r.event || '', notes: r.notes || '', time: r.time || '', venue: r.venue || '',
+        type: r.type || '', event: r.event || '', jump: r.jump || '', notes: r.notes || '', time: r.time || '', venue: r.venue || '',
         tempc: r.tempc || r.temp || r.temperature || '', windkmh: r.windkmh || r.wind || '' });
     } else if ((MATCH_TYPES[matchType(r.type)] || {}).external && date && !noResult && !/played|done|complete|cancel|void|drop|declin|forfeit|walk|rain|approv/.test(clean(r.status).toLowerCase())) {
       // An outside match (league, TSA, club champs, club ladder) with a day and no result yet: not a challenge, so it
@@ -204,17 +204,19 @@ function freezeReason(v) {
 }
 
 // "6-4 3-6 10-7", "7-6(5) 6-2", "6-4 2-1 ret". Read from either player's side: whoever won more sets is the winner.
+// Not for a retirement: the winner may have been behind, so it's read as written, the winner's games first.
 function parseScore(score) {
   const sets = [];
   for (const m of clean(score).replace(/\(\d+\)/g, '').matchAll(/(\d+)\s*[-–:\/]\s*(\d+)/g)) sets.push([+m[1], +m[2]]);
   if (!sets.length) return null;
   const won = sets.filter(([a, b]) => a > b).length, lost = sets.filter(([a, b]) => b > a).length;
-  const flip = lost > won;
+  const retired = /ret|inj/i.test(score);
+  const flip = !retired && lost > won;
   const s = flip ? sets.map(([a, b]) => [b, a]) : sets;
   // A match tiebreak (10 points by two) can only be the deciding set: the 3rd of three, or the 5th of a best of five.
   const isTb = ([a, b], i) => Math.max(a, b) >= 10 && Math.abs(a - b) >= 2 && (s.length === 3 || s.length === 5) && i === s.length - 1;
   // tbW/tbL: tiebreaks in a set (7-6, or 5-4 in a 4-game short third set); mtbW/mtbL: the match tiebreak.
-  const out = { sets: s, setsW: 0, setsL: 0, gamesW: 0, gamesL: 0, tbW: 0, tbL: 0, mtbW: 0, mtbL: 0, mtb: -1, retired: /ret|inj/i.test(score), flipped: flip };
+  const out = { sets: s, setsW: 0, setsL: 0, gamesW: 0, gamesL: 0, tbW: 0, tbL: 0, mtbW: 0, mtbL: 0, mtb: -1, retired, flipped: flip };
   s.forEach((set, i) => {
     const [a, b] = set, hi = Math.max(a, b), lo = Math.min(a, b);
     // A match tiebreak isn't a set: it counts as one game, to whoever won it, and its points aren't games.
@@ -238,6 +240,36 @@ function setDone([a, b], i) {
   const hi = Math.max(a, b), lead = Math.abs(a - b);
   if (hi >= 6 && (lead >= 2 || hi === 7)) return true;
   return i === 2 && ((hi >= 10 && lead >= 2) || (hi === 4 && lead >= 2) || (hi === 5 && Math.min(a, b) === 4));
+}
+
+// ---------- a retirement in an outside match ----------
+// Rules, section 7 (from RETIRE_RULES_FROM): when the higher-ranked player retires from an outside match, how far the
+// winner goes up is his choice, from what the score allows:
+//   'ahead'  (a set was finished and he was winning): the full jump, or 5 to 8 places.
+//   'behind' (anything else: losing, level, or no set finished): 4 places, or stay where he is.
+// Winning is more finished sets; level on those, a lead of two games in the set being played. No jump goes past the
+// player he beat. Fixtures' Jump column has the choice: Full, 5 to 8, 4 or Stay. Until it's made, nobody moves.
+const RETIRE_RULES_FROM = '2027-01-01';
+// score: from parseScore, the winner's games first. gap: how many places above him the other player was.
+// { rule, options: [{ v, places }] }; a single option is no choice. Null when it's no retirement, or not from below.
+function retireJump(score, gap) {
+  if (!score || !score.retired || !(gap > 0)) return null;
+  let won = 0, lost = 0, lead = 0;
+  score.sets.forEach((st, i) => { if (!setDone(st, i)) lead = st[0] - st[1]; else if (st[0] > st[1]) won++; else lost++; });
+  const ahead = won + lost > 0 && (won > lost || (won === lost && lead >= 2));
+  if (!ahead) return { rule: 'behind', options: [{ v: '4', places: Math.min(4, gap) }, { v: 'Stay', places: 0 }] };
+  return { rule: 'ahead', options: [{ v: 'Full', places: gap }, ...[8, 7, 6, 5].filter(n => n < gap).map(n => ({ v: String(n), places: n }))] };
+}
+// The choice as typed or picked, in places; null when there's none yet, or it isn't one the score allows.
+function jumpPlaces(j, choice, gap) {
+  const t = clean(choice).toLowerCase();
+  if (j.options.length === 1) return j.options[0].places;
+  if (!t) return null;
+  const v = /^full/.test(t) ? 'full' : /^(stay|0|none|no)/.test(t) ? 'stay' : (t.match(/\d+/) || [''])[0];
+  const o = j.options.find(x => x.v.toLowerCase() === v);
+  if (o) return o.places;
+  if (j.rule === 'ahead' && +v >= 5 && +v <= 8) return Math.min(+v, gap);
+  return null;
 }
 
 // ---------- names ----------
@@ -487,7 +519,7 @@ function build(tabs, today, opts = {}) {
     }
     const m = {
       id: r.id || '', row: r._row, date, w, l: w === a ? b : a, type, counts: MATCH_TYPES[type].counts,
-      score: parseScore(r.score), scoreRaw: r.score || '', event: r.event || '', time: r.time || '', venue: r.venue || '',
+      score: parseScore(r.score), scoreRaw: r.score || '', jumpRaw: r.jump || '', event: r.event || '', time: r.time || '', venue: r.venue || '',
       temp: numOrNull(r.tempc), wind: numOrNull(r.windkmh), // the weather it was played in, once the site has filled it in
       challenge: r._sameRow ? challengeByRow.get(r._row) || null : r.challenge ? challengeById.get(r.challenge.toLowerCase()) || null : null,
     };
@@ -771,9 +803,21 @@ function build(tabs, today, opts = {}) {
       else if (newcomer) m.newcomer = true;
       lastMet.set(pair(m.w, m.l), d);
       titleRun.set(m.w, (titleRun.get(m.w) || 0) + 1); titleRun.set(m.l, 0);
-      // Leapfrog: a lower-ranked winner takes the loser's spot; everyone in between slides down one.
-      if (wr > lr) {
-        ladder.splice(wr - 1, 1); ladder.splice(lr - 1, 0, m.w);
+      // Leapfrog: a lower-ranked winner takes the loser's spot; everyone in between slides down one. When the loser
+      // retired from an outside match, he goes up by as much as he chose (retireJump), or nowhere until he has.
+      const jump = MATCH_TYPES[m.type].external && d >= RETIRE_RULES_FROM ? retireJump(m.score, wr - lr) : null;
+      const up = wr <= lr ? 0 : jump ? jumpPlaces(jump, m.jumpRaw, wr - lr) : wr - lr;
+      m.to = wr - (up || 0); // where the winner is after it
+      if (jump) {
+        m.jump = jump;
+        if (up === null) {
+          m.jumpDue = true;
+          if (clean(m.jumpRaw)) warn(d, `Jump says “${clean(m.jumpRaw)}”, which the score (${m.score.text}) doesn’t allow, so nobody has moved.`, where, { who: `${full(m.w)} v ${full(m.l)}`, fix: `Use ${jump.options.map(o => o.v).join(', ')}.` });
+          else if (/^R\d+$/.test(m.id)) warn(d, `${full(m.l)} retired, and the Jump column is blank, so nobody has moved.`, where, { who: `${full(m.w)} v ${full(m.l)}`, fix: `Fill in Jump: ${jump.options.map(o => o.v).join(', ')}.` });
+        } else if (!up) m.stayed = true;
+      }
+      if (up) {
+        ladder.splice(wr - 1, 1); ladder.splice(m.to - 1, 0, m.w);
         if (m.placement) {
           // Placed: his "started" and "best" count from here (#lr; his rank history stays whole), and it's
           // not a climb (no ▲, Climbers, places gained or Giant-killers). The player he beat still slides one.
@@ -781,8 +825,8 @@ function build(tabs, today, opts = {}) {
           restart.set(m.w, d);
           movements.push({ date: d, kind: 'move', id: m.w, other: m.l, text: `placed at #${lr}, beating ${nm(m.l)} in their placement match` });
         } else {
-          m.moved = wr - lr;
-          movements.push({ date: d, kind: 'climb', id: m.w, other: m.l, text: `beat ${nm(m.l)}: #${wr} → #${lr}` });
+          m.moved = up;
+          movements.push({ date: d, kind: 'climb', id: m.w, other: m.l, text: `beat ${nm(m.l)}: #${wr} → #${m.to}` });
         }
       }
       if (m.type === 'forfeit') {
@@ -927,7 +971,7 @@ function playerStats(players, matches, history, ladder, today, restart = new Map
     // takes the loser's spot (the loser slides one); a forfeit penalty counts too. Places moved because of
     // others (someone joining above, other players' matches, the Director's moves) don't. A placement win isn't a
     // climb, but the player beaten in it still slides one.
-    if (m.date >= month) { w.mv30 += m.moved || 0; l.mv30 -= (m.moved || m.placed ? 1 : 0) + (m.penalty || 0); }
+    if (m.date >= month) { w.mv30 += m.moved || 0; l.mv30 -= (m.placed || (m.moved && m.to <= m.lRank) ? 1 : 0) + (m.penalty || 0); }
   }
   // An incomplete match (play stopped, no result) is no win or loss and moves nobody, but its finished sets and
   // all its games go into the stats.
@@ -1388,6 +1432,7 @@ function publicView(model, extra = {}) {
     .map(m => ({
       date: m.date, w: k(m.w), l: k(m.l), type: m.type, label: m.drawn ? 'No result' : MATCH_TYPES[m.type].label, counts: m.counts, drawn: m.drawn || undefined,
       score: m.score ? m.score.text : m.scoreRaw, event: m.event, wRank: m.wRank, lRank: m.lRank, moved: m.moved || 0, placed: m.placed || undefined,
+      to: m.moved ? m.to : undefined, jumpDue: m.jumpDue || undefined, stayed: m.stayed || undefined,
       temp: m.temp ?? undefined, wind: m.wind ?? undefined,
     }));
   out.fixtures = model.challenges
@@ -1443,6 +1488,6 @@ function nextFreeRow(rows) {
   return last + 1;
 }
 
-const api = { weekDay, shortDay: dm, sinceRestart, reachWeeks, declineBlocks, blockedOn, DECLINE_DAYS, UNAVAILABLE_DAYS, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, clubOf, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
+const api = { RETIRE_RULES_FROM, retireJump, jumpPlaces, weekDay, shortDay: dm, sinceRestart, reachWeeks, declineBlocks, blockedOn, DECLINE_DAYS, UNAVAILABLE_DAYS, replyRating, featureMatch, build, publicView, placementChanges, nextFreeRow, canChallenge, suggest, opensOn, openWeeks, inWeeks, clubOf, weekOf, holdsWeek, timeTags, matchType, isNoResult, setDone, parseScore, parseDate, displayNames, division, addDays, daysBetween, MATCH_TYPES, FREEZES, DEFAULTS };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Ladder = api;
 })(this);

@@ -195,6 +195,7 @@ window.Pages = (() => {
       <ul>
         <li>A completed singles match between two ladder players in the <b>CT Singles League, a TSA tournament, club champs or an official club ladder</b> counts, however far apart they are.</li>
         <li>If the lower-ranked player wins, they leapfrog (and the 4-week cooldown applies). If the higher-ranked player wins, nothing changes. Walkovers and pre-match withdrawals don't count.</li>
+        <li><b>If the higher-ranked player retires</b> once the match has started, the winner chooses how far to go up, but never past the player they beat. Ahead, with at least one set finished: the full jump, or 5 to 8 places. Otherwise: 4 places, or stay where they are. In a deciding set, ahead means leading by two games. From 1 January 2027.</li>
         <li>The winner sends the result to the Ladder Director within 48 hours. Friendlies and practice matches never count.</li>
       </ul>
 

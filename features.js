@@ -80,7 +80,7 @@ function stats(view, k) {
   }
   if (win) {
     const f = (view.fixtures || []).find(x => x.status === 'played' && x.matchDate === win.date && [x.challenger, x.defender].sort().join() === [win.w, win.l].sort().join());
-    win = { d: win.date, o: win.l, score: win.score || '', from: win.wRank || 0, to: win.lRank || 0, up: win.moved || 0, venue: (f && f.venue && Ladder.clubOf(f.venue)) || '' };
+    win = { d: win.date, o: win.l, score: win.score || '', from: win.wRank || 0, to: (win.moved && win.to) || win.lRank || 0, up: win.moved || 0, venue: (f && f.venue && Ladder.clubOf(f.venue)) || '' };
   }
 
   // Their place among everyone on the ladder: the four best, top ten only.

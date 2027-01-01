@@ -1293,6 +1293,8 @@
   }
   // Games in a set from each side: a match tiebreak ([10-8]) is one game, to whoever won it, not its points.
   const setGames = s => s.mtb ? [s.w > s.l ? 1 : 0, s.l > s.w ? 1 : 0] : [s.w, s.l];
+  // Where a winner from below landed: the loser's place, or short of it after a retirement (Ladder.retireJump).
+  const landed = m => m.to || m.lRank;
   const mKey = m => `${m.date}~${m.w}~${m.l}`;
   const matchWhat = m => m.event && m.event.toLowerCase().includes(m.label.toLowerCase().split(' ').pop()) ? m.event : [m.label, m.event].filter(Boolean).join(' · ');
   // An outside match's card: a blue strip across the top with its event, on Fixtures and on Results.
@@ -1315,7 +1317,8 @@
     };
     const info = [
       title ? '<span class="bn-tag">★ Title match</span>' : '',
-      m.moved ? `<span class="mv up">▲${m.moved}</span> ${m.lRank === 1 ? `${esc(P(m.w).name)} is the new #1` : `Climbs to #${m.lRank}`}` : '',
+      m.moved ? `<span class="mv up">▲${m.moved}</span> ${landed(m) === 1 ? `${esc(P(m.w).name)} is the new #1` : `Climbs to #${landed(m)}`}` : '',
+      m.jumpDue ? 'Places still to be decided' : m.stayed ? `Stays at #${m.wRank}` : '',
       m.placed ? `Placement match: ${esc(P(m.w).name)} goes in at #${m.placed}` : '',
       m.type === 'forfeit' ? 'Won by forfeit' : '',
       ...(read ? read.notes : []),
@@ -1604,15 +1607,15 @@ To: `)}">Mark me unavailable</a></p></div>`;
     // The ladder as a rail from #1 (left) to the bottom; the jump drawn from where he started to where he landed.
     const arc = m => {
       const W = 460, x0 = 20, x1 = W - 20, y = 92, x = r => x0 + (x1 - x0) * (r - 1) / (size - 1);
-      const a = x(m.wRank), b = x(m.lRank), h = Math.min(70, 18 + (a - b) * .45);
+      const a = x(m.wRank), b = x(landed(m)), h = Math.min(70, 18 + (a - b) * .45);
       const ticks = [1, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50].filter(r => r <= size);
-      return `<svg viewBox="0 0 ${W} 120" role="img" aria-label="From #${m.wRank} to #${m.lRank}">
+      return `<svg viewBox="0 0 ${W} 120" role="img" aria-label="From #${m.wRank} to #${landed(m)}">
         <line class="rail" x1="${x0}" y1="${y}" x2="${x1}" y2="${y}"/>
         ${ticks.map(r => `<text class="tick" x="${x(r)}" y="${y + 22}" text-anchor="middle">${r}</text>`).join('')}
         <path class="path" d="M${a} ${y} C ${a} ${y - h}, ${b} ${y - h}, ${b} ${y}"/>
         <circle class="from" cx="${a}" cy="${y}" r="6"/><circle class="to" cx="${b}" cy="${y}" r="8"/>
         <text class="lbl" x="${a + 12}" y="${y - 10}">#${m.wRank}</text>
-        <text class="lbl gold" x="${b - 14}" y="${y - 10}" text-anchor="end">#${m.lRank}</text>
+        <text class="lbl gold" x="${b - 14}" y="${y - 10}" text-anchor="end">#${landed(m)}</text>
       </svg>`;
     };
     const tile = (l, v, s) => `<div class="tile"><span class="tl">${l}</span><span class="tv">${v}</span><span class="ts">${s}</span></div>`;
@@ -1629,14 +1632,14 @@ To: `)}">Mark me unavailable</a></p></div>`;
           <td class="hide-sm"><span class="gk-scalp"><span class="r">#${s.scalp.lRank}</span>${esc(P(s.scalp.l).name)}</span></td>
           <td class="hide-sm"><div class="gk-bars">${[...s.ups].reverse().map(m => `<i style="height:${Math.max(4, Math.round(26 * m.moved / maxJump))}px" title="+${m.moved} v ${esc(P(m.l).name)}"></i>`).join('')}</div></td>
         </tr>
-        <tr class="gk-detail" hidden><td colspan="7"><ul class="gk-mini">${s.ups.map(m => `<li><span class="d">${shortDate(m.date)}</span><span class="mv">+${m.moved}</span><span>beat ${esc(P(m.l).name)}, #${m.wRank} → #${m.lRank}${tag(m)}</span><span class="sc">${score(m)}</span></li>`).join('')}</ul></td></tr>`;
+        <tr class="gk-detail" hidden><td colspan="7"><ul class="gk-mini">${s.ups.map(m => `<li><span class="d">${shortDate(m.date)}</span><span class="mv">+${m.moved}</span><span>beat ${esc(P(m.l).name)}, #${m.wRank} → #${landed(m)}${tag(m)}</span><span class="sc">${score(m)}</span></li>`).join('')}</ul></td></tr>`;
     }).join('');
 
     const log = shown.map(m => {
-      const l = 100 * (m.lRank - 1) / (size - 1), r = 100 * (m.wRank - 1) / (size - 1);
+      const l = 100 * (landed(m) - 1) / (size - 1), r = 100 * (m.wRank - 1) / (size - 1);
       return `<li><span class="d">${shortDate(m.date)}</span>
         <span class="what">${link(m.w)}${badge(P(m.w).club)} <span class="muted">beat</span> ${esc(P(m.l).name)}${tag(m)}
-          <span class="sc">#${m.wRank} → #${m.lRank} · ${score(m)}</span></span>
+          <span class="sc">#${m.wRank} → #${landed(m)} · ${score(m)}</span></span>
         <span class="scale" title="Up ${m.moved} places"><span class="span" style="left:${l}%;width:${Math.max(r - l, 2)}%"></span><span class="lab" style="left:${(l + r) / 2}%">+${m.moved}</span></span></li>`;
     }).join('');
 
@@ -1654,7 +1657,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     return `<div class="gk-hero">
         <div><p class="kicker">Biggest upset</p>
           <h3>${esc(P(big.w).name)}${badge(P(big.w).club)}</h3>
-          <p>Beat ${esc(P(big.l).name)} ${big.score ? esc(big.score) : 'by walkover'} on ${shortDate(big.date)}, and went from #${big.wRank} to #${big.lRank}.</p>
+          <p>Beat ${esc(P(big.l).name)} ${big.score ? esc(big.score) : 'by walkover'} on ${shortDate(big.date)}, and went from #${big.wRank} to #${landed(big)}.</p>
           <div class="jump">+${big.moved}<small>places in one match</small></div></div>
         <div class="gk-arc">${arc(big)}</div>
       </div>
@@ -2254,7 +2257,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     if (rout) {
       const { m, x } = rout;
       used.add(m);
-      moments.push(['rout', '💥', 'Statement win', x.lost ? `${N(m.w)} drops ${plural(x.lost, 'game')}` : `${N(m.w)} drops no games`, `${sc(m)} over ${L(m.l)}${m.moved ? `, up to #${m.lRank}` : ''}`, ruDay(m.date), `#/p/${m.w}`]);
+      moments.push(['rout', '💥', 'Statement win', x.lost ? `${N(m.w)} drops ${plural(x.lost, 'game')}` : `${N(m.w)} drops no games`, `${sc(m)} over ${L(m.l)}${m.moved ? `, up to #${landed(m)}` : ''}`, ruDay(m.date), `#/p/${m.w}`]);
     }
     // Runs of wins: each player's results in order, up to the week's end.
     const runs = {};
@@ -3300,7 +3303,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         const kind = m.type === 'challenge' || m.type === 'forfeit' ? '' : ` (${String(m.label || '').toLowerCase()})`;
         lines.push(m.placed ? `• ${N(m.w)} beat ${N(m.l)} ${score} – placed at #${m.placed} (placement match)`
           : m.moved
-          ? `▲ ${N(m.w)} (#${m.wRank}) beat ${N(m.l)} ${score} – ${m.lRank === 1 ? 'the new #1' : `climbs to #${m.lRank}`}${kind}`
+          ? `▲ ${N(m.w)} (#${m.wRank}) beat ${N(m.l)} ${score} – ${landed(m) === 1 ? 'the new #1' : `climbs to #${landed(m)}`}${kind}`
           : `• ${N(m.w)} beat ${N(m.l)} ${score}${m.type === 'challenge' && m.wRank && m.lRank && m.wRank < m.lRank ? ` – holds #${m.wRank}` : ''}${kind}`);
       }
       // The closest match: one that went to a deciding set or a tiebreak, the tightest of them.
@@ -3312,7 +3315,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       }).filter(x => x.decider || x.tb).sort((a, b) => b.score - a.score)[0];
       if (close) {
         const m = close.m, mtb = String(m.score).match(/\[(\d+)-(\d+)\]/);
-        const won = m.moved || m.placed ? `took #${m.lRank}` : `beat ${N(m.l)}`;
+        const won = m.moved || m.placed ? `took #${landed(m)}` : `beat ${N(m.l)}`;
         lines.push('', `🔥 *Closest match:* ${N(m.w)} ${mtb ? `${won} in a match tie-break, ${mtb[1]}-${mtb[2]}` : close.decider ? `${won} in three sets, ${m.score}` : `${won} ${m.score}`}`);
       }
     }
@@ -3636,7 +3639,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
     catch (e) { box.innerHTML = `<p class="pf-error">The approvals couldn't be loaded (${esc(e.message)}). Try again in a minute.</p>`; return; }
     const card = (a, i) => {
       const f1 = n => esc(String(n || '').split(/\s+/)[0]);
-      const what = a.stage === 'cancel'
+      const what = a.stage === 'jump'
+        ? `<p class="jr-tennis"><b>${esc(a.winner)} won ${esc(a.score)}</b> <span class="muted">· played ${shortDate(a.played)}</span></p>
+           <p class="jr-phone">${esc(a.loser)} retired ${a.rule === 'ahead' ? `with ${f1(a.winner)} ahead` : `when ${f1(a.winner)} wasn’t ahead`}, so ${f1(a.winner)} chooses how far up to go. Until then they stay at #${a.from}. <a target="_blank" rel="noopener" href="${esc(a.ask)}">Ask ${f1(a.winner)} on WhatsApp</a>, then put it in here:</p>`
+        : a.stage === 'cancel'
         ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}</p>
            <p class="jr-phone"><b>${esc(a.by)} cancelled</b>${a.why ? ` (${esc(a.why)})` : ''}, ${(() => { const n = days(a.on, a.matchDate); return n < 0 ? '<b>after the match day</b>' : n === 0 ? '<b>on the day</b>' : n === 1 ? '<b>the day before</b>' : `${n} days before`; })()}.</p>
            <p class="jr-phone">As a forfeit, ${f1(a.other)} wins and ${esc(a.moves)}.${/claremont/i.test(a.venue || '') ? ' At Claremont: the court booking needs cancelling too.' : ''}</p>`
@@ -3649,16 +3655,17 @@ To: `)}">Mark me unavailable</a></p></div>`;
         : a.stage === 'booking'
         ? `<p class="jr-tennis"><b>${fmtDate(a.matchDate)}</b>${a.time ? ` at ${esc(niceTime(a.time))}` : ''}${a.venue ? `, ${esc(a.venue)}` : ''}${a.format ? ` <span class="muted">· 3rd set: ${esc(a.format)}</span>` : ''}</p>
            ${a.held ? `<p class="jr-phone">Needs you: ${esc(a.held)}.</p>` : /claremont/i.test(a.venue || '') ? '<p class="jr-phone">At Claremont: book the court, then approve.</p>' : ''}`
-        : `<p class="jr-tennis"><b>${a.winner ? `${esc(a.winner)} won ${esc(a.score)}` : `No result at ${esc(a.score)}`}</b>${a.winner ? '' : ` <span class="muted">(${esc(a.challenger)}'s games first; nobody moves)</span>`} <span class="muted">· played ${shortDate(a.played)}</span>${a.balls ? ` <span class="muted">· balls: ${esc(a.balls)}</span>` : ''}</p>
+        : `<p class="jr-tennis"><b>${a.winner ? `${esc(a.winner)} won ${esc(a.score)}` : `No result at ${esc(a.score)}`}</b>${a.winner ? '' : ` <span class="muted">(${esc(a.challenger)}'s games first; nobody moves)</span>`} <span class="muted">· played ${shortDate(a.played)}</span>${a.balls ? ` <span class="muted">· balls: ${esc(a.balls)}</span>` : ''}${a.jump ? ` <span class="muted">· chose ${esc(a.jump)}</span>` : ''}</p>
            <ul class="jr-cfs">${a.players.map(p => `<li class="jr-cf${p.confirmed ? ' yes' : ''}"><span class="jr-box" aria-hidden="true">${p.confirmed ? '✓' : ''}</span>${p.wl ? `<b class="jr-wl">${p.wl}</b>` : ''}<span class="jr-who">${esc(p.name)}</span>
              <span class="muted">${p.entered ? `entered it ${enteredWhen(a.enteredAt)}` : p.confirmed ? 'confirmed it' : a.dispute ? `says it's wrong${a.dispute.why ? `: “${esc(a.dispute.why)}”` : ''}` : p.onSite ? "hasn't confirmed yet" : "isn't on the site"}</span><span class="sr-only">${p.confirmed ? ' (confirmed)' : ' (not confirmed)'}</span></li>`).join('')}</ul>
            <p class="jr-phone">${a.players.every(p => p.confirmed) ? 'Both players have confirmed it.'
              : a.dispute ? 'Sort it out with them, then finalise it or send it back.'
              : `Waiting for ${esc((a.players.find(p => !p.confirmed) || {}).name || '')} to confirm. Once you've checked it with them, you can finalise it now.`}</p>`;
       return `<li class="jr">
-          <div class="jr-top"><b>${esc(a.challenger)} v ${esc(a.defender)}</b> <span class="chip">${a.stage === 'external' ? esc(matchWhat(a)) : a.stage === 'booking' ? 'Match time' : a.stage === 'move' ? 'Moved' : a.stage === 'cancel' ? 'Cancelled' : 'Result'}</span>${a.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${a.row}</span></div>
+          <div class="jr-top"><b>${esc(a.challenger)} v ${esc(a.defender)}</b> <span class="chip">${['external', 'jump'].includes(a.stage) ? esc(matchWhat(a)) : a.stage === 'booking' ? 'Match time' : a.stage === 'move' ? 'Moved' : a.stage === 'cancel' ? 'Cancelled' : 'Result'}</span>${a.placement ? '<span class="chip new">Placement</span>' : ''}<span class="when">Fixtures row ${a.row}</span></div>
           ${what}
-          ${canWrite && a.stage === 'cancel' ? `<div class="btns"><button type="button" class="btn btn-small" data-cx="forfeit" data-i="${i}">Forfeit: ${f1(a.other)} wins</button> <button type="button" class="btn ghost btn-small" data-cx="cancel" data-i="${i}">Cancel, no forfeit</button> <button type="button" class="btn ghost btn-small" data-cx="keep" data-i="${i}">Keep it on</button></div>`
+          ${canWrite && a.stage === 'jump' ? `<div class="btns">${a.options.map(o => `<button type="button" class="btn ghost btn-small" data-jp="${o.v}" data-i="${i}">${!o.places ? `Stay at #${a.from}` : `${o.v === 'Full' ? 'Full jump' : `Up ${o.places}`}: #${a.from - o.places}`}</button>`).join(' ')}</div>`
+          : canWrite && a.stage === 'cancel' ? `<div class="btns"><button type="button" class="btn btn-small" data-cx="forfeit" data-i="${i}">Forfeit: ${f1(a.other)} wins</button> <button type="button" class="btn ghost btn-small" data-cx="cancel" data-i="${i}">Cancel, no forfeit</button> <button type="button" class="btn ghost btn-small" data-cx="keep" data-i="${i}">Keep it on</button></div>`
           : canWrite ? `<div class="btns"><button type="button" class="btn btn-small" data-ok="1" data-i="${i}">${a.stage === 'result' ? 'Finalise: send to the sheet' : 'Approve'}</button>
             <button type="button" class="btn ghost btn-small" data-ok="0" data-i="${i}">${a.stage === 'move' ? `Not approved: keep ${esc(fmtDate(a.matchDate).replace(',', ''))}` : 'Not approved'}</button></div>` : ''}
         </li>`;
@@ -3691,10 +3698,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const draw = () => {
       const must = checks.filter(c => c.must), easy = checks.filter(c => !c.must);
       approvalCount(list.length + must.length);
-      const results = list.filter(a => a.stage === 'result'), external = list.filter(a => a.stage === 'external'), times = list.filter(a => !['result', 'external', 'cancel'].includes(a.stage));
+      const results = list.filter(a => a.stage === 'result'), external = list.filter(a => a.stage === 'external'), times = list.filter(a => !['result', 'external', 'cancel', 'jump'].includes(a.stage));
       box.innerHTML = `
         ${done.map(x => `<div class="pl-flash" role="status"><p>${esc(x.said)}</p><p class="btns">${x.messages.map(m => `<a class="btn small-btn" target="_blank" rel="noopener" href="${esc(m.whatsapp)}">Tell ${esc(m.to)} on WhatsApp</a>`).join(' ')}</p></div>`).join('')}
         ${section('Cancelled by a player', list.filter(a => a.stage === 'cancel'))}
+        ${section('Retired: how far up?', list.filter(a => a.stage === 'jump'))}
         ${section('Results', results)}
         ${section('Match times', times)}
         ${section('External event matches', external)}
@@ -3723,6 +3731,18 @@ To: `)}">Mark me unavailable</a></p></div>`;
           checks = all ? checks.filter(x => x.must) : checks.filter(x => x !== c);
           draw();
         } catch (err) { so.disabled = false; so.insertAdjacentHTML('afterend', ` <span class="pf-error-inline">${esc(err.message)}</span>`); }
+        return;
+      }
+      const jp = e.target.closest('[data-jp]');
+      if (jp) {
+        const a = list[+jp.dataset.i];
+        if (!confirm(`${a.winner}: ${jp.textContent}? The ladder changes straight away.`)) return;
+        jp.disabled = true;
+        try {
+          done.unshift(await api('/api/admin/approve', { id: a.id, stage: 'jump', ok: true, how: jp.dataset.jp }));
+          list = list.filter(x => x !== a);
+          draw();
+        } catch (err) { jp.disabled = false; jp.insertAdjacentHTML('afterend', ` <span class="pf-error-inline">${esc(err.message)}</span>`); }
         return;
       }
       const cx = e.target.closest('[data-cx]');
@@ -3771,7 +3791,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const results = D.matches.filter(m => m.counts && m.date >= Ladder.addDays(D.today, -45)).sort((a, b) => b.date.localeCompare(a.date));
     const mkey = m => `${m.date}~${m.w}~${m.l}`;
     const lineFor = m => m.type === 'forfeit' ? `${P(m.w).name.split(/\s+/)[0]} beat ${P(m.l).name.split(/\s+/)[0]} by walkover`
-      : `${P(m.w).name.split(/\s+/)[0]} beat ${P(m.l).name.split(/\s+/)[0]} ${m.score || ''}`.trim() + (m.placed ? ` · ${P(m.w).name.split(/\s+/)[0]} placed at #${m.placed}` : m.moved ? ` · ${P(m.w).name.split(/\s+/)[0]} moves up to #${m.lRank}` : '');
+      : `${P(m.w).name.split(/\s+/)[0]} beat ${P(m.l).name.split(/\s+/)[0]} ${m.score || ''}`.trim() + (m.placed ? ` · ${P(m.w).name.split(/\s+/)[0]} placed at #${m.placed}` : m.moved ? ` · ${P(m.w).name.split(/\s+/)[0]} moves up to #${landed(m)}` : '');
     const LABEL = { showing: 'Showing', draft: 'Draft', hidden: 'Hidden' };
     // Where a showing one is: on the homepage and the News page, or only the News page (taken off the homepage, or
     // older than the newest few the homepage has room for).
@@ -5096,6 +5116,29 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const rpText = (rp, c) => rp.winner ? `${esc(P(rp.winner).name)} won ${esc(rp.score)}`
     : `no result at ${esc(rp.score)} <span class="muted">(${esc(P(c.challenger).name)}'s games first)</span>`;
 
+  // The other player retired from an outside match and the winner was ranked below him (rules, section 7): how far he
+  // goes up is his choice. What he can pick, from the score (his games first), or null when there's nothing to choose.
+  function jumpFor(c, w, l, score, date) {
+    if (!c.kind || !(date >= Ladder.RETIRE_RULES_FROM) || !P(w).rank || !P(l).rank) return null;
+    const j = Ladder.retireJump(Ladder.parseScore(score), P(w).rank - P(l).rank);
+    return j && j.options.length > 1 ? j : null;
+  }
+  const jumpLabel = (o, from) => !o.places ? `<b>Stay where I am</b> <span>#${from}</span>` : `<b>${o.v === 'Full' ? `Full jump: ${o.places}` : `Up ${o.places}`} place${o.places === 1 ? '' : 's'}</b> <span>to #${from - o.places}</span>`;
+  const jumpBox = (j, w, l) => `<fieldset class="jp"><legend>${esc(P(l).name.split(/\s+/)[0])} retired ${j.rule === 'ahead' ? 'when you were ahead' : 'when you weren’t ahead'}. How far up do you go?</legend>
+      ${j.options.map(o => `<label><input type="radio" name="jump" value="${o.v}"><span>${jumpLabel(o, P(w).rank)}</span></label>`).join('')}
+      <p class="small muted">You choose, from what the <a href="#/rules/external">rules</a> allow.</p></fieldset>`;
+  // On the result form: asked as soon as the score says the other player retired.
+  function jumpUpdate(form, score, winner) {
+    const box = form.querySelector('[data-jump]');
+    if (!box) return;
+    const { me: mine, opp } = box.dataset, other = winner === mine ? opp : mine;
+    const j = score && [mine, opp].includes(winner) ? jumpFor({ kind: 1 }, winner, other, score, (form.elements.date || {}).value || '') : null;
+    const key = !j ? '' : winner !== mine ? 'theirs' : `${j.rule}${j.options.length}`;
+    if (box.dataset.key === key) return;
+    box.dataset.key = key; box.hidden = !key;
+    box.innerHTML = !key ? '' : key === 'theirs' ? `<p class="small muted">${esc(P(opp).name.split(/\s+/)[0])} chooses how far up they go when they confirm the result.</p>` : jumpBox(j, mine, opp);
+  }
+
   function resultForm(c, play) {
     const opp = c.you === 'challenger' ? c.defender : c.challenger;
     const day = c.matchDate && c.matchDate <= play.today ? c.matchDate : play.today;
@@ -5108,6 +5151,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       ${scoreBoxes([{ label: `${esc(first(play.me))} <small>(you)</small>`, short: first(play.me), win: play.me }, { label: esc(P(opp).name), short: first(opp), win: opp }], bookedThird(c), true, true)}
       <div class="pf-field pl-format pl-winner"><span>Won by</span><span class="seg" role="radiogroup" aria-label="Who won">${seg(play.me, 'Me')}${seg(opp, first(opp))}${seg('none', 'No result')}</span></div>
       <label class="pf-field pl-format pl-day"><span>Played</span><input type="date" name="date" value="${day}" max="${play.today}"></label>
+      ${c.kind ? `<div data-jump data-me="${esc(play.me)}" data-opp="${esc(opp)}" data-key="" hidden></div>` : ''}
       ${ballsFields(play, c, true)}
       <p class="btns"><button class="btn" type="submit">Send the result</button></p>
     </form>`;
@@ -5171,6 +5215,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     sum.className = `sc-sum ${cls}`;
     sum.textContent = (cls === 'ok' ? '✓ ' : '') + say;
     form.querySelector('input[name=score]').value = sc.sets.length ? sc.sets.map(st => st.join('-')).join(' ') + (ret ? ' ret' : '') : '';
+    jumpUpdate(form, ret ? `${sc.text(pick === w1 ? 1 : 0)} ret` : '', pick);
   }
   main.addEventListener('input', e => {
     const inp = e.target.closest('.sc-in');
@@ -5188,7 +5233,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (rest) { next.value = rest; next.dispatchEvent(new Event('input', { bubbles: true })); }
     }
   });
-  main.addEventListener('change', e => { if (e.target.name === 'winner' && e.target.form && e.target.form.querySelector('[data-sc]')) scoreUpdate(e.target.form); });
+  main.addEventListener('change', e => { if (['winner', 'date'].includes(e.target.name) && e.target.form && e.target.form.querySelector('[data-sc]')) scoreUpdate(e.target.form); });
   main.addEventListener('focusin', e => { if (e.target.classList && e.target.classList.contains('sc-in')) e.target.select(); });
 
   // The balls a match was played with (optional): the ladder's balls, or Other, and a new tin or used balls. On the
@@ -5393,6 +5438,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       } else if (rp && !rp.byYou) {
         if (c.dispute && c.dispute.byYou) body += `<p class="small muted">You said ${esc(P(rp.winner).name)} winning ${esc(rp.score)} is wrong. The Ladder Director will sort it out. You can also enter the right result:</p>${resultForm(c, play)}`;
         else body += `<div class="pl-ask"><p><b>${on} entered the result:</b> ${rpText(rp, c)} (${shortDate(rp.date)})${rp.balls ? `, balls: ${esc(rp.balls)}` : ''}. Is that right?</p>
+          ${(() => { const j = rp.winner === play.me ? jumpFor(c, play.me, opp, rp.score, rp.date) : null; return j ? jumpBox(j, play.me, opp) : ''; })()}
           ${rp.balls ? '' : `<p class="small muted">${on} didn’t say which balls you used. You can add them:</p>${ballsFields(play, c)}`}
           <p class="btns">${btn('confirm', 'Yes, confirm it')} ${btn('dispute', "No, it's wrong", true)}</p></div>`;
       } else if (rp) {
@@ -5896,7 +5942,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
         if (confirm('Withdraw this challenge? It will be marked Cancelled.')) act('withdraw', { id: b.dataset.id }, b);
       } else if (a === 'confirm') {
         const ask = b.closest('.pl-ask'), pick = n => (ask && ask.querySelector(`[name=${n}]`) || {}).value || '';
-        if (confirm('Confirm this result? It goes into the sheet and the ladder updates.')) act('confirm', { id: b.dataset.id, ballBrand: pick('ballBrand'), ballState: pick('ballState') }, b);
+        const jp = ask && ask.querySelector('.jp'), jump = jp ? (jp.querySelector('input:checked') || {}).value || '' : '';
+        if (jp && !jump) { showErr('Choose how far up you go.', b.closest('p')); return; }
+        if (confirm('Confirm this result? It goes into the sheet and the ladder updates.')) act('confirm', { id: b.dataset.id, ballBrand: pick('ballBrand'), ballState: pick('ballState'), jump }, b);
       } else if (a === 'remove-match') {
         if (confirm('Remove this match? It goes for both of you.')) act('remove-match', { id: b.dataset.id }, b);
       } else if (a === 'cancel-undo') {
@@ -5957,7 +6005,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       } else if (kind === 'report') {
         if (!v.get('score')) { showErr('Fill in the score.', btn.closest('p')); return; }
         if (!v.get('winner')) { showErr('Pick who won.', btn.closest('p')); return; }
-        act('report', { id, winner: v.get('winner'), score: v.get('score'), date: v.get('date'), ballBrand: v.get('ballBrand'), ballState: v.get('ballState') }, btn);
+        if (f.querySelector('.jp') && !v.get('jump')) { showErr('Choose how far up you go.', btn.closest('p')); return; }
+        act('report', { id, jump: v.get('jump') || '', winner: v.get('winner'), score: v.get('score'), date: v.get('date'), ballBrand: v.get('ballBrand'), ballState: v.get('ballState') }, btn);
       }
     };
   }

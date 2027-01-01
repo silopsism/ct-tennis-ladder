@@ -70,7 +70,8 @@ One Google Sheet (the Director's copy has a Guide tab explaining each tab to Fin
 | Match Date, Time, Venue | Shown as soon as they're filled in; once played, Match Date is the day it was played. Times show in 24-hour form (10:30am and 17:00pm read 10:30, 17:00). |
 | Format | The agreed 3rd set: Full 3rd set, 4-game short set or 10-point tiebreak (dropdown). Shown on the fixture. |
 | Winner | Filled in once it's played: that's the result. |
-| Score | Either player's side, e.g. `6-4 3-6 10-7` (a third set of 10+ reads as a match tiebreak), `7-6(5) 6-2`, `6-4 2-1 ret`. |
+| Score | Either player's side, e.g. `6-4 3-6 10-7` (a third set of 10+ reads as a match tiebreak), `7-6(5) 6-2`, `6-4 2-1 ret`. A retirement is always written with the winner's games first. |
+| Jump | Only when the higher-ranked player retired from an outside match, from 1 January 2027: how far up the winner chose to go (`Ladder.retireJump`). `Full`, or `5` to `8`, if they were ahead with a set finished; otherwise `4` or `Stay`. The player picks it on the site with the result; until it's filled in nobody moves, and it's on the admin page's To do. |
 | Type | Challenge (default), Placement, Forfeit, League, TSA, Club Champs, Club Ladder, Incomplete. Outside matches get a row when they're known: before they're played if they're arranged in advance, otherwise once the result is in. |
 | Event | E.g. "WP Masters", shown next to the result. |
 | Notes | Private. |

@@ -1288,7 +1288,7 @@ function playState(d, p) {
       offers: it.offers ? { byYou: it.offers.by === p.id, slots: it.offers.slots, format: it.offers.format } : undefined,
       // A new challenge: whether the challenger has let the other player know yet (only he sees it).
       tell: it.tell && you === 'challenger' ? { state: it.tell.state, by: it.tell.by } : undefined,
-      report: it.report ? { byYou: it.report.by === p.id, winner: it.report.winner ? k(it.report.winner) : '', score: it.report.score, date: it.report.date, balls: it.report.balls || undefined, agreed: !!it.report.agreed || undefined, solo: it.report.solo || undefined } : undefined,
+      report: it.report ? { byYou: it.report.by === p.id, winner: it.report.winner ? k(it.report.winner) : '', score: it.report.score, date: it.report.date, balls: it.report.balls || undefined, jump: it.report.jump || undefined, agreed: !!it.report.agreed || undefined, solo: it.report.solo || undefined } : undefined,
       dispute: it.dispute ? { byYou: it.dispute.by === p.id, why: it.dispute.why } : undefined,
       cancel: it.cancel && ['confirmed', 'approval'].includes(f.status) ? { byYou: it.cancel.by === p.id, why: Bookings.cancelWhy(it.cancel) } : undefined,
       move: it.move ? { byYou: it.move.by === p.id, why: Bookings.MOVE_WHY[it.move.why] || '',
@@ -1764,9 +1764,14 @@ async function playAction(req, res, code, action) {
     const sc = none ? Bookings.checkNoResult(body.score, p.id !== f.challenger) : Bookings.checkScore(body.score, winner.id === p.id);
     if (sc.error) return fail(sc.error);
     const balls = f.outside ? Bookings.eventBalls(body.ballBrand) : Bookings.checkBalls(body.ballBrand, body.ballState); // optional
-    bookings.report(f.id, p.id, none ? '' : winner.id, sc.score, date, balls);
+    // The other player retired from an outside match: the winner says how far he goes up (rules, section 7). Entered by
+    // the other player, he says it when he confirms; not on the site, the Director puts it in.
+    const jc = none ? null : jumpChoice(d, f, winner.id, sc.score, date);
+    const jump = jc && winner.id === p.id ? jumpOK(jc, body.jump) : '';
+    if (jc && winner.id === p.id && !jump) return fail('Choose how far you go up the ladder.');
+    bookings.report(f.id, p.id, none ? '' : winner.id, sc.score, date, balls, jump);
     bookings.unmove(f.id);
-    bookings.log(f.id, p.id, `entered ${none ? 'no result at' : `${winner.id} won`} ${sc.score} on ${date}${balls ? ` (balls: ${balls})` : ''}`);
+    bookings.log(f.id, p.id, `entered ${none ? 'no result at' : `${winner.id} won`} ${sc.score} on ${date}${balls ? ` (balls: ${balls})` : ''}${jump ? `, jump: ${jump}` : ''}`);
     used('result', p.id);
     const res = resText({ winner: none ? '' : winner.id, score: sc.score });
     // The other player isn't on the site to confirm it: it goes into the sheet now (the ladder moves), and the
@@ -1775,7 +1780,7 @@ async function playAction(req, res, code, action) {
       bookings.log(f.id, p.id, `${other} isn't on the site: in the sheet straight away, for ${director} to check`);
       await putResult(d, f, bookings.get(f.id).report, { by: p.id, solo: true });
       return done(waTo(otherP, `Hi ${firstOf(other)}, I've put our ladder result on the site: ${res} (${dayText(date)}). ${director} will confirm it with you. If it's not right, please tell them.`),
-        `Result in: ${res}. ${none ? 'It goes into the stats; nobody moves.' : 'The ladder is updated.'} The Ladder Director confirms it with ${firstOf(other)}.`, nm(other),
+        `Result in: ${res}. ${none ? 'It goes into the stats; nobody moves.' : jc && !jump ? `The ladder moves once ${firstOf(other)} has chosen how far to go up.` : 'The ladder is updated.'} The Ladder Director confirms it with ${firstOf(other)}.`, nm(other),
         { whatsapp: directorWA(s, `Hi ${director}, ladder result: ${nm(f.challenger)} v ${nm(f.defender)}: ${res} (${dayText(date)}). ${nm(other)} isn't on the site, so please confirm it with them:\n${siteURL(req)}/#/admin/approvals`), to: director });
     }
     return done(waTo(otherP, `Hi ${firstOf(other)}, I've entered our ladder result: ${res}. Please confirm it on your ladder page:\n${myPageURL}`), `Result sent to ${nm(other)} to confirm.`, nm(other));
@@ -1785,7 +1790,9 @@ async function playAction(req, res, code, action) {
     const rp = it.report;
     if (!rp || rp.by === p.id || rp.agreed) return fail('There is no result from the other player to confirm.');
     const balls = rp.balls ? '' : f.outside ? Bookings.eventBalls(body.ballBrand) : Bookings.checkBalls(body.ballBrand, body.ballState); // if the first player left them out
-    bookings.agree(f.id, false, balls);
+    const jc = jumpChoice(d, f, rp.winner, rp.score, rp.date), mine = jc && rp.winner === p.id ? jumpOK(jc, body.jump) : '';
+    if (jc && rp.winner === p.id && !mine) return fail('Choose how far you go up the ladder.');
+    bookings.agree(f.id, false, balls, mine);
     bookings.log(f.id, p.id, `confirmed the result: in the sheet straight away, for ${director} to check${balls ? ` (balls: ${balls})` : ''}`);
     // Both agree: it goes into the sheet now and the ladder moves. The Director checks it when he likes.
     await putResult(d, f, bookings.get(f.id).report, { by: rp.by, confirmedBy: p.id });
@@ -1853,6 +1860,17 @@ const movingIds = () => {
 // booked match with a move on it.
 const fixturesOf = d => Bookings.fixtures(d.tabs, d.model, movingIds());
 
+// An outside match the other player retired from (rules, section 7): what the winner can choose, or null when there's
+// nothing to choose (no retirement, a winner from above, from before the rule, or only one jump possible).
+function jumpChoice(d, f, winner, score, date) {
+  if (!f.outside || !winner || date < Ladder.RETIRE_RULES_FROM) return null;
+  const at = id => d.model.ladder.indexOf(id), loser = winner === f.challenger ? f.defender : f.challenger;
+  const j = at(winner) < 0 || at(loser) < 0 ? null : Ladder.retireJump(Ladder.parseScore(score), at(winner) - at(loser));
+  return j && j.options.length > 1 ? j : null;
+}
+const jumpOK = (j, v) => (j.options.find(o => o.v === String(v || '')) || {}).v || '';
+const jumpSays = v => (v === 'Full' ? 'the full jump' : v === 'Stay' ? 'staying where they are' : `up to ${v} places`);
+
 // What's waiting for the Director: each time agreed on the site (stage 'booking', the Fixtures row is "Awaiting
 // approval") and each result both players have agreed (stage 'result'), oldest first.
 function approvals(d) {
@@ -1885,9 +1903,19 @@ function approvals(d) {
       const sides = rp.winner ? [rp.winner, rp.winner === f.challenger ? f.defender : f.challenger] : [f.challenger, f.defender];
       const yes = id => id === rp.by || (id === other && !!rp.agreed && !rp.solo);
       out.push({ ...base, stage: 'result', at: rp.at, winner: rp.winner ? nm(rp.winner) : '', score: rp.score, played: rp.date, balls: rp.balls || undefined,
+        jump: rp.jump ? jumpSays(rp.jump) : undefined,
         players: sides.map((id, i) => ({ name: nm(id), wl: rp.winner ? (i ? 'L' : 'W') : '', confirmed: yes(id), entered: id === rp.by, onSite: profiles.hasLink(id) })),
         enteredAt: rp.at, dispute: it.dispute ? { by: nm(it.dispute.by), why: it.dispute.why || '' } : undefined });
     }
+  }
+  // A retirement in an outside match whose winner hasn't chosen how far to go up: nobody moves until it's chosen.
+  for (const m of d.model.matches) {
+    if (!m.jumpDue || /^R\d+$/.test(m.id)) continue; // (a row with no ID is on the sheet checks)
+    const f = fixturesOf(d).find(x => x.row === m.row);
+    if (!f) continue;
+    out.push({ id: f.id, row: f.row, challenger: nm(f.challenger), defender: nm(f.defender), stage: 'jump', at: m.date, winner: nm(m.w), loser: nm(m.l), score: m.score.text, played: m.date,
+      label: Ladder.MATCH_TYPES[f.kind].label, event: f.event || undefined, rule: m.jump.rule, from: m.wRank, options: m.jump.options,
+      ask: waTo(d.model.players.get(m.w), `Hi ${tidy(d.model.players.get(m.w).first)}, ${nm(m.l)} retired from your ${f.event || Ladder.MATCH_TYPES[f.kind].label} match, so you choose how far you go up the ladder: ${m.jump.options.map(o => (o.places ? `${o.v === 'Full' ? 'the full ' : ''}${o.places} place${o.places === 1 ? '' : 's'} (to #${m.wRank - o.places})` : `stay at #${m.wRank}`)).join(', ')}. Which would you like?`) });
   }
   return out.sort((a, b) => a.at.localeCompare(b.at));
 }
@@ -1900,7 +1928,7 @@ async function putResult(d, f, rp, review) {
   const cells = vals => Object.entries(vals).filter(([c]) => cols[c] >= 0).map(([c, value]) => ({ tab: 'Fixtures', row: f.row, col: cols[c], value }));
   const raw = ((d.tabs.Fixtures || [])[f.row - 1] || [])[cols.status] || '';
   const w = rp.winner ? d.model.players.get(rp.winner) : null;
-  await writeCells(cells({ winner: w ? Bookings.fullName(w) : '', score: rp.score, status: w ? 'Played' : 'No result', date: rp.date, ...(rp.balls ? { balls: rp.balls } : {}) }));
+  await writeCells(cells({ winner: w ? Bookings.fullName(w) : '', score: rp.score, status: w ? 'Played' : 'No result', date: rp.date, jump: rp.jump || '', ...(rp.balls ? { balls: rp.balls } : {}) }));
   bookings.settle(f.id);
   if (review) bookings.review(f.id, 'result', { ...review, winner: rp.winner || '', score: rp.score, date: rp.date, was: { status: String(raw), date: f.matchDate || '', balls: !!rp.balls && !f.balls } });
   return w;
@@ -1961,7 +1989,7 @@ async function signOff(d, c, ok, why) {
     said = `Put back: ${c.challenger} v ${c.defender} is on ${was} again.`;
     text = (p, o) => `I've had to put your ladder match against ${o} back to ${was}${because}. If that doesn't work, message me.`;
   } else {
-    await writeCells(cells({ winner: '', score: '', status: rv.was.status || 'Confirmed', date: rv.was.date, ...(rv.was.balls ? { balls: '' } : {}) }));
+    await writeCells(cells({ winner: '', score: '', jump: '', status: rv.was.status || 'Confirmed', date: rv.was.date, ...(rv.was.balls ? { balls: '' } : {}) }));
     said = `Taken out: ${c.challenger} v ${c.defender} (${c.winner ? `${c.winner} won ${c.score}` : `no result at ${c.score}`}). The ladder goes back; they enter it again.`;
     text = (p, o) => `I've taken your result against ${o} out of the ladder for now${because}. Please enter it again on your ladder page, or message me.`;
   }
@@ -1989,6 +2017,7 @@ function planChallenge(d, b) {
   const want = {};
   const addNote = t => { const n = raw('notes').replace(/\.\s*$/, ''); want.notes = n ? `${n}. ${t}` : t; };
   let note = '', said = '', text = null, log = '', settle = true, week = '', moves = '', quiet = false;
+  const clash = () => cols.score >= 0 && (want.score !== raw('score') || want.winner !== raw('winner'));
   if (b.kind === 'close' && b.how === 'void') {
     // Entered by mistake, or a test: Type "Void" takes the row off the ladder altogether, as Type "Test" does. It holds
     // no week, isn't on either player's record or reply rating, and a result on it comes off (the ladder is worked out
@@ -2105,12 +2134,15 @@ function planChallenge(d, b) {
       if (r.error) return r;
       Object.assign(want, { status: 'Played', winner: Bookings.fullName(w), score: r.score, date });
       const l = w === ps[0] ? ps[1] : ps[0];
-      note = (w === ps[0] || f.outside) && rank(w) > rank(l) && !f.placement
+      const jc = jumpChoice(d, f, w.id, r.score, date);
+      note = jc ? `${l.name} retired, so ${w.name} chooses how far to go up. ${clash() ? 'Once this is saved, put the choice in on To do: nobody moves until then.' : ''}`.trim()
+        : (w === ps[0] || f.outside) && rank(w) > rank(l) && !f.placement
         ? `${w.name} goes from #${rank(w)} to #${rank(l)}; ${l.name} and those between go down one.`
         : f.placement ? 'A placement match: the ladder moves as the placement rules say.' : 'Nobody moves on the ladder.';
       said = `${w.name} won ${r.score.replace(/\.$/, '')}.`;
       text = o => `your result against ${o} (${w.name} won ${r.score}) is in and the ladder is updated.`;
     }
+    if (raw('jump') && clash()) want.jump = ''; // chosen for another score
     if (balls) want.balls = balls;
     log = `put in the result: ${want.winner || 'no result'} ${want.score}`;
   } else if (b.kind === 'close') {
@@ -2136,7 +2168,7 @@ function planChallenge(d, b) {
     }
     log = `closed it: ${CLOSE_HOW[how]}${because}`;
   } else return { error: 'Unknown change.' };
-  const LABEL = { status: 'Status', date: 'Match Date', time: 'Time', venue: 'Venue', format: 'Format', winner: 'Winner', score: 'Score', balls: 'Balls', confirmed: 'Confirmed On', notes: 'Notes', type: 'Type', event: 'Event', p1: 'Challenger', p2: 'Defender', opened: 'Opened' };
+  const LABEL = { status: 'Status', date: 'Match Date', time: 'Time', venue: 'Venue', format: 'Format', winner: 'Winner', score: 'Score', balls: 'Balls', jump: 'Jump', confirmed: 'Confirmed On', notes: 'Notes', type: 'Type', event: 'Event', p1: 'Challenger', p2: 'Defender', opened: 'Opened' };
   const diff = Object.entries(want).filter(([c, v]) => cols[c] >= 0 && String(v) !== raw(c));
   if (!diff.length) return { error: 'Nothing would change.' };
   return {
@@ -2157,6 +2189,17 @@ async function approve(d, a, ok, why, how) {
   const because = why ? ` (${why})` : '';
   // text(p, opponent's name): the message to one of the two players.
   let said, text;
+  if (a.stage === 'jump') {
+    const o = a.options.find(x => x.v === how);
+    if (!o) throw Object.assign(new Error('Pick how far they go up.'), { status: 400 });
+    if (!(cols.jump >= 0)) throw Object.assign(new Error('The Fixtures tab has no Jump column: add one (just the heading Jump), then try again.'), { status: 400 });
+    await writeCells(cells({ jump: o.v }));
+    bookings.log(f.id, 'director', `put in the jump: ${o.v}`);
+    const went = o.places ? `goes up ${o.places} place${o.places === 1 ? '' : 's'}, from #${a.from} to #${a.from - o.places}` : `stays at #${a.from}`;
+    said = `${a.winner} ${went}.`;
+    text = () => `${a.loser} retired from your ${f.event || Ladder.MATCH_TYPES[f.kind].label} match (${a.score}), and ${a.winner} ${went} on the ladder.`;
+    return { ok: true, said: said.replace(/\.\./g, '.'), messages: ps.map((p, i) => ({ to: p.name, whatsapp: waTo(p, `Hi ${tidy(p.first)}, ${text(p, ps[1 - i].name)}`) })) };
+  }
   if (a.stage === 'cancel') {
     const cx = bookings.get(f.id).cancel, when = `${dayText(f.matchDate)}${f.time ? ` at ${f.time}` : ''}${f.venue ? `, ${f.venue}` : ''}`;
     if (how === 'keep') {

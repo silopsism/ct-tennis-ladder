@@ -25,6 +25,8 @@ function rankOn(p, iso) {
   return r;
 }
 
+// Where a winner from below landed: the loser's place, or short of it after a retirement (Ladder.retireJump).
+const landed = m => m.to || m.lRank;
 // How a match was won, for the words: a match tie-break, three sets, a walkover.
 function how(m) {
   const s = String(m.score || '');
@@ -68,13 +70,13 @@ function span(view, from, end, current) {
   // The headline: a new #1, else the biggest climb, else the highest place defended. Failing those, any
   // result at all, so a week with one is never told as a quiet one: a newcomer placed, then the win by the
   // highest-ranked player, then a walkover.
-  const climbs = res.filter(m => m.moved).sort((a, b) => (a.lRank === 1 ? -1 : 0) - (b.lRank === 1 ? -1 : 0) || b.moved - a.moved || b.date.localeCompare(a.date));
+  const climbs = res.filter(m => m.moved).sort((a, b) => (landed(a) === 1 ? -1 : 0) - (landed(b) === 1 ? -1 : 0) || b.moved - a.moved || b.date.localeCompare(a.date));
   const byRank = (a, b) => (a.placed || a.wRank || 999) - (b.placed || b.wRank || 999) || b.date.localeCompare(a.date);
   const told = climbs[0] || res.filter(x => x.type === 'challenge' && x.wRank && !x.placed && x.wRank < x.lRank).sort((a, b) => a.wRank - b.wRank)[0];
   const m = told || res.filter(x => x.placed).sort(byRank)[0] || res.filter(x => x.type !== 'forfeit').sort(byRank)[0] || res.slice().sort(byRank)[0];
   let top = null;
   if (m) {
-    const kind = m.moved && m.lRank === 1 ? 'top' : m.moved ? 'climb' : told ? 'hold' : m.placed ? 'placed' : m.type === 'forfeit' ? 'walkover' : 'win';
+    const kind = m.moved && landed(m) === 1 ? 'top' : m.moved ? 'climb' : told ? 'hold' : m.placed ? 'placed' : m.type === 'forfeit' ? 'walkover' : 'win';
     let days = 0;
     if (kind === 'top') {
       // How long the old #1 had been there.
@@ -83,9 +85,9 @@ function span(view, from, end, current) {
       days = since ? Ladder.daysBetween(since, m.date) : 0;
     }
     const w = P(m.w).name, l = P(m.l).name;
-    const words = kind === 'top' ? [`${w} is`, 'the new #1'] : kind === 'climb' ? [`${w} climbs`, `to #${m.lRank}`] : kind === 'hold' ? [`${w} holds`, `#${m.wRank}`]
+    const words = kind === 'top' ? [`${w} is`, 'the new #1'] : kind === 'climb' ? [`${w} climbs`, `to #${landed(m)}`] : kind === 'hold' ? [`${w} holds`, `#${m.wRank}`]
       : kind === 'placed' ? [`${w} comes in`, `at #${m.placed}`] : kind === 'win' ? [w, `beats ${l}`] : [w, 'goes through'];
-    top = { m, kind, days, from: m.moved ? m.wRank : 0, to: m.moved ? m.lRank : m.placed || m.wRank, words, text: words.join(' '), winner: w, loser: l };
+    top = { m, kind, days, from: m.moved ? m.wRank : 0, to: m.moved ? landed(m) : m.placed || m.wRank, words, text: words.join(' '), winner: w, loser: l };
   }
 
   // Who moved, by their own matches only: a winner who climbs goes up by the places he took, and the player he

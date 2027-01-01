@@ -1395,6 +1395,15 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .rp-form .sc-h { text-transform: none; letter-spacing: 0; font-size: 12px; font-weight: 600; }
 .rp-form .sc-sum { margin: 8px 0 0; }
 .rp-form .sc-sum:empty { display: none; }
+/* A retirement in an outside match: how far up the winner goes, a row for each choice. */
+.jp { margin: 12px 0; padding: 0; border: 0; min-width: 0; max-width: 340px; }
+.jp legend { padding: 0; margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+.jp label { position: relative; display: block; margin-bottom: 6px; }
+.jp input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.jp label > span { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 14px; }
+.jp label span span { color: var(--muted); }
+.jp input:checked + span { border-color: var(--gold); background: rgb(212 180 105 / .16); color: var(--gold); }
+.jp input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 2px; }
 .rp-form .pl-winner .seg span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rp-form .pl-day input { flex: 1; min-width: 0; min-height: 40px; border: 1px solid var(--line); border-radius: 8px; background: none; padding: 0 10px; font: 500 15px var(--font); color: var(--ink); color-scheme: dark; }
 .rp-form .pl-balls { grid-template-columns: minmax(0, 1fr) auto; }

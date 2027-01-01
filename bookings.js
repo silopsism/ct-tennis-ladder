@@ -27,6 +27,7 @@ const COLS = {
   p2: ['player2defender', 'defender', 'player2'], status: ['status'], date: ['matchdate', 'date'], time: ['time'],
   venue: ['venue'], format: ['format'], winner: ['winner'], score: ['score'], type: ['type'], event: ['event'], notes: ['notes'],
   confirmed: ['confirmedon', 'confirmed'], // the day the two players agreed a day and time
+  jump: ['jump'], // how far up the winner chose to go when the other player retired from an outside match (Ladder.retireJump)
   balls: ['balls', 'ballsused'], // the balls a match was played with: "Dunlop Fort, new tin"
   temp: ['tempc', 'temp', 'temperature'], wind: ['windkmh', 'wind'], // the weather it was played in (weather.js)
 };
@@ -223,16 +224,18 @@ function makeStore(file) {
     // Ladder Director to pass it on) or done (by: 'wa', the challenger's own WhatsApp, or 'fin').
     tell(id, state, by) { item(id).tell = { state, ...(by ? { by } : {}), at: now() }; save(); },
     clearOffers(id) { if (db.items[id]) { delete db.items[id].offers; save(); } },
-    report(id, by, winner, score, date, balls) { Object.assign(item(id), { report: { by, winner, score, date, ...(balls ? { balls } : {}), at: now() } }); delete item(id).dispute; save(); },
+    report(id, by, winner, score, date, balls, jump) { Object.assign(item(id), { report: { by, winner, score, date, ...(balls ? { balls } : {}), ...(jump ? { jump } : {}), at: now() } }); delete item(id).dispute; save(); },
     // Both players agree the result (it then goes into the sheet, for the Director to check later).
     // solo: only the player who entered it could (the other isn't on the site); kept for results from before.
     // balls: the other player's, when he confirms a result entered without them.
-    agree(id, solo, balls) {
+    // jump: the winner's choice, when he confirms a retirement the other player entered.
+    agree(id, solo, balls, jump) {
       const rp = db.items[id] && db.items[id].report;
       if (!rp) return;
       rp.agreed = now();
       if (solo) rp.solo = true;
       if (balls && !rp.balls) rp.balls = balls;
+      if (jump) rp.jump = jump;
       save();
     },
     unreport(id) { if (db.items[id]) { delete db.items[id].report; delete db.items[id].dispute; save(); } },
