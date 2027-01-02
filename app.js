@@ -4587,7 +4587,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const box = $('#me-tab');
     if (d.push) notifyTab(tab === 'notifications' ? box : null, d, code);
     if (d.play) moveCount(d.play);
-    if (tab === 'challenges') playSection(box, d, code);
+    ntAsk = null;
+    if (!r.arg2 && ntFirst(d)) ntWelcome(box, d, code, () => mePage(route()));
+    else if (tab === 'challenges') playSection(box, d, code);
     else if (tab === 'profile') box.innerHTML = `<p class="me-edit"><a class="btn ghost small-btn" href="${base}/edit">Edit profile</a></p>${p ? profileView(d.key, '', true).body : '<p class="empty">Your profile shows here once you’re on the ladder.</p>'}`;
     else if (tab === 'edit') profileSection(box, d, code);
     // From a ball on the ladder: open the challenge form for that player (or, if there's no button for him, show
@@ -4608,31 +4610,28 @@ To: `)}">Mark me unavailable</a></p></div>`;
   }
 
   // ---------- notifications ----------
-  // The Notifications tab of a player's own page (d.push: the site's public key, and what
-  // they can hear about and whether each is on). box is null on the page's other
-  // tabs: nothing to draw, but the site is still told this device is on, and the page can be added to a Home Screen. The
-  // phone shows them through sw.js. An iPhone only allows it once the site is on the Home Screen, so there it gives
-  // the steps; the Home Screen app opens on the player's own link (its manifest), as it can't see what Safari remembers.
+  // Three ways in (d.push: the site's public key, what they can hear about and whether each is on, and whether any of
+  // their devices has them on): the Notifications tab of their own page, an offer after they send or answer a challenge
+  // (ntOffer), and on an iPhone the first thing they see when the Home Screen app opens (ntWelcome). The phone shows
+  // them through sw.js. An iPhone only allows it once the site is on the Home Screen, so in its browser there are steps
+  // for that; the Home Screen app opens on the player's own link (its manifest), as it can't see what Safari remembers.
   const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
   const asApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const iosOld = () => { const m = /OS (\d+)_(\d+)/.exec(navigator.userAgent); return !!m && (+m[1] < 16 || (+m[1] === 16 && +m[2] < 4)); };
+  const ntDev = () => !isIOS() ? deviceWord() : /iPhone|iPod/.test(navigator.userAgent) ? 'iPhone' : 'iPad';
+  const ntCan = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   const ntKey = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
   const ntSame = (sub, k) => { const a = sub.options && sub.options.applicationServerKey; return !a || [...new Uint8Array(a)].join() === [...ntKey(k)].join(); };
   let ntKept = ''; // told the site once per visit that this device is still on
-  async function notifyTab(box, d, code) {
-    if (box) box.innerHTML = '<div class="nt" id="me-nt" hidden></div><div id="nt-kinds" hidden></div>';
-    const el = box && $('#me-nt'), pick = box && $('#nt-kinds');
-    const dev = deviceWord(), api = `/api/me/${encodeURIComponent(code)}`;
-    if (!document.querySelector('link[rel="manifest"]')) {
-      document.head.insertAdjacentHTML('beforeend', `<link rel="manifest" href="${esc(api)}/app.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-title" content="Ladder">`);
-    }
-    const tell = async body => {
-      const r = await fetch(`${api}/push`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  // Turning this device on and off, for the three places above. x.sub: what the browser signed up with, null while off.
+  function ntDevice(d, code) {
+    const x = { sub: null };
+    x.tell = async body => {
+      const r = await fetch(`/api/me/${encodeURIComponent(code)}/push`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'That didn’t go through. Try again.');
       return j;
     };
-    const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-    let sub = null;
     // Signs this device up and waits until the first notification has got through. The browser can hand back an address
     // that's dead (Chrome, when it was turned off before): then a new one, up to twice. Gives back whether it got through.
     const signUp = async () => {
@@ -4642,27 +4641,132 @@ To: `)}">Mark me unavailable</a></p></div>`;
       for (let go = 0; go < 3; go++) {
         s = s || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ntKey(d.push.key) });
         store.set('ladder-nt', d.key);
-        let { state } = await tell({ do: 'on', sub: s.toJSON() });
+        let { state } = await x.tell({ do: 'on', sub: s.toJSON() });
         for (let i = 0; i < 20 && state === 'wait'; i++) {
           await new Promise(r => setTimeout(r, 2000));
-          ({ state } = await tell({ do: 'check', sub: s.toJSON() }).catch(() => ({ state: 'wait' })));
+          ({ state } = await x.tell({ do: 'check', sub: s.toJSON() }).catch(() => ({ state: 'wait' })));
         }
-        if (state !== 'dead') { sub = s; ntKept = code; return state === 'ok'; }
+        if (state !== 'dead') { x.sub = s; ntKept = code; d.push.on = true; return state === 'ok'; }
         await s.unsubscribe(); s = null;
       }
       store.set('ladder-nt', '');
       throw new Error('That didn’t work: this browser’s notification service isn’t answering. Try again in a few minutes.');
     };
+    // Is this device on already? Tells the site so, in case it has lost it.
+    x.find = async () => {
+      try {
+        const reg = ntCan() && Notification.permission === 'granted' ? await navigator.serviceWorker.getRegistration('/') : null;
+        const had = reg && await reg.pushManager.getSubscription();
+        // Another player's until now (a shared computer), or from an old key: off.
+        if (had && (store.get('ladder-nt') !== d.key || !ntSame(had, d.push.key))) await had.unsubscribe();
+        else if (had) {
+          x.sub = had;
+          // Still on, but the site has found its address dead: sign up again, out of sight (it was allowed before).
+          if (ntKept !== code) { ntKept = code; x.tell({ do: 'keep', sub: had.toJSON() }).then(async r => { if (r.state === 'dead') { await had.unsubscribe(); await signUp(); } }).catch(() => { ntKept = ''; }); }
+        }
+      } catch { /* shown as off */ }
+    };
+    // From a tap on btn. say(text, bad) shows how it's going. Gives back whether it's on.
+    x.on = async (btn, say) => {
+      const was = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Turning on…'; say('');
+      // Signing up with Google or Apple is usually a few seconds, but can be half a minute the first time.
+      const slow = setTimeout(() => { if (Notification.permission === 'granted') say('Still turning on. The first time can take up to a minute.'); }, 7000);
+      try {
+        // Asked first, inside the tap: an iPhone won't ask otherwise.
+        if (await Notification.requestPermission() !== 'granted') throw Object.assign(new Error('Not turned on: tap Allow when it asks.'), { blocked: Notification.permission === 'denied' });
+        await navigator.serviceWorker.register('/sw.js');
+        const got = await signUp();
+        say(got ? '' : 'The first one is taking a while to get through.');
+        return true;
+      } catch (err) {
+        btn.disabled = false; btn.textContent = was;
+        say(err.blocked ? `They’re blocked on this ${ntDev()}. The Notifications tab on your page shows how to allow them.` : err.name === 'AbortError' || err.name === 'NotAllowedError' ? 'This browser wouldn’t turn them on. Private windows can’t have them.' : err.message, true);
+        return false;
+      } finally { clearTimeout(slow); }
+    };
+    x.off = async () => {
+      const was = x.sub.toJSON();
+      await x.sub.unsubscribe(); // off here whatever the site says next
+      x.sub = null; store.set('ladder-nt', '');
+      await x.tell({ do: 'off', sub: was }).then(r => { d.push.on = !!r.on; }).catch(() => {}); // the push service tells the site too, next time
+    };
+    return x;
+  }
+  const NT_BELL = '<svg class="nt-bell" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5a5 5 0 0 0-5 5c0 4.5-1.8 5.8-1.8 6.5h13.6c0-.7-1.8-2-1.8-6.5a5 5 0 0 0-5-5ZM8.2 16.2a1.9 1.9 0 0 0 3.6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  const NT_TICK = '<svg class="nt-bell nt-ok" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.6 10.2l2.3 2.3 4.6-4.8" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const NT_WHAT = 'New challenges, times and bookings, cancellations and results to confirm';
+  // The big button, and what to tap next (not once it's been allowed here before: it isn't asked again).
+  const ntButton = () => `<button type="button" class="btn ball nt-big" data-nt="on">Turn on</button>${Notification.permission === 'granted' ? '' : `<p class="nt-then">Then tap <b>Allow</b> ${isIOS() ? `when your ${ntDev()} asks` : deviceWord() === 'computer' ? 'if your browser asks' : 'if your phone asks'}</p>`}<p class="nt-msg" role="status"></p>`;
+  const ntSay = el => (text, bad = false) => { const m = el.querySelector('.nt-msg'); if (m) { m.textContent = text; m.classList.toggle('bad', bad); } };
+  // Apple's own Share and Add to Home Screen pictures, so they're easy to find.
+  const NT_SHARE = '<span class="nt-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 9.5H6.5v10.5h11V9.5H16M12 15V3.5M8.6 6.7 12 3.3l3.4 3.4"/></svg></span>';
+  const NT_ADD = '<span class="nt-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.3v7.4M8.3 12h7.4"/></svg></span>';
+  const ntSteps = () => `<ol class="nt-steps">
+      <li><div><b>Tap Share</b><small>Can’t see it? Tap ••• first</small></div>${NT_SHARE}</li>
+      <li><div><b>Scroll down, tap Add to Home Screen</b><small>Not there? Tap Edit Actions at the bottom</small></div>${NT_ADD}</li>
+      <li><div><b>Tap Add</b><small>If you see Open as Web App, leave it on</small></div></li>
+      <li><div><b>Open Ladder from your Home Screen</b><small>It takes you to part 2</small></div><img class="nt-ic" src="/icon-180.png" alt=""></li>
+    </ol><p class="nt-already"><b>Already added it?</b> Open Ladder from your Home Screen.</p>`;
+
+  // After sending or answering a challenge: offered where they have them on nowhere, this browser can (or is an iPhone
+  // that can from its Home Screen), and they haven't said Not now on it. ntAsk: { what, id }, the match it's about.
+  let ntAsk = null;
+  const ntOfferable = d => !!d.push && !d.push.on && store.get('ladder-nt-no') !== d.key
+    && (isIOS() && !asApp() ? !iosOld() : ntCan() && Notification.permission !== 'denied');
+  function ntOffer(box, d, code) {
+    if (!ntAsk || !ntOfferable(d)) return;
+    const steps = isIOS() && !asApp(), tab = `#/me/${encodeURIComponent(code)}/notifications`;
+    const el = document.createElement('div');
+    el.className = 'nt nt-card nt-offer';
+    el.innerHTML = `<p class="nt-t">${NT_BELL}Know when they answer</p><p class="nt-s">Get a notification on this ${ntDev()} ${esc(ntAsk.what)}.${steps ? ' Setting it up takes about a minute.' : ''}</p>
+      ${steps ? `<a class="btn ball nt-big" href="${tab}">Show me how</a>` : ntButton()}<button type="button" class="nt-no" data-nt="no">Not now</button>`;
+    if (ntAsk.title) el.querySelector('.nt-t').lastChild.textContent = ntAsk.title;
+    // Under the match it's about while that's open (a new challenge, at Let them know), or under what was just said.
+    const card = box.querySelector(`.mv-card[data-id="${CSS.escape(String(ntAsk.id))}"]`), flash = box.querySelector('.pl-flash');
+    if (ntAsk.sent && card) { const li = document.createElement('li'); li.className = 'nt-li'; li.append(el); card.after(li); } else if (flash) flash.after(el); else box.prepend(el);
+    el.addEventListener('click', async e => {
+      const b = e.target.closest('[data-nt]');
+      if (!b || b.disabled) return;
+      if (b.dataset.nt === 'no') { store.set('ladder-nt-no', d.key); ntAsk = null; (el.closest('.nt-li') || el).remove(); return; }
+      if (await ntDevice(d, code).on(b, ntSay(el))) { ntAsk = null; el.innerHTML = `<p class="nt-t">${NT_TICK}Notifications are on</p><a class="nt-no" href="${tab}">Also get articles or all results</a>`; }
+    });
+  }
+
+  // The Home Screen app on an iPhone, until they're turned on or Not now: part 2, before anything else on the page.
+  const ntFirst = d => !!d.push && isIOS() && asApp() && ntCan() && Notification.permission === 'default' && store.get('ladder-nt-no') !== d.key;
+  function ntWelcome(box, d, code, go) {
+    const fn = (P(d.key).name || d.name || '').split(/\s+/)[0];
+    box.innerHTML = `<div class="nt nt-card" id="me-nt"><p class="nt-k">Part 2 of 2</p><p class="nt-t">Hi ${esc(fn)}, turn on notifications</p><p class="nt-s">${NT_WHAT}.</p>${ntButton()}<button type="button" class="nt-no" data-nt="no">Not now</button></div>`;
+    const el = $('#me-nt');
+    el.addEventListener('click', async e => {
+      const b = e.target.closest('[data-nt]');
+      if (!b || b.disabled) return;
+      if (b.dataset.nt === 'no') { store.set('ladder-nt-no', d.key); go(); return; }
+      if (b.dataset.nt === 'go') { go(); return; }
+      if (await ntDevice(d, code).on(b, ntSay(el))) el.innerHTML = `<p class="nt-t">${NT_TICK}Notifications are on</p><button type="button" class="btn ball nt-big" data-nt="go">Go to my ${d.play && d.play.mode !== 'off' ? 'challenges' : 'page'}</button><a class="nt-no" href="#/me/${encodeURIComponent(code)}/notifications">Also get articles or all results</a>`;
+    });
+  }
+
+  // The Notifications tab. box is null on the page's other tabs: nothing to draw, but the site is still told this device
+  // is on, and the page can be added to a Home Screen.
+  async function notifyTab(box, d, code) {
+    if (box) box.innerHTML = '<div class="nt" id="me-nt" hidden></div><div id="nt-kinds" hidden></div>';
+    const el = box && $('#me-nt'), pick = box && $('#nt-kinds');
+    const dev = ntDev(), x = ntDevice(d, code);
+    if (!document.querySelector('link[rel="manifest"]')) {
+      document.head.insertAdjacentHTML('beforeend', `<link rel="manifest" href="/api/me/${esc(encodeURIComponent(code))}/app.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-title" content="Ladder">`);
+    }
     // What they hear about, once it's on here: their own challenges always, the others as they choose (the same on all
     // their devices). Saved as each is switched.
     const drawKinds = () => {
-      pick.hidden = !sub;
+      pick.hidden = !x.sub;
       if (pick.innerHTML) return;
       pick.innerHTML = `<h3 class="sx-h">What you hear about</h3><ul class="nt-list">${d.push.kinds.map(k => `<li><label><span><b>${esc(k.label)}</b><small>${esc(k.what)}</small>${k.always ? '<small class="nt-lock"><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M3.5 6V4a2.5 2.5 0 0 1 5 0v2M2 6h8v6.5H2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Always on with notifications</small>' : ''}</span><input type="checkbox" role="switch" data-kind="${esc(k.key)}"${k.on ? ' checked' : ''}${k.always ? ' disabled' : ''}></label></li>`).join('')}</ul><p class="nt-note" role="status">The same on every device you turn on.</p>`;
       pick.addEventListener('change', async e => {
-        const i = e.target, k = d.push.kinds.find(x => x.key === i.dataset.kind), note = pick.querySelector('.nt-note');
+        const i = e.target, k = d.push.kinds.find(y => y.key === i.dataset.kind), note = pick.querySelector('.nt-note');
         i.disabled = true;
-        try { await tell({ do: 'choose', kind: k.key, on: i.checked }); k.on = i.checked; note.classList.remove('bad'); note.textContent = `Saved: ${k.label} ${k.on ? 'on' : 'off'}.`; }
+        try { await x.tell({ do: 'choose', kind: k.key, on: i.checked }); k.on = i.checked; note.classList.remove('bad'); note.textContent = `Saved: ${k.label} ${k.on ? 'on' : 'off'}.`; }
         catch (err) { i.checked = k.on; note.classList.add('bad'); note.textContent = err instanceof TypeError ? 'Not saved: no connection. Try again.' : `Not saved. ${err.message}`; }
         i.disabled = false;
       });
@@ -4670,57 +4774,37 @@ To: `)}">Mark me unavailable</a></p></div>`;
     const draw = (said = '', bad = false) => {
       if (!el || !document.contains(el)) return;
       drawKinds();
-      const msg = `<p class="nt-msg${bad ? ' bad' : ''}" role="status">${esc(said)}</p>`;
-      const row = (state, btn = '') => `<div class="nt-row"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5a5 5 0 0 0-5 5c0 4.5-1.8 5.8-1.8 6.5h13.6c0-.7-1.8-2-1.8-6.5a5 5 0 0 0-5-5ZM8.2 16.2a1.9 1.9 0 0 0 3.6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><p><b>Notifications</b><small>${state}</small></p>${btn}</div>`;
-      const steps = (title, list, then) => `<details class="nt-how"><summary>${title}</summary><ol>${list.map(x => `<li>${x}</li>`).join('')}</ol><p>${then}</p></details>`;
-      if (!can && isIOS() && !asApp()) {
-        el.innerHTML = row(`Off on this ${dev}`) + steps('How to turn them on', [
-          'Open this page in Safari and tap <b>Share</b> (on newer iPhones it’s behind the <b>•••</b> button)',
-          'Tap <b>Add to Home Screen</b>, then <b>Add</b>. If you see <b>Open as Web App</b>, leave it on',
-          'Open <b>Ladder</b> from your Home Screen, tap <b>Yes</b>, then come to this <b>Notifications</b> tab and tap <b>Turn on</b>'], 'iPhones only allow this from the Home Screen, and need iOS 16.4 or later.');
-      } else if (!can) el.innerHTML = row(isIOS() ? 'This iPhone needs iOS 16.4 or later. Update it in Settings, then General' : 'This browser can’t show them. Try Chrome');
+      const row = (state, btn = '') => `<div class="nt-row">${NT_BELL}<p><b>Notifications</b><small>${state}</small></p>${btn}</div>`;
+      const how = (title, list, then) => `<details class="nt-how" open><summary>${title}</summary><ol>${list.map(y => `<li>${y}</li>`).join('')}</ol><p>${then}</p></details>`;
+      let card = false;
+      if (isIOS() && iosOld()) el.innerHTML = row(`This ${dev} needs iOS 16.4 or later. Update it in Settings, then General`);
+      else if (isIOS() && !asApp()) {
+        const part1 = `<p class="nt-k">Part 1 of 2</p><p class="nt-t">Put Ladder on your Home Screen</p><p class="nt-s">${dev}s only allow notifications from there.</p>${ntSteps()}`;
+        card = !d.push.apple;
+        el.innerHTML = card ? part1 : row('On for one of your Apple devices') + `<details class="nt-how"><summary>Set up this ${dev}</summary>${part1}</details>`;
+      } else if (!ntCan()) el.innerHTML = row(isIOS() ? `This ${dev} can’t show them. Update it in Settings, then General` : 'This browser can’t show them. Try Chrome');
       else if (Notification.permission === 'denied') {
-        el.innerHTML = row(`Blocked on this ${dev}`) + steps('How to allow them', isIOS() ? ['Open <b>Settings</b>, then <b>Notifications</b>', 'Tap <b>Ladder</b> and switch on <b>Allow Notifications</b>']
+        el.innerHTML = row(`Blocked on this ${dev}`) + how('How to allow them', isIOS() ? ['Open <b>Settings</b>, then <b>Notifications</b>', 'Tap <b>Ladder</b> and switch on <b>Allow Notifications</b>']
           : ['Tap the icon to the left of the web address', 'Tap <b>Permissions</b> or <b>Site settings</b>, then allow <b>Notifications</b>'], 'Then close this page and open it again.');
-      } else if (sub) el.innerHTML = row(`On for this ${dev}`, '<button type="button" class="btn ghost small-btn" data-nt="off">Turn off</button>') + msg;
-      else el.innerHTML = row(`Off on this ${dev}`, '<button type="button" class="btn small-btn" data-nt="on">Turn on</button>') + msg;
+      } else if (x.sub) el.innerHTML = row(`On for this ${dev}`, '<button type="button" class="btn ghost small-btn" data-nt="off">Turn off</button>') + '<p class="nt-msg" role="status"></p>';
+      else { card = true; el.innerHTML = `<p class="nt-t">${NT_BELL}Turn on notifications</p><p class="nt-s">${NT_WHAT}, on this ${dev}.</p>${ntButton()}`; }
+      el.classList.toggle('nt-card', card);
+      ntSay(el)(said, bad);
       el.hidden = false;
     };
     if (el) el.addEventListener('click', async e => {
       const b = e.target.closest('[data-nt]');
       if (!b || b.disabled) return;
-      const what = b.dataset.nt;
-      b.disabled = true;
-      b.textContent = { on: 'Turning on…', off: 'Turning off…' }[what];
-      // Signing up with Google or Apple is usually a few seconds, but can be half a minute the first time.
-      const slow = setTimeout(() => { const m = el.querySelector('.nt-msg'); if (m && what === 'on' && Notification.permission === 'granted') m.textContent = 'Still turning on. The first time can take up to a minute.'; }, 7000);
-      try {
-        if (what === 'on') {
-          // Asked first, inside the tap: an iPhone won't ask otherwise.
-          if (await Notification.requestPermission() !== 'granted') { draw(Notification.permission === 'denied' ? '' : 'Not turned on: tap Allow when it asks.', true); return; }
-          await navigator.serviceWorker.register('/sw.js');
-          draw(await signUp() ? 'They’re on, and the first one has been sent.' : 'They’re on. The first one is taking a while to get through.');
-        } else {
-          const was = sub.toJSON();
-          await sub.unsubscribe(); // off here whatever the site says next
-          sub = null; store.set('ladder-nt', '');
-          draw('Turned off.');
-          await tell({ do: 'off', sub: was }).catch(() => {}); // the push service tells the site too, next time
-        }
-      } catch (err) { draw(err.name === 'AbortError' || err.name === 'NotAllowedError' ? 'This browser wouldn’t turn them on. Private windows can’t have them.' : err.message, true); }
-      finally { clearTimeout(slow); }
-    });
-    try {
-      const reg = can && Notification.permission === 'granted' ? await navigator.serviceWorker.getRegistration('/') : null;
-      const had = reg && await reg.pushManager.getSubscription();
-      // Another player's until now (a shared computer), or from an old key: off.
-      if (had && (store.get('ladder-nt') !== d.key || !ntSame(had, d.push.key))) await had.unsubscribe();
-      else if (had) {
-        sub = had;
-        // Still on, but the site has found its address dead: sign up again, out of sight (it was allowed before).
-        if (ntKept !== code) { ntKept = code; tell({ do: 'keep', sub: had.toJSON() }).then(async r => { if (r.state === 'dead') { await had.unsubscribe(); await signUp(); } }).catch(() => { ntKept = ''; }); }
+      if (b.dataset.nt === 'on') {
+        let said = '';
+        const ok = await x.on(b, (t, bad) => { said = t; ntSay(el)(t, bad); });
+        if (ok || Notification.permission === 'denied') draw(ok ? said : '');
+        return;
       }
-    } catch { /* shown as off */ }
+      b.disabled = true; b.textContent = 'Turning off…';
+      try { await x.off(); draw('Turned off.'); } catch (err) { draw(err.message, true); }
+    });
+    await x.find();
     draw();
   }
   // The site can be added to a Home Screen, but Android isn't to ask people to on its own.
@@ -6006,6 +6090,14 @@ To: `)}">Mark me unavailable</a></p></div>`;
         // Nothing to say (a court booked: the card shows it): no message at the top, and the page stays put.
         const flash = out.said || out.whatsapp ? out : null;
         playSection(box, { ...d, play: out.play }, code, flash);
+        // Notifications, offered once they've sent or answered a challenge, and kept there as they tell them on WhatsApp.
+        const c = payload.id && play.mine.find(y => String(y.id) === String(payload.id)), them = k => (P(k).name || 'they').split(/\s+/)[0];
+        const other = c ? them(c.you === 'defender' ? c.challenger : c.defender) : '';
+        if (action === 'challenge') ntAsk = { sent: true, id: (out.play.mine.find(y => y.defender === payload.opponent) || {}).id, what: `when ${them(payload.opponent)} picks a time` };
+        else if (action === 'offer') ntAsk = { id: payload.id, what: `when ${other} picks a time` };
+        else if (['accept', 'put-time'].includes(action)) ntAsk = { id: payload.id, title: 'Know if anything changes', what: `if ${other} moves or cancels the match, or enters the result` };
+        else if (action !== 'tell') ntAsk = null;
+        ntOffer(box, d, code);
         if (flash) box.scrollIntoView({ behavior: 'smooth', block: 'start' });
         // A new challenge opens at Let him know, and stays open as he goes through it.
         const made = action === 'challenge' ? out.play.mine.find(x => x.tell && x.defender === payload.opponent) : action === 'tell' ? { id: payload.id } : null;

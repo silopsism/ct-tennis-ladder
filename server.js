@@ -2378,7 +2378,7 @@ async function profileRoutes(req, res, url) {
       if (tooMany(`push:${clientIP(req)}`, 600)) return send(res, 429, { error: 'Too many changes from here just now. Try again in an hour.' });
       const b = await readJSON(req, 8192), at = String((b.sub && b.sub.endpoint) || '');
       if (b.do === 'choose') return push.choose(id, b.kind, b.on) ? send(res, 200, { ok: true }) : send(res, 400, { error: 'That isn’t one of the choices.' });
-      if (b.do === 'off') { push.remove(id, at); return send(res, 200, { ok: true }); }
+      if (b.do === 'off') { push.remove(id, at); return send(res, 200, { ok: true, on: push.count(id) > 0 }); }
       // check: has the first one got through? keep: the page found it's on, and says so again in case the site has lost it
       // (a new link clears them). A dead one, and the page signs up again.
       if (b.do === 'check') return send(res, 200, { state: push.state(id, at) });
@@ -2409,7 +2409,7 @@ async function profileRoutes(req, res, url) {
 
       const pend = profiles.pending(id), live = profiles.live(id);
       const shown = pend || live || {};
-      return send(res, 200, { name: p.name, key: p.key, push: push ? { key: push.key, kinds: push.choices(id) } : undefined, play: playState(d, p), fields: Profiles.FIELDS, answers: Object.fromEntries(Profiles.FIELDS.map(f => [f.key, shown[f.key] || ''])), hasPhoto: !!shown.photo, photo: (live && live.photo && !pend) ? `/photos/${live.photo}` : '', waiting: !!pend });
+      return send(res, 200, { name: p.name, key: p.key, push: push ? { key: push.key, kinds: push.choices(id), on: push.count(id) > 0, apple: ((push.about(id) || {}).devices || []).some(x => x.via === 'apple') } : undefined, play: playState(d, p), fields: Profiles.FIELDS, answers: Object.fromEntries(Profiles.FIELDS.map(f => [f.key, shown[f.key] || ''])), hasPhoto: !!shown.photo, photo: (live && live.photo && !pend) ? `/photos/${live.photo}` : '', waiting: !!pend });
     }
     if (req.method === 'POST') {
       if (tooMany(clientIP(req))) return send(res, 429, { error: 'Too many saves from here just now. Try again in an hour.' });

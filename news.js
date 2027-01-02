@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2027-01-02', title: 'Notifications: easier to turn on, above all on an iPhone',
+    text: 'A player with no notifications on is now offered them just after they send or answer a challenge. On Android and computers it’s one tap. On an iPhone, which only allows them from the Home Screen, they’re shown how step by step, and the first time they open Ladder from the Home Screen it asks them to turn notifications on. The Notifications tab on their page has the same steps. Not now stops the offer on that phone or computer.' },
   { date: '2027-01-02', title: 'See who has notifications on',
     text: 'Site stats in Admin has a new Notifications list: which players have them on, since when, on what kind of device, and whether they also get New articles or All match results. Site adoption, below it, has a bell for each player who has them on, and how many do.' },
   { date: '2027-01-02', title: 'Notifications: simpler choices',
