@@ -2749,7 +2749,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
     cal: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="15" height="13" rx="2"/><path d="M2.5 8h15M6.5 2.3v3.2M13.5 2.3v3.2M6 11.2h2M9.5 11.2h2M13 11.2h1.5M6 14h2M9.5 14h2"/></svg>',
     pin: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 18s5.5-5.3 5.5-9.5a5.5 5.5 0 0 0-11 0C4.5 12.7 10 18 10 18z"/><circle cx="10" cy="8.5" r="2"/></svg>',
     tick: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7.5"/><path d="M6.6 10.2l2.3 2.3 4.6-4.8"/></svg>',
+    bell: '<svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.8a4.7 4.7 0 0 0-4.7 4.7c0 4.4-1.8 5.8-1.8 5.8h13s-1.8-1.4-1.8-5.8A4.7 4.7 0 0 0 10 2.8zM8.5 16.2a1.7 1.7 0 0 0 3 0"/></svg>',
   };
+  // Whose push service a device's notifications go through, in words (all the site knows about the device).
+  const NT_VIA = { apple: 'Apple (iPhone, iPad or Mac)', google: 'Android or Chrome', mozilla: 'Firefox', windows: 'Windows (Edge)' };
   const AD_STEPS = [
     ['opened', AD_IC.eye, 'Opened their page', p => p.days > 0],
     ['profile', AD_IC.card, 'Profile up', p => p.did && p.did.profile, p => p.did && p.did.photo], // the last: with a photo (a dot on the card)
@@ -2757,6 +2760,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
     ['offered', AD_IC.cal, 'Offered times', p => p.did && p.did.offered],
     ['picked', AD_IC.pin, 'Picked a time', p => p.did && p.did.picked],
     ['result', AD_IC.tick, 'Entered or confirmed a result', p => p.did && p.did.result],
+    ['notify', AD_IC.bell, 'Notifications on', p => !!p.nt],
   ];
   const TR_PERIODS = [['month', 'Last 30 days'], ['week', 'Last 7 days'], ['day', 'Last 24 hours'], ['today', 'Today']];
   let trPeriod = 'month';
@@ -2969,6 +2973,12 @@ To: `)}">Mark me unavailable</a></p></div>`;
     };
     const th = (by, label, cls = '') => `<th class="${cls}"${trSort.by === by ? ` aria-sort="${trSort.desc ? 'descending' : 'ascending'}"` : ''}><button type="button" class="tr-sort${trSort.by === by ? ' on' : ''}" data-sort="${by}">${label}${trSort.by === by ? `<i>${trSort.desc ? '▼' : '▲'}</i>` : ''}</button></th>`;
     const phead = () => `<tr>${th('rank', '#', 'num')}${th('name', 'Player')}${th('done', 'Done')}${th('views', 'Page views', 'num su-viewcol')}${th('days', 'Last 30 days', 'su-lastcol')}${th('last', 'Last opened', 'su-lastcol')}</tr>`;
+    // Who has notifications on, the newest first.
+    const ntOn = t.players.filter(p => p.nt).sort((a, b) => (a.nt.since < b.nt.since ? 1 : -1));
+    const ntDay = at => shortDate(new Date(Date.parse(at) + 2 * 3600e3).toISOString().slice(0, 10)); // the day in Cape Town
+    const ntDevices = list => Object.entries(list.reduce((o, x) => { const l = NT_VIA[x.via] + (x.ok ? '' : ', not confirmed yet'); o[l] = (o[l] || 0) + 1; return o; }, {})).map(([l, n]) => esc(l) + (n > 1 ? ` × ${n}` : '')).join('<br>');
+    const ntList = ntOn.length ? `<div class="nt-scroll"><table class="h2h tr-table nt-who"><thead><tr><th>Player</th><th>Since</th><th>Device</th><th>Also gets</th></tr></thead><tbody>${ntOn.map(p => `<tr><td><a href="#/p/${esc(p.key)}">${esc(p.name)}</a></td><td>${ntDay(p.nt.since)}</td><td>${ntDevices(p.nt.devices)}</td><td>${(t.ntKinds || []).filter(x => p.nt.kinds.includes(x.key)).map(x => esc(x.label)).join('<br>') || '<span class="muted">–</span>'}</td></tr>`).join('')}</tbody></table></div>
+        <p class="small muted">Everyone here hears about their own challenges. Since: when the device they’ve had on longest was last turned on. Someone who turns them off, or gets a new personal link, drops off the list. Not confirmed yet: no notification to that device has been recorded as delivered (recorded since 2 January 2027).</p>` : '<p class="empty">Nobody has notifications on yet.</p>';
     box.innerHTML = `
       <div class="tiles tx-six">
         ${tile('Today', plural(t.visitors.today, 'visitor'), plural(t.views.today, 'page view') + split('today'))}
@@ -3001,6 +3011,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       <section class="desk-section"><h3 class="sub">Rules questions <span class="small muted">asked of the rules assistant, everyone’s</span></h3><div class="qx-admin" id="rq-box"><p class="empty">Loading…</p></div></section>
       <section class="desk-section"><h3 class="sub">News read <span class="small muted">people, each counted once a day</span></h3>${news}</section>
       <section class="desk-section"><h3 class="sub">How-to videos <span class="small muted">people, each counted once a day</span></h3>${vids}</section>
+      <section class="desk-section"><h3 class="sub">Notifications <span class="small muted">${ntOn.length} of ${plural(t.players.length, 'player')} ${ntOn.length === 1 ? 'has' : 'have'} them on</span></h3>${ntList}</section>
       <section class="desk-section"><h3 class="sub">Site adoption</h3>
         <ul class="su-sum">${AD_STEPS.map(([, ic, label, ok, ph]) => { const c = t.players.filter(ok).length; return `<li><span class="su-s on${ph ? ' ph' : ''}" aria-hidden="true">${ic}</span><span class="su-l">${label}${ph ? ` <small class="muted">(${t.players.filter(ph).length} with a photo)</small>` : ''}</span><b>${c}<small> of ${t.players.length}</small></b><i style="width:${t.players.length ? Math.round(c / t.players.length * 100) : 0}%"></i></li>`; }).join('')}</ul>
         <table class="h2h tr-table tr-players"><thead>${phead()}</thead><tbody>${sorted().map(prow).join('')}</tbody></table>

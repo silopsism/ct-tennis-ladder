@@ -2708,7 +2708,7 @@ const server = http.createServer(async (req, res) => {
       }
       const players = d.model.ladder.map(id => d.model.players.get(id)).filter(Boolean).map(p => {
         const o = traffic.player(p.id.toLowerCase()), live = profiles ? profiles.live(p.id) : null, x = done[p.id] || {};
-        return { key: p.key, name: p.name, rank: d.model.ladder.indexOf(p.id) + 1, hasLink: !!(profiles && profiles.hasLink(p.id)), first: o ? o.first : '', last: o ? o.last : '', days: o ? o.days : 0, views: o ? o.views || 0 : 0, pv: traffic.playerViews(p.id.toLowerCase(), d.day),
+        return { key: p.key, name: p.name, rank: d.model.ladder.indexOf(p.id) + 1, hasLink: !!(profiles && profiles.hasLink(p.id)), first: o ? o.first : '', last: o ? o.last : '', days: o ? o.days : 0, views: o ? o.views || 0 : 0, pv: traffic.playerViews(p.id.toLowerCase(), d.day), nt: push ? push.about(p.id) : null,
           did: { profile: !!live, photo: !!(live && live.photo), challenged: !!x.challenged, offered: !!x.offered, picked: !!x.picked, result: !!x.result } };
       });
       // Challenges made on the site in each period (today, the last 24 hours, 7 and 30 days), and how many of them
@@ -2725,7 +2725,7 @@ const server = http.createServer(async (req, res) => {
         const inside = { today: ctDay(made.at) >= since.today, day: Date.now() - Date.parse(made.at) < 24 * 3600e3, week: ctDay(made.at) >= since.week, month: ctDay(made.at) >= since.month };
         for (const k of Object.keys(chLog)) if (inside[k]) { chLog[k].sent++; if (agreed) chLog[k].agreed++; if (result) chLog[k].result++; }
       }
-      return send(res, 200, { ...traffic.report(d.day), today: d.day, players, chLog });
+      return send(res, 200, { ...traffic.report(d.day), today: d.day, players, chLog, ntKinds: Push.KINDS.filter(k => !k.always).map(({ key, label }) => ({ key, label })) });
     }
     // The admin page's Join requests tab, and its Done / Not for us buttons ({ row, name, status }).
     if (url.pathname === '/api/admin/join-requests' && req.method === 'GET') {

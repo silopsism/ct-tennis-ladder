@@ -113,6 +113,14 @@ function makeStore(file, about, { post = fetch, wait = 20000, soon = 3000 } = {}
       return true;
     },
     count: id => of(id).length,
+    // For the admin page: null if they're off, or { since, devices, kinds }. since: the day the oldest device still on signed
+    // up. devices: whose service each one uses, and whether anything has got through. kinds: the optional ones they chose.
+    about(id) {
+      const list = of(id);
+      if (!list.length) return null;
+      const via = e => { const h = new URL(e).hostname; return /apple/.test(h) ? 'apple' : /mozilla/.test(h) ? 'mozilla' : /windows/.test(h) ? 'windows' : 'google'; };
+      return { since: list.map(s => s.at).sort()[0], devices: list.map(s => ({ via: via(s.endpoint), ok: !!s.ok })), kinds: KINDS.filter(k => !k.always && wants(id, k.key)).map(k => k.key) };
+    },
     // Whether a device works: 'ok' (something has got through), 'wait' (nothing yet), 'dead' (it has to sign up again).
     state(id, endpoint) { const s = of(id).find(x => x.endpoint === endpoint); return s ? (s.ok ? 'ok' : 'wait') : 'dead'; },
     // False for one that can't be used, or that's known to be dead. A device is one player's at a time: saying yes as someone else moves it.

@@ -2272,6 +2272,7 @@ a.hm-ru:hover h3 { text-decoration: underline; text-decoration-thickness: 2px; t
 .su-sum b small { font-weight: 500; color: var(--muted); font-size: 12px; }
 .su-sum i { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--ball); }
 .su-steps { display: inline-flex; gap: 6px; }
+.nt-scroll { overflow-x: auto; } .nt-who td { vertical-align: top; } .nt-who td:nth-child(2) { white-space: nowrap; }
 .su-s { display: inline-flex; width: 20px; height: 20px; color: var(--muted); opacity: .35; }
 .su-s svg { width: 100%; height: 100%; }
 .su-s.on { color: var(--ball); opacity: 1; }

@@ -109,6 +109,19 @@ test('push: what a player hears about: their own challenges always, the rest onc
   assert.deepStrictEqual([p.wants('three', 'news'), p.wants('one', 'news')], [true, false]);
 });
 
+test('push: who has them on, for the admin page', () => {
+  const p = Push.makeStore(null, ABOUT);
+  assert.strictEqual(p.about('one'), null);
+  p.choose('one', 'news', true);
+  assert.strictEqual(p.about('one'), null); // a choice alone isn't a device
+  p.add('one', browser('a').sub); p.add('one', { ...browser('b').sub, endpoint: 'https://web.push.apple.com/x' });
+  const a = p.about('ONE');
+  assert.deepStrictEqual([a.devices.map(d => d.via).sort(), a.devices.some(d => d.ok), a.kinds], [['apple', 'google'], false, ['news']]);
+  assert.ok(!JSON.stringify(a).includes('https')); // never a device's address
+  p.clear('one');
+  assert.strictEqual(p.about('one'), null);
+});
+
 test('push: each result is news once, from when it starts, and only if it’s recent', () => {
   const p = Push.makeStore(null, ABOUT), r = (date, who) => ({ key: `${date}~${who}`, date }), keys = l => l.map(x => x.key);
   const old = r('2027-01-01', 'a~b'), now = r('2027-01-02', 'a~c'), late = r('2026-12-20', 'c~d');

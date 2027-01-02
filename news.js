@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2027-01-02', title: 'See who has notifications on',
+    text: 'Site stats in Admin has a new Notifications list: which players have them on, since when, on what kind of device, and whether they also get New articles or All match results. Site adoption, below it, has a bell for each player who has them on, and how many do.' },
   { date: '2027-01-02', title: 'Notifications: simpler choices',
     text: 'The Notifications tab now has one switch for a player’s own challenges: new challenges, times and bookings, cancellations, results to confirm, and your changes as Ladder Director. It comes on with notifications and can’t be switched off by itself, so nobody with notifications on misses a challenge. Below it are the two optional ones, New articles and All match results, off until switched on. Before notifications are on, the tab just has the Turn on button.' },
   { date: '2027-01-02', title: 'Notifications are on offer to every player',
