@@ -1547,6 +1547,24 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .me-page .am-sec { margin-top: 22px; max-width: 560px; }
 .me-page .mv-list, .me-page .recs.picks { max-width: 560px; }
 .me-edit { margin: 0 0 12px; text-align: right; }
+/* The notifications switch on a player's own page */
+.nt { margin: 0 0 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.nt-row { display: flex; align-items: center; gap: 10px; }
+.nt-row svg { flex: none; width: 22px; height: 22px; color: var(--gold); }
+.nt-row p { flex: 1; min-width: 0; margin: 0; line-height: 1.35; }
+.nt-row small { display: block; font-size: 13px; color: var(--muted); }
+.nt-row .btn { flex: none; white-space: nowrap; }
+.nt-btns { display: flex; align-items: center; gap: 12px; flex: none; }
+.nt-btns .linkish { min-height: 32px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.nt-msg { margin: 8px 0 0 32px; font-size: 13px; color: var(--muted); }
+.nt-msg:empty { display: none; }
+.nt-msg.bad { color: #f0b765; }
+.nt-how { margin: 8px 0 0 32px; font-size: 14px; }
+.nt-how summary { cursor: pointer; font-weight: 600; }
+.nt-how ol { margin: 8px 0; padding-left: 20px; } .nt-how li { margin: 4px 0; }
+.nt-how p { margin: 0; font-size: 13px; color: var(--muted); }
+.nt-paste { display: flex; flex-wrap: wrap; gap: 8px; } .nt-paste input { flex: 1 1 220px; min-width: 0; padding: 10px 12px; border: 1px solid #b9ab8c; border-radius: 6px; background: #fff; color: #222; font: 16px var(--font); }
+@media (max-width: 430px) { .nt-row:has(.nt-btns) { flex-wrap: wrap; } .nt-btns { flex-basis: 100%; padding-left: 32px; } }
 .btn.ball { background: var(--ball); border-color: var(--ball); color: #17301f; }
 .me-page .pl-more { margin-top: 12px; }
 .paper-sheet { margin: 14px 0 4px; padding: 16px 16px 6px; border-radius: 8px; background: var(--bg); color: var(--ink); }

@@ -4570,8 +4570,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
       // His photo (or initials, which open his profile), name and club, and his rank as the page's one big number.
       title: `<span class="me-id"><a class="me-ph" href="${base}/profile" aria-label="Your profile">${p && p.profile && p.profile.photo ? `<img src="${esc(p.profile.photo)}" alt="">` : `<span>${esc((p ? p.name : d.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase())}</span>`}</a><span class="me-nm">${esc(p ? p.name : d.name)}${p && p.club ? `<small>${esc(p.club)}</small>` : ''}</span>${p && p.rank ? `<span class="me-rk" aria-label="Rank ${p.rank}">${p.rank}<small>on the ladder</small></span>` : ''}</span>`,
       tools: `<nav class="tabs me-tabs">${tabs.map(([t, label]) => `<a href="${base}${t === 'challenges' ? '' : `/${t}`}"${t === onTab ? ' class="on"' : ''}>${label}${t === 'challenges' ? '<span class="n" hidden></span>' : ''}</a>`).join('')}</nav>`,
-      body: '<div id="me-tab"></div>',
+      body: `${d.push ? '<div class="nt" id="me-nt" hidden></div>' : ''}<div id="me-tab"></div>`,
     });
+    if (d.push) notifySwitch($('#me-nt'), d, code);
     const box = $('#me-tab');
     if (d.play) moveCount(d.play);
     if (tab === 'challenges') playSection(box, d, code);
@@ -4594,12 +4595,114 @@ To: `)}">Mark me unavailable</a></p></div>`;
     }
   }
 
+  // ---------- notifications ----------
+  // The switch at the top of a player's own page, for the players it's on for (d.push: the site's public key). The
+  // phone shows them through sw.js. An iPhone only allows it once the site is on the Home Screen, so there it gives
+  // the steps; the Home Screen app opens on the player's own link (its manifest), as it can't see what Safari remembers.
+  const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const asApp = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const ntKey = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+  const ntSame = (sub, k) => { const a = sub.options && sub.options.applicationServerKey; return !a || [...new Uint8Array(a)].join() === [...ntKey(k)].join(); };
+  let ntKept = ''; // told the site once per visit that this device is still on
+  async function notifySwitch(el, d, code) {
+    const dev = deviceWord(), api = `/api/me/${encodeURIComponent(code)}`;
+    if (!document.querySelector('link[rel="manifest"]')) {
+      document.head.insertAdjacentHTML('beforeend', `<link rel="manifest" href="${esc(api)}/app.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-title" content="Ladder">`);
+    }
+    const tell = async body => {
+      const r = await fetch(`${api}/push`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(j.error || 'That didn’t go through. Try again.');
+      return j;
+    };
+    const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    let sub = null;
+    const draw = (said = '', bad = false) => {
+      if (!document.contains(el)) return;
+      const msg = `<p class="nt-msg${bad ? ' bad' : ''}" role="status">${esc(said)}</p>`;
+      const row = (state, btn = '') => `<div class="nt-row"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5a5 5 0 0 0-5 5c0 4.5-1.8 5.8-1.8 6.5h13.6c0-.7-1.8-2-1.8-6.5a5 5 0 0 0-5-5ZM8.2 16.2a1.9 1.9 0 0 0 3.6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><p><b>Notifications</b><small>${state}</small></p>${btn}</div>`;
+      const steps = (title, list, then) => `<details class="nt-how"><summary>${title}</summary><ol>${list.map(x => `<li>${x}</li>`).join('')}</ol><p>${then}</p></details>`;
+      if (!can && isIOS() && !asApp()) {
+        el.innerHTML = row(`Hear about challenges on this ${dev}`) + steps('How to turn them on', [
+          'Open this page in Safari and tap <b>Share</b> (on newer iPhones it’s behind the <b>•••</b> button)',
+          'Tap <b>Add to Home Screen</b>, then <b>Add</b>. If you see <b>Open as Web App</b>, leave it on',
+          'Open <b>Ladder</b> from your Home Screen, tap <b>Yes</b>, then <b>Turn on</b> here'], 'iPhones only allow this from the Home Screen, and need iOS 16.4 or later.');
+      } else if (!can) el.innerHTML = row(isIOS() ? 'This iPhone needs iOS 16.4 or later. Update it in Settings, then General' : 'This browser can’t show them. Try Chrome');
+      else if (Notification.permission === 'denied') {
+        el.innerHTML = row(`Blocked on this ${dev}`) + steps('How to allow them', isIOS() ? ['Open <b>Settings</b>, then <b>Notifications</b>', 'Tap <b>Ladder</b> and switch on <b>Allow Notifications</b>']
+          : ['Tap the icon to the left of the web address', 'Tap <b>Permissions</b> or <b>Site settings</b>, then allow <b>Notifications</b>'], 'Then close this page and open it again.');
+      } else if (sub) el.innerHTML = row(`On for this ${dev}`, '<span class="nt-btns"><button type="button" class="btn ghost small-btn" data-nt="test">Send a test</button><button type="button" class="linkish" data-nt="off">Turn off</button></span>') + msg;
+      else el.innerHTML = row(`Hear about challenges, times and results on this ${dev}`, '<button type="button" class="btn small-btn" data-nt="on">Turn on</button>') + msg;
+      el.hidden = false;
+    };
+    el.addEventListener('click', async e => {
+      const b = e.target.closest('[data-nt]');
+      if (!b || b.disabled) return;
+      const what = b.dataset.nt;
+      b.disabled = true;
+      b.textContent = { on: 'Turning on…', test: 'Sending…', off: 'Turning off…' }[what]; // the first time can take several seconds
+      try {
+        if (what === 'on') {
+          // Asked first, inside the tap: an iPhone won't ask otherwise.
+          if (await Notification.requestPermission() !== 'granted') { draw(Notification.permission === 'denied' ? '' : 'Not turned on: tap Allow when it asks.', true); return; }
+          await navigator.serviceWorker.register('/sw.js');
+          const reg = await navigator.serviceWorker.ready;
+          let s = await reg.pushManager.getSubscription();
+          if (s && !ntSame(s, d.push)) { await s.unsubscribe(); s = null; }
+          s = s || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ntKey(d.push) });
+          await tell({ do: 'on', sub: s.toJSON() });
+          sub = s; ntKept = code; store.set('ladder-nt', d.key);
+          draw('On. The first one should show within half a minute.');
+        } else if (what === 'test') {
+          const r = await tell({ do: 'test', sub: sub.toJSON() });
+          draw(r.sent ? 'Sent. It should show in a few seconds.' : 'It didn’t send. Turn them off and on again.', !r.sent);
+        } else {
+          const was = sub.toJSON();
+          await sub.unsubscribe(); // off here whatever the site says next
+          sub = null; store.set('ladder-nt', '');
+          draw('Turned off.');
+          await tell({ do: 'off', sub: was }).catch(() => {}); // the push service tells the site too, next time
+        }
+      } catch (err) { draw(err.name === 'AbortError' || err.name === 'NotAllowedError' ? 'This browser wouldn’t turn them on. Private windows can’t have them.' : err.message, true); }
+    });
+    try {
+      const reg = can && Notification.permission === 'granted' ? await navigator.serviceWorker.getRegistration('/') : null;
+      const had = reg && await reg.pushManager.getSubscription();
+      // Another player's until now (a shared computer), or from an old key: off.
+      if (had && (store.get('ladder-nt') !== d.key || !ntSame(had, d.push))) await had.unsubscribe();
+      else if (had) {
+        sub = had;
+        if (ntKept !== code) { ntKept = code; tell({ do: 'keep', sub: had.toJSON() }).catch(() => { ntKept = ''; }); }
+      }
+    } catch { /* shown as off */ }
+    draw();
+  }
+  // A notification tapped while the site is open: to the player's page, with what's there now.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
+    if (!e.data || e.data.ladderGo !== '#/my') return;
+    meCache = null;
+    if (route().page === 'me' && D) mePage({ ...route(), arg2: '' }); else location.hash = '#/my';
+  });
+
   // #/my: the player's own page, on a phone where they've opened their personal link before. It's the address the
   // online-challenge WhatsApp messages give, as a message can't carry the other player's own link.
   function myLinkPage() {
     let l = null;
     try { l = JSON.parse(store.get('ladder-link') || 'null'); } catch { /* an old value */ }
     if (l && l.code) { location.replace(`#/me/${encodeURIComponent(l.code)}`); return; }
+    // The Home Screen app, without the link it was made with: a link tapped in WhatsApp opens in the browser, not here,
+    // so it's pasted in.
+    if (asApp() && new URLSearchParams(location.search).has('app')) {
+      main.innerHTML = panel({ kicker: 'Your ladder page', title: 'Paste your personal link', cls: 'paper',
+        body: `<p>Copy the link ${esc(first())} sent you on WhatsApp, and paste it here. You only do this once.</p>
+          <form class="nt-paste" id="nt-paste"><input name="link" aria-label="Your personal link" placeholder="https://…/#/me/…" autocomplete="off" required><button class="btn">Open my page</button></form><p class="pf-error" id="nt-bad" hidden>That isn’t a personal link. It has /#/me/ in it.</p>` });
+      $('#nt-paste').addEventListener('submit', e => {
+        e.preventDefault();
+        const m = /#\/me\/([\w-]+)/.exec(e.target.link.value);
+        if (m) location.hash = `#/me/${m[1]}`; else $('#nt-bad').hidden = false;
+      });
+      return;
+    }
     main.innerHTML = panel({
       kicker: 'Your ladder page', title: 'Open your personal link', cls: 'paper',
       body: `<p>Your ladder page opens from the personal link ${esc(first())} sent you on WhatsApp. Find that message and tap the link. After that, this address takes you straight to your page on this phone.</p>

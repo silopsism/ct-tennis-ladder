@@ -18,6 +18,7 @@ const Reactions = require('./reactions.js');
 const Stories = require('./stories.js');
 const Features = require('./features.js');
 const Share = require('./share.js');
+const Push = require('./push.js');
 const vm = require('vm');
 
 const PORT = +process.env.PORT || 8419;
@@ -824,6 +825,7 @@ function followRenames(model, day) {
   for (const { from, to } of Profiles.matchRenames(profiles.ids(), players, id => playersPlaced.was(id))) {
     profiles.rename(from, to);
     if (bookings) bookings.rename(from, to);
+    if (push) push.rename(from, to);
     if (traffic) traffic.rename(from, to); badgeNotes.renameUses(from, to);
     playersSeen.rename(from, to);
     playersPlaced.rename(from, to);
@@ -986,6 +988,12 @@ const FILES = {
   '/roundup.js': 'text/javascript; charset=utf-8',
   '/features.js': 'text/javascript; charset=utf-8',
   '/articles.js': 'text/javascript; charset=utf-8',
+  '/sw.js': 'text/javascript; charset=utf-8',
+  '/icon-180.png': 'image/png',
+  '/icon-192.png': 'image/png',
+  '/icon-512.png': 'image/png',
+  '/icon-mask.png': 'image/png',
+  '/icon-badge.png': 'image/png',
   '/favicon.svg': 'image/svg+xml',
   '/logo.webp': 'image/webp',
   '/hero-player.webp': 'image/webp',
@@ -1167,6 +1175,27 @@ const atCourts = (f, b, metres) => {
   if (metres - acc > NEAR_M) return `You’re ${metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${metres} m`} from the courts at ${f.venue}: the live score can only be updated from there.`;
   return '';
 };
+// Notifications on players' phones (push.js). Being tried out: only the players here (by public key) are offered the
+// switch on their page, and only they are ever sent one. PUSH_FOR names others, for testing locally.
+const PUSH_FOR = new Set((process.env.PUSH_FOR || 'i-fin-m,david-alexander').split(',').map(k => k.trim()).filter(Boolean));
+let push = null;
+try { if (PROFILE_DIR) push = Push.makeStore(path.join(PROFILE_DIR, 'push.json'), Share.MAIN); } catch (e) { console.error(`Notifications are off: ${e.message}`); }
+const pushFor = p => !!(push && p && PUSH_FOR.has(p.key));
+// Tell a player something on their phone. Never waited for, and never in the way: the step it's about is already done.
+// id: the match it's about; a later one about the same match takes its place on the phone.
+function notify(p, id, title, body) {
+  if (!pushFor(p)) return;
+  push.send(p.id, { title, body: body.replace(/\.\.(?!\.)/g, '.'), tag: `match-${id}`, url: '/#/my' }).catch(e => console.error('Notifications:', e.message));
+}
+// What the Director's WhatsApps to the players would say, to their phones too. messages: [{ to, whatsapp }].
+function notifyFromDirector(d, id, messages) {
+  for (const m of messages || []) {
+    const p = [...d.model.players.values()].find(x => x.name === m.to);
+    if (!pushFor(p)) continue;
+    const text = (new URL(m.whatsapp).searchParams.get('text') || '').replace(/^Hi [^,]*, /, '');
+    notify(p, id, 'From the Ladder Director', `${text.charAt(0).toUpperCase()}${text.slice(1)}`);
+  }
+}
 const onlineMode = d => Bookings.mode(settingOf(d.tabs, 'Online Challenges'));
 const OPEN = ['requested', 'finalising', 'approval', 'confirmed', 'rain'];
 // Fin isn't a step any more unless he's needed: a time the players agree is Confirmed straight away, and a result
@@ -1386,6 +1415,7 @@ async function playAction(req, res, code, action) {
   // any phone where they've opened their link before, and a way to ask for it where they haven't.
   const myPageURL = `${siteURL(req)}/#/my`;
   const fail = msg => send(res, 400, { error: msg });
+  const timesOf = slots => slots.map(x => `${dayText(x.date)} ${x.time}, ${x.venue}`).join(' · ');
   const cellsFor = (f, vals) => Object.entries(vals).filter(([c]) => cols[c] >= 0).map(([c, value]) => ({ tab: 'Fixtures', row: f.row, col: cols[c], value }));
   // whatsapp: a message ready to send (to: whose chat it's for, as the button says).
   // also: a second message ({ whatsapp, to }), when two people need to hear.
@@ -1427,6 +1457,7 @@ async function playAction(req, res, code, action) {
     used('challenge', p.id); used('booking', p.id);
     // Nothing to say at the top: the new card's steps take over (Let him know, on WhatsApp or through the Director).
     bookings.tell(fid, 'due');
+    notify(them, fid, `New challenge from ${p.name}`, `Pick a time: ${timesOf(r.slots)}`);
     return done('', '', them.name);
   }
 
@@ -1483,6 +1514,7 @@ async function playAction(req, res, code, action) {
   const otherP = d.model.players.get(other);
   const it = bookings.get(f.id) || {};
   const whenWas = `${dayText(f.matchDate)}${f.time ? ` at ${f.time}` : ''}`;
+  const ping = (title, body) => notify(otherP, f.id, title, body);
 
   // Cancelling once a time is agreed (rules, Dec 2026): whoever cancels can expect to forfeit. The Director rules on it
   // (approve), and nothing in the sheet changes until he has; until then, the one who cancelled can take it back.
@@ -1494,6 +1526,7 @@ async function playAction(req, res, code, action) {
     bookings.cancel(f.id, p.id, String(body.why), tidy(body.note).slice(0, 80));
     const said = Bookings.cancelWhy(bookings.get(f.id).cancel), because = said ? ` (${said})` : '';
     bookings.log(f.id, p.id, `cancelled ${f.matchDate} ${f.time}${because}, for ${director} to rule on`);
+    ping(`${p.name} cancelled your match`, `It was on ${whenWas}${because}. ${director} will rule on it.`);
     return done(waTo(otherP, `Hi ${firstOf(other)}, sorry, I have to cancel our ladder match on ${whenWas}${because}. ${director} will rule on it: normally that's a forfeit by me.`),
       `Cancelled, and sent to the Ladder Director to rule on. Expect it to be a forfeit. Let ${nm(other)} know, so they don't go to the court.`, nm(other),
       { whatsapp: directorWA(s, `Hi ${director}, I've cancelled my ladder match: ${nm(f.challenger)} v ${nm(f.defender)}, ${whenWas}${f.venue ? `, ${f.venue}` : ''}${because}. Please rule on it on the admin page:\n${siteURL(req)}/#/admin/approvals`), to: director });
@@ -1513,6 +1546,7 @@ async function playAction(req, res, code, action) {
     if (it.cancel.by !== p.id) return fail('Only the player who cancelled it can take that back.');
     bookings.uncancel(f.id);
     bookings.log(f.id, p.id, 'can play after all: took back the cancellation');
+    ping(`Your match with ${p.name} is still on`, `${whenWas}${f.venue ? `, ${f.venue}` : ''}. They can play after all.`);
     return done(waTo(otherP, `Hi ${firstOf(other)}, I can play our ladder match on ${whenWas} after all, so it's still on.`), `It's still on: ${whenWas}.`, nm(other));
   }
   if (it.cancel && ['confirmed', 'approval'].includes(f.status)) return fail('This match has been cancelled, and is with the Ladder Director to clear. Ask them if that’s wrong.');
@@ -1537,7 +1571,7 @@ async function playAction(req, res, code, action) {
       bookings.review(f.id, 'booking', { by: p.id, how });
     }
     used('booking', p.id);
-    for (const x of dropped) { bookings.settle(x.id); bookings.log(x.id, 'site', `cancelled: ${f.challenger} booked ${f.id}`); }
+    for (const x of dropped) { bookings.settle(x.id); bookings.log(x.id, 'site', `cancelled: ${f.challenger} booked ${f.id}`); notify(d.model.players.get(x.defender), x.id, `${nm(f.challenger)}'s challenge is cancelled`, 'They booked another match first, so their challenge to you is off.'); }
     const names = dropped.map(x => nm(x.defender)).join(' and ').replace(/ and (?=.* and )/g, ', ');
     const gone = dropped.length ? `${dropped.length === 1 ? 'challenge' : 'challenges'} (to ${names}) ${dropped.length === 1 ? 'was' : 'were'} cancelled by the site now this one is booked. That doesn't count against you.` : '';
     return { held, gone, when: `${dayText(slot.date)} at ${slot.time}, ${slot.venue}`, court: held ? null : courtLines(d, f, slot.venue, p.id, director) };
@@ -1556,6 +1590,7 @@ async function playAction(req, res, code, action) {
     bookings.log(f.id, p.id, `offered ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')} (${format})`);
     used('booking', p.id);
     if (f.status === 'requested') await writeCells(cellsFor(f, { status: 'Finalising' }));
+    ping(`${p.name} offered times`, `Pick one: ${timesOf(r.slots)}`);
     return done(waTo(otherP, `Hi ${firstOf(other)}, I've offered some times for our ladder match (3rd set: ${format}):\n${slotLines(r.slots)}\nPick one on your ladder page:\n${myPageURL}`), `Times sent to ${nm(other)}.`, nm(other));
   }
 
@@ -1569,6 +1604,7 @@ async function playAction(req, res, code, action) {
     if (clash) return fail(`${clash.replace(/ Pick times from .*| There's no free .*/, '')} Offer other times instead.`);
     const r = await book(slot, of.format, 'site');
     const mineGone = r.gone && p.id === f.challenger ? ` Your other ${r.gone}` : '', theirsGone = r.gone && other === f.challenger ? ` Your other ${r.gone}` : '';
+    ping(r.held ? `${p.name} picked a time` : `Match booked with ${p.name}`, `${r.when} (3rd set: ${of.format}).${r.held ? ` ${director} just has to approve it.` : ''}${theirsGone}`);
     if (r.held) {
       return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} have agreed their ladder match: ${r.when} (3rd set: ${of.format}). It needs you first: ${r.held.text}. Please approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
         `Agreed: ${r.when}. The Ladder Director approves it first (${r.held.text}), then it's booked.${mineGone}`, director,
@@ -1640,12 +1676,14 @@ async function playAction(req, res, code, action) {
         bookings.log(f.id, p.id, `asked to move it from ${f.matchDate} ${f.time}${reason ? ` (${reason})` : ''}, offering ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')}`);
         used('booking', p.id);
         const because = reason ? ` (${Bookings.MOVE_WHY[reason]})` : '';
+        ping(`${p.name} needs to move your match`, `It was on ${was}${because}. Pick a new time: ${timesOf(r.slots)}`);
         return done(waTo(otherP, `Hi ${firstOf(other)}, I need to move our ladder match on ${was}${because}. These times suit me:\n${slotLines(r.slots)}\nPick one on your ladder page, or keep the original time:\n${myPageURL}`),
           `Sent to ${nm(other)} to pick a new time. Until then the match isn't booked.`, nm(other));
       }
       bookings.moveOffer(f.id, p.id, r.slots);
       bookings.log(f.id, p.id, `offered other times for the move: ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')}`);
       used('booking', p.id);
+      ping(`${p.name} offered other times`, `To move your match on ${was}: ${timesOf(r.slots)}`);
       return done(waTo(otherP, `Hi ${firstOf(other)}, about moving our ladder match on ${was}: these times suit me:\n${slotLines(r.slots)}\nPick one on your ladder page:\n${myPageURL}`),
         `Sent to ${nm(other)} to pick one.`, nm(other));
     }
@@ -1664,6 +1702,7 @@ async function playAction(req, res, code, action) {
         await writeCells(cellsFor(f, { date: slot.date, time: slot.time, venue: slot.venue, notes: f.notes ? `${f.notes}. ${note}` : note }));
         bookings.unmove(f.id);
         bookings.log(f.id, p.id, `moved it to ${slot.date} ${slot.time} ${slot.venue}, for ${director} to approve`);
+        ping(`${p.name} picked a new time`, `${when}. ${director} just has to approve it.`);
         return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} have moved their ladder match (not approved yet) from ${was} to ${when}. Please approve the new time on the admin page${/claremont/i.test(slot.venue) ? ' and book the court' : ''}:\n${siteURL(req)}/#/admin/approvals`),
           `Moved to ${when}. The Ladder Director approves it next.`, director,
           { whatsapp: waTo(otherP, `Hi ${firstOf(other)}, I've picked ${when} for our ladder match. ${director} just has to approve it.`), to: nm(other) });
@@ -1677,12 +1716,14 @@ async function playAction(req, res, code, action) {
         bookings.log(f.id, p.id, `moved it to ${slot.date} ${slot.time} ${slot.venue}: no approval needed, for ${director} to check`);
         bookings.review(f.id, 'move', { by: p.id, askedBy: mv.by, why: mv.why || '', from: { date: f.matchDate, time: f.time, venue: f.venue }, to: { date: slot.date, time: slot.time, venue: slot.venue } });
         const c = courtLines(d, f, `${f.venue || ''} ${slot.venue}`, p.id, director, true);
+        ping(`Your match with ${p.name} has moved`, `Now ${when}. It was on ${was}.`);
         return done(waTo(otherP, `Hi ${firstOf(other)}, I've picked ${when}: our ladder match has moved.${c ? ` ${c.msg}` : ''}`),
           `Moved to ${when}.${c ? ` ${c.mine}` : ''}`, nm(other),
           { whatsapp: directorWA(s, `Hi ${director}, for your info: ${nm(f.challenger)} and ${nm(f.defender)} have moved their ladder match from ${was} to ${when}${why ? ` (${why})` : ''}.${c ? c.fin : ''}`), to: director });
       }
       bookings.moveAgree(f.id, p.id, slot);
       bookings.log(f.id, p.id, `agreed to move it to ${slot.date} ${slot.time} ${slot.venue}, for ${director} to approve`);
+      ping(`${p.name} picked a new time`, `${when}. ${director} just has to approve the move.`);
       return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} want to move their ladder match from ${was} to ${when}${why ? ` (${why})` : ''}. It needs you: ${held.text}. Please approve it on the admin page${/claremont/i.test(slot.venue) || /claremont/i.test(f.venue) ? ' and move the court booking' : ''}:\n${siteURL(req)}/#/admin/approvals`),
         `Agreed: ${when}. Once the Ladder Director approves it, it's booked.`, director,
         { whatsapp: waTo(otherP, `Hi ${firstOf(other)}, I've picked ${when} for our ladder match. ${director} just has to approve the move.`), to: nm(other) });
@@ -1694,6 +1735,7 @@ async function playAction(req, res, code, action) {
     bookings.unmove(f.id);
     bookings.log(f.id, p.id, 'kept the original time');
     const mine = mv.by === p.id;
+    ping(`Your match with ${p.name} isn't moving`, `It stays ${was}${f.venue ? `, ${f.venue}` : ''}.`);
     return done(waTo(otherP, mine ? `Hi ${firstOf(other)}, I can make our ladder match on ${was} after all, so let's keep it.`
       : `Hi ${firstOf(other)}, sorry, I can't move our ladder match, so it stays ${was}. If that doesn't work for you, let's ask ${director}.`),
       `It stays ${was}.`, nm(other));
@@ -1732,6 +1774,7 @@ async function playAction(req, res, code, action) {
     bookings.end(f.id, p.id, declining ? 'declined' : 'withdrew', whyKey, extra, stage);
     bookings.log(f.id, p.id, `${declining ? 'declined' : 'withdrew'}, ${words}${why ? ` (${why})` : ''}`);
     const said = why ? ` (${why})` : '';
+    ping(declining ? `${p.name} refused your challenge` : `${p.name} withdrew their challenge`, `${why ? `${why.charAt(0).toUpperCase()}${why.slice(1)}. ` : ''}${declining ? 'Nobody moves, and you can challenge again.' : 'Nothing for you to do.'}`);
     return declining
       ? done(waTo(otherP, `Hi ${firstOf(other)}, sorry, I can’t take your ladder challenge${said}.`), `Challenge refused. Nobody moves, and ${nm(other)} can challenge again. It costs you days of your own challenges: see who you can challenge, and when, below.`, nm(other))
       : done(waTo(otherP, `Hi ${firstOf(other)}, I've withdrawn my ladder challenge${said}. Sorry!`), 'Challenge withdrawn. No penalty.', nm(other));
@@ -1745,6 +1788,7 @@ async function playAction(req, res, code, action) {
     await writeCells(cellsFor(f, { status: 'Cancelled', notes: f.notes ? `${f.notes.replace(/\.\s*$/, '')}. ${note}` : note }));
     bookings.settle(f.id);
     bookings.log(f.id, p.id, 'removed the outside match');
+    ping(`${p.name} took your match off the site`, `${f.event || Ladder.MATCH_TYPES[f.kind].label}, ${outsideWhen(f)}.`);
     return done(waTo(otherP, `Hi ${firstOf(other)}, I've taken our ${f.event || Ladder.MATCH_TYPES[f.kind].label} match (${outsideWhen(f)}) off the ladder site.`), 'Match removed.', nm(other));
   }
 
@@ -1783,6 +1827,7 @@ async function playAction(req, res, code, action) {
         `Result in: ${res}. ${none ? 'It goes into the stats; nobody moves.' : jc && !jump ? `The ladder moves once ${firstOf(other)} has chosen how far to go up.` : 'The ladder is updated.'} The Ladder Director confirms it with ${firstOf(other)}.`, nm(other),
         { whatsapp: directorWA(s, `Hi ${director}, ladder result: ${nm(f.challenger)} v ${nm(f.defender)}: ${res} (${dayText(date)}). ${nm(other)} isn't on the site, so please confirm it with them:\n${siteURL(req)}/#/admin/approvals`), to: director });
     }
+    ping(`${p.name} entered your result`, `${res}. Check it and confirm.`);
     return done(waTo(otherP, `Hi ${firstOf(other)}, I've entered our ladder result: ${res}. Please confirm it on your ladder page:\n${myPageURL}`), `Result sent to ${nm(other)} to confirm.`, nm(other));
   }
 
@@ -2295,6 +2340,25 @@ async function profileRoutes(req, res, url) {
       // With it, the emoji this player gave each article from any of their devices, for the reaction button.
       return send(res, 200, { key: p.key, play: playState(d, p) || null, rx: reacts ? reacts.mineOf(id) : {}, quiet: RX_QUIET.has(p.key) || undefined });
     }
+    // Notifications, for a player they're switched on for: the switch on their page, and what makes the site an app on
+    // their Home Screen (an iPhone only allows notifications there). The app opens on their own link, as it doesn't
+    // share what Safari remembers.
+    if (['push', 'app.webmanifest'].includes(parts[3])) {
+      const id = profiles.whoseLink(parts[2]), p = id && [...d.model.players.values()].find(x => x.id.toLowerCase() === id);
+      if (!pushFor(p)) return send(res, 404, { error: 'Not found' });
+      if (parts[3] === 'app.webmanifest' && req.method === 'GET') return send(res, 200, { id: '/', name: d.model.settings.ladderName, short_name: 'Ladder', start_url: `/?app=1#/me/${parts[2]}`, scope: '/', display: 'standalone', background_color: '#10251a', theme_color: '#24503a',
+        icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/icon-mask.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }, 'application/manifest+json; charset=utf-8');
+      if (req.method !== 'POST') return send(res, 404, { error: 'Not found' });
+      if (tooMany(`push:${clientIP(req)}`, 60)) return send(res, 429, { error: 'Too many changes from here just now. Try again in an hour.' });
+      const b = await readJSON(req, 8192), at = String((b.sub && b.sub.endpoint) || '');
+      if (b.do === 'off') { push.remove(id, at); return send(res, 200, { ok: true }); }
+      // keep: the page found it's on, and says so again in case the site has lost it (a new link clears them).
+      if (!push.add(id, b.sub)) return send(res, 400, { error: 'This browser’s notifications can’t be used here.' });
+      if (b.do === 'keep') return send(res, 200, { ok: true });
+      const first = push.send(id, { title: b.do === 'test' ? 'Test notification' : 'Notifications are on', body: b.do === 'test' ? 'This is how the ladder will reach you.' : 'You’ll hear about challenges, times and results here.', tag: 'setup', url: '/#/my' }, at);
+      if (b.do === 'on') { first.catch(e => console.error('Notifications:', e.message)); return send(res, 200, { ok: true }); } // a new device's can take a few tries
+      return send(res, 200, { ok: true, sent: await first });
+    }
     if (parts[3] && req.method === 'POST') {
       try { return await playAction(req, res, parts[2], parts[3]); } catch (e) {
         if (e.status) throw e;
@@ -2316,7 +2380,7 @@ async function profileRoutes(req, res, url) {
 
       const pend = profiles.pending(id), live = profiles.live(id);
       const shown = pend || live || {};
-      return send(res, 200, { name: p.name, key: p.key, play: playState(d, p), fields: Profiles.FIELDS, answers: Object.fromEntries(Profiles.FIELDS.map(f => [f.key, shown[f.key] || ''])), hasPhoto: !!shown.photo, photo: (live && live.photo && !pend) ? `/photos/${live.photo}` : '', waiting: !!pend });
+      return send(res, 200, { name: p.name, key: p.key, push: pushFor(p) ? push.key : undefined, play: playState(d, p), fields: Profiles.FIELDS, answers: Object.fromEntries(Profiles.FIELDS.map(f => [f.key, shown[f.key] || ''])), hasPhoto: !!shown.photo, photo: (live && live.photo && !pend) ? `/photos/${live.photo}` : '', waiting: !!pend });
     }
     if (req.method === 'POST') {
       if (tooMany(clientIP(req))) return send(res, 429, { error: 'Too many saves from here just now. Try again in an hour.' });
@@ -2352,6 +2416,7 @@ async function profileRoutes(req, res, url) {
       // message ready and the Director picks the chat himself.
       const number = waNumber(TEST_WHATSAPP || p.phone);
       const link = `${siteURL(req)}/#/me/${profiles.newLink(p.id)}`;
+      if (push) push.clear(p.id); // whoever had the old link stops getting their notifications too
       const online = bookings && Bookings.allowed(onlineMode(d), p.id);
       const text = online
         ? `Hi ${p.first.trim()}, here's your private ${d.model.settings.ladderName} link. Use it to challenge players, book your matches, enter results and update your profile:\n${link}\nPlease don't share it: anyone with it can act as you. Open it on your phone and tap Yes, and the site will remember you there.`
@@ -2719,6 +2784,7 @@ const server = http.createServer(async (req, res) => {
       if (a.stage === 'cancel' && !['forfeit', 'cancel', 'keep'].includes(b.how)) return send(res, 400, { error: 'Pick what happens to it.' });
       const out = await approve(d, a, !!b.ok, String(b.why || '').replace(/\s+/g, ' ').trim().slice(0, 300), b.how);
       await data('now'); // the public ladder and fixtures show it straight away
+      notifyFromDirector(d, a.id, out.messages);
       return send(res, 200, out);
     }
     // The Challenges tab's editor: { id, kind, ... } says what would change; with confirm, it's written to the sheet.
@@ -2734,7 +2800,8 @@ const server = http.createServer(async (req, res) => {
       if (plan.error) return send(res, 400, { error: plan.error });
       await writeCells(plan.cells);
       if (bookings) { if (plan.week) bookings.holdWeek(plan.f.id, plan.week); if (plan.settle) bookings.settle(plan.f.id); else { bookings.unmove(plan.f.id); bookings.clearOffers(plan.f.id); } bookings.log(plan.f.id, 'director', plan.log); }
-      await data('now');
+      const after = await data('now');
+      if (!plan.quiet) notifyFromDirector(after, plan.f.id, plan.messages);
       return send(res, 200, { ...out(plan), saved: true, said: plan.said, messages: plan.messages, quiet: plan.quiet || undefined });
     }
     // Add a match from the Challenges tab: { p1, p2 (player keys), type, event, venue, date, time }.
@@ -2749,8 +2816,9 @@ const server = http.createServer(async (req, res) => {
         if (bookings) bookings.log(r.id, 'director', `added a ladder challenge: ${r.v.date} ${r.v.time} ${r.v.venue}`);
         await data('now');
         const over = nowLocal() >= Bookings.resultFrom({ matchDate: r.v.date, time: r.v.time });
-        return send(res, 200, { ok: true, id: r.id, over, said: `${over ? 'Added. Now enter the score.' : 'Added. It’s on Fixtures.'}${r.note ? ` ${r.note}` : ''}`,
-          messages: r.ps.map((p, i) => ({ to: p.name, whatsapp: waTo(p, `Hi ${tidy(p.first)}, your ladder match against ${r.ps[1 - i].name} is on the ladder site: ${outsideWhen(r.v)}.`) })) });
+        const messages = r.ps.map((p, i) => ({ to: p.name, whatsapp: waTo(p, `Hi ${tidy(p.first)}, your ladder match against ${r.ps[1 - i].name} is on the ladder site: ${outsideWhen(r.v)}.`) }));
+        notifyFromDirector(d, r.id, messages);
+        return send(res, 200, { ok: true, id: r.id, over, messages, said: `${over ? 'Added. Now enter the score.' : 'Added. It’s on Fixtures.'}${r.note ? ` ${r.note}` : ''}` });
       }
       const v = Bookings.checkOutside(b, { today: d.day, launch: d.model.settings.launchDate });
       if (v.error) return send(res, 400, { error: v.error });
@@ -2760,8 +2828,9 @@ const server = http.createServer(async (req, res) => {
       if (bookings) bookings.log(r.id, 'director', `added an outside match: ${v.event}, ${v.date} ${v.time} ${v.venue}`);
       await data('now');
       const over = nowLocal() >= Bookings.resultFrom({ matchDate: v.date, time: v.time });
-      return send(res, 200, { ok: true, id: r.id, over, said: over ? 'Added. Now enter the score.' : 'Added. It’s on Fixtures.',
-        messages: ps.map((p, i) => ({ to: p.name, whatsapp: waTo(p, `Hi ${tidy(p.first)}, your ${v.event} match against ${ps[1 - i].name} is on the ladder site: ${outsideWhen(v)}. It counts on the ladder.`) })) });
+      const messages = ps.map((p, i) => ({ to: p.name, whatsapp: waTo(p, `Hi ${tidy(p.first)}, your ${v.event} match against ${ps[1 - i].name} is on the ladder site: ${outsideWhen(v)}. It counts on the ladder.`) }));
+      notifyFromDirector(d, r.id, messages);
+      return send(res, 200, { ok: true, id: r.id, over, messages, said: over ? 'Added. Now enter the score.' : 'Added. It’s on Fixtures.' });
     }
     // Checking what went through without him: { id, stage, ok, why }, or { all: true } for OK on everything listed.
     if (url.pathname === '/api/admin/signoff' && req.method === 'POST') {
@@ -2775,6 +2844,7 @@ const server = http.createServer(async (req, res) => {
       if (!b.ok && !canAddPlayers) return send(res, 400, { error: "The site can't write to the sheet, so change the Fixtures tab by hand." });
       const out = await signOff(d, c, !!b.ok, String(b.why || '').replace(/\s+/g, ' ').trim().slice(0, 300));
       if (!b.ok) await data('now');
+      notifyFromDirector(d, c.id, out.messages);
       return send(res, 200, out);
     }
     // The Director's Update button: read the sheet and the rules doc again, now.
@@ -2819,7 +2889,7 @@ const server = http.createServer(async (req, res) => {
         await writeCells(plan.cells);
         if (plan.append) await appendRow('Adjustments', plan.append);
         if (plan.place && plan.place.how === 'entry') playersPlaced.accept(plan.id, { joined: plan.place.joined, entry: plan.place.entry.now });
-        if (plan.from !== plan.to) { if (profiles) profiles.rename(plan.from, plan.to); if (bookings) bookings.rename(plan.from, plan.to); if (traffic) traffic.rename(plan.from, plan.to); badgeNotes.renameUses(plan.from, plan.to); playersSeen.rename(plan.from, plan.to); playersPlaced.rename(plan.from, plan.to); }
+        if (plan.from !== plan.to) { if (profiles) profiles.rename(plan.from, plan.to); if (bookings) bookings.rename(plan.from, plan.to); if (push) push.rename(plan.from, plan.to); if (traffic) traffic.rename(plan.from, plan.to); badgeNotes.renameUses(plan.from, plan.to); playersSeen.rename(plan.from, plan.to); playersPlaced.rename(plan.from, plan.to); }
         await data('now');
         return send(res, 200, { ...out, changes: plan.changes, refs: plan.refs, place: plan.place, saved: true });
       }
