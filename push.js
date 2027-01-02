@@ -16,6 +16,7 @@ const KINDS = [
   { key: 'result', label: 'Results to confirm', what: 'Your opponent enters the result' },
   { key: 'director', label: 'Ladder Director', what: 'Changes the Ladder Director makes to your matches' },
   { key: 'news', label: 'New articles', what: 'A match report or other article goes up on News', off: true },
+  { key: 'results', label: 'All match results', what: 'Any other players’ result goes on the ladder', off: true },
 ];
 const MAX_DEVICES = 6; // a player's newest
 const TTL = 3 * 24 * 3600; // a phone that's off still gets it within three days
@@ -124,6 +125,17 @@ function makeStore(file, about, { post = fetch, wait = 20000, soon = 3000 } = {}
       return true;
     },
     remove(id, endpoint) { put(id, of(id).filter(s => s.endpoint !== endpoint)); save(); },
+    // Which of these results ([{ key, date }]) players haven't been told about yet: each one once, and only from the last
+    // week, so an old one added late isn't news. The first time, everything there already counts as told.
+    newResults(list, day) {
+      const ago = n => new Date(Date.parse(day) - n * 86400000).toISOString().slice(0, 10);
+      const first = !db.results, told = new Set(db.results || []);
+      const fresh = list.filter(r => !told.has(r.key) && r.date >= ago(7));
+      if (!first && !fresh.length) return [];
+      db.results = [...told, ...fresh.map(r => r.key)].filter(k => k.slice(0, 10) >= ago(30));
+      save();
+      return first ? [] : fresh;
+    },
     clear(id) { if (of(id).length) { put(id, []); save(); } },
     rename(from, to) {
       if (low(from) === low(to)) return;

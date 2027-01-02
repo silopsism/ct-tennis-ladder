@@ -96,12 +96,24 @@ test('push: a device is one player’s at a time; renaming, switching off and a 
 
 test('push: what a player hears about: all but articles until they choose, kept through a rename', () => {
   const p = Push.makeStore(null, ABOUT);
-  assert.deepStrictEqual(p.choices('one').filter(k => !k.on).map(k => k.key), ['news']);
+  assert.deepStrictEqual(p.choices('one').filter(k => !k.on).map(k => k.key), ['news', 'results']);
   assert.ok(p.choose('One', 'news', true) && p.choose('one', 'times', false));
   assert.deepStrictEqual([p.wants('one', 'news'), p.wants('ONE', 'times'), p.wants('one', 'result'), p.wants('two', 'news'), p.wants('one', 'nope')], [true, false, true, false, false]);
   assert.ok(!p.choose('one', 'nope', true) && !p.choose('one', 'news', 'yes') && !p.choose('one', '__proto__', true));
   p.rename('one', 'three'); p.clear('three');
   assert.deepStrictEqual([p.wants('three', 'news'), p.wants('one', 'news')], [true, false]);
+});
+
+test('push: each result is news once, from when it starts, and only if it’s recent', () => {
+  const p = Push.makeStore(null, ABOUT), r = (date, who) => ({ key: `${date}~${who}`, date }), keys = l => l.map(x => x.key);
+  const old = r('2027-01-01', 'a~b'), now = r('2027-01-02', 'a~c'), late = r('2026-12-20', 'c~d');
+  assert.deepStrictEqual(p.newResults([old], '2027-01-02'), []); // there already
+  assert.deepStrictEqual(keys(p.newResults([old, now, late], '2027-01-02')), [now.key]);
+  assert.deepStrictEqual(p.newResults([old, now, late], '2027-01-03'), []);
+  p.newResults([old, late], '2027-01-03'); // taken out, then put back
+  assert.deepStrictEqual(p.newResults([old, now], '2027-01-03'), []);
+  const q = Push.makeStore(null, ABOUT); // starting with no results at all
+  q.newResults([], '2027-01-02'); assert.deepStrictEqual(keys(q.newResults([now], '2027-01-02')), [now.key]);
 });
 
 test('push: the site’s key and the devices survive a restart; a damaged file stops it rather than making a new key', () => {

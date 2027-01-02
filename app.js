@@ -4597,7 +4597,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
   }
 
   // ---------- notifications ----------
-  // The Notifications tab of a player's own page, for the players it's on for (d.push: the site's public key, what they
+  // The Notifications tab of a player's own page (d.push: the site's public key, what they
   // can hear about and whether each is on, and how many devices they've turned on). box is null on the page's other
   // tabs: nothing to draw, but the site is still told this device is on, and the page can be added to a Home Screen. The
   // phone shows them through sw.js. An iPhone only allows it once the site is on the Home Screen, so there it gives
@@ -4650,7 +4650,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       else if (Notification.permission === 'denied') {
         el.innerHTML = row(`Blocked on this ${dev}`) + steps('How to allow them', isIOS() ? ['Open <b>Settings</b>, then <b>Notifications</b>', 'Tap <b>Ladder</b> and switch on <b>Allow Notifications</b>']
           : ['Tap the icon to the left of the web address', 'Tap <b>Permissions</b> or <b>Site settings</b>, then allow <b>Notifications</b>'], 'Then close this page and open it again.');
-      } else if (sub) el.innerHTML = row(`On for this ${dev}`, '<span class="nt-btns"><button type="button" class="btn ghost small-btn" data-nt="test">Send a test</button><button type="button" class="linkish" data-nt="off">Turn off</button></span>') + msg;
+      } else if (sub) el.innerHTML = row(`On for this ${dev}`, '<button type="button" class="btn ghost small-btn" data-nt="off">Turn off</button>') + msg;
       else el.innerHTML = row(`Off on this ${dev}`, '<button type="button" class="btn small-btn" data-nt="on">Turn on</button>') + msg;
       el.hidden = false;
     };
@@ -4659,7 +4659,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (!b || b.disabled) return;
       const what = b.dataset.nt;
       b.disabled = true;
-      b.textContent = { on: 'Turning on…', test: 'Sending…', off: 'Turning off…' }[what]; // the first time can take several seconds
+      b.textContent = { on: 'Turning on…', off: 'Turning off…' }[what]; // the first time can take several seconds
       try {
         if (what === 'on') {
           // Asked first, inside the tap: an iPhone won't ask otherwise.
@@ -4672,9 +4672,6 @@ To: `)}">Mark me unavailable</a></p></div>`;
           await tell({ do: 'on', sub: s.toJSON() });
           sub = s; ntKept = code; d.push.devices++; store.set('ladder-nt', d.key);
           draw('On. The first one should show within half a minute.');
-        } else if (what === 'test') {
-          const r = await tell({ do: 'test', sub: sub.toJSON() });
-          draw(r.sent ? 'Sent. It should show in a few seconds.' : 'It didn’t send. Turn them off and on again.', !r.sent);
         } else {
           const was = sub.toJSON();
           await sub.unsubscribe(); // off here whatever the site says next
@@ -4696,10 +4693,12 @@ To: `)}">Mark me unavailable</a></p></div>`;
     } catch { /* shown as off */ }
     draw();
   }
-  // A notification tapped while the site is open: to the player's page, or the new article, with what's there now.
+  // The site can be added to a Home Screen, but Android isn't to ask people to on its own.
+  addEventListener('beforeinstallprompt', e => e.preventDefault());
+  // A notification tapped while the site is open: to the player's page, or the article or result, with what's there now.
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
     const go = String((e.data && e.data.ladderGo) || '');
-    if (go.startsWith('#/news/')) { load(true).catch(() => {}).then(() => { location.hash = go; }); return; }
+    if (/^#\/(news|results)\b/.test(go)) { load(true).catch(() => {}).then(() => { location.hash = go; }); return; }
     if (go !== '#/my') return;
     meCache = null;
     if (route().page === 'me' && D) mePage({ ...route(), arg2: '' }); else location.hash = '#/my';

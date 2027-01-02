@@ -862,6 +862,7 @@ async function data(fresh) {
         fillWeather(tabs, day);
         cache = { at: Date.now(), day, tabs, opts, model, badges, view: { ...view, pages: pagesOf(tabs), example }, rulesDoc: settingOf(tabs, 'Rules Doc') };
         try { articleScores(cache); } catch (e) { console.error('Articles:', e.message); } // never in the way of the ladder
+        try { notifyResults(cache); } catch (e) { console.error('Notifications:', e.message); }
         lastError = '';
       } catch (e) {
         lastError = e.message;
@@ -1175,24 +1176,21 @@ const atCourts = (f, b, metres) => {
   if (metres - acc > NEAR_M) return `You’re ${metres >= 1000 ? `${(metres / 1000).toFixed(1)} km` : `${metres} m`} from the courts at ${f.venue}: the live score can only be updated from there.`;
   return '';
 };
-// Notifications on players' phones (push.js). Being tried out: only the players here (by public key) are offered the
-// switch on their page, and only they are ever sent one. PUSH_FOR names others, for testing locally.
-const PUSH_FOR = new Set((process.env.PUSH_FOR || 'i-fin-m,david-alexander').split(',').map(k => k.trim()).filter(Boolean));
+// Notifications on players' phones (push.js): any player can turn them on from their own page's Notifications tab.
 let push = null;
 try { if (PROFILE_DIR) push = Push.makeStore(path.join(PROFILE_DIR, 'push.json'), Share.MAIN); } catch (e) { console.error(`Notifications are off: ${e.message}`); }
-const pushFor = p => !!(push && p && PUSH_FOR.has(p.key));
 // Tell a player something on their phone. Never waited for, and never in the way: the step it's about is already done.
 // kind: which of Push.KINDS it is, as the player may have switched that one off. id: the match it's about; a later one
 // about the same match takes its place on the phone.
 function notify(p, kind, id, title, body) {
-  if (!pushFor(p) || !push.wants(p.id, kind)) return;
+  if (!push || !p || !push.wants(p.id, kind)) return;
   push.send(p.id, { title, body: body.replace(/\.\.(?!\.)/g, '.'), tag: `match-${id}`, url: '/#/my' }).catch(e => console.error('Notifications:', e.message));
 }
 // What the Director's WhatsApps to the players would say, to their phones too. messages: [{ to, whatsapp }].
 function notifyFromDirector(d, id, messages) {
   for (const m of messages || []) {
     const p = [...d.model.players.values()].find(x => x.name === m.to);
-    if (!pushFor(p)) continue;
+    if (!push || !p) continue;
     const text = (new URL(m.whatsapp).searchParams.get('text') || '').replace(/^Hi [^,]*, /, '');
     notify(p, 'director', id, 'From the Ladder Director', `${text.charAt(0).toUpperCase()}${text.slice(1)}`);
   }
@@ -1201,7 +1199,28 @@ function notifyFromDirector(d, id, messages) {
 async function notifyArticle(a) {
   const d = await data();
   for (const p of d.model.players.values()) {
-    if (pushFor(p) && push.wants(p.id, 'news')) push.send(p.id, { title: a.title, body: [`${a.kind} on the ladder`, a.line].filter(Boolean).join(': '), tag: `news-${a.id}`, url: `/#/news/a/${a.id}` }).catch(e => console.error('Notifications:', e.message));
+    if (push && push.wants(p.id, 'news')) push.send(p.id, { title: a.title, body: [`${a.kind} on the ladder`, a.line].filter(Boolean).join(': '), tag: `news-${a.id}`, url: `/#/news/a/${a.id}` }).catch(e => console.error('Notifications:', e.message));
+  }
+}
+// Results that have just gone onto the ladder, however they got there (both players, the Director, or typed into the
+// sheet), to everyone who asked to hear about them, but not the two who played. Called each time the sheet is read.
+function notifyResults(d) {
+  if (!push || source === 'sample') return;
+  // A row half typed into the sheet waits for its score.
+  const list = (d.view.matches || []).filter(m => m.score || m.type === 'forfeit').map(m => ({ key: `${m.date}~${[m.w, m.l].sort().join('~')}${m.drawn ? '~unfinished' : ''}`, date: m.date, m }));
+  const fresh = push.newResults(list, d.day);
+  if (!fresh.length) return;
+  const nm = k => (d.view.players[k] || { name: k }).name;
+  const say = ({ key, m }) => ({
+    title: m.drawn ? `${nm(m.w)} v ${nm(m.l)}: to be finished` : `${nm(m.w)} beat ${nm(m.l)}${m.type === 'forfeit' ? ' by walkover' : ''}`,
+    body: [m.score, m.event || m.label, m.drawn || !m.counts ? '' : m.placed ? `${nm(m.w)} is placed at #${m.placed}` : m.moved ? ((m.to || m.lRank) === 1 ? `${nm(m.w)} is the new #1` : `${nm(m.w)} climbs to #${m.to || m.lRank}`) : ''].filter(Boolean).join(' · '),
+    tag: `result-${key}`, url: `/#/results/m/${encodeURIComponent(`${m.date}~${m.w}~${m.l}`)}`,
+  });
+  // Several at once (the sheet caught up after a weekend): one notification, not a string of them.
+  const notes = fresh.length > 3 ? [{ note: { title: `${fresh.length} new results`, body: fresh.map(x => say(x).title).join(' · '), tag: 'results', url: '/#/results' } }] : fresh.map(x => ({ note: say(x), m: x.m }));
+  for (const p of d.model.players.values()) {
+    if (!push.wants(p.id, 'results')) continue;
+    for (const { note, m } of notes) if (!m || ![m.w, m.l].includes(p.key)) push.send(p.id, note).catch(e => console.error('Notifications:', e.message));
   }
 }
 const onlineMode = d => Bookings.mode(settingOf(d.tabs, 'Online Challenges'));
@@ -2348,12 +2367,12 @@ async function profileRoutes(req, res, url) {
       // With it, the emoji this player gave each article from any of their devices, for the reaction button.
       return send(res, 200, { key: p.key, play: playState(d, p) || null, rx: reacts ? reacts.mineOf(id) : {}, quiet: RX_QUIET.has(p.key) || undefined });
     }
-    // Notifications, for a player they're switched on for: the switch on their page, and what makes the site an app on
+    // Notifications: the switch on the player's page, and what makes the site an app on
     // their Home Screen (an iPhone only allows notifications there). The app opens on their own link, as it doesn't
     // share what Safari remembers.
     if (['push', 'app.webmanifest'].includes(parts[3])) {
       const id = profiles.whoseLink(parts[2]), p = id && [...d.model.players.values()].find(x => x.id.toLowerCase() === id);
-      if (!pushFor(p)) return send(res, 404, { error: 'Not found' });
+      if (!push || !p) return send(res, 404, { error: 'Not found' });
       if (parts[3] === 'app.webmanifest' && req.method === 'GET') return send(res, 200, { id: '/', name: d.model.settings.ladderName, short_name: 'Ladder', start_url: `/?app=1#/me/${parts[2]}`, scope: '/', display: 'standalone', background_color: '#10251a', theme_color: '#24503a',
         icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/icon-mask.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }, 'application/manifest+json; charset=utf-8');
       if (req.method !== 'POST') return send(res, 404, { error: 'Not found' });
@@ -2364,9 +2383,9 @@ async function profileRoutes(req, res, url) {
       // keep: the page found it's on, and says so again in case the site has lost it (a new link clears them).
       if (!push.add(id, b.sub)) return send(res, 400, { error: 'This browser’s notifications can’t be used here.' });
       if (b.do === 'keep') return send(res, 200, { ok: true });
-      const first = push.send(id, { title: b.do === 'test' ? 'Test notification' : 'Notifications are on', body: b.do === 'test' ? 'This is how the ladder will reach you.' : 'Choose what you hear about on your page’s Notifications tab.', tag: 'setup', url: '/#/my' }, at);
-      if (b.do === 'on') { first.catch(e => console.error('Notifications:', e.message)); return send(res, 200, { ok: true }); } // a new device's can take a few tries
-      return send(res, 200, { ok: true, sent: await first });
+      // Not waited for: a new device's can take a few tries.
+      push.send(id, { title: 'Notifications are on', body: 'Choose what you hear about on your page’s Notifications tab.', tag: 'setup', url: '/#/my' }, at).catch(e => console.error('Notifications:', e.message));
+      return send(res, 200, { ok: true });
     }
     if (parts[3] && req.method === 'POST') {
       try { return await playAction(req, res, parts[2], parts[3]); } catch (e) {
@@ -2389,7 +2408,7 @@ async function profileRoutes(req, res, url) {
 
       const pend = profiles.pending(id), live = profiles.live(id);
       const shown = pend || live || {};
-      return send(res, 200, { name: p.name, key: p.key, push: pushFor(p) ? { key: push.key, kinds: push.choices(id), devices: push.count(id) } : undefined, play: playState(d, p), fields: Profiles.FIELDS, answers: Object.fromEntries(Profiles.FIELDS.map(f => [f.key, shown[f.key] || ''])), hasPhoto: !!shown.photo, photo: (live && live.photo && !pend) ? `/photos/${live.photo}` : '', waiting: !!pend });
+      return send(res, 200, { name: p.name, key: p.key, push: push ? { key: push.key, kinds: push.choices(id), devices: push.count(id) } : undefined, play: playState(d, p), fields: Profiles.FIELDS, answers: Object.fromEntries(Profiles.FIELDS.map(f => [f.key, shown[f.key] || ''])), hasPhoto: !!shown.photo, photo: (live && live.photo && !pend) ? `/photos/${live.photo}` : '', waiting: !!pend });
     }
     if (req.method === 'POST') {
       if (tooMany(clientIP(req))) return send(res, 429, { error: 'Too many saves from here just now. Try again in an hour.' });
