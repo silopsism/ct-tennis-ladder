@@ -1570,7 +1570,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 .nt-list input { appearance: none; flex: none; position: relative; width: 44px; height: 26px; margin: 0; border: 1px solid var(--muted); border-radius: 13px; background: none; cursor: pointer; transition: background .15s; }
 .nt-list input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: var(--muted); transition: transform .15s; }
 .nt-list input:checked { background: var(--ball); border-color: var(--ball); } .nt-list input:checked::after { background: #17301f; transform: translateX(18px); }
-.nt-list input:disabled { opacity: .5; }
+.nt-list input:disabled { opacity: .5; cursor: default; } .nt-list label:has(.nt-lock) { cursor: default; }
+.nt-list .nt-lock { margin-top: 4px; color: var(--gold); } .nt-lock svg { width: 11px; height: 13px; margin-right: 5px; vertical-align: -1px; }
 .nt-note { margin: 8px 0 0; font-size: 13px; color: var(--muted); } .nt-note.bad { color: #f0b765; }
 .nt-paste { display: flex; flex-wrap: wrap; gap: 8px; } .nt-paste input { flex: 1 1 220px; min-width: 0; padding: 10px 12px; border: 1px solid #b9ab8c; border-radius: 6px; background: #fff; color: #222; font: 16px var(--font); }
 .btn.ball { background: var(--ball); border-color: var(--ball); color: #17301f; }

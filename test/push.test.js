@@ -75,12 +75,16 @@ test('push: a phone that’s gone is forgotten; one refused or unanswered is kep
   }
 });
 
-test('push: a device that has only just said yes is tried again when the service says it’s gone, and not forgotten', async () => {
-  for (const [statuses, tries, took] of [[[410, 410, 201], 3, 1], [[410], 9, 0]]) {
+test('push: a device that has only just said yes is tried again when the service says it’s gone; one that never comes right is dead', async () => {
+  for (const [statuses, tries, took] of [[[410, 410, 201], 3, 1], [[410], 6, 0]]) {
     const s = service(...statuses), p = Push.makeStore(null, ABOUT, { ...s, soon: 1 });
     p.add('x', browser('a').sub);
     assert.strictEqual(await p.send('x', { title: 't' }), took);
-    assert.deepStrictEqual([s.sent.length, p.count('x')], [tries, 1]);
+    const e = browser('a').sub.endpoint;
+    assert.deepStrictEqual([s.sent.length, p.count('x'), p.state('x', e)], [tries, took, took ? 'ok' : 'dead']);
+    assert.strictEqual(p.add('x', browser('a').sub), !!took); // the same address again
+    assert.ok(p.add('x', browser('b').sub)); // a new one
+    assert.strictEqual(p.state('x', browser('b').sub.endpoint), 'wait');
   }
 });
 
@@ -94,12 +98,13 @@ test('push: a device is one player’s at a time; renaming, switching off and a 
   p.clear('three'); assert.strictEqual(p.count('three'), 0);
 });
 
-test('push: what a player hears about: all but articles until they choose, kept through a rename', () => {
+test('push: what a player hears about: their own challenges always, the rest once they choose, kept through a rename', () => {
   const p = Push.makeStore(null, ABOUT);
-  assert.deepStrictEqual(p.choices('one').filter(k => !k.on).map(k => k.key), ['news', 'results']);
-  assert.ok(p.choose('One', 'news', true) && p.choose('one', 'times', false));
-  assert.deepStrictEqual([p.wants('one', 'news'), p.wants('ONE', 'times'), p.wants('one', 'result'), p.wants('two', 'news'), p.wants('one', 'nope')], [true, false, true, false, false]);
-  assert.ok(!p.choose('one', 'nope', true) && !p.choose('one', 'news', 'yes') && !p.choose('one', '__proto__', true));
+  assert.deepStrictEqual(p.choices('one').map(k => [k.key, k.on, !!k.always]), [['mine', true, true], ['news', false, false], ['results', false, false]]);
+  assert.ok(p.choose('One', 'news', true) && p.choose('one', 'results', true) && p.choose('one', 'results', false));
+  assert.deepStrictEqual([p.wants('one', 'news'), p.wants('ONE', 'results'), p.wants('two', 'news'), p.wants('one', 'nope')], [true, false, false, false]);
+  assert.ok(!p.choose('one', 'mine', false) && !p.choose('one', 'nope', true) && !p.choose('one', 'news', 'yes') && !p.choose('one', '__proto__', true));
+  assert.strictEqual(p.wants('one', 'mine'), true);
   p.rename('one', 'three'); p.clear('three');
   assert.deepStrictEqual([p.wants('three', 'news'), p.wants('one', 'news')], [true, false]);
 });

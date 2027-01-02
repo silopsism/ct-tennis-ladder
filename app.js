@@ -4597,8 +4597,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
   }
 
   // ---------- notifications ----------
-  // The Notifications tab of a player's own page (d.push: the site's public key, what they
-  // can hear about and whether each is on, and how many devices they've turned on). box is null on the page's other
+  // The Notifications tab of a player's own page (d.push: the site's public key, and what
+  // they can hear about and whether each is on). box is null on the page's other
   // tabs: nothing to draw, but the site is still told this device is on, and the page can be added to a Home Screen. The
   // phone shows them through sw.js. An iPhone only allows it once the site is on the Home Screen, so there it gives
   // the steps; the Home Screen app opens on the player's own link (its manifest), as it can't see what Safari remembers.
@@ -4622,11 +4622,32 @@ To: `)}">Mark me unavailable</a></p></div>`;
     };
     const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
     let sub = null;
-    // What to hear about: for all the player's devices, so it shows if any is on. Saved as each is switched.
+    // Signs this device up and waits until the first notification has got through. The browser can hand back an address
+    // that's dead (Chrome, when it was turned off before): then a new one, up to twice. Gives back whether it got through.
+    const signUp = async () => {
+      const reg = await navigator.serviceWorker.ready;
+      let s = await reg.pushManager.getSubscription();
+      if (s && !ntSame(s, d.push.key)) { await s.unsubscribe(); s = null; }
+      for (let go = 0; go < 3; go++) {
+        s = s || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ntKey(d.push.key) });
+        store.set('ladder-nt', d.key);
+        let { state } = await tell({ do: 'on', sub: s.toJSON() });
+        for (let i = 0; i < 20 && state === 'wait'; i++) {
+          await new Promise(r => setTimeout(r, 2000));
+          ({ state } = await tell({ do: 'check', sub: s.toJSON() }).catch(() => ({ state: 'wait' })));
+        }
+        if (state !== 'dead') { sub = s; ntKept = code; return state === 'ok'; }
+        await s.unsubscribe(); s = null;
+      }
+      store.set('ladder-nt', '');
+      throw new Error('That didn’t work: this browser’s notification service isn’t answering. Try again in a few minutes.');
+    };
+    // What they hear about, once it's on here: their own challenges always, the others as they choose (the same on all
+    // their devices). Saved as each is switched.
     const drawKinds = () => {
-      pick.hidden = !sub && !d.push.devices;
+      pick.hidden = !sub;
       if (pick.innerHTML) return;
-      pick.innerHTML = `<h3 class="sx-h">What to hear about</h3><ul class="nt-list">${d.push.kinds.map(k => `<li><label><span><b>${esc(k.label)}</b><small>${esc(k.what)}</small></span><input type="checkbox" role="switch" data-kind="${esc(k.key)}"${k.on ? ' checked' : ''}></label></li>`).join('')}</ul><p class="nt-note" role="status">The same on every device you turn on.</p>`;
+      pick.innerHTML = `<h3 class="sx-h">What you hear about</h3><ul class="nt-list">${d.push.kinds.map(k => `<li><label><span><b>${esc(k.label)}</b><small>${esc(k.what)}</small>${k.always ? '<small class="nt-lock"><svg viewBox="0 0 12 14" aria-hidden="true"><path d="M3.5 6V4a2.5 2.5 0 0 1 5 0v2M2 6h8v6.5H2z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Always on with notifications</small>' : ''}</span><input type="checkbox" role="switch" data-kind="${esc(k.key)}"${k.on ? ' checked' : ''}${k.always ? ' disabled' : ''}></label></li>`).join('')}</ul><p class="nt-note" role="status">The same on every device you turn on.</p>`;
       pick.addEventListener('change', async e => {
         const i = e.target, k = d.push.kinds.find(x => x.key === i.dataset.kind), note = pick.querySelector('.nt-note');
         i.disabled = true;
@@ -4659,27 +4680,24 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (!b || b.disabled) return;
       const what = b.dataset.nt;
       b.disabled = true;
-      b.textContent = { on: 'Turning on…', off: 'Turning off…' }[what]; // the first time can take several seconds
+      b.textContent = { on: 'Turning on…', off: 'Turning off…' }[what];
+      // Signing up with Google or Apple is usually a few seconds, but can be half a minute the first time.
+      const slow = setTimeout(() => { const m = el.querySelector('.nt-msg'); if (m && what === 'on' && Notification.permission === 'granted') m.textContent = 'Still turning on. The first time can take up to a minute.'; }, 7000);
       try {
         if (what === 'on') {
           // Asked first, inside the tap: an iPhone won't ask otherwise.
           if (await Notification.requestPermission() !== 'granted') { draw(Notification.permission === 'denied' ? '' : 'Not turned on: tap Allow when it asks.', true); return; }
           await navigator.serviceWorker.register('/sw.js');
-          const reg = await navigator.serviceWorker.ready;
-          let s = await reg.pushManager.getSubscription();
-          if (s && !ntSame(s, d.push.key)) { await s.unsubscribe(); s = null; }
-          s = s || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ntKey(d.push.key) });
-          await tell({ do: 'on', sub: s.toJSON() });
-          sub = s; ntKept = code; d.push.devices++; store.set('ladder-nt', d.key);
-          draw('On. The first one should show within half a minute.');
+          draw(await signUp() ? 'They’re on, and the first one has been sent.' : 'They’re on. The first one is taking a while to get through.');
         } else {
           const was = sub.toJSON();
           await sub.unsubscribe(); // off here whatever the site says next
-          sub = null; store.set('ladder-nt', ''); d.push.devices = Math.max(0, d.push.devices - 1);
+          sub = null; store.set('ladder-nt', '');
           draw('Turned off.');
           await tell({ do: 'off', sub: was }).catch(() => {}); // the push service tells the site too, next time
         }
       } catch (err) { draw(err.name === 'AbortError' || err.name === 'NotAllowedError' ? 'This browser wouldn’t turn them on. Private windows can’t have them.' : err.message, true); }
+      finally { clearTimeout(slow); }
     });
     try {
       const reg = can && Notification.permission === 'granted' ? await navigator.serviceWorker.getRegistration('/') : null;
@@ -4688,7 +4706,8 @@ To: `)}">Mark me unavailable</a></p></div>`;
       if (had && (store.get('ladder-nt') !== d.key || !ntSame(had, d.push.key))) await had.unsubscribe();
       else if (had) {
         sub = had;
-        if (ntKept !== code) { ntKept = code; tell({ do: 'keep', sub: had.toJSON() }).catch(() => { ntKept = ''; }); }
+        // Still on, but the site has found its address dead: sign up again, out of sight (it was allowed before).
+        if (ntKept !== code) { ntKept = code; tell({ do: 'keep', sub: had.toJSON() }).then(async r => { if (r.state === 'dead') { await had.unsubscribe(); await signUp(); } }).catch(() => { ntKept = ''; }); }
       }
     } catch { /* shown as off */ }
     draw();

@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2027-01-02', title: 'Notifications: simpler choices',
+    text: 'The Notifications tab now has one switch for a player’s own challenges: new challenges, times and bookings, cancellations, results to confirm, and your changes as Ladder Director. It comes on with notifications and can’t be switched off by itself, so nobody with notifications on misses a challenge. Below it are the two optional ones, New articles and All match results, off until switched on. Before notifications are on, the tab just has the Turn on button.' },
   { date: '2027-01-02', title: 'Notifications are on offer to every player',
     text: 'Every player’s own ladder page now has the Notifications tab, so anyone with their personal link can turn them on and choose what to hear about. Nothing is sent to anyone until they do. There’s a new choice at the bottom, All match results: any result between other players, as soon as it’s on the ladder, whether it was entered on the site or typed into your sheet. Like New articles, it’s off until switched on. The test button is gone: turning notifications on sends one to show they work.' },
   { date: '2027-01-02', title: 'Notifications have their own tab, and you choose what you get',

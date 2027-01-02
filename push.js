@@ -7,16 +7,12 @@ const fs = require('fs');
 const crypto = require('crypto');
 
 const b64 = b => Buffer.from(b).toString('base64url');
-// What a player can choose to hear about, on their page's Notifications tab. On unless they say otherwise, except the
-// ones marked off. Chosen once for all their devices.
+// What a player hears about, as listed on their page's Notifications tab. Their own challenges come with turning
+// notifications on (always); the others are off until they choose them, once for all their devices.
 const KINDS = [
-  { key: 'challenge', label: 'New challenges', what: 'Someone challenges you' },
-  { key: 'times', label: 'Times and bookings', what: 'Times offered, and matches booked or moved' },
-  { key: 'off', label: 'Cancellations', what: 'A match or challenge is cancelled, withdrawn or refused' },
-  { key: 'result', label: 'Results to confirm', what: 'Your opponent enters the result' },
-  { key: 'director', label: 'Ladder Director', what: 'Changes the Ladder Director makes to your matches' },
-  { key: 'news', label: 'New articles', what: 'A match report or other article goes up on News', off: true },
-  { key: 'results', label: 'All match results', what: 'Any other players’ result goes on the ladder', off: true },
+  { key: 'mine', label: 'Notifications for my challenges', what: 'New challenges, times and bookings, cancellations, results to confirm, and changes by the Ladder Director', always: true },
+  { key: 'news', label: 'New articles', what: 'A match report or other article goes up on News' },
+  { key: 'results', label: 'All match results', what: 'Any other players’ result goes on the ladder' },
 ];
 const MAX_DEVICES = 6; // a player's newest
 const TTL = 3 * 24 * 3600; // a phone that's off still gets it within three days
@@ -81,9 +77,13 @@ function makeStore(file, about, { post = fetch, wait = 20000, soon = 3000 } = {}
     for (const id of Object.keys(db.players)) { const left = of(id).filter(s => s.endpoint !== endpoint); n += of(id).length - left.length; put(id, left); }
     return n;
   };
-  // Google says a device is gone (410) for the first seconds after it says yes, so a new one is tried again for a while,
-  // and isn't forgotten for that.
-  const isNew = s => Date.now() - Date.parse(s.at) < 5 * 60000;
+  // Google says a device is gone (410) for the first seconds after it says yes, so a new one is tried again for a while.
+  // Some never come right: Chrome, turned off, closed and turned on again, can be given an address that was dead from the
+  // start. Dead ones are remembered (hashed), so the player's page can be told to get a new one (see state).
+  const isNew = s => !s.ok && Date.now() - Date.parse(s.at) < 5 * 60000;
+  const mark = e => crypto.createHash('sha256').update(e).digest('hex').slice(0, 24);
+  const isDead = e => (db.dead || []).includes(mark(e));
+  const bury = s => { drop(s.endpoint); db.dead = [...(db.dead || []).filter(x => x !== mark(s.endpoint)), mark(s.endpoint)].slice(-500); save(); };
   async function one(s, text) {
     for (let go = 0, early = 0; go < 2; go++) {
       let status = 0;
@@ -92,31 +92,33 @@ function makeStore(file, about, { post = fetch, wait = 20000, soon = 3000 } = {}
           headers: { Authorization: signed(db.key, s.endpoint, about), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: String(TTL), Urgency: 'high' } });
         status = r.status;
       } catch { /* no answer: try once more */ }
-      if (status >= 200 && status < 300) return true;
+      if (status >= 200 && status < 300) { if (!s.ok) { s.ok = true; save(); } return true; }
       if ((status === 404 || status === 410) && isNew(s)) {
-        if (++early > 8) { console.error(`Notifications: ${new URL(s.endpoint).hostname} still said ${status} to a new device`); return false; }
+        if (++early > 5) { console.error(`Notifications: ${new URL(s.endpoint).hostname} still said ${status} to a new device, so it's forgotten`); bury(s); return false; }
         go--; await new Promise(r => setTimeout(r, soon)); continue;
       }
-      if (status === 404 || status === 410) { if (drop(s.endpoint)) save(); console.log(`Notifications: ${new URL(s.endpoint).hostname} said ${status}, so that device is forgotten`); return false; } // switched off, or the site's gone from that phone
+      if (status === 404 || status === 410) { bury(s); console.log(`Notifications: ${new URL(s.endpoint).hostname} said ${status}, so that device is forgotten`); return false; } // switched off, or the site's gone from that phone
       if ((status && status < 500 && status !== 429) || go) { console.error(`Notifications: ${new URL(s.endpoint).hostname} said ${status || 'nothing'}`); return false; }
       await new Promise(r => setTimeout(r, wait));
     }
   }
-  const wants = (id, kind) => { const k = KINDS.find(x => x.key === kind), c = (db.choices[low(id)] || {})[kind]; return !!k && (typeof c === 'boolean' ? c : !k.off); };
+  const wants = (id, kind) => { const k = KINDS.find(x => x.key === kind); return !!k && (!!k.always || (db.choices[low(id)] || {})[kind] === true); };
   return {
     key: publicKey(db.key),
     wants,
-    choices: id => KINDS.map(({ key, label, what }) => ({ key, label, what, on: wants(id, key) })),
+    choices: id => KINDS.map(({ key, label, what, always }) => ({ key, label, what, always, on: wants(id, key) })),
     choose(id, kind, on) {
-      if (!KINDS.some(k => k.key === kind) || typeof on !== 'boolean') return false;
+      if (!KINDS.some(k => k.key === kind && !k.always) || typeof on !== 'boolean') return false;
       db.choices[low(id)] = { ...db.choices[low(id)], [kind]: on }; save();
       return true;
     },
     count: id => of(id).length,
-    // A device is one player's at a time: saying yes as someone else moves it.
+    // Whether a device works: 'ok' (something has got through), 'wait' (nothing yet), 'dead' (it has to sign up again).
+    state(id, endpoint) { const s = of(id).find(x => x.endpoint === endpoint); return s ? (s.ok ? 'ok' : 'wait') : 'dead'; },
+    // False for one that can't be used, or that's known to be dead. A device is one player's at a time: saying yes as someone else moves it.
     add(id, sub) {
       const s = checkSub(sub);
-      if (!s) return false;
+      if (!s || isDead(s.endpoint)) return false;
       const had = of(id).find(x => x.endpoint === s.endpoint);
       if (had && had.p256dh === s.p256dh && had.auth === s.auth) return true;
       drop(s.endpoint);
