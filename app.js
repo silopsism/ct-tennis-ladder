@@ -4489,10 +4489,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
     };
   }
 
-  // The player's own page, opened from their personal link (#/me/<code>), in three tabs:
+  // The player's own page, opened from their personal link (#/me/<code>), in tabs:
   //   Challenges (#/me/<code>)       their matches by whose move it is, then who to challenge. Where online
   //                                  challenges are off it's Matches: just their scheduled matches, for results.
   //   Profile (#/me/<code>/profile)  the profile everyone sees from the ladder.
+  //   Notifications (…/notifications)  on or off on this device, and what to hear about (where d.push).
   //   Edit profile (…/edit)          the form; the Ladder Director approves what they send.
   // #/me/<code>/<player>, from a ball on the ladder, opens Challenges with the challenge form for that player.
   // The first time a link is opened on a device, a welcome comes before the page: what the link is, whose it is, and
@@ -4561,23 +4562,23 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const now = route();
       if (now.page !== 'me' || now.arg !== code) return; // moved on while it loaded
     }
-    const tab = ['profile', 'edit'].includes(r.arg2) ? r.arg2 : d.play ? 'challenges' : 'profile';
+    const tab = ['profile', 'edit', d.push && 'notifications'].includes(r.arg2) ? r.arg2 : d.play ? 'challenges' : 'profile';
     const p = D.players[d.key];
-    const tabs = [d.play && ['challenges', d.play.mode === 'off' ? 'Matches' : 'Challenges'], ['profile', 'Profile']].filter(Boolean);
+    const tabs = [d.play && ['challenges', d.play.mode === 'off' ? 'Matches' : 'Challenges'], ['profile', 'Profile'], d.push && ['notifications', 'Notifications']].filter(Boolean);
     const onTab = tab === 'edit' ? 'profile' : tab;
     main.innerHTML = panel({
       cls: 'me-page play',
       // His photo (or initials, which open his profile), name and club, and his rank as the page's one big number.
       title: `<span class="me-id"><a class="me-ph" href="${base}/profile" aria-label="Your profile">${p && p.profile && p.profile.photo ? `<img src="${esc(p.profile.photo)}" alt="">` : `<span>${esc((p ? p.name : d.name || '').split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase())}</span>`}</a><span class="me-nm">${esc(p ? p.name : d.name)}${p && p.club ? `<small>${esc(p.club)}</small>` : ''}</span>${p && p.rank ? `<span class="me-rk" aria-label="Rank ${p.rank}">${p.rank}<small>on the ladder</small></span>` : ''}</span>`,
       tools: `<nav class="tabs me-tabs">${tabs.map(([t, label]) => `<a href="${base}${t === 'challenges' ? '' : `/${t}`}"${t === onTab ? ' class="on"' : ''}>${label}${t === 'challenges' ? '<span class="n" hidden></span>' : ''}</a>`).join('')}</nav>`,
-      body: `${d.push ? '<div class="nt" id="me-nt" hidden></div>' : ''}<div id="me-tab"></div>`,
+      body: '<div id="me-tab"></div>',
     });
-    if (d.push) notifySwitch($('#me-nt'), d, code);
     const box = $('#me-tab');
+    if (d.push) notifyTab(tab === 'notifications' ? box : null, d, code);
     if (d.play) moveCount(d.play);
     if (tab === 'challenges') playSection(box, d, code);
     else if (tab === 'profile') box.innerHTML = `<p class="me-edit"><a class="btn ghost small-btn" href="${base}/edit">Edit profile</a></p>${p ? profileView(d.key, '', true).body : '<p class="empty">Your profile shows here once you’re on the ladder.</p>'}`;
-    else profileSection(box, d, code);
+    else if (tab === 'edit') profileSection(box, d, code);
     // From a ball on the ladder: open the challenge form for that player (or, if there's no button for him, show
     // him in the list), and drop the player from the address so a reload doesn't do it again.
     if (r.arg2 && tab === 'challenges') {
@@ -4596,7 +4597,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
   }
 
   // ---------- notifications ----------
-  // The switch at the top of a player's own page, for the players it's on for (d.push: the site's public key). The
+  // The Notifications tab of a player's own page, for the players it's on for (d.push: the site's public key, what they
+  // can hear about and whether each is on, and how many devices they've turned on). box is null on the page's other
+  // tabs: nothing to draw, but the site is still told this device is on, and the page can be added to a Home Screen. The
   // phone shows them through sw.js. An iPhone only allows it once the site is on the Home Screen, so there it gives
   // the steps; the Home Screen app opens on the player's own link (its manifest), as it can't see what Safari remembers.
   const isIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -4604,7 +4607,9 @@ To: `)}">Mark me unavailable</a></p></div>`;
   const ntKey = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
   const ntSame = (sub, k) => { const a = sub.options && sub.options.applicationServerKey; return !a || [...new Uint8Array(a)].join() === [...ntKey(k)].join(); };
   let ntKept = ''; // told the site once per visit that this device is still on
-  async function notifySwitch(el, d, code) {
+  async function notifyTab(box, d, code) {
+    if (box) box.innerHTML = '<div class="nt" id="me-nt" hidden></div><div id="nt-kinds" hidden></div>';
+    const el = box && $('#me-nt'), pick = box && $('#nt-kinds');
     const dev = deviceWord(), api = `/api/me/${encodeURIComponent(code)}`;
     if (!document.querySelector('link[rel="manifest"]')) {
       document.head.insertAdjacentHTML('beforeend', `<link rel="manifest" href="${esc(api)}/app.webmanifest"><link rel="apple-touch-icon" href="/icon-180.png"><meta name="apple-mobile-web-app-title" content="Ladder">`);
@@ -4617,25 +4622,39 @@ To: `)}">Mark me unavailable</a></p></div>`;
     };
     const can = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
     let sub = null;
+    // What to hear about: for all the player's devices, so it shows if any is on. Saved as each is switched.
+    const drawKinds = () => {
+      pick.hidden = !sub && !d.push.devices;
+      if (pick.innerHTML) return;
+      pick.innerHTML = `<h3 class="sx-h">What to hear about</h3><ul class="nt-list">${d.push.kinds.map(k => `<li><label><span><b>${esc(k.label)}</b><small>${esc(k.what)}</small></span><input type="checkbox" role="switch" data-kind="${esc(k.key)}"${k.on ? ' checked' : ''}></label></li>`).join('')}</ul><p class="nt-note" role="status">The same on every device you turn on.</p>`;
+      pick.addEventListener('change', async e => {
+        const i = e.target, k = d.push.kinds.find(x => x.key === i.dataset.kind), note = pick.querySelector('.nt-note');
+        i.disabled = true;
+        try { await tell({ do: 'choose', kind: k.key, on: i.checked }); k.on = i.checked; note.classList.remove('bad'); note.textContent = `Saved: ${k.label} ${k.on ? 'on' : 'off'}.`; }
+        catch (err) { i.checked = k.on; note.classList.add('bad'); note.textContent = err instanceof TypeError ? 'Not saved: no connection. Try again.' : `Not saved. ${err.message}`; }
+        i.disabled = false;
+      });
+    };
     const draw = (said = '', bad = false) => {
-      if (!document.contains(el)) return;
+      if (!el || !document.contains(el)) return;
+      drawKinds();
       const msg = `<p class="nt-msg${bad ? ' bad' : ''}" role="status">${esc(said)}</p>`;
       const row = (state, btn = '') => `<div class="nt-row"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2.5a5 5 0 0 0-5 5c0 4.5-1.8 5.8-1.8 6.5h13.6c0-.7-1.8-2-1.8-6.5a5 5 0 0 0-5-5ZM8.2 16.2a1.9 1.9 0 0 0 3.6 0" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><p><b>Notifications</b><small>${state}</small></p>${btn}</div>`;
       const steps = (title, list, then) => `<details class="nt-how"><summary>${title}</summary><ol>${list.map(x => `<li>${x}</li>`).join('')}</ol><p>${then}</p></details>`;
       if (!can && isIOS() && !asApp()) {
-        el.innerHTML = row(`Hear about challenges on this ${dev}`) + steps('How to turn them on', [
+        el.innerHTML = row(`Off on this ${dev}`) + steps('How to turn them on', [
           'Open this page in Safari and tap <b>Share</b> (on newer iPhones it’s behind the <b>•••</b> button)',
           'Tap <b>Add to Home Screen</b>, then <b>Add</b>. If you see <b>Open as Web App</b>, leave it on',
-          'Open <b>Ladder</b> from your Home Screen, tap <b>Yes</b>, then <b>Turn on</b> here'], 'iPhones only allow this from the Home Screen, and need iOS 16.4 or later.');
+          'Open <b>Ladder</b> from your Home Screen, tap <b>Yes</b>, then come to this <b>Notifications</b> tab and tap <b>Turn on</b>'], 'iPhones only allow this from the Home Screen, and need iOS 16.4 or later.');
       } else if (!can) el.innerHTML = row(isIOS() ? 'This iPhone needs iOS 16.4 or later. Update it in Settings, then General' : 'This browser can’t show them. Try Chrome');
       else if (Notification.permission === 'denied') {
         el.innerHTML = row(`Blocked on this ${dev}`) + steps('How to allow them', isIOS() ? ['Open <b>Settings</b>, then <b>Notifications</b>', 'Tap <b>Ladder</b> and switch on <b>Allow Notifications</b>']
           : ['Tap the icon to the left of the web address', 'Tap <b>Permissions</b> or <b>Site settings</b>, then allow <b>Notifications</b>'], 'Then close this page and open it again.');
       } else if (sub) el.innerHTML = row(`On for this ${dev}`, '<span class="nt-btns"><button type="button" class="btn ghost small-btn" data-nt="test">Send a test</button><button type="button" class="linkish" data-nt="off">Turn off</button></span>') + msg;
-      else el.innerHTML = row(`Hear about challenges, times and results on this ${dev}`, '<button type="button" class="btn small-btn" data-nt="on">Turn on</button>') + msg;
+      else el.innerHTML = row(`Off on this ${dev}`, '<button type="button" class="btn small-btn" data-nt="on">Turn on</button>') + msg;
       el.hidden = false;
     };
-    el.addEventListener('click', async e => {
+    if (el) el.addEventListener('click', async e => {
       const b = e.target.closest('[data-nt]');
       if (!b || b.disabled) return;
       const what = b.dataset.nt;
@@ -4648,10 +4667,10 @@ To: `)}">Mark me unavailable</a></p></div>`;
           await navigator.serviceWorker.register('/sw.js');
           const reg = await navigator.serviceWorker.ready;
           let s = await reg.pushManager.getSubscription();
-          if (s && !ntSame(s, d.push)) { await s.unsubscribe(); s = null; }
-          s = s || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ntKey(d.push) });
+          if (s && !ntSame(s, d.push.key)) { await s.unsubscribe(); s = null; }
+          s = s || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: ntKey(d.push.key) });
           await tell({ do: 'on', sub: s.toJSON() });
-          sub = s; ntKept = code; store.set('ladder-nt', d.key);
+          sub = s; ntKept = code; d.push.devices++; store.set('ladder-nt', d.key);
           draw('On. The first one should show within half a minute.');
         } else if (what === 'test') {
           const r = await tell({ do: 'test', sub: sub.toJSON() });
@@ -4659,7 +4678,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
         } else {
           const was = sub.toJSON();
           await sub.unsubscribe(); // off here whatever the site says next
-          sub = null; store.set('ladder-nt', '');
+          sub = null; store.set('ladder-nt', ''); d.push.devices = Math.max(0, d.push.devices - 1);
           draw('Turned off.');
           await tell({ do: 'off', sub: was }).catch(() => {}); // the push service tells the site too, next time
         }
@@ -4669,7 +4688,7 @@ To: `)}">Mark me unavailable</a></p></div>`;
       const reg = can && Notification.permission === 'granted' ? await navigator.serviceWorker.getRegistration('/') : null;
       const had = reg && await reg.pushManager.getSubscription();
       // Another player's until now (a shared computer), or from an old key: off.
-      if (had && (store.get('ladder-nt') !== d.key || !ntSame(had, d.push))) await had.unsubscribe();
+      if (had && (store.get('ladder-nt') !== d.key || !ntSame(had, d.push.key))) await had.unsubscribe();
       else if (had) {
         sub = had;
         if (ntKept !== code) { ntKept = code; tell({ do: 'keep', sub: had.toJSON() }).catch(() => { ntKept = ''; }); }
@@ -4677,9 +4696,11 @@ To: `)}">Mark me unavailable</a></p></div>`;
     } catch { /* shown as off */ }
     draw();
   }
-  // A notification tapped while the site is open: to the player's page, with what's there now.
+  // A notification tapped while the site is open: to the player's page, or the new article, with what's there now.
   if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
-    if (!e.data || e.data.ladderGo !== '#/my') return;
+    const go = String((e.data && e.data.ladderGo) || '');
+    if (go.startsWith('#/news/')) { load(true).catch(() => {}).then(() => { location.hash = go; }); return; }
+    if (go !== '#/my') return;
     meCache = null;
     if (route().page === 'me' && D) mePage({ ...route(), arg2: '' }); else location.hash = '#/my';
   });

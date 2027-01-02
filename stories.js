@@ -176,6 +176,15 @@ function makeStore(file, seed = [], photoDir = '', statsOf = () => null) {
       if (n) save();
       return n;
     },
+    // Whether an article that was (draft, hidden, showing, or '' for a new one) has just gone up for the first time, so
+    // players can be told: true once only. Taking one off and putting it back isn't news.
+    firstShown(id, was) {
+      const a = find(id);
+      if (!a || a.told || (a.status !== 'showing' && was !== 'showing')) return false;
+      a.told = new Date().toISOString();
+      save();
+      return a.status === 'showing' && was !== 'showing' && was !== 'hidden';
+    },
     remove(id) {
       const i = list.findIndex(a => a.id === id);
       if (i < 0) return false;

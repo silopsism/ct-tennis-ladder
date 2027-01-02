@@ -7,6 +7,16 @@ const fs = require('fs');
 const crypto = require('crypto');
 
 const b64 = b => Buffer.from(b).toString('base64url');
+// What a player can choose to hear about, on their page's Notifications tab. On unless they say otherwise, except the
+// ones marked off. Chosen once for all their devices.
+const KINDS = [
+  { key: 'challenge', label: 'New challenges', what: 'Someone challenges you' },
+  { key: 'times', label: 'Times and bookings', what: 'Times offered, and matches booked or moved' },
+  { key: 'off', label: 'Cancellations', what: 'A match or challenge is cancelled, withdrawn or refused' },
+  { key: 'result', label: 'Results to confirm', what: 'Your opponent enters the result' },
+  { key: 'director', label: 'Ladder Director', what: 'Changes the Ladder Director makes to your matches' },
+  { key: 'news', label: 'New articles', what: 'A match report or other article goes up on News', off: true },
+];
 const MAX_DEVICES = 6; // a player's newest
 const TTL = 3 * 24 * 3600; // a phone that's off still gets it within three days
 
@@ -55,6 +65,7 @@ function makeStore(file, about, { post = fetch, wait = 20000, soon = 3000 } = {}
     if (file && e.code !== 'ENOENT') throw new Error(`push.json can't be read: ${e.message}`);
   }
   db.players = db.players || {};
+  db.choices = db.choices || {}; // { player: { kind: true or false } }, only what they've set
   const save = () => {
     if (!file) return;
     const tmp = `${file}.${process.pid}.tmp`;
@@ -90,8 +101,16 @@ function makeStore(file, about, { post = fetch, wait = 20000, soon = 3000 } = {}
       await new Promise(r => setTimeout(r, wait));
     }
   }
+  const wants = (id, kind) => { const k = KINDS.find(x => x.key === kind), c = (db.choices[low(id)] || {})[kind]; return !!k && (typeof c === 'boolean' ? c : !k.off); };
   return {
     key: publicKey(db.key),
+    wants,
+    choices: id => KINDS.map(({ key, label, what }) => ({ key, label, what, on: wants(id, key) })),
+    choose(id, kind, on) {
+      if (!KINDS.some(k => k.key === kind) || typeof on !== 'boolean') return false;
+      db.choices[low(id)] = { ...db.choices[low(id)], [kind]: on }; save();
+      return true;
+    },
     count: id => of(id).length,
     // A device is one player's at a time: saying yes as someone else moves it.
     add(id, sub) {
@@ -106,7 +125,13 @@ function makeStore(file, about, { post = fetch, wait = 20000, soon = 3000 } = {}
     },
     remove(id, endpoint) { put(id, of(id).filter(s => s.endpoint !== endpoint)); save(); },
     clear(id) { if (of(id).length) { put(id, []); save(); } },
-    rename(from, to) { const list = of(from); if (!list.length || low(from) === low(to)) return; put(from, []); put(to, [...of(to), ...list].slice(-MAX_DEVICES)); save(); },
+    rename(from, to) {
+      if (low(from) === low(to)) return;
+      if (db.choices[low(from)]) { db.choices[low(to)] = db.choices[low(from)]; delete db.choices[low(from)]; save(); }
+      const list = of(from);
+      if (!list.length) return;
+      put(from, []); put(to, [...of(to), ...list].slice(-MAX_DEVICES)); save();
+    },
     // note: { title, body, tag, url }. To all the player's devices (or just one); resolves to how many took it.
     async send(id, note, endpoint) {
       const text = JSON.stringify({ ...note, title: String(note.title).slice(0, 120), body: String(note.body || '').slice(0, 600) });
@@ -116,4 +141,4 @@ function makeStore(file, about, { post = fetch, wait = 20000, soon = 3000 } = {}
   };
 }
 
-module.exports = { makeStore, encrypt, signed, makeKeys, publicKey, checkSub };
+module.exports = { makeStore, KINDS, encrypt, signed, makeKeys, publicKey, checkSub };

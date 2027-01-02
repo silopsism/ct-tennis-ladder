@@ -1182,9 +1182,10 @@ let push = null;
 try { if (PROFILE_DIR) push = Push.makeStore(path.join(PROFILE_DIR, 'push.json'), Share.MAIN); } catch (e) { console.error(`Notifications are off: ${e.message}`); }
 const pushFor = p => !!(push && p && PUSH_FOR.has(p.key));
 // Tell a player something on their phone. Never waited for, and never in the way: the step it's about is already done.
-// id: the match it's about; a later one about the same match takes its place on the phone.
-function notify(p, id, title, body) {
-  if (!pushFor(p)) return;
+// kind: which of Push.KINDS it is, as the player may have switched that one off. id: the match it's about; a later one
+// about the same match takes its place on the phone.
+function notify(p, kind, id, title, body) {
+  if (!pushFor(p) || !push.wants(p.id, kind)) return;
   push.send(p.id, { title, body: body.replace(/\.\.(?!\.)/g, '.'), tag: `match-${id}`, url: '/#/my' }).catch(e => console.error('Notifications:', e.message));
 }
 // What the Director's WhatsApps to the players would say, to their phones too. messages: [{ to, whatsapp }].
@@ -1193,7 +1194,14 @@ function notifyFromDirector(d, id, messages) {
     const p = [...d.model.players.values()].find(x => x.name === m.to);
     if (!pushFor(p)) continue;
     const text = (new URL(m.whatsapp).searchParams.get('text') || '').replace(/^Hi [^,]*, /, '');
-    notify(p, id, 'From the Ladder Director', `${text.charAt(0).toUpperCase()}${text.slice(1)}`);
+    notify(p, 'director', id, 'From the Ladder Director', `${text.charAt(0).toUpperCase()}${text.slice(1)}`);
+  }
+}
+// A new article on News, to everyone who asked to hear about them.
+async function notifyArticle(a) {
+  const d = await data();
+  for (const p of d.model.players.values()) {
+    if (pushFor(p) && push.wants(p.id, 'news')) push.send(p.id, { title: a.title, body: [`${a.kind} on the ladder`, a.line].filter(Boolean).join(': '), tag: `news-${a.id}`, url: `/#/news/a/${a.id}` }).catch(e => console.error('Notifications:', e.message));
   }
 }
 const onlineMode = d => Bookings.mode(settingOf(d.tabs, 'Online Challenges'));
@@ -1457,7 +1465,7 @@ async function playAction(req, res, code, action) {
     used('challenge', p.id); used('booking', p.id);
     // Nothing to say at the top: the new card's steps take over (Let him know, on WhatsApp or through the Director).
     bookings.tell(fid, 'due');
-    notify(them, fid, `New challenge from ${p.name}`, `Pick a time: ${timesOf(r.slots)}`);
+    notify(them, 'challenge', fid, `New challenge from ${p.name}`, `Pick a time: ${timesOf(r.slots)}`);
     return done('', '', them.name);
   }
 
@@ -1514,7 +1522,7 @@ async function playAction(req, res, code, action) {
   const otherP = d.model.players.get(other);
   const it = bookings.get(f.id) || {};
   const whenWas = `${dayText(f.matchDate)}${f.time ? ` at ${f.time}` : ''}`;
-  const ping = (title, body) => notify(otherP, f.id, title, body);
+  const ping = (kind, title, body) => notify(otherP, kind, f.id, title, body);
 
   // Cancelling once a time is agreed (rules, Dec 2026): whoever cancels can expect to forfeit. The Director rules on it
   // (approve), and nothing in the sheet changes until he has; until then, the one who cancelled can take it back.
@@ -1526,7 +1534,7 @@ async function playAction(req, res, code, action) {
     bookings.cancel(f.id, p.id, String(body.why), tidy(body.note).slice(0, 80));
     const said = Bookings.cancelWhy(bookings.get(f.id).cancel), because = said ? ` (${said})` : '';
     bookings.log(f.id, p.id, `cancelled ${f.matchDate} ${f.time}${because}, for ${director} to rule on`);
-    ping(`${p.name} cancelled your match`, `It was on ${whenWas}${because}. ${director} will rule on it.`);
+    ping('off', `${p.name} cancelled your match`, `It was on ${whenWas}${because}. ${director} will rule on it.`);
     return done(waTo(otherP, `Hi ${firstOf(other)}, sorry, I have to cancel our ladder match on ${whenWas}${because}. ${director} will rule on it: normally that's a forfeit by me.`),
       `Cancelled, and sent to the Ladder Director to rule on. Expect it to be a forfeit. Let ${nm(other)} know, so they don't go to the court.`, nm(other),
       { whatsapp: directorWA(s, `Hi ${director}, I've cancelled my ladder match: ${nm(f.challenger)} v ${nm(f.defender)}, ${whenWas}${f.venue ? `, ${f.venue}` : ''}${because}. Please rule on it on the admin page:\n${siteURL(req)}/#/admin/approvals`), to: director });
@@ -1546,7 +1554,7 @@ async function playAction(req, res, code, action) {
     if (it.cancel.by !== p.id) return fail('Only the player who cancelled it can take that back.');
     bookings.uncancel(f.id);
     bookings.log(f.id, p.id, 'can play after all: took back the cancellation');
-    ping(`Your match with ${p.name} is still on`, `${whenWas}${f.venue ? `, ${f.venue}` : ''}. They can play after all.`);
+    ping('off', `Your match with ${p.name} is still on`, `${whenWas}${f.venue ? `, ${f.venue}` : ''}. They can play after all.`);
     return done(waTo(otherP, `Hi ${firstOf(other)}, I can play our ladder match on ${whenWas} after all, so it's still on.`), `It's still on: ${whenWas}.`, nm(other));
   }
   if (it.cancel && ['confirmed', 'approval'].includes(f.status)) return fail('This match has been cancelled, and is with the Ladder Director to clear. Ask them if that’s wrong.');
@@ -1571,7 +1579,7 @@ async function playAction(req, res, code, action) {
       bookings.review(f.id, 'booking', { by: p.id, how });
     }
     used('booking', p.id);
-    for (const x of dropped) { bookings.settle(x.id); bookings.log(x.id, 'site', `cancelled: ${f.challenger} booked ${f.id}`); notify(d.model.players.get(x.defender), x.id, `${nm(f.challenger)}'s challenge is cancelled`, 'They booked another match first, so their challenge to you is off.'); }
+    for (const x of dropped) { bookings.settle(x.id); bookings.log(x.id, 'site', `cancelled: ${f.challenger} booked ${f.id}`); notify(d.model.players.get(x.defender), 'off', x.id, `${nm(f.challenger)}'s challenge is cancelled`, 'They booked another match first, so their challenge to you is off.'); }
     const names = dropped.map(x => nm(x.defender)).join(' and ').replace(/ and (?=.* and )/g, ', ');
     const gone = dropped.length ? `${dropped.length === 1 ? 'challenge' : 'challenges'} (to ${names}) ${dropped.length === 1 ? 'was' : 'were'} cancelled by the site now this one is booked. That doesn't count against you.` : '';
     return { held, gone, when: `${dayText(slot.date)} at ${slot.time}, ${slot.venue}`, court: held ? null : courtLines(d, f, slot.venue, p.id, director) };
@@ -1590,7 +1598,7 @@ async function playAction(req, res, code, action) {
     bookings.log(f.id, p.id, `offered ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')} (${format})`);
     used('booking', p.id);
     if (f.status === 'requested') await writeCells(cellsFor(f, { status: 'Finalising' }));
-    ping(`${p.name} offered times`, `Pick one: ${timesOf(r.slots)}`);
+    ping('times', `${p.name} offered times`, `Pick one: ${timesOf(r.slots)}`);
     return done(waTo(otherP, `Hi ${firstOf(other)}, I've offered some times for our ladder match (3rd set: ${format}):\n${slotLines(r.slots)}\nPick one on your ladder page:\n${myPageURL}`), `Times sent to ${nm(other)}.`, nm(other));
   }
 
@@ -1604,7 +1612,7 @@ async function playAction(req, res, code, action) {
     if (clash) return fail(`${clash.replace(/ Pick times from .*| There's no free .*/, '')} Offer other times instead.`);
     const r = await book(slot, of.format, 'site');
     const mineGone = r.gone && p.id === f.challenger ? ` Your other ${r.gone}` : '', theirsGone = r.gone && other === f.challenger ? ` Your other ${r.gone}` : '';
-    ping(r.held ? `${p.name} picked a time` : `Match booked with ${p.name}`, `${r.when} (3rd set: ${of.format}).${r.held ? ` ${director} just has to approve it.` : ''}${theirsGone}`);
+    ping('times', r.held ? `${p.name} picked a time` : `Match booked with ${p.name}`, `${r.when} (3rd set: ${of.format}).${r.held ? ` ${director} just has to approve it.` : ''}${theirsGone}`);
     if (r.held) {
       return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} have agreed their ladder match: ${r.when} (3rd set: ${of.format}). It needs you first: ${r.held.text}. Please approve it on the admin page:\n${siteURL(req)}/#/admin/approvals`),
         `Agreed: ${r.when}. The Ladder Director approves it first (${r.held.text}), then it's booked.${mineGone}`, director,
@@ -1676,14 +1684,14 @@ async function playAction(req, res, code, action) {
         bookings.log(f.id, p.id, `asked to move it from ${f.matchDate} ${f.time}${reason ? ` (${reason})` : ''}, offering ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')}`);
         used('booking', p.id);
         const because = reason ? ` (${Bookings.MOVE_WHY[reason]})` : '';
-        ping(`${p.name} needs to move your match`, `It was on ${was}${because}. Pick a new time: ${timesOf(r.slots)}`);
+        ping('times', `${p.name} needs to move your match`, `It was on ${was}${because}. Pick a new time: ${timesOf(r.slots)}`);
         return done(waTo(otherP, `Hi ${firstOf(other)}, I need to move our ladder match on ${was}${because}. These times suit me:\n${slotLines(r.slots)}\nPick one on your ladder page, or keep the original time:\n${myPageURL}`),
           `Sent to ${nm(other)} to pick a new time. Until then the match isn't booked.`, nm(other));
       }
       bookings.moveOffer(f.id, p.id, r.slots);
       bookings.log(f.id, p.id, `offered other times for the move: ${r.slots.map(x => `${x.date} ${x.time} ${x.venue}`).join('; ')}`);
       used('booking', p.id);
-      ping(`${p.name} offered other times`, `To move your match on ${was}: ${timesOf(r.slots)}`);
+      ping('times', `${p.name} offered other times`, `To move your match on ${was}: ${timesOf(r.slots)}`);
       return done(waTo(otherP, `Hi ${firstOf(other)}, about moving our ladder match on ${was}: these times suit me:\n${slotLines(r.slots)}\nPick one on your ladder page:\n${myPageURL}`),
         `Sent to ${nm(other)} to pick one.`, nm(other));
     }
@@ -1702,7 +1710,7 @@ async function playAction(req, res, code, action) {
         await writeCells(cellsFor(f, { date: slot.date, time: slot.time, venue: slot.venue, notes: f.notes ? `${f.notes}. ${note}` : note }));
         bookings.unmove(f.id);
         bookings.log(f.id, p.id, `moved it to ${slot.date} ${slot.time} ${slot.venue}, for ${director} to approve`);
-        ping(`${p.name} picked a new time`, `${when}. ${director} just has to approve it.`);
+        ping('times', `${p.name} picked a new time`, `${when}. ${director} just has to approve it.`);
         return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} have moved their ladder match (not approved yet) from ${was} to ${when}. Please approve the new time on the admin page${/claremont/i.test(slot.venue) ? ' and book the court' : ''}:\n${siteURL(req)}/#/admin/approvals`),
           `Moved to ${when}. The Ladder Director approves it next.`, director,
           { whatsapp: waTo(otherP, `Hi ${firstOf(other)}, I've picked ${when} for our ladder match. ${director} just has to approve it.`), to: nm(other) });
@@ -1716,14 +1724,14 @@ async function playAction(req, res, code, action) {
         bookings.log(f.id, p.id, `moved it to ${slot.date} ${slot.time} ${slot.venue}: no approval needed, for ${director} to check`);
         bookings.review(f.id, 'move', { by: p.id, askedBy: mv.by, why: mv.why || '', from: { date: f.matchDate, time: f.time, venue: f.venue }, to: { date: slot.date, time: slot.time, venue: slot.venue } });
         const c = courtLines(d, f, `${f.venue || ''} ${slot.venue}`, p.id, director, true);
-        ping(`Your match with ${p.name} has moved`, `Now ${when}. It was on ${was}.`);
+        ping('times', `Your match with ${p.name} has moved`, `Now ${when}. It was on ${was}.`);
         return done(waTo(otherP, `Hi ${firstOf(other)}, I've picked ${when}: our ladder match has moved.${c ? ` ${c.msg}` : ''}`),
           `Moved to ${when}.${c ? ` ${c.mine}` : ''}`, nm(other),
           { whatsapp: directorWA(s, `Hi ${director}, for your info: ${nm(f.challenger)} and ${nm(f.defender)} have moved their ladder match from ${was} to ${when}${why ? ` (${why})` : ''}.${c ? c.fin : ''}`), to: director });
       }
       bookings.moveAgree(f.id, p.id, slot);
       bookings.log(f.id, p.id, `agreed to move it to ${slot.date} ${slot.time} ${slot.venue}, for ${director} to approve`);
-      ping(`${p.name} picked a new time`, `${when}. ${director} just has to approve the move.`);
+      ping('times', `${p.name} picked a new time`, `${when}. ${director} just has to approve the move.`);
       return done(directorWA(s, `Hi ${director}, ${nm(f.challenger)} and ${nm(f.defender)} want to move their ladder match from ${was} to ${when}${why ? ` (${why})` : ''}. It needs you: ${held.text}. Please approve it on the admin page${/claremont/i.test(slot.venue) || /claremont/i.test(f.venue) ? ' and move the court booking' : ''}:\n${siteURL(req)}/#/admin/approvals`),
         `Agreed: ${when}. Once the Ladder Director approves it, it's booked.`, director,
         { whatsapp: waTo(otherP, `Hi ${firstOf(other)}, I've picked ${when} for our ladder match. ${director} just has to approve the move.`), to: nm(other) });
@@ -1735,7 +1743,7 @@ async function playAction(req, res, code, action) {
     bookings.unmove(f.id);
     bookings.log(f.id, p.id, 'kept the original time');
     const mine = mv.by === p.id;
-    ping(`Your match with ${p.name} isn't moving`, `It stays ${was}${f.venue ? `, ${f.venue}` : ''}.`);
+    ping('times', `Your match with ${p.name} isn't moving`, `It stays ${was}${f.venue ? `, ${f.venue}` : ''}.`);
     return done(waTo(otherP, mine ? `Hi ${firstOf(other)}, I can make our ladder match on ${was} after all, so let's keep it.`
       : `Hi ${firstOf(other)}, sorry, I can't move our ladder match, so it stays ${was}. If that doesn't work for you, let's ask ${director}.`),
       `It stays ${was}.`, nm(other));
@@ -1774,7 +1782,7 @@ async function playAction(req, res, code, action) {
     bookings.end(f.id, p.id, declining ? 'declined' : 'withdrew', whyKey, extra, stage);
     bookings.log(f.id, p.id, `${declining ? 'declined' : 'withdrew'}, ${words}${why ? ` (${why})` : ''}`);
     const said = why ? ` (${why})` : '';
-    ping(declining ? `${p.name} refused your challenge` : `${p.name} withdrew their challenge`, `${why ? `${why.charAt(0).toUpperCase()}${why.slice(1)}. ` : ''}${declining ? 'Nobody moves, and you can challenge again.' : 'Nothing for you to do.'}`);
+    ping('off', declining ? `${p.name} refused your challenge` : `${p.name} withdrew their challenge`, `${why ? `${why.charAt(0).toUpperCase()}${why.slice(1)}. ` : ''}${declining ? 'Nobody moves, and you can challenge again.' : 'Nothing for you to do.'}`);
     return declining
       ? done(waTo(otherP, `Hi ${firstOf(other)}, sorry, I can’t take your ladder challenge${said}.`), `Challenge refused. Nobody moves, and ${nm(other)} can challenge again. It costs you days of your own challenges: see who you can challenge, and when, below.`, nm(other))
       : done(waTo(otherP, `Hi ${firstOf(other)}, I've withdrawn my ladder challenge${said}. Sorry!`), 'Challenge withdrawn. No penalty.', nm(other));
@@ -1788,7 +1796,7 @@ async function playAction(req, res, code, action) {
     await writeCells(cellsFor(f, { status: 'Cancelled', notes: f.notes ? `${f.notes.replace(/\.\s*$/, '')}. ${note}` : note }));
     bookings.settle(f.id);
     bookings.log(f.id, p.id, 'removed the outside match');
-    ping(`${p.name} took your match off the site`, `${f.event || Ladder.MATCH_TYPES[f.kind].label}, ${outsideWhen(f)}.`);
+    ping('off', `${p.name} took your match off the site`, `${f.event || Ladder.MATCH_TYPES[f.kind].label}, ${outsideWhen(f)}.`);
     return done(waTo(otherP, `Hi ${firstOf(other)}, I've taken our ${f.event || Ladder.MATCH_TYPES[f.kind].label} match (${outsideWhen(f)}) off the ladder site.`), 'Match removed.', nm(other));
   }
 
@@ -1827,7 +1835,7 @@ async function playAction(req, res, code, action) {
         `Result in: ${res}. ${none ? 'It goes into the stats; nobody moves.' : jc && !jump ? `The ladder moves once ${firstOf(other)} has chosen how far to go up.` : 'The ladder is updated.'} The Ladder Director confirms it with ${firstOf(other)}.`, nm(other),
         { whatsapp: directorWA(s, `Hi ${director}, ladder result: ${nm(f.challenger)} v ${nm(f.defender)}: ${res} (${dayText(date)}). ${nm(other)} isn't on the site, so please confirm it with them:\n${siteURL(req)}/#/admin/approvals`), to: director });
     }
-    ping(`${p.name} entered your result`, `${res}. Check it and confirm.`);
+    ping('result', `${p.name} entered your result`, `${res}. Check it and confirm.`);
     return done(waTo(otherP, `Hi ${firstOf(other)}, I've entered our ladder result: ${res}. Please confirm it on your ladder page:\n${myPageURL}`), `Result sent to ${nm(other)} to confirm.`, nm(other));
   }
 
@@ -2349,13 +2357,14 @@ async function profileRoutes(req, res, url) {
       if (parts[3] === 'app.webmanifest' && req.method === 'GET') return send(res, 200, { id: '/', name: d.model.settings.ladderName, short_name: 'Ladder', start_url: `/?app=1#/me/${parts[2]}`, scope: '/', display: 'standalone', background_color: '#10251a', theme_color: '#24503a',
         icons: [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }, { src: '/icon-512.png', sizes: '512x512', type: 'image/png' }, { src: '/icon-mask.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }] }, 'application/manifest+json; charset=utf-8');
       if (req.method !== 'POST') return send(res, 404, { error: 'Not found' });
-      if (tooMany(`push:${clientIP(req)}`, 60)) return send(res, 429, { error: 'Too many changes from here just now. Try again in an hour.' });
+      if (tooMany(`push:${clientIP(req)}`, 120)) return send(res, 429, { error: 'Too many changes from here just now. Try again in an hour.' });
       const b = await readJSON(req, 8192), at = String((b.sub && b.sub.endpoint) || '');
+      if (b.do === 'choose') return push.choose(id, b.kind, b.on) ? send(res, 200, { ok: true }) : send(res, 400, { error: 'That isn’t one of the choices.' });
       if (b.do === 'off') { push.remove(id, at); return send(res, 200, { ok: true }); }
       // keep: the page found it's on, and says so again in case the site has lost it (a new link clears them).
       if (!push.add(id, b.sub)) return send(res, 400, { error: 'This browser’s notifications can’t be used here.' });
       if (b.do === 'keep') return send(res, 200, { ok: true });
-      const first = push.send(id, { title: b.do === 'test' ? 'Test notification' : 'Notifications are on', body: b.do === 'test' ? 'This is how the ladder will reach you.' : 'You’ll hear about challenges, times and results here.', tag: 'setup', url: '/#/my' }, at);
+      const first = push.send(id, { title: b.do === 'test' ? 'Test notification' : 'Notifications are on', body: b.do === 'test' ? 'This is how the ladder will reach you.' : 'Choose what you hear about on your page’s Notifications tab.', tag: 'setup', url: '/#/my' }, at);
       if (b.do === 'on') { first.catch(e => console.error('Notifications:', e.message)); return send(res, 200, { ok: true }); } // a new device's can take a few tries
       return send(res, 200, { ok: true, sent: await first });
     }
@@ -2380,7 +2389,7 @@ async function profileRoutes(req, res, url) {
 
       const pend = profiles.pending(id), live = profiles.live(id);
       const shown = pend || live || {};
-      return send(res, 200, { name: p.name, key: p.key, push: pushFor(p) ? push.key : undefined, play: playState(d, p), fields: Profiles.FIELDS, answers: Object.fromEntries(Profiles.FIELDS.map(f => [f.key, shown[f.key] || ''])), hasPhoto: !!shown.photo, photo: (live && live.photo && !pend) ? `/photos/${live.photo}` : '', waiting: !!pend });
+      return send(res, 200, { name: p.name, key: p.key, push: pushFor(p) ? { key: push.key, kinds: push.choices(id), devices: push.count(id) } : undefined, play: playState(d, p), fields: Profiles.FIELDS, answers: Object.fromEntries(Profiles.FIELDS.map(f => [f.key, shown[f.key] || ''])), hasPhoto: !!shown.photo, photo: (live && live.photo && !pend) ? `/photos/${live.photo}` : '', waiting: !!pend });
     }
     if (req.method === 'POST') {
       if (tooMany(clientIP(req))) return send(res, 429, { error: 'Too many saves from here just now. Try again in an hour.' });
@@ -2725,10 +2734,12 @@ const server = http.createServer(async (req, res) => {
         const f = await readJSON(req, 128 * 1024 + Math.ceil(Stories.PHOTO_MAX_BYTES * 4 / 3) + 1024).catch(e => ({ tooBig: e.status === 413 }));
         if (f.tooBig) return send(res, 413, { error: 'The article and its photo are too big to save.' });
         const id = String(f.id || '');
+        const was = (stories.all().find(a => a.id === id) || { status: '' }).status;
         const r = url.pathname === '/api/admin/articles' ? stories.save(f)
           : url.pathname === '/api/admin/articles/set' ? stories.set(id, { status: f.status, pinned: f.pinned, home: f.home })
           : url.pathname === '/api/admin/articles/delete' ? (stories.remove(id) ? (reacts && reacts.clear(id), { ok: true }) : { error: 'That article isn’t there any more.' })
           : { error: 'Not found' };
+        if (r.id && stories.firstShown(r.id, was)) notifyArticle(r).catch(e => console.error('Notifications:', e.message));
         return r.error ? send(res, 400, { error: r.error }) : send(res, 200, { ok: true, article: r.id ? r : undefined, articles: stories.all() });
       }
     }

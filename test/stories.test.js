@@ -152,3 +152,18 @@ test('a Feature keeps its player’s stats from the day it’s published', () =>
   s.save({ ...f, id: a.id, player: 'noah-s', kind: 'News', status: 'showing' });
   assert.ok(!('stats' in s.showing()[0]) && !('player' in s.showing()[0]));
 });
+
+test('stories: an article is news once, the first time it goes up', () => {
+  const s = Stories.makeStore(null, [{ id: 'old', date: '2026-12-01', kind: 'News', title: 'Old', body: ['x'] }]);
+  const a = s.save({ kind: 'News', date: '2027-01-02', title: 'New', body: 'Text', status: 'draft' });
+  assert.strictEqual(s.firstShown(a.id, ''), false); // a draft
+  s.set(a.id, { status: 'showing' }); assert.strictEqual(s.firstShown(a.id, 'draft'), true);
+  assert.strictEqual(s.firstShown(a.id, 'showing'), false); // edited
+  s.set(a.id, { status: 'draft' }); s.firstShown(a.id, 'showing');
+  s.set(a.id, { status: 'showing' }); assert.strictEqual(s.firstShown(a.id, 'draft'), false);
+  // One from before this was kept: taken off (or back to a draft) and put back.
+  s.set('old', { status: 'draft' }); assert.strictEqual(s.firstShown('old', 'showing'), false);
+  s.set('old', { status: 'showing' }); assert.strictEqual(s.firstShown('old', 'draft'), false);
+  const b = s.save({ kind: 'News', date: '2027-01-02', title: 'Straight up', body: 'Text', status: 'showing' });
+  assert.strictEqual(s.firstShown(b.id, ''), true);
+});

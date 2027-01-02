@@ -150,9 +150,10 @@ The same personal link opens the player's own ladder page, where they challenge,
 
 ## Notifications
 
-Being tried out: only the players in `PUSH_FOR` (server.js: Fin and David, by public key) see the **Notifications** switch on their own page, and only they are sent any. To let more players in, change that list. Locally, set `PUSH_FOR=liam-p,david-ad`.
+Being tried out: only the players in `PUSH_FOR` (server.js: Fin and David, by public key) see the **Notifications** tab on their own page, and only they are sent any. To let more players in, change that list. Locally, set `PUSH_FOR=liam-p,david-ad`.
 
 - **What's sent:** a new challenge, times offered, a match booked, moved or cancelled, a challenge refused or withdrawn, a result to confirm, and whatever the Director's WhatsApp to the player would say after something he does. `notify()` in server.js, after each step is saved; never waited for.
+- **Choices:** the tab turns notifications on or off on that device, and sets which kinds to hear about (`Push.KINDS`) for all of the player's devices. New articles is off until chosen; it's sent once, when an article is first published (`firstShown` in stories.js), not when one is hidden and shown again.
 - **How:** `push.js` encrypts and signs each message and posts it to the phone's own push service (Apple, Google, Mozilla, Microsoft), with no account or library. `sw.js` shows it. The site's key pair and the players' devices are in `PROFILE_DIR/push.json`. Don't delete it: everyone would have to turn notifications on again.
 - **iPhones** only allow it from the Home Screen (iOS 16.4 or later). The page's manifest (`/api/me/<code>/app.webmanifest`) opens the Home Screen app on the player's own link, as the app can't see what Safari remembers.
 - **A new personal link** clears the player's devices. A device still on signs itself up again when the new link is opened there.

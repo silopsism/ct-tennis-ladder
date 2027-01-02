@@ -3,6 +3,8 @@
 // top whenever a change is something he'd notice. Never mention badges here (the list of them is secret).
 // link: [where it goes, what the link says] (optional).
 window.News = [
+  { date: '2027-01-02', title: 'Notifications have their own tab, and you choose what you get',
+    text: 'On your own ladder page, Notifications is now a tab next to Challenges and Profile. Turn them on or off there, and pick what to hear about: new challenges, times and bookings, cancellations, results to confirm, changes you make to matches as Ladder Director, and new articles. New articles is off until you switch it on; then your phone tells you once when an article is first published, and a tap opens it. Your choices go for every phone or computer you turn on. Still only for you and David while you try it.' },
   { date: '2027-01-02', title: 'Notifications on your phone: a test for you and David',
     text: 'Your own ladder page (from your personal link) now has a Notifications switch at the top. Turn it on and your phone tells you when someone challenges you, offers or changes times, books, moves or cancels a match with you, or enters a result for you to confirm. Tap one and your page opens. On an iPhone you first add the site to your Home Screen; the steps are under the switch. Send a test shows you what one looks like. Only you and David have the switch and get notifications; the other players see nothing new. WhatsApp works as before, so keep using it.' },
   { date: '2027-01-01', title: 'Your new retirement rules are in the ladder', link: ['#/admin/todo', 'Open To do'],

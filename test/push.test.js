@@ -94,6 +94,16 @@ test('push: a device is one player’s at a time; renaming, switching off and a 
   p.clear('three'); assert.strictEqual(p.count('three'), 0);
 });
 
+test('push: what a player hears about: all but articles until they choose, kept through a rename', () => {
+  const p = Push.makeStore(null, ABOUT);
+  assert.deepStrictEqual(p.choices('one').filter(k => !k.on).map(k => k.key), ['news']);
+  assert.ok(p.choose('One', 'news', true) && p.choose('one', 'times', false));
+  assert.deepStrictEqual([p.wants('one', 'news'), p.wants('ONE', 'times'), p.wants('one', 'result'), p.wants('two', 'news'), p.wants('one', 'nope')], [true, false, true, false, false]);
+  assert.ok(!p.choose('one', 'nope', true) && !p.choose('one', 'news', 'yes') && !p.choose('one', '__proto__', true));
+  p.rename('one', 'three'); p.clear('three');
+  assert.deepStrictEqual([p.wants('three', 'news'), p.wants('one', 'news')], [true, false]);
+});
+
 test('push: the site’s key and the devices survive a restart; a damaged file stops it rather than making a new key', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'push-')), file = path.join(dir, 'push.json');
   const p = Push.makeStore(file, ABOUT); p.add('one', browser().sub);
